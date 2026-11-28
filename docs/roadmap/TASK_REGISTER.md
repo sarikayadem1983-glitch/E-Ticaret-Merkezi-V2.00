@@ -284,7 +284,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | P0 | ORD-02, INV-02 | 4 | STANDARD | B | PLANNED | İade stok hareketi üretir; kanal durumu senkron. B kapsamı: çok kanallı genel iptal/iade iş akışı, manuel iade, iade UI. Trendyol iptal/iade senkronu ve stok iadesi MVP'de INT-TY-03 içindedir | U, E | Orta | Öneri (onay bekliyor) |
-| SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | P0 | ORD-03, INT-TY-03 | 3 | STANDARD | A | PLANNED | Etiket PDF indirilir, takip no siparişe işlenir | E, P | Düşük | Öneri (onay bekliyor) |
+| SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | P0 | ORD-03, INT-TY-03 | 3 | CRITICAL | A | IN-PROGRESS (2026-11-28; dal feature/shp-02-cargo-label, #108 üstünde. Mod migration nedeniyle CRITICAL'e yükseltildi: orders tablosuna kargo firması, takip no, takip URL kolonları) | Etiket PDF indirilir, takip no siparişe işlenir | E, P | Düşük | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | P2 | SHP-02, INT-01 | 5 | STANDARD | B | PLANNED | En az 2 firma; kimlik bilgileri INT-01 ile saklanır | U, E | Orta | Öneri (onay bekliyor) |
 
 ## M12 — e-Fatura / e-Arşiv ve muhasebe (`EFT`)
@@ -454,7 +454,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INV-01 | Depo ve stok şeması; append-only stok hareketleri | DONE-MERGED (PR #44, merge `458ee82`; dev `458ee82`, 2026-11-14) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | INV-02 | Rezervasyon ve sipariş bağlı düşüm (eşzamanlılık güvenli) | DONE-MERGED (PR #51, merge `9d4eb11`; dev `9d4eb11`, 2026-11-14) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | INV-03 | Stok UI, düşük stok eşiği ve uyarısı | DONE-MERGED (PR #55, merge `ad4de17`; dev `ad4de17`, 2026-11-14) | 2 | STANDARD | Öneri (onay bekliyor) |
-| SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | IN-PROGRESS | 3 | CRITICAL | Öneri (onay bekliyor) |
 | RPT-01 | Satış raporları (dönem, kanal, ürün) | DONE-MERGED (PR #53, merge `633f250`; dev `633f250`, 2026-11-14) | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-01 | Yapılandırılmış log + hata izleme (ör. Sentry), istek kimliği | DONE-MERGED (`ce85f36`, PR yok — süreç sapması, bkz. PROJECT_STATUS §3n; dev `ce85f36`, 2026-11-14; Sentry hariç, kullanıcı kararı) | 2 | STANDARD | Öneri (onay bekliyor) |
 | OPS-03 | Otomatik yedekleme ve geri yükleme (PITR), geri yükleme tatbikatı | IN PROGRESS (PR #85, #90 merge edildi: dev yedek, temiz ortam DB + nesne geri yükleme, sentetik PITR provası; kalan: prod altyapı kararı, zamanlayıcı) | 3 | CRITICAL | Öneri (onay bekliyor) |
