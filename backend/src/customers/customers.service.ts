@@ -102,7 +102,13 @@ export class CustomersService {
   }
 
   private encrypt(id: string, pii: CustomerPii) {
-    if (!this.cipher) return NO_PII;
+    if (!this.cipher) {
+      // No values, only the id: the import keeps the customer without personal data.
+      this.logger.warn(
+        `CHANNEL_KEKS yok; müşteri kişisel verisi saklanmadı: ${id}`,
+      );
+      return NO_PII;
+    }
     const e = this.cipher.encrypt(this.identity(id), flattenPii(pii));
     return {
       piiCiphertext: bytes(e.ciphertext),
@@ -118,8 +124,20 @@ export class CustomersService {
   /** Decrypted personal data, or null (none stored, anonymized, no key, or unreadable). */
   private decrypt(row: Row): CustomerPii | null {
     if (!this.cipher || row.anonymizedAt || !row.piiCiphertext) return null;
-    const record: EncryptedCredentials = {
-      ciphertext: Buffer.from(row.piiCiphertext),
+    try {
+      return unflattenPii(
+        this.cipher.decrypt(this.identity(row.id), this.record(row)),
+      );
+    } catch {
+      // Id only: never the value.
+      this.logger.warn(`Müşteri kişisel verisi çözülemedi: ${row.id}`);
+      return null;
+    }
+  }
+
+  private record(row: Row): EncryptedCredentials {
+    return {
+      ciphertext: Buffer.from(row.piiCiphertext!),
       iv: Buffer.from(row.piiIv!),
       tag: Buffer.from(row.piiTag!),
       wrappedDek: Buffer.from(row.piiWrappedDek!),
@@ -127,13 +145,6 @@ export class CustomersService {
       dekTag: Buffer.from(row.piiDekTag!),
       kekId: row.piiKekId!,
     };
-    try {
-      return unflattenPii(this.cipher.decrypt(this.identity(row.id), record));
-    } catch {
-      // Id only: never the value.
-      this.logger.warn(`Müşteri kişisel verisi çözülemedi: ${row.id}`);
-      return null;
-    }
   }
 
   /**
@@ -144,40 +155,96 @@ export class CustomersService {
     tx: PrismaTx,
     input: ChannelCustomerInput,
   ): Promise<string> {
-    const existing = await tx.customer.findFirst({
-      where: {
-        channelAccountId: input.channelAccountId,
-        externalCustomerId: input.externalCustomerId,
-      },
+    const key = {
+      channelAccountId: input.channelAccountId,
+      externalCustomerId: input.externalCustomerId,
+    };
+    let existing = await tx.customer.findFirst({
+      where: key,
       select: { id: true, anonymizedAt: true },
     });
-    if (existing?.anonymizedAt) return existing.id;
-    if (existing) {
-      await tx.customer.update({
-        where: { id: existing.id },
-        data: {
-          city: input.city,
-          district: input.district,
-          ...this.encrypt(existing.id, input.pii),
-        },
+    if (!existing) {
+      const id = randomUUID();
+      // ON CONFLICT DO NOTHING: a concurrent import of the same customer does not
+      // abort this transaction; the row it created is refreshed below instead.
+      const { count } = await tx.customer.createMany({
+        data: [
+          {
+            id,
+            tenantId: TenantContext.requireTenantId(),
+            companyId: input.companyId,
+            channel: input.channel,
+            ...key,
+            city: input.city,
+            district: input.district,
+            ...this.encrypt(id, input.pii),
+          },
+        ],
+        skipDuplicates: true,
       });
-      return existing.id;
+      if (count === 1) return id;
+      existing = await tx.customer.findFirst({
+        where: key,
+        select: { id: true, anonymizedAt: true },
+      });
+      if (!existing) throw new Error('customer upsert lost its row');
     }
-    const id = randomUUID();
-    await tx.customer.create({
+    if (existing.anonymizedAt) return existing.id;
+    // anonymizedAt: null guard: an erasure that committed meanwhile wins (count 0).
+    await tx.customer.updateMany({
+      where: { id: existing.id, anonymizedAt: null },
       data: {
-        id,
-        tenantId: TenantContext.requireTenantId(),
-        companyId: input.companyId,
-        channel: input.channel,
-        channelAccountId: input.channelAccountId,
-        externalCustomerId: input.externalCustomerId,
         city: input.city,
         district: input.district,
-        ...this.encrypt(id, input.pii),
+        ...this.encrypt(existing.id, input.pii),
       },
     });
-    return id;
+    return existing.id;
+  }
+
+  /**
+   * Key rotation: re-wraps customer DEKs not under the active KEK (ciphertext
+   * unchanged). Run together with ChannelsService.rewrapAll before retiring a
+   * KEK (SECURITY.md). Counts only; never values.
+   */
+  async rewrapAll(batch = 100): Promise<{ rewrapped: number; failed: number }> {
+    const cipher = this.cipher;
+    if (!cipher) return { rewrapped: 0, failed: 0 };
+    let rewrapped = 0;
+    let failed = 0;
+    let afterId: string | undefined;
+    for (;;) {
+      const rows = await this.prisma.customer.findMany({
+        where: {
+          piiKekId: { not: cipher.activeKekId },
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        },
+        select: FIELDS,
+        orderBy: { id: 'asc' },
+        take: batch,
+      });
+      if (rows.length === 0) break;
+      afterId = rows[rows.length - 1].id;
+      for (const row of rows) {
+        try {
+          const w = cipher.rewrap(this.identity(row.id), this.record(row));
+          const { count } = await this.prisma.customer.updateMany({
+            where: { id: row.id, piiKekId: row.piiKekId },
+            data: {
+              piiWrappedDek: bytes(w.wrappedDek),
+              piiDekIv: bytes(w.dekIv),
+              piiDekTag: bytes(w.dekTag),
+              piiKekId: w.kekId,
+            },
+          });
+          if (count === 1) rewrapped++;
+        } catch {
+          failed++;
+          this.logger.error(`Müşteri anahtarı yenilenemedi: ${row.id}`);
+        }
+      }
+    }
+    return { rewrapped, failed };
   }
 
   private masked(row: Row) {

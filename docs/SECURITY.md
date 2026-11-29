@@ -315,7 +315,10 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 
 - Saklama: yalnızca şifreli (DATABASE.md "Müşteriler"). Loglara, hata mesajlarına, sync istatistiklerine ve audit `before/after` alanlarına kişisel veri yazılmaz.
 - İzinler: `customers:read` maskeli görünüm (sipariş okuyabilen tüm roller). `customers:pii` açık görünüm ve anonimleştirme: Owner (`*`), Admin, Operasyon (kargolama), Muhasebe (fatura). Görüntüleyici yalnızca maskeli görür.
-- Maskeleme sunucuda yapılır; maskeli yanıtta şifre çözülmez. Örnek: `A*** Y***`, `a***@g***.com`, `+90 5** *** ** 12`, adres yalnızca `İlçe / İl`.
+- Maskeleme sunucuda yapılır: kayıt bellekte çözülür, yanıta yalnızca maske girer. Örnek: `A*** Y***`, `a***@g***.com`, `+90 5** *** ** 12`, adres yalnızca `İlçe / İl`.
 - Açık görünüm yalnızca istekle (`?reveal=true`) ve `customers:pii` ile; her açık okuma `PII_READ` audit kaydı (müşteri id, alan listesi; değerler değil). Yanıt `Cache-Control: no-store`.
+- Açık okuma kullanıcı başına dakikada 30 (`customer-reveal`); liste en fazla 50 satır (her satır maskelemek için bellekte çözülür, açık değer yanıta girmez).
+- Anahtar rotasyonu: eski KEK emekliye ayrılmadan önce `ChannelsService.rewrapAll` **ve** `CustomersService.rewrapAll` çalıştırılır; yoksa müşteri verisi çözülemez.
+- `CHANNEL_KEKS` yoksa müşteri kişisel verisi saklanmaz (uyarı logu yalnızca id içerir).
 - Anonimleştirme `POST /customers/:id/anonymize` (`customers:pii`), geri alınamaz, `PII_ERASED` audit.
 

@@ -69,7 +69,9 @@ describe('customer personal data helpers', () => {
 });
 
 /** In-memory customers table, enough for the service paths under test. */
-function setup(opts: { pii?: boolean; key?: boolean } = {}) {
+function setup(
+  opts: { pii?: boolean; key?: boolean; cipher?: CredentialCipher } = {},
+) {
   const rows = new Map<string, Record<string, unknown>>();
   const audit = { record: vi.fn(() => Promise.resolve()) };
   const access = {
@@ -93,6 +95,22 @@ function setup(opts: { pii?: boolean; key?: boolean } = {}) {
     ),
     findMany: vi.fn(() => Promise.resolve([...rows.values()])),
     count: vi.fn(() => Promise.resolve(rows.size)),
+    createMany: vi.fn(({ data }: { data: Record<string, unknown>[] }) => {
+      const d = data[0];
+      const dup = [...rows.values()].some(
+        (r) =>
+          r.channelAccountId === d.channelAccountId &&
+          r.externalCustomerId === d.externalCustomerId,
+      );
+      if (dup) return Promise.resolve({ count: 0 });
+      rows.set(d.id as string, {
+        anonymizedAt: null,
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+        ...d,
+      });
+      return Promise.resolve({ count: 1 });
+    }),
     create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
       rows.set(data.id as string, {
         anonymizedAt: null,
@@ -109,9 +127,20 @@ function setup(opts: { pii?: boolean; key?: boolean } = {}) {
       },
     ),
     updateMany: vi.fn(
-      ({ where, data }: { where: { id: string }; data: object }) => {
+      ({
+        where,
+        data,
+      }: {
+        where: { id: string } & Record<string, unknown>;
+        data: object;
+      }) => {
         const r = rows.get(where.id);
-        if (!r || r.anonymizedAt) return Promise.resolve({ count: 0 });
+        const match =
+          r &&
+          Object.entries(where).every(([k, v]) =>
+            k === 'id' ? true : r[k] === v,
+          );
+        if (!match) return Promise.resolve({ count: 0 });
         Object.assign(r, data);
         return Promise.resolve({ count: 1 });
       },
@@ -130,7 +159,7 @@ function setup(opts: { pii?: boolean; key?: boolean } = {}) {
     prisma as never,
     access as never,
     audit as never,
-    opts.key === false ? null : cipher(),
+    opts.key === false ? null : (opts.cipher ?? cipher()),
   );
   const run = <T>(fn: () => Promise<T>) => TenantContext.run(TENANT, fn);
   const user = { sub: 'u1' } as never;
@@ -143,7 +172,7 @@ function setup(opts: { pii?: boolean; key?: boolean } = {}) {
     district: 'Kadıköy',
     pii: PII,
   };
-  return { svc, rows, audit, run, user, tx, input };
+  return { svc, rows, audit, run, user, tx, input, table, prisma };
 }
 
 describe('CustomersService (CRM-01)', () => {
@@ -276,5 +305,92 @@ describe('CustomersService (CRM-01)', () => {
     );
     expect(t.rows.get(id)!.piiCiphertext).toBeNull();
     expect(t.rows.get(id)!.city).toBe('İstanbul');
+  });
+
+  it('a concurrent import of the same customer refreshes instead of failing', async () => {
+    const t = setup();
+    const first = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    // The lookup misses (as in a concurrent job), the insert is skipped as a duplicate.
+    t.table.findFirst.mockResolvedValueOnce(null);
+    const second = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    expect(second).toBe(first);
+    expect(t.rows.size).toBe(1);
+  });
+
+  it('an erasure that committed during an import is not overwritten', async () => {
+    const t = setup({ pii: true });
+    const id = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    // The import read the row before the erasure committed.
+    t.table.findFirst.mockResolvedValueOnce({
+      id,
+      anonymizedAt: null,
+    } as never);
+    await t.run(() => t.svc.anonymize(t.user, id));
+    await t.run(() => t.svc.upsertFromChannel(t.tx as never, t.input));
+    expect(t.rows.get(id)!.piiCiphertext).toBeNull();
+  });
+
+  it('rewraps customer keys that are not under the active KEK', async () => {
+    const t = setup({ pii: true });
+    const id = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    t.rows.get(id)!.piiKekId = 'old';
+    t.table.findMany
+      .mockResolvedValueOnce([t.rows.get(id)] as never)
+      .mockResolvedValueOnce([] as never);
+    const r = await t.run(() => t.svc.rewrapAll());
+    // Wrapped under 'k1' with the 'old' label: the unwrap fails and is counted, not thrown.
+    expect(r).toEqual({ rewrapped: 0, failed: 1 });
+  });
+
+  it('rotation re-wraps under the new KEK and the data still decrypts', async () => {
+    const oldKey = randomBytes(32).toString('base64');
+    const newKey = randomBytes(32).toString('base64');
+    const before = new CredentialCipher(
+      parseCipherConfig({
+        CHANNEL_KEKS: `k0:${oldKey}`,
+        CHANNEL_KEK_ACTIVE: 'k0',
+      })!,
+    );
+    const after = new CredentialCipher(
+      parseCipherConfig({
+        CHANNEL_KEKS: `k0:${oldKey},k2:${newKey}`,
+        CHANNEL_KEK_ACTIVE: 'k2',
+      })!,
+    );
+    const a = setup({ pii: true, cipher: before });
+    const id = await a.run(() =>
+      a.svc.upsertFromChannel(a.tx as never, a.input),
+    );
+    const b = setup({ pii: true, cipher: after });
+    b.rows.set(id, a.rows.get(id)!);
+    b.table.findMany
+      .mockResolvedValueOnce([b.rows.get(id)] as never)
+      .mockResolvedValueOnce([] as never);
+    expect(await b.run(() => b.svc.rewrapAll())).toEqual({
+      rewrapped: 1,
+      failed: 0,
+    });
+    expect(b.rows.get(id)!.piiKekId).toBe('k2');
+    // Only the new key remains: the record still opens.
+    const c = setup({
+      pii: true,
+      cipher: new CredentialCipher(
+        parseCipherConfig({
+          CHANNEL_KEKS: `k2:${newKey}`,
+          CHANNEL_KEK_ACTIVE: 'k2',
+        })!,
+      ),
+    });
+    c.rows.set(id, b.rows.get(id)!);
+    const res = await c.run(() => c.svc.get(c.user, id, true));
+    expect((res.data as { pii: CustomerPii }).pii).toEqual(PII);
   });
 });

@@ -14,6 +14,7 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../auth/decorators.js';
+import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
 import { GetCustomerQuery, ListCustomersQuery } from './customers.dto.js';
 import {
   CUSTOMERS_PII,
@@ -21,12 +22,18 @@ import {
   CustomersService,
 } from './customers.service.js';
 
+/** Revealing personal data one record at a time cannot become a bulk export. */
+export const REVEAL_LIMIT = { limit: 30, windowMs: 60_000 };
+
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** CRM-01: masked customer views; personal data only with customers:pii (audited). */
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customers: CustomersService) {}
+  constructor(
+    private readonly customers: CustomersService,
+    private readonly hits: RateLimiterService,
+  ) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -38,11 +45,13 @@ export class CustomersController {
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @RequirePermissions(CUSTOMERS_READ)
-  get(
+  async get(
     @CurrentUser() user: AuthUser,
     @Param('id', uuid) id: string,
     @Query() q: GetCustomerQuery,
   ) {
+    if (q.reveal)
+      await this.hits.hit(`customer-reveal:${user.sub}`, REVEAL_LIMIT);
     return this.customers.get(user, id, q.reveal);
   }
 

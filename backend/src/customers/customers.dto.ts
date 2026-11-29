@@ -20,7 +20,8 @@ export class ListCustomersQuery {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  // Each row is decrypted to build its mask: smaller pages than other lists.
+  @Max(50)
   per_page: number = 20;
 
   @IsOptional()

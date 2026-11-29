@@ -85,7 +85,7 @@ export function unflattenPii(r: Readonly<Record<string, string>>): CustomerPii {
   };
 }
 
-// ---- masking (server side; the masked view never decrypts) ----
+// ---- masking (server side: decrypted in memory, only the mask leaves) ----
 
 const STARS = '***';
 const first = (s: string) => Array.from(s)[0] ?? '';
