@@ -306,10 +306,12 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 **Geri dönüş:** kod için önceki sürümü yeniden başlatmak yeterli (eski kod yeni tabloları kullanmaz). Smoke testi katalogda satır oluşturduğundan `down.sql` artık kendini durdurur; şemayı geri almak için 1. adımdaki yedekten geri yükleme gerekir (yedekten sonraki dev verisi kaybolur).
 
-## 4. Sıradaki görevler (2026-11-22)
+## 4. Sıradaki görevler (2026-11-29)
 
 | # | ID | Başlık | Engel / not |
 |---|---|---|---|
+| 0 | #108 → #109 → #110 → #111 → #112 | INT-TY-03a, SHP-02, SHP-02b, INT-TY-03b, sipariş/iade UI (zincirli PR'lar) | Sırayla merge kullanıcı onayıyla; #111 migration'ı (`20261129180000_channel_returns`) dev DB'ye kullanıcı onayıyla. Zincirde CI yalnız `main` hedefli PR'da koşar |
+| 0b | INT-TY-03c | Kanala durum gönderme, claim onay/ret, `createCommonLabel` | Canlı Trendyol yazması: her adım kullanıcı onayıyla |
 | 1 | — | INF-12, IMG-01 tamamlandı | Dev'de doğrulandı (§3v) |
 | 2 | INT-TY-01 → 02 → 03 → SHP-02 | Trendyol ürün, stok/fiyat, sipariş, kargo | BLK-01: stage/IP erişimi; pazaryerine yazma her adımda kullanıcı onayıyla |
 | 3 | OPS-03 | Dev dilimi ve temiz ortam tatbikatı merge edildi (#85, #90) | Kalan: prod altyapı kararı (WAL/PITR, uzak şifreli kopya), zamanlayıcı (kullanıcı kararıyla şimdilik kurulmadı) |
@@ -372,6 +374,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-25 | Orta (plan) | INT-01 (A) INF-13'e (B, KMS) bağlı; A'da yalnızca yerel anahtarla şifreleme mümkün. Prod öncesi KMS gerekir | Açık | INF-13 (B) |
 | R-27 | Düşük | IMG-01: depodan silinemeyen nesneler sahipsiz kalır (anahtar loglanır); süpürücü iş yok. Prod depolamanın genel adresi `STORAGE_ENDPOINT`'ten farklı olursa CSP `img-src` ayrı değişken ister. Yeni tekil indeks `product_variants` yazmalarını oluşturulurken kilitler | Açık | Prod depolama seçimi |
 | R-28 | Orta | IMG-01 son inceleme (`fe11e19`, engelleyici yok), 3 MEDIUM: işleme kapısı doluysa 503 gövde okunduktan sonra döner; yüklemede idempotency yok, zaman aşımı sonrası yeniden deneme çift görsel oluşturabilir; 6 eşzamanlı işleme ≈ 850 MB (tahmin, ölçülmedi), bellek sınırı tanımlı değil. LOW: BFF gövde okumasında ayrı zaman aşımı ve eşzamanlılık sınırı yok | Açık | Prod öncesi (OPS-06 yük testi) |
+| R-29 | Orta | INT-TY-03b: Trendyol `getClaims` `startDate/endDate` filtresinin claim oluşturma mı son değişiklik tarihine mi baktığı doğrulanmadı. Oluşturma tarihiyse 14 günden önce açılıp sonra kabul edilen iade, 3–14 günlük pencerede görülmez ve stoğa dönmez | Açık | Trendyol dokümanı / canlı okuma ile doğrulama; gerekirse daha geniş periyodik çekme |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
