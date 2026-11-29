@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { parseClaimPage } from '../channels/trendyol.adapter.js';
 import { emptyStats, type SyncContext } from '../sync/sync.types.js';
@@ -151,6 +152,18 @@ describe('TrendyolClaimsSync (INT-TY-03b)', () => {
     const b = setup('order_missing');
     await b.svc.run(b.ctx, 3);
     expect(b.stats.returnsOrderMissing).toBe(1);
+  });
+
+  it('counts an over-returned item and keeps going', async () => {
+    const a = setup('restocked');
+    a.orders.applyChannelReturn.mockRejectedValueOnce(
+      new ConflictException({ code: 'STOCK_RETURN_EXCEEDS', message: 'x' }),
+    );
+    await a.svc.run(a.ctx, 3);
+    expect(a.stats.returnsRejected).toBe(1);
+    const b = setup('restocked');
+    b.orders.applyChannelReturn.mockRejectedValueOnce(new Error('db down'));
+    await expect(b.svc.run(b.ctx, 3)).rejects.toThrow('db down');
   });
 
   it('makes no call while live calls are off', async () => {

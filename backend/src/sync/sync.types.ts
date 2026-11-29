@@ -48,6 +48,8 @@ export interface SyncStats {
   returnsPending?: number;
   /** INT-TY-03b: accepted claim items whose order is not imported yet; retried next run. */
   returnsOrderMissing?: number;
+  /** INT-TY-03b: accepted claim items refused (more returned than shipped); retried next run. */
+  returnsRejected?: number;
 }
 
 export const emptyStats = (): SyncStats => ({

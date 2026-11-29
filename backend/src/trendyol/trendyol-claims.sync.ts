@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   TrendyolAdapter,
   type TrendyolClaimItem,
@@ -84,26 +89,41 @@ export class TrendyolClaimsSync implements OnModuleInit {
       s.returnsPending = (s.returnsPending ?? 0) + 1;
       return;
     }
-    const r = await this.orders.applyChannelReturn(
-      {
-        channelAccountId: ctx.channelAccountId,
-        orderNumber: item.orderNumber,
-        orderLineId: item.orderLineId,
-      },
-      {
-        claim: (tx) =>
-          ctx.claim(
-            {
-              entityType: 'claim_item',
-              externalId: item.claimItemId,
-              externalUpdatedAt: null,
-              payloadHash: claimItemHash(item),
-            },
-            tx,
-          ),
-        link: (refId, localId, tx) => ctx.linkLocal(refId, localId, tx),
-      },
-    );
+    let r;
+    try {
+      r = await this.orders.applyChannelReturn(
+        {
+          channelAccountId: ctx.channelAccountId,
+          orderNumber: item.orderNumber,
+          orderLineId: item.orderLineId,
+        },
+        {
+          claim: (tx) =>
+            ctx.claim(
+              {
+                entityType: 'claim_item',
+                externalId: item.claimItemId,
+                externalUpdatedAt: null,
+                payloadHash: claimItemHash(item),
+              },
+              tx,
+            ),
+          link: (refId, localId, tx) => ctx.linkLocal(refId, localId, tx),
+        },
+      );
+    } catch (error) {
+      // More returned than shipped (or a concurrent change): this item only. The
+      // transaction rolled back, so it stays unclaimed and is retried next run.
+      if (
+        error instanceof ConflictException &&
+        (error.getResponse() as { code?: string }).code ===
+          'STOCK_RETURN_EXCEEDS'
+      ) {
+        s.returnsRejected = (s.returnsRejected ?? 0) + 1;
+        return;
+      }
+      throw error;
+    }
     if (r === 'restocked') s.returnsRestocked = (s.returnsRestocked ?? 0) + 1;
     else if (r === 'not_stocked') {
       s.returnsNotStocked = (s.returnsNotStocked ?? 0) + 1;

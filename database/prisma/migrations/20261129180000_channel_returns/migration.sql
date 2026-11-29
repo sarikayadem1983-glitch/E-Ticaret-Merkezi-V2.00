@@ -42,8 +42,7 @@ BEGIN
   SELECT * INTO r FROM stock_reservations
     WHERE tenant_id = p_tenant AND order_item_id = p_order_item AND status = 'consumed'
     ORDER BY quantity DESC, warehouse_id LIMIT 1;
-  UPDATE stock_levels SET on_hand = on_hand + p_quantity, updated_at = now()
-   WHERE tenant_id = p_tenant AND warehouse_id = r.warehouse_id AND variant_id = r.variant_id;
+  -- on_hand follows from the movement (stock_movements_apply trigger).
   INSERT INTO stock_movements (id, tenant_id, company_id, warehouse_id, variant_id, quantity, reason, reference_type, reference_id, created_by, created_at)
   VALUES (gen_random_uuid(), p_tenant, r.company_id, r.warehouse_id, r.variant_id, p_quantity, 'return', 'order_item', p_order_item, p_created_by, now());
   RETURN 1;
