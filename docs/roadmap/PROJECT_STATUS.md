@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 54 / 59 görev dev'de. Kalan 5: OPS-03 (prod altyapısı), INT-TY-01…03 ve SHP-02 (BLK-01) |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | [#108](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/108) INT-TY-03a sipariş çekme + durum senkronu · [#109](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/109) SHP-02 kargo takip no + etiket (#108 üstünde) · [#110](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/110) SHP-02b sipariş detayı kargo/etiket UI (#109 üstünde) · [#111](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/111) INT-TY-03b iade okuma + stok iadesi (#110 üstünde) · [#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) sipariş/iade çekme butonları (#111 üstünde) |
+| Açık PR | yok (2026-11-29: #108–#112 merge edildi, dev'e deploy edilmedi) |
 | `origin/main` | `e87ae50` (2026-11-27, PR #106 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -49,6 +49,11 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 
 | PR | Konu | Merge | Not |
 |---|---|---|---|
+| [#108](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/108) | INT-TY-03a Trendyol sipariş çekme + durum senkronu | `6122926` | migration yok |
+| [#109](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/109) | SHP-02 kargo takip no + etiket indirme | `cac3977` | migration `20261129100000_order_cargo` yerel dev DB'de |
+| [#110](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/110) | SHP-02b sipariş detayı kargo/etiket UI | `8893659` | — |
+| [#111](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/111) | INT-TY-03b iade okuma + tek seferlik stok iadesi | `d67ad80` | migration `20261129180000_channel_returns` yerel dev DB'de |
+| [#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) | Sipariş/iade çekme butonları | `99248d2` | — |
 
 Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -463,3 +468,4 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | 2026-11-29 | SHP-02b (SHP-02 UI parçası) → PR: sipariş detayında kargo firması/takip no, https takip linki, etiket indirme; BFF dosya relay (yalnızca PDF/text, sabit dosya adı, nosniff) | [#110](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/110) | frontend unit 223/223, typecheck temiz, lint 0 hata | yok |
 | 2026-11-29 | INT-TY-03b → DONE-PR: Trendyol claim okuma (salt okuma), kabul edilen claim item başına tek seferlik `return` hareketi (SECURITY DEFINER `stock_return`, migration `20261129180000_channel_returns`). CRITICAL inceleme: 1 MED + 1 LOW + `on_hand` çift sayım kapatıldı | [#111](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/111) | backend unit 691/691, e2e 523/524 (1 skip), prova 10/10; lint/tsc temiz | migration dev DB'ye uygulanmadı (onay bekliyor) |
 | 2026-11-29 | INT-TY-03 UI → PR: senkron logunda sipariş çekme ve iade okuma butonları, BFF allowlist, sayaç etiketleri | [#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) | frontend unit 224/224, typecheck temiz, lint 0 hata | yok |
+| 2026-11-29 | #108–#112 → merge (kullanıcı onayı): INT-TY-03a, SHP-02, INT-TY-03b DONE-NOT-DEPLOYED. #111'e merge öncesi iade penceresi düzeltmesi (açılış tarihi; 30/60 gün, 14 günlük dilim) | [#108](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/108)…[#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) | Her PR'da CI ✓ (backend, frontend, integration); #111 unit 693/693 | dev deploy yok; iki migration yerel dev DB'de |
