@@ -375,6 +375,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-27 | Düşük | IMG-01: depodan silinemeyen nesneler sahipsiz kalır (anahtar loglanır); süpürücü iş yok. Prod depolamanın genel adresi `STORAGE_ENDPOINT`'ten farklı olursa CSP `img-src` ayrı değişken ister. Yeni tekil indeks `product_variants` yazmalarını oluşturulurken kilitler | Açık | Prod depolama seçimi |
 | R-28 | Orta | IMG-01 son inceleme (`fe11e19`, engelleyici yok), 3 MEDIUM: işleme kapısı doluysa 503 gövde okunduktan sonra döner; yüklemede idempotency yok, zaman aşımı sonrası yeniden deneme çift görsel oluşturabilir; 6 eşzamanlı işleme ≈ 850 MB (tahmin, ölçülmedi), bellek sınırı tanımlı değil. LOW: BFF gövde okumasında ayrı zaman aşımı ve eşzamanlılık sınırı yok | Açık | Prod öncesi (OPS-06 yük testi) |
 | R-29 | Orta | INT-TY-03b: Trendyol `getClaims` tarih filtresi iadenin **açılış** tarihine bakar (kullanıcı teyidi 2026-11-29); geç kabul edilen iadeler kısa pencerede kaçardı | Kapatıldı (2026-11-29): iade çekme varsayılan 30, en fazla 60 gün geriye 14 günlük dilimlerle bakar | — |
+| R-30 | Orta | KEK rotasyonu: `ChannelsService.rewrapAll` ve `CustomersService.rewrapAll` (CRM-01) için tenant başına çalıştıran iş/CLI yok. Eski KEK kaldırılırsa kanal kimlik bilgileri ve müşteri kişisel verisi çözülemez | Açık | INF-13: rotasyon işi; o zamana kadar KEK yalnızca eklenir, kaldırılmaz (SECURITY.md) |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
