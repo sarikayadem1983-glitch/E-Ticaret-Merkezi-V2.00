@@ -305,7 +305,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | IN-PROGRESS (2026-11-29 kullanıcı kararıyla Sürüm B ilk görevi; dal feature/crm-01-customers) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
+| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | DONE-PR (PR #114; CRITICAL: bağımsız inceleme temiz, migration `20261129200000_customers` provası 12/12, dev DB'ye uygulanmadı) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | P2 | CRM-01 | 2 | FAST | B | PLANNED | — | F | Düşük | Öneri (onay bekliyor) |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | PLANNED | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
 
@@ -505,7 +505,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | PLANNED | 3 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
-| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | IN-PROGRESS | 2 | CRITICAL | Öneri (onay bekliyor) |
+| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-PR (PR #114) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
