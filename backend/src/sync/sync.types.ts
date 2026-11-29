@@ -40,6 +40,14 @@ export interface SyncStats {
   unreserved?: number;
   /** INT-TY-03: lines of new orders not matched to a local variant. */
   linesUnmatched?: number;
+  /** INT-TY-03b: accepted claim items put back into stock (+1 return movement each). */
+  returnsRestocked?: number;
+  /** INT-TY-03b: accepted claim items recorded without a movement (line never consumed stock). */
+  returnsNotStocked?: number;
+  /** INT-TY-03b: claim items not accepted yet (Created, WaitingInAction, Rejected, ...); retried. */
+  returnsPending?: number;
+  /** INT-TY-03b: accepted claim items whose order is not imported yet; retried next run. */
+  returnsOrderMissing?: number;
 }
 
 export const emptyStats = (): SyncStats => ({

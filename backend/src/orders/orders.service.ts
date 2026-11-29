@@ -622,6 +622,43 @@ export class OrdersService {
     return result;
   }
 
+  /**
+   * INT-TY-03b: one accepted marketplace claim item (= one returned unit). The claim
+   * (external ref 'claim_item'), the restock and the link run in one transaction, so a
+   * claim item restocks at most once. An order or line not imported yet is left
+   * unclaimed and retried on the next run.
+   */
+  async applyChannelReturn(
+    ret: {
+      channelAccountId: string;
+      orderNumber: string;
+      orderLineId: string;
+    },
+    deps: {
+      claim: (tx: PrismaTx) => Promise<{ refId: string; needsImport: boolean }>;
+      link: (refId: string, localId: string, tx: PrismaTx) => Promise<void>;
+    },
+  ): Promise<ChannelReturnResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const item = await tx.orderItem.findFirst({
+        where: {
+          externalLineId: ret.orderLineId,
+          order: {
+            channelAccountId: ret.channelAccountId,
+            externalOrderNo: { startsWith: `${ret.orderNumber}/` },
+          },
+        },
+        select: { id: true },
+      });
+      if (!item) return 'order_missing';
+      const claim = await deps.claim(tx);
+      if (!claim.needsImport) return 'unchanged';
+      const n = await this.reservations.restock(tx, item.id, 1, null);
+      await deps.link(claim.refId, item.id, tx);
+      return n > 0 ? 'restocked' : 'not_stocked';
+    });
+  }
+
   /** Reserves matched lines in the default warehouse; false when it could not (no warehouse, shortage). */
   private async reserveForChannel(orderId: string): Promise<boolean> {
     try {
@@ -726,6 +763,10 @@ class ChannelTransitionRefused extends Error {
     super(reason);
   }
 }
+
+/** restocked: +1 return movement; not_stocked: line never consumed stock (recorded, no movement). */
+export type ChannelReturnResult =
+  'restocked' | 'not_stocked' | 'unchanged' | 'order_missing';
 
 export type ChannelApplyResult =
   | 'created'

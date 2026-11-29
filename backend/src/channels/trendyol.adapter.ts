@@ -187,6 +187,25 @@ export class TrendyolAdapter implements ChannelAdapter {
   }
 
   /**
+   * INT-TY-03b: return claims whose last change falls in [start, end], read-only
+   * (getClaims). Approving or rejecting claim items is a live write and is not done here.
+   */
+  async listClaims(
+    credentials: Readonly<Record<string, string>>,
+    start: Date,
+    end: Date,
+    page: number,
+    size: number,
+  ): Promise<TrendyolClaimPage> {
+    const body = await this.getJson(
+      credentials,
+      (id) =>
+        `/integration/order/sellers/${id}/claims?startDate=${start.getTime()}&endDate=${end.getTime()}&page=${page}&size=${size}`,
+    );
+    return parseClaimPage(body);
+  }
+
+  /**
    * SHP-02: the common (Trendyol-contracted cargo) label of a package, read-only
    * (getCommonLabel). The label must already exist on Trendyol: creating one
    * (createCommonLabel) is a live write and is not done here.
@@ -631,6 +650,79 @@ export function parsePackagePage(body: unknown): TrendyolPackagePage {
     const p = raw && typeof raw === 'object' ? parsePackage(raw) : null;
     if (p) items.push(p);
     else invalid += 1;
+  }
+  const tp = Number(b.totalPages);
+  return {
+    items,
+    totalPages: Number.isInteger(tp) && tp >= 0 ? Math.min(tp, 10_000) : 0,
+    invalid,
+  };
+}
+
+/** One unit of a returned order line (Trendyol claim item). */
+export interface TrendyolClaimItem {
+  claimId: string;
+  claimItemId: string;
+  orderNumber: string;
+  /** Trendyol order line id: the local order item's externalLineId. */
+  orderLineId: string;
+  /** Trendyol claimItemStatus name, e.g. Created, WaitingInAction, Accepted, Rejected. */
+  status: string;
+}
+
+export interface TrendyolClaimPage {
+  items: TrendyolClaimItem[];
+  totalPages: number;
+  /** Claims or claim items skipped because a required field was missing or malformed. */
+  invalid: number;
+}
+
+const CLAIM_STATUS = /^[A-Za-z]{1,40}$/;
+
+/** Exported for tests. Every claim item is one unit; malformed ones are counted, not imported. */
+export function parseClaimPage(body: unknown): TrendyolClaimPage {
+  const b = body as { content?: unknown; totalPages?: unknown } | null;
+  if (!b || !Array.isArray(b.content)) {
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  const items: TrendyolClaimItem[] = [];
+  let invalid = 0;
+  for (const raw of b.content as (Record<string, unknown> | null)[]) {
+    const claimId = raw && typeof raw === 'object' ? idStr(raw.id) : null;
+    const orderNumber =
+      raw && typeof raw === 'object' ? idStr(raw.orderNumber) : null;
+    if (!raw || !claimId || !orderNumber || !Array.isArray(raw.items)) {
+      invalid += 1;
+      continue;
+    }
+    for (const line of raw.items as (Record<string, unknown> | null)[]) {
+      const orderLine =
+        line && typeof line === 'object'
+          ? (line.orderLine as Record<string, unknown> | null)
+          : null;
+      const orderLineId =
+        orderLine && typeof orderLine === 'object' ? idStr(orderLine.id) : null;
+      if (!line || !orderLineId || !Array.isArray(line.claimItems)) {
+        invalid += 1;
+        continue;
+      }
+      for (const ci of line.claimItems as (Record<string, unknown> | null)[]) {
+        const claimItemId = ci && typeof ci === 'object' ? idStr(ci.id) : null;
+        const st =
+          ci && typeof ci === 'object'
+            ? (ci.claimItemStatus as { name?: unknown } | null)
+            : null;
+        const status =
+          st && typeof st === 'object' && typeof st.name === 'string'
+            ? st.name
+            : null;
+        if (!claimItemId || !status || !CLAIM_STATUS.test(status)) {
+          invalid += 1;
+          continue;
+        }
+        items.push({ claimId, claimItemId, orderNumber, orderLineId, status });
+      }
+    }
   }
   const tp = Number(b.totalPages);
   return {
