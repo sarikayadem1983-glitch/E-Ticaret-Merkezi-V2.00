@@ -14,12 +14,32 @@ import { SyncError } from '../sync/sync-errors.js';
 import { SyncService } from '../sync/sync.service.js';
 import type { SyncContext } from '../sync/sync.types.js';
 import { MAX_PAGES, TRENDYOL_ADAPTER } from './trendyol-products.sync.js';
-import { MAX_DAYS, parseOrdersPayload } from './trendyol-orders.sync.js';
+import { MAX_DAYS as WINDOW_DAYS } from './trendyol-orders.sync.js';
 
 export const TRENDYOL_CLAIMS_PULL = 'trendyol.claims.pull';
-export { MAX_DAYS };
-/** Same `{ days }` payload (1-14) as the order pull. */
-export const parseClaimsPayload = parseOrdersPayload;
+/**
+ * Trendyol filters claims by their CREATION date, and a claim is often accepted
+ * days or weeks after it was opened. The pull therefore looks back up to 60 days
+ * (default 30), in 14-day windows (Trendyol's maximum range per query).
+ */
+export const CLAIM_MAX_DAYS = 60;
+export const CLAIM_DEFAULT_DAYS = 30;
+
+export function parseClaimsPayload(raw: unknown): { days: number } {
+  const r = raw as { days?: unknown } | null;
+  if (
+    !r ||
+    typeof r !== 'object' ||
+    Object.keys(r).length !== 1 ||
+    typeof r.days !== 'number' ||
+    !Number.isInteger(r.days) ||
+    r.days < 1 ||
+    r.days > CLAIM_MAX_DAYS
+  ) {
+    throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+  }
+  return { days: r.days };
+}
 const PAGE = 50;
 const DAY_MS = 86_400_000;
 /** Only an accepted claim item means the goods came back to the seller. */
@@ -61,22 +81,25 @@ export class TrendyolClaimsSync implements OnModuleInit {
     if (!ctx.liveCallsAllowed) {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
-    const start = new Date(now.getTime() - days * DAY_MS);
-    let page = 0;
-    let totalPages = 1;
-    while (page < totalPages && page < MAX_PAGES) {
-      await ctx.takeRate();
-      const res = await this.adapter.listClaims(
-        ctx.credentials,
-        start,
-        now,
-        page,
-        PAGE,
-      );
-      totalPages = res.totalPages;
-      ctx.stats.skipped += res.invalid;
-      for (const item of res.items) await this.apply(item, ctx);
-      page += 1;
+    const from = now.getTime() - days * DAY_MS;
+    for (let end = now.getTime(); end > from; end -= WINDOW_DAYS * DAY_MS) {
+      const start = new Date(Math.max(from, end - WINDOW_DAYS * DAY_MS));
+      let page = 0;
+      let totalPages = 1;
+      while (page < totalPages && page < MAX_PAGES) {
+        await ctx.takeRate();
+        const res = await this.adapter.listClaims(
+          ctx.credentials,
+          start,
+          new Date(end),
+          page,
+          PAGE,
+        );
+        totalPages = res.totalPages;
+        ctx.stats.skipped += res.invalid;
+        for (const item of res.items) await this.apply(item, ctx);
+        page += 1;
+      }
     }
   }
 
