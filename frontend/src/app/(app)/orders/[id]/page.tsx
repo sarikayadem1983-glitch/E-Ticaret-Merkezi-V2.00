@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -117,6 +118,8 @@ export default function OrderPage() {
           </AlertDescription>
         </Alert>
       )}
+
+      <CargoSection order={o} />
 
       {canStock && RESERVABLE.includes(o.status) && (
         <section aria-label="Stok" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs">

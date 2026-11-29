@@ -181,6 +181,10 @@ export interface Order {
   shippingTotal: string;
   total: string;
   orderedAt: string;
+  /** SHP-02: marketplace cargo data; null until the channel assigns it. */
+  cargoProvider: string | null;
+  trackingNo: string | null;
+  trackingUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -108,3 +108,13 @@ export function formatDateTime(iso: string): string {
 export function isOrderStatus(value: string): value is OrderStatus {
   return (ORDER_STATUSES as readonly string[]).includes(value);
 }
+
+/** Only an https link is rendered; anything else is shown as plain text (SHP-02). */
+export function safeTrackingUrl(url: string | null): string | null {
+  if (!url || !/^https:\/\/\S+$/.test(url)) return null;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}

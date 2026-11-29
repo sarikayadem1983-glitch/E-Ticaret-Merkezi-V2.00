@@ -1,4 +1,4 @@
-import { checkCsrf, readJsonBody, readRawBody } from './http';
+import { checkCsrf, readJsonBody, readRawBody, relayFile } from './http';
 
 const APP = 'http://localhost:3000';
 
@@ -74,5 +74,43 @@ describe('readRawBody (IMG-01)', () => {
     expect(!form.ok && form.response.status).toBe(415);
     const big = await raw(new Uint8Array(8 * 1024 * 1024 + 1));
     expect(!big.ok && big.response.status).toBe(413);
+  });
+});
+
+describe('relayFile (SHP-02)', () => {
+  const backend = (body: BodyInit, status: number, headers: Record<string, string>) =>
+    new Response(body, { status, headers });
+
+  it('passes a PDF with a rebuilt file name', async () => {
+    const res = await relayFile(
+      backend('%PDF-1.4', 200, {
+        'content-type': 'application/pdf',
+        'content-disposition': 'attachment; filename="../evil.html"',
+      }),
+      'kargo-etiketi-abc',
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="kargo-etiketi-abc.pdf"');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await res.text()).toBe('%PDF-1.4');
+  });
+
+  it('passes ZPL as plain text and falls back on an unsafe name', async () => {
+    const res = await relayFile(backend('^XA', 200, { 'content-type': 'text/plain; charset=utf-8' }), 'a"b');
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="dosya.zpl"');
+  });
+
+  it('refuses other content types and relays errors as JSON', async () => {
+    const html = await relayFile(backend('<script>', 200, { 'content-type': 'text/html' }), 'x');
+    expect(html.status).toBe(502);
+    const err = await relayFile(
+      backend(JSON.stringify({ error: { code: 'CARGO_LABEL_NOT_FOUND' } }), 409, {
+        'content-type': 'application/json',
+      }),
+      'x',
+    );
+    expect(err.status).toBe(409);
+    expect(err.headers.get('content-type')).toBe('application/json');
   });
 });

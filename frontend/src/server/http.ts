@@ -135,3 +135,32 @@ export async function relay(res: Response): Promise<Response> {
     headers: { ...headers, 'Content-Type': 'application/json' },
   });
 }
+
+const FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'text/plain': 'zpl',
+};
+const FILE_NAME = /^[A-Za-z0-9-]{1,100}$/;
+
+/**
+ * Relays a backend file download (cargo label). Only PDF and plain text pass;
+ * the file name is rebuilt from a strict pattern so no backend header value
+ * reaches the browser unchecked. Errors are relayed as JSON.
+ */
+export async function relayFile(res: Response, baseName: string): Promise<Response> {
+  if (!res.ok) return relay(res);
+  const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  const ext = FILE_TYPES[type];
+  if (!ext) return errorResponse(502, 'BAD_GATEWAY', 'Beklenmeyen dosya türü');
+  const name = FILE_NAME.test(baseName) ? baseName : 'dosya';
+  const body = await res.arrayBuffer();
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': type === 'text/plain' ? 'text/plain; charset=utf-8' : type,
+      'Content-Disposition': `attachment; filename="${name}.${ext}"`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
