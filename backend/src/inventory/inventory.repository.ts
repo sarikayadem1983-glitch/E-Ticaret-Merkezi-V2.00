@@ -34,6 +34,11 @@ const BY_SQLSTATE: Record<string, () => Error> = {
       code: 'VALIDATION_ERROR',
       message: 'Geçersiz rezervasyon isteği',
     }),
+  TS007: () =>
+    new ConflictException({
+      code: 'STOCK_RETURN_EXCEEDS',
+      message: 'İade adedi kargolanan adedi aşıyor',
+    }),
   // Deadlock / serialization failure: nothing was written; the client may retry.
   '40P01': () =>
     new ConflictException({
@@ -164,6 +169,26 @@ export class ReservationsRepository {
         tx.$queryRaw<
           { n: number }[]
         >`SELECT stock_consume(${t}::uuid, ${orderItemId}::uuid, ${userId}::uuid) AS n`,
+    );
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  /**
+   * INT-TY-03b: puts returned units of a shipped line back (stock_return). Returns 0
+   * when the line never consumed stock; never more than shipped minus returned (TS007).
+   */
+  async restock(
+    tx: PrismaTx,
+    orderItemId: string,
+    quantity: number,
+    userId: string | null,
+  ): Promise<number> {
+    const rows = await this.call(
+      tx,
+      (t) =>
+        tx.$queryRaw<
+          { n: number }[]
+        >`SELECT stock_return(${t}::uuid, ${orderItemId}::uuid, ${quantity}::integer, ${userId}::uuid) AS n`,
     );
     return Number(rows[0]?.n ?? 0);
   }

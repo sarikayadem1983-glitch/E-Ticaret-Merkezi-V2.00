@@ -7,7 +7,7 @@ import type { PrismaTx } from '../database/prisma.types.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { SyncError } from './sync-errors.js';
 
-export type ExternalEntityType = 'order' | 'product' | 'variant';
+export type ExternalEntityType = 'order' | 'product' | 'variant' | 'claim_item';
 
 /**
  * - created: first time we see this external record.
