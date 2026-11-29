@@ -46,6 +46,9 @@ export function packageHash(p: TrendyolPackage): string {
         p.status,
         p.total,
         p.lines.map((l) => [l.externalLineId, l.quantity, l.lineTotal]),
+        p.cargo
+          ? [p.cargo.provider, p.cargo.trackingNo, p.cargo.trackingUrl]
+          : null,
       ]),
     )
     .digest('hex');
@@ -134,6 +137,7 @@ export class TrendyolOrdersSync implements OnModuleInit {
         total: pkg.total,
         orderedAt: pkg.orderedAt,
         lines: pkg.lines,
+        cargo: pkg.cargo,
       },
       {
         claim: (tx) =>

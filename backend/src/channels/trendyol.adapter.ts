@@ -186,6 +186,25 @@ export class TrendyolAdapter implements ChannelAdapter {
     return parsePackagePage(body);
   }
 
+  /**
+   * SHP-02: the common (Trendyol-contracted cargo) label of a package, read-only
+   * (getCommonLabel). The label must already exist on Trendyol: creating one
+   * (createCommonLabel) is a live write and is not done here.
+   */
+  async getCommonLabel(
+    credentials: Readonly<Record<string, string>>,
+    trackingNo: string,
+  ): Promise<TrendyolLabel> {
+    if (!TRACKING_NO.test(trackingNo)) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    const body = await this.getJson(
+      credentials,
+      (id) => `/integration/sellers/${id}/common-label/${trackingNo}`,
+    );
+    return parseLabel(body);
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
@@ -325,7 +344,10 @@ export interface TrendyolProductPage {
 }
 
 const str = (v: unknown, max: number): string | null =>
-  typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : null;
+  typeof v === 'string' && v.trim() !== ''
+    ? // Code points, not UTF-16 units: a cut surrogate pair fails in Postgres.
+      Array.from(v.trim()).slice(0, max).join('')
+    : null;
 
 /** Exported for tests. Rejects a body without a content array; skips items without a barcode. */
 export function parseProductPage(body: unknown): TrendyolProductPage {
@@ -422,6 +444,92 @@ export interface TrendyolPackage {
   orderedAt: Date;
   lastModifiedAt: Date | null;
   lines: TrendyolPackageLine[];
+  /** SHP-02: null until Trendyol assigns a cargo tracking number. */
+  cargo: TrendyolCargo | null;
+}
+
+export interface TrendyolCargo {
+  provider: string | null;
+  trackingNo: string;
+  /** https only; otherwise null. */
+  trackingUrl: string | null;
+}
+
+export interface TrendyolLabel {
+  format: 'PDF' | 'ZPL';
+  /** PDF: raw bytes; ZPL: UTF-8 text bytes. */
+  content: Buffer;
+}
+
+/** Same rule as the SQL CHECK orders_cargo_valid. */
+export const TRACKING_NO = /^[A-Za-z0-9-]{1,100}$/;
+/** Labels are a few KB; anything far larger is not a label. */
+const MAX_LABEL_BYTES = 2_000_000;
+
+function parseCargo(raw: Record<string, unknown>): TrendyolCargo | null {
+  const t = raw.cargoTrackingNumber;
+  const trackingNo =
+    typeof t === 'number' && Number.isSafeInteger(t) && t > 0
+      ? String(t)
+      : typeof t === 'string' && TRACKING_NO.test(t.trim())
+        ? t.trim()
+        : null;
+  if (!trackingNo) return null;
+  // Same rule as the orders_cargo_valid CHECK: a value it would reject must be
+  // dropped here, or the order transaction fails on every sync run.
+  const rawLink =
+    typeof raw.cargoTrackingLink === 'string'
+      ? raw.cargoTrackingLink.trim()
+      : '';
+  let trackingUrl: string | null = null;
+  if (
+    rawLink.length > 0 &&
+    rawLink.length <= 500 &&
+    /^https:\/\/[^\s\p{Cc}]+$/u.test(rawLink)
+  ) {
+    try {
+      if (new URL(rawLink).protocol === 'https:') trackingUrl = rawLink;
+    } catch {
+      trackingUrl = null;
+    }
+  }
+  return {
+    provider: str(raw.cargoProviderName, 100),
+    trackingNo,
+    trackingUrl,
+  };
+}
+
+/** Exported for tests. `{data: [{label, format}]}`; PDF label is base64. */
+export function parseLabel(body: unknown): TrendyolLabel {
+  const data = (body as { data?: unknown } | null)?.data;
+  const first = Array.isArray(data)
+    ? (data[0] as Record<string, unknown>)
+    : null;
+  const label = first && typeof first === 'object' ? first.label : null;
+  const format =
+    first && typeof first.format === 'string'
+      ? first.format.toUpperCase()
+      : null;
+  if (
+    typeof label !== 'string' ||
+    label === '' ||
+    label.length > MAX_LABEL_BYTES * 2 ||
+    (format !== 'PDF' && format !== 'ZPL')
+  ) {
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  if (format === 'ZPL') {
+    return { format, content: Buffer.from(label, 'utf8') };
+  }
+  const content = Buffer.from(label, 'base64');
+  if (
+    content.length > MAX_LABEL_BYTES ||
+    content.subarray(0, 5).toString('latin1') !== '%PDF-'
+  ) {
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  return { format, content };
 }
 
 export interface TrendyolPackagePage {
@@ -507,6 +615,7 @@ function parsePackage(raw: Record<string, unknown>): TrendyolPackage | null {
     lastModifiedAt:
       typeof lm === 'number' && Number.isFinite(lm) ? new Date(lm) : null,
     lines,
+    cargo: parseCargo(raw),
   };
 }
 
