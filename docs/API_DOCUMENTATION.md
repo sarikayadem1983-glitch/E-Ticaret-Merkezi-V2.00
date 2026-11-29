@@ -505,7 +505,7 @@ Yetki: `orders:read` (Owner, Admin, Operasyon, Muhasebe, Görüntüleyici), `ord
 
 Sorgu: `page`, `per_page` (≤ 100), `company_id`, `status`, `channel`, `search` (pazaryeri sipariş no, başından eşleşir). Yanıt `{ data: [order], meta: { page, per_page, total } }`; en yeni sipariş önce; kalemler listede dönmez.
 
-`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, createdAt, updatedAt }`.
+`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, cargoProvider, trackingNo, trackingUrl, createdAt, updatedAt }`. Kargo alanları (SHP-02) pazaryeri atayana kadar `null`; `trackingUrl` yalnızca `https://`.
 
 #### GET /api/v1/orders/:id
 
@@ -522,6 +522,19 @@ Hatalar: 404 `NOT_FOUND` (firma yok/erişim yok), 409 `COMPANY_INACTIVE`, 422 `V
 Gövde `{ status }`. Geçişler `backend/src/orders/order-status.ts` tablosuna göre (13 × 13 tablonun tamamı testli). Durum yalnızca okunan durum hâlâ geçerliyse değişir; her geçiş `order_status_history`'e (source `user`) ve Audit Log'a yazılır. 200 → detay.
 
 Hatalar: 409 `ORDER_TRANSITION_INVALID`, 409 `CONCURRENT_UPDATE` (eşzamanlı değişiklik), 409 `CHANNEL_MANAGED` (pazaryeri siparişi: durum pazaryerinden gelir, INT-TY-03), 422 bilinmeyen durum, 404.
+
+#### GET /api/v1/orders/:id/cargo-label (SHP-02)
+
+Yetki `orders:read`. Trendyol siparişinin ortak kargo etiketi Trendyol'dan **salt okuma** ile alınır (`getCommonLabel`) ve saklanmaz. Yanıt dosya: `application/pdf` (`kargo-<takipNo>.pdf`) veya ZPL `text/plain`; `Cache-Control: no-store`. BFF: `GET /api/bff/orders/:id/cargo-label` yalnızca PDF/text geçirir, dosya adını yeniden kurar, `nosniff` ekler. Kullanıcı başına ve hesap başına hız limiti.
+
+Hatalar: 409 `CARGO_LABEL_NOT_SUPPORTED` (Trendyol siparişi değil), 409 `CARGO_TRACKING_MISSING`, 409 `SYNC_LIVE_CALLS_DISABLED`, 409 `CARGO_LABEL_NOT_FOUND` (etiket Trendyol'da oluşturulmamış; `createCommonLabel` canlı yazmadır, yapılmaz), 429 `CHANNEL_RATE_LIMITED`, 502 pazaryeri hatası.
+
+#### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/(orders|claims)-pull (INT-TY-03a/b)
+
+Gövde `{ days? }` (1–14, varsayılan 3). Yetki: entegrasyon yönetimi + firmada `orders:write` ve `inventory:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + `days` için tekrar aynı işi döner. Trendyol'a **yazmaz** (`SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter).
+
+- `orders-pull`: paketler sipariş olarak alınır, durum ORD-02 tablosuyla ilerler (stok ayrılır/düşülür/serbest kalır), kargo bilgisi işlenir.
+- `claims-pull`: yalnız `Accepted` claim item'lar, her biri satırın 1 adedi olarak **bir kez** stoğa döner (`return` hareketi, satırın kargolandığı depo). Sayaçlar: `returnsRestocked`, `returnsNotStocked`, `returnsPending`, `returnsOrderMissing`, `returnsRejected`. Claim onay/ret (`approveClaimLineItems`, `createClaimIssue`) yapılmaz (INT-TY-03c, canlı yazma).
 
 ### Stok (INV-02)
 
