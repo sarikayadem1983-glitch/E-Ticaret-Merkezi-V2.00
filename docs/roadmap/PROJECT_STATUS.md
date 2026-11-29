@@ -374,7 +374,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-25 | Orta (plan) | INT-01 (A) INF-13'e (B, KMS) bağlı; A'da yalnızca yerel anahtarla şifreleme mümkün. Prod öncesi KMS gerekir | Açık | INF-13 (B) |
 | R-27 | Düşük | IMG-01: depodan silinemeyen nesneler sahipsiz kalır (anahtar loglanır); süpürücü iş yok. Prod depolamanın genel adresi `STORAGE_ENDPOINT`'ten farklı olursa CSP `img-src` ayrı değişken ister. Yeni tekil indeks `product_variants` yazmalarını oluşturulurken kilitler | Açık | Prod depolama seçimi |
 | R-28 | Orta | IMG-01 son inceleme (`fe11e19`, engelleyici yok), 3 MEDIUM: işleme kapısı doluysa 503 gövde okunduktan sonra döner; yüklemede idempotency yok, zaman aşımı sonrası yeniden deneme çift görsel oluşturabilir; 6 eşzamanlı işleme ≈ 850 MB (tahmin, ölçülmedi), bellek sınırı tanımlı değil. LOW: BFF gövde okumasında ayrı zaman aşımı ve eşzamanlılık sınırı yok | Açık | Prod öncesi (OPS-06 yük testi) |
-| R-29 | Orta | INT-TY-03b: Trendyol `getClaims` `startDate/endDate` filtresinin claim oluşturma mı son değişiklik tarihine mi baktığı doğrulanmadı. Oluşturma tarihiyse 14 günden önce açılıp sonra kabul edilen iade, 3–14 günlük pencerede görülmez ve stoğa dönmez | Açık | Trendyol dokümanı / canlı okuma ile doğrulama; gerekirse daha geniş periyodik çekme |
+| R-29 | Orta | INT-TY-03b: Trendyol `getClaims` tarih filtresi iadenin **açılış** tarihine bakar (kullanıcı teyidi 2026-11-29); geç kabul edilen iadeler kısa pencerede kaçardı | Kapatıldı (2026-11-29): iade çekme varsayılan 30, en fazla 60 gün geriye 14 günlük dilimlerle bakar | — |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 

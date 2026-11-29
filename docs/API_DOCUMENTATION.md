@@ -531,10 +531,10 @@ Hatalar: 409 `CARGO_LABEL_NOT_SUPPORTED` (Trendyol siparişi değil), 409 `CARGO
 
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/(orders|claims)-pull (INT-TY-03a/b)
 
-Gövde `{ days? }` (1–14, varsayılan 3). Yetki: entegrasyon yönetimi + firmada `orders:write` ve `inventory:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + `days` için tekrar aynı işi döner. Trendyol'a **yazmaz** (`SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter).
+Gövde `{ days? }` (`orders-pull` 1–14, varsayılan 3). Yetki: entegrasyon yönetimi + firmada `orders:write` ve `inventory:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + `days` için tekrar aynı işi döner. Trendyol'a **yazmaz** (`SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter).
 
 - `orders-pull`: paketler sipariş olarak alınır, durum ORD-02 tablosuyla ilerler (stok ayrılır/düşülür/serbest kalır), kargo bilgisi işlenir.
-- `claims-pull`: yalnız `Accepted` claim item'lar, her biri satırın 1 adedi olarak **bir kez** stoğa döner (`return` hareketi, satırın kargolandığı depo). Sayaçlar: `returnsRestocked`, `returnsNotStocked`, `returnsPending`, `returnsOrderMissing`, `returnsRejected`. Claim onay/ret (`approveClaimLineItems`, `createClaimIssue`) yapılmaz (INT-TY-03c, canlı yazma).
+- `claims-pull`: `days` 1–60 (varsayılan 30); Trendyol iadeleri **açılış tarihine** göre filtrelediği için 14 günlük dilimlerle geriye bakılır. Yalnız `Accepted` claim item'lar, her biri satırın 1 adedi olarak **bir kez** stoğa döner (`return` hareketi, satırın kargolandığı depo). Sayaçlar: `returnsRestocked`, `returnsNotStocked`, `returnsPending`, `returnsOrderMissing`, `returnsRejected`. Claim onay/ret (`approveClaimLineItems`, `createClaimIssue`) yapılmaz (INT-TY-03c, canlı yazma).
 
 ### Stok (INV-02)
 

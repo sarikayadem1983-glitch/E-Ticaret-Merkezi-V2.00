@@ -167,7 +167,7 @@ export function SyncLog({
             variant="outline"
             size="sm"
             disabled={claims.isPending}
-            title="Son 3 günün iadeleri okunur; kabul edilen her iade kalemi stoğa bir kez döner. Trendyol'da iade onaylanmaz veya reddedilmez."
+            title="Son 30 günde açılan iadeler okunur; kabul edilen her iade kalemi stoğa bir kez döner. Trendyol'da iade onaylanmaz veya reddedilmez."
             onClick={() =>
               claims.mutate(undefined, {
                 onSuccess: (r) =>
