@@ -472,11 +472,18 @@ function parseCargo(raw: Record<string, unknown>): TrendyolCargo | null {
         ? t.trim()
         : null;
   if (!trackingNo) return null;
-  const link = str(raw.cargoTrackingLink, 500);
+  // Same rule as the orders_cargo_valid CHECK: a value it would reject must be
+  // dropped here, or the order transaction fails on every sync run.
+  const rawLink =
+    typeof raw.cargoTrackingLink === 'string' ? raw.cargoTrackingLink.trim() : '';
   let trackingUrl: string | null = null;
-  if (link) {
+  if (
+    rawLink.length > 0 &&
+    rawLink.length <= 500 &&
+    /^https:\/\/[^\s\p{Cc}]+$/u.test(rawLink)
+  ) {
     try {
-      if (new URL(link).protocol === 'https:') trackingUrl = link;
+      if (new URL(rawLink).protocol === 'https:') trackingUrl = rawLink;
     } catch {
       trackingUrl = null;
     }

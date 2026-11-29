@@ -78,6 +78,12 @@ export class TrendyolLabelController {
       );
     }
     await this.hits.hit(`cargo-label:${user.sub}`, LABEL_LIMIT);
+    // Resolve credentials before taking the shared account budget, so a
+    // missing account or cipher (404/503) does not burn a token.
+    const credentials = await this.channels.credentialsFor(
+      order.companyId,
+      order.channelAccountId,
+    );
     const budget = await this.limiter
       .take('trendyol', order.channelAccountId)
       .catch(() => ({ ok: false as const, retryAfterMs: 0 }));
@@ -87,10 +93,6 @@ export class TrendyolLabelController {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    const credentials = await this.channels.credentialsFor(
-      order.companyId,
-      order.channelAccountId,
-    );
     let label;
     try {
       label = await this.adapter.getCommonLabel(credentials, order.trackingNo);

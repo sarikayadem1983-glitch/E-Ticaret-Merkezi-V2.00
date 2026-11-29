@@ -240,6 +240,18 @@ describe('cargo (SHP-02)', () => {
       one({ cargoTrackingNumber: '1', cargoTrackingLink: 'javascript:alert(1)' })
         .cargo?.trackingUrl,
     ).toBeNull();
+    // Accepted by `new URL` but rejected by the orders_cargo_valid CHECK.
+    for (const link of [
+      'https:foo.test',
+      'HTTPS://x.test',
+      'https://x.test/a b',
+      `https://x.test/${'a'.repeat(500)}`,
+    ]) {
+      expect(
+        one({ cargoTrackingNumber: '1', cargoTrackingLink: link }).cargo
+          ?.trackingUrl,
+      ).toBeNull();
+    }
   });
 
   it('a new tracking number changes the package hash', () => {
