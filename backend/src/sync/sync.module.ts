@@ -41,6 +41,6 @@ import { SyncService } from './sync.service.js';
     ExternalRefsRepository,
     SyncService,
   ],
-  exports: [SyncService, ExternalRefsRepository],
+  exports: [SyncService, ExternalRefsRepository, ChannelRateLimiter],
 })
 export class SyncModule {}

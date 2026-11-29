@@ -209,3 +209,42 @@ describe('TrendyolOrdersSync', () => {
     expect(b.ctx.stats).toMatchObject({ unreserved: 1, linesUnmatched: 0 });
   });
 });
+
+describe('cargo (SHP-02)', () => {
+  const one = (over: Record<string, unknown>) =>
+    parsePackagePage({ content: [raw(over)], totalPages: 1 }).items[0];
+
+  it('maps provider, tracking number and an https link', () => {
+    expect(
+      one({
+        cargoProviderName: 'Trendyol Express Marketplace',
+        cargoTrackingNumber: 7330012345678,
+        cargoTrackingLink: 'https://kargotakip.trendyol.com/?token=x',
+      }).cargo,
+    ).toEqual({
+      provider: 'Trendyol Express Marketplace',
+      trackingNo: '7330012345678',
+      trackingUrl: 'https://kargotakip.trendyol.com/?token=x',
+    });
+  });
+
+  it('is null without a tracking number; drops bad numbers and non-https links', () => {
+    expect(one({ cargoProviderName: 'Aras' }).cargo).toBeNull();
+    expect(one({ cargoTrackingNumber: 'a b/../c' }).cargo).toBeNull();
+    expect(one({ cargoTrackingNumber: 0 }).cargo).toBeNull();
+    expect(
+      one({ cargoTrackingNumber: '733-1', cargoTrackingLink: 'http://x.test' })
+        .cargo,
+    ).toEqual({ provider: null, trackingNo: '733-1', trackingUrl: null });
+    expect(
+      one({ cargoTrackingNumber: '1', cargoTrackingLink: 'javascript:alert(1)' })
+        .cargo?.trackingUrl,
+    ).toBeNull();
+  });
+
+  it('a new tracking number changes the package hash', () => {
+    expect(packageHash(one({}))).not.toBe(
+      packageHash(one({ cargoTrackingNumber: 1 })),
+    );
+  });
+});

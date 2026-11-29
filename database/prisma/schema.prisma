@@ -786,6 +786,10 @@ model Order {
   /// Amount paid by the customer.
   total                Decimal  @db.Decimal(12, 2)
   orderedAt            DateTime @map("ordered_at") @db.Timestamptz
+  /// SHP-02: cargo data reported by the channel (SQL CHECK orders_cargo_valid: tracking_no [A-Za-z0-9-], tracking_url https).
+  cargoProvider        String?  @map("cargo_provider") @db.VarChar(100)
+  trackingNo           String?  @map("tracking_no") @db.VarChar(100)
+  trackingUrl          String?  @map("tracking_url") @db.VarChar(500)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

@@ -59,6 +59,9 @@ const ORDER_FIELDS = {
   shippingTotal: true,
   total: true,
   orderedAt: true,
+  cargoProvider: true,
+  trackingNo: true,
+  trackingUrl: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OrderSelect;
@@ -195,6 +198,27 @@ export class OrdersService {
     if (!order) throw notFound();
     await this.assertPermission(user, order.companyId, READ);
     return { data: detail(order) };
+  }
+
+  /**
+   * SHP-02: what the label endpoint of the order's channel needs. Same access
+   * as reading the order (404 / 403). Other modules get these fields only here.
+   */
+  async cargoLabelTarget(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        channelAccountId: true,
+        externalOrderNo: true,
+        trackingNo: true,
+      },
+    });
+    if (!order) throw notFound();
+    await this.assertPermission(user, order.companyId, READ);
+    return order;
   }
 
   /** Manual order: items are snapshots of the company's own active variants. */
@@ -563,6 +587,13 @@ export class OrdersService {
           select: { id: true, status: true, companyId: true },
         });
         if (!order) return 'unchanged';
+        // A package that lost its cargo data keeps the last known tracking.
+        if (pkg.cargo) {
+          await tx.order.update({
+            where: { id: order.id },
+            data: cargoData(pkg),
+          });
+        }
         if (order.status === pkg.status) return 'updated';
         if (!canTransition(order.status as OrderStatus, pkg.status)) {
           throw new ChannelTransitionRefused('invalid');
@@ -646,6 +677,7 @@ export class OrdersService {
         shippingTotal: D('0'),
         total: D(pkg.total),
         orderedAt: pkg.orderedAt,
+        ...cargoData(pkg),
         items: {
           create: pkg.lines.map((l) => ({
             variantId: l.barcode
@@ -704,6 +736,16 @@ export type ChannelApplyResult =
   | 'unchanged';
 
 /** One marketplace package, already validated by the channel adapter. Amounts are 2-digit strings. */
+/** Cargo columns from a channel package; nothing when the channel does not report cargo. */
+function cargoData(pkg: ChannelPackage) {
+  if (pkg.cargo === undefined) return {};
+  return {
+    cargoProvider: pkg.cargo?.provider ?? null,
+    trackingNo: pkg.cargo?.trackingNo ?? null,
+    trackingUrl: pkg.cargo?.trackingUrl ?? null,
+  };
+}
+
 export interface ChannelPackage {
   companyId: string;
   channel: string;
@@ -727,4 +769,10 @@ export interface ChannelPackage {
     vatRate: string | null;
     lineTotal: string;
   }[];
+  /** SHP-02: undefined = channel does not report cargo; null = not assigned yet. */
+  cargo?: {
+    provider: string | null;
+    trackingNo: string;
+    trackingUrl: string | null;
+  } | null;
 }

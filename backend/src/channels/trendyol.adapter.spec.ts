@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TrendyolAdapter } from './trendyol.adapter.js';
+import { parseLabel, TrendyolAdapter } from './trendyol.adapter.js';
 
 const creds = { supplierId: '123', apiKey: 'k', apiSecret: 's' };
 const json = (body: unknown, status = 200) =>
@@ -83,5 +83,60 @@ describe('TrendyolAdapter writes (INT-TY-02b)', () => {
       'SYNC_INVALID_PAYLOAD',
     );
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('TrendyolAdapter common label (SHP-02)', () => {
+  const pdf = Buffer.from('%PDF-1.4 test').toString('base64');
+
+  it('GETs the label of a tracking number and decodes a PDF', async () => {
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(json({ data: [{ label: pdf, format: 'PDF' }] })),
+    );
+    const a = new TrendyolAdapter('https://x.test', fetchImpl as never);
+    const label = await a.getCommonLabel(creds, '7330012345678');
+    expect(label.format).toBe('PDF');
+    expect(label.content.toString('latin1')).toBe('%PDF-1.4 test');
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(
+      'https://x.test/integration/sellers/123/common-label/7330012345678',
+    );
+    expect(init.method).toBe('GET');
+  });
+
+  it('never builds a path from an unsafe tracking number', async () => {
+    const fetchImpl = vi.fn();
+    const a = new TrendyolAdapter('https://x.test', fetchImpl as never);
+    await expect(a.getCommonLabel(creds, '../orders')).rejects.toThrow(
+      'SYNC_INVALID_PAYLOAD',
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('maps a missing label to CHANNEL_REJECTED_404', async () => {
+    const a = new TrendyolAdapter('https://x.test', (() =>
+      Promise.resolve(new Response('', { status: 404 }))) as never);
+    await expect(a.getCommonLabel(creds, '1')).rejects.toThrow(
+      'CHANNEL_REJECTED_404',
+    );
+  });
+
+  it('parseLabel keeps ZPL text and rejects anything else', () => {
+    expect(
+      parseLabel({ data: [{ label: '^XA^XZ', format: 'zpl' }] }).content.toString(),
+    ).toBe('^XA^XZ');
+    for (const bad of [
+      null,
+      {},
+      { data: [] },
+      { data: [{ label: '', format: 'PDF' }] },
+      { data: [{ label: pdf, format: 'PNG' }] },
+      { data: [{ label: Buffer.from('<html>').toString('base64'), format: 'PDF' }] },
+    ]) {
+      expect(() => parseLabel(bad)).toThrow('CHANNEL_BAD_RESPONSE');
+    }
   });
 });

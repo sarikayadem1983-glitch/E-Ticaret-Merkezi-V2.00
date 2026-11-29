@@ -16,6 +16,9 @@ import { TrendyolStockPriceSync } from './trendyol-stock-price.sync.js';
 import { TrendyolStockPricePush } from './trendyol-stock-price-push.sync.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { TrendyolOrdersSync } from './trendyol-orders.sync.js';
+import { TrendyolLabelController } from './trendyol-label.controller.js';
+import { ChannelsModule } from '../channels/channels.module.js';
+import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 
 /** Trendyol sync kinds (INT-TY-*). Registers them with the INT-02 engine. */
 @Module({
@@ -25,8 +28,10 @@ import { TrendyolOrdersSync } from './trendyol-orders.sync.js';
     AccessModule,
     InventoryModule,
     OrdersModule,
+    ChannelsModule,
+    RateLimitModule,
   ],
-  controllers: [TrendyolController],
+  controllers: [TrendyolController, TrendyolLabelController],
   providers: [
     {
       provide: TRENDYOL_ADAPTER,
