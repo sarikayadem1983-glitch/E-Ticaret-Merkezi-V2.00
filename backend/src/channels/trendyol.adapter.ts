@@ -187,10 +187,9 @@ export class TrendyolAdapter implements ChannelAdapter {
   }
 
   /**
-   * INT-TY-03b: return claims in [start, end], read-only (getClaims). Which claim
-   * date Trendyol filters on (created or last change) is not verified yet: if it is
-   * the creation date, a claim accepted more than `days` after it was opened is
-   * missed by this window (see TASK_REGISTER INT-TY-03b). Approving or rejecting claim items is a live write and is not done here.
+   * INT-TY-03b: return claims CREATED in [start, end] (Trendyol filters on the
+   * claim creation date, confirmed by the user 2026-11-29), read-only (getClaims).
+   * The range must not exceed 14 days; the claims sync walks windows. Approving or rejecting claim items is a live write and is not done here.
    */
   async listClaims(
     credentials: Readonly<Record<string, string>>,

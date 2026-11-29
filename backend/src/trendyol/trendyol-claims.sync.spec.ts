@@ -2,7 +2,11 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { parseClaimPage } from '../channels/trendyol.adapter.js';
 import { emptyStats, type SyncContext } from '../sync/sync.types.js';
-import { claimItemHash, TrendyolClaimsSync } from './trendyol-claims.sync.js';
+import {
+  claimItemHash,
+  parseClaimsPayload,
+  TrendyolClaimsSync,
+} from './trendyol-claims.sync.js';
 
 const claim = (over: Record<string, unknown> = {}) => ({
   id: 'c1a2-0001',
@@ -164,6 +168,41 @@ describe('TrendyolClaimsSync (INT-TY-03b)', () => {
     const b = setup('restocked');
     b.orders.applyChannelReturn.mockRejectedValueOnce(new Error('db down'));
     await expect(b.svc.run(b.ctx, 3)).rejects.toThrow('db down');
+  });
+
+  it('walks 14-day windows back over the requested days (claims filter on creation date)', async () => {
+    const { svc, ctx, adapter } = setup('restocked');
+    const now = new Date(1_764_000_000_000);
+    await svc.run(ctx, 30, now);
+    const calls = adapter.listClaims.mock.calls as unknown as [
+      unknown,
+      Date,
+      Date,
+    ][];
+    const day = 86_400_000;
+    expect(
+      calls.map(([, s, e]) => [
+        (now.getTime() - s.getTime()) / day,
+        (now.getTime() - e.getTime()) / day,
+      ]),
+    ).toEqual([
+      [14, 0],
+      [28, 14],
+      [30, 28],
+    ]);
+  });
+
+  it('accepts 1-60 days only', () => {
+    expect(parseClaimsPayload({ days: 60 })).toEqual({ days: 60 });
+    for (const bad of [
+      { days: 0 },
+      { days: 61 },
+      { days: 1.5 },
+      {},
+      { days: 3, x: 1 },
+    ]) {
+      expect(() => parseClaimsPayload(bad)).toThrow();
+    }
   });
 
   it('makes no call while live calls are off', async () => {

@@ -32,7 +32,12 @@ import {
   parseOrdersPayload,
   TRENDYOL_ORDERS_PULL,
 } from './trendyol-orders.sync.js';
-import { TRENDYOL_CLAIMS_PULL } from './trendyol-claims.sync.js';
+import {
+  CLAIM_DEFAULT_DAYS,
+  CLAIM_MAX_DAYS,
+  parseClaimsPayload,
+  TRENDYOL_CLAIMS_PULL,
+} from './trendyol-claims.sync.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
@@ -224,8 +229,8 @@ export class TrendyolController {
   }
 
   /**
-   * INT-TY-03b: reads Trendyol return claims of the last `days` (1-14, default
-   * 3), read-only towards Trendyol. Accepted claim items restock local stock
+   * INT-TY-03b: reads Trendyol return claims opened in the last `days` (1-60,
+   * default 30), read-only towards Trendyol. Accepted claim items restock local stock
    * once each: needs orders:write and inventory:write as well.
    */
   @Post('claims-pull')
@@ -239,13 +244,15 @@ export class TrendyolController {
   ) {
     let payload;
     try {
-      payload = parseOrdersPayload({ days: body?.days ?? 3 });
+      payload = parseClaimsPayload({ days: body?.days ?? CLAIM_DEFAULT_DAYS });
     } catch (e) {
       if (!(e instanceof SyncError)) throw e;
       throw new UnprocessableEntityException({
         code: 'VALIDATION_ERROR',
         message: 'Geçersiz istek',
-        errors: [{ field: 'days', message: `1–${MAX_DAYS} arası tam sayı` }],
+        errors: [
+          { field: 'days', message: `1–${CLAIM_MAX_DAYS} arası tam sayı` },
+        ],
       });
     }
     await this.access.assertCompanyPermission(user, companyId, 'orders:write');
