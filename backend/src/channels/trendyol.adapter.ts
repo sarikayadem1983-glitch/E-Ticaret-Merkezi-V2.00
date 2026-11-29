@@ -344,7 +344,10 @@ export interface TrendyolProductPage {
 }
 
 const str = (v: unknown, max: number): string | null =>
-  typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : null;
+  typeof v === 'string' && v.trim() !== ''
+    ? // Code points, not UTF-16 units: a cut surrogate pair fails in Postgres.
+      Array.from(v.trim()).slice(0, max).join('')
+    : null;
 
 /** Exported for tests. Rejects a body without a content array; skips items without a barcode. */
 export function parseProductPage(body: unknown): TrendyolProductPage {
@@ -475,7 +478,9 @@ function parseCargo(raw: Record<string, unknown>): TrendyolCargo | null {
   // Same rule as the orders_cargo_valid CHECK: a value it would reject must be
   // dropped here, or the order transaction fails on every sync run.
   const rawLink =
-    typeof raw.cargoTrackingLink === 'string' ? raw.cargoTrackingLink.trim() : '';
+    typeof raw.cargoTrackingLink === 'string'
+      ? raw.cargoTrackingLink.trim()
+      : '';
   let trackingUrl: string | null = null;
   if (
     rawLink.length > 0 &&
@@ -498,7 +503,9 @@ function parseCargo(raw: Record<string, unknown>): TrendyolCargo | null {
 /** Exported for tests. `{data: [{label, format}]}`; PDF label is base64. */
 export function parseLabel(body: unknown): TrendyolLabel {
   const data = (body as { data?: unknown } | null)?.data;
-  const first = Array.isArray(data) ? (data[0] as Record<string, unknown>) : null;
+  const first = Array.isArray(data)
+    ? (data[0] as Record<string, unknown>)
+    : null;
   const label = first && typeof first === 'object' ? first.label : null;
   const format =
     first && typeof first.format === 'string'

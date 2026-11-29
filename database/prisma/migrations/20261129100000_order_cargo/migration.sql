@@ -10,7 +10,6 @@ ALTER TABLE "orders" ADD CONSTRAINT "orders_cargo_valid"
 CHECK (
   ("tracking_no" IS NULL OR "tracking_no" ~ '^[A-Za-z0-9-]{1,100}$')
   AND ("tracking_url" IS NULL OR "tracking_url" ~ '^https://')
-) NOT VALID;
-
--- Validate separately: takes SHARE UPDATE EXCLUSIVE, so writes are not blocked.
-ALTER TABLE "orders" VALIDATE CONSTRAINT "orders_cargo_valid";
+);
+-- Prisma runs this file in one transaction, so the CHECK scans "orders" under
+-- ACCESS EXCLUSIVE. Accepted: the table is small and every new column is NULL.
