@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/table';
 import {
   useImportTrendyolProducts,
+  usePullTrendyolOrders,
   usePullTrendyolProducts,
   usePullTrendyolStockPrice,
   useRetrySyncJob,
@@ -65,6 +66,8 @@ export function SyncLog({
   const pull = usePullTrendyolProducts(companyId, accountId);
   const importAll = useImportTrendyolProducts(companyId, accountId);
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
+  const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
+  const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
 
   return (
     <div className="space-y-3">
@@ -134,6 +137,50 @@ export function SyncLog({
             }
           >
             {"Stok ve fiyatı Trendyol'dan oku"}
+          </Button>
+        )}
+        {channel === 'trendyol' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={orders.isPending}
+            title="Son 3 günün paketleri sipariş olarak alınır; stok durumlara göre ayrılır veya düşülür. Trendyol'da hiçbir şey değişmez."
+            onClick={() =>
+              orders.mutate(undefined, {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'Sipariş çekme işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {"Siparişleri Trendyol'dan çek"}
+          </Button>
+        )}
+        {channel === 'trendyol' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={claims.isPending}
+            title="Son 30 günde açılan iadeler okunur; kabul edilen her iade kalemi stoğa bir kez döner. Trendyol'da iade onaylanmaz veya reddedilmez."
+            onClick={() =>
+              claims.mutate(undefined, {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'İade okuma işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {"İadeleri Trendyol'dan oku"}
           </Button>
         )}
         <Select value={status} onValueChange={(v) => setStatus(v as SyncStatus | 'all')}>

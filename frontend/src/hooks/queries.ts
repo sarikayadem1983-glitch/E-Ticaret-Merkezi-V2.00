@@ -337,6 +337,23 @@ export function usePullTrendyolStockPrice(companyId: string, accountId: string) 
   });
 }
 
+/** INT-TY-03a/b: read-only Trendyol order or return (claim) pull of the last 3 days. */
+export function usePullTrendyolOrders(
+  companyId: string,
+  accountId: string,
+  what: 'orders' | 'claims',
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: { syncJobId: string; duplicate: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/trendyol/${what}-pull`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
 /** INT-TY-02b: WRITES local stock + price of the given variants to Trendyol. */
 export function usePushTrendyolStockPrice(companyId: string, accountId: string) {
   const qc = useQueryClient();

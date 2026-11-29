@@ -91,6 +91,8 @@ const SYNC_KIND_LABELS: Record<string, string> = {
     'Trendyol ürünlerini içe aktarma (güncellenen = yeni oluşturulan, atlanan = eşleşmeyen)',
   'trendyol.stock-price.pull': "Trendyol'dan stok ve fiyat okuma",
   'trendyol.stock-price.push': "Trendyol'a stok ve fiyat gönderme",
+  'trendyol.orders.pull': "Trendyol'dan sipariş çekme",
+  'trendyol.claims.pull': "Trendyol'dan iade (claim) okuma",
 };
 
 /** Turkish name of a sync kind; unknown kinds are shown as their code. */
@@ -114,6 +116,15 @@ export function statsSummary(stats: Record<string, number>): string {
     ['pushFailed', 'Trendyol reddetti'],
     ['pushPending', 'sonucu bekleniyor'],
     ['priceGuard', 'fiyat şüpheli, gönderilmedi'],
+    ['statusChanged', 'durum değişti'],
+    ['statusRefused', 'durum reddedildi'],
+    ['unreserved', 'stok ayrılamadı'],
+    ['linesUnmatched', 'eşleşmeyen satır'],
+    ['returnsRestocked', 'iade stoğa döndü'],
+    ['returnsNotStocked', 'iade (stok tutulmuyor)'],
+    ['returnsPending', 'iade onay bekliyor'],
+    ['returnsOrderMissing', 'iadenin siparişi yok'],
+    ['returnsRejected', 'iade adedi aşıyor'],
   ];
   return parts
     .filter(([key]) => (stats[key] ?? 0) > 0)
