@@ -7,6 +7,7 @@ import {
   readJsonBody,
   readRawBody,
   relay,
+  relayFile,
   unauthenticated,
 } from '@/server/http';
 import {
@@ -79,7 +80,9 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
       await clearSessionCookie();
       return unauthenticated();
     }
-    return relay(result.response);
+    return route.file
+      ? relayFile(result.response, `kargo-etiketi-${route.path.split('/')[1]}`)
+      : relay(result.response);
   });
 }
 

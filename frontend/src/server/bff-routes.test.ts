@@ -198,6 +198,13 @@ describe('matchBffRoute', () => {
     expect(match('GET', 'imports/products/template')).toEqual({ ok: false, status: 404 });
   });
 
+  it('relays the cargo label as a file, GET only (SHP-02)', () => {
+    expect(match('GET', `orders/${ID}/cargo-label`)).toMatchObject({ ok: true, file: true });
+    expect(match('GET', `orders/${ID}`)).toMatchObject({ ok: true, file: false });
+    expect(match('POST', `orders/${ID}/cargo-label`)).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'orders/x/cargo-label')).toEqual({ ok: false, status: 404 });
+  });
+
   it('allows asking for a verification e-mail without a body (USR-19)', () => {
     expect(match('POST', 'auth/email/verification')).toEqual({
       ok: true,
@@ -205,6 +212,7 @@ describe('matchBffRoute', () => {
       search: new URLSearchParams(),
       body: false,
       raw: false,
+      file: false,
     });
     expect(match('POST', 'auth/email/verify')).toEqual({ ok: false, status: 404 });
   });

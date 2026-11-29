@@ -70,6 +70,18 @@ export async function request<T>(
   return (await res.json()) as T;
 }
 
+/** File download through the BFF (cargo label). Errors arrive as JSON like any call. */
+export async function downloadFile(path: string): Promise<{ blob: Blob; fileName: string }> {
+  const res = await fetch(`/api/bff/${path}`, {
+    credentials: 'same-origin',
+    headers: CSRF_HEADERS,
+    cache: 'no-store',
+  });
+  if (!res.ok) throw await toError(res);
+  const match = /filename="([A-Za-z0-9.-]+)"/.exec(res.headers.get('content-disposition') ?? '');
+  return { blob: await res.blob(), fileName: match?.[1] ?? 'dosya' };
+}
+
 /** Backend API through the BFF allowlist, e.g. bff('companies/summary'). */
 export function bff<T>(path: string, init?: { method?: string; body?: unknown; raw?: Blob }) {
   return request<T>(`/api/bff/${path}`, init);

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   FINAL_STATUSES,
   nextStatuses,
+  safeTrackingUrl,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
   ORDER_STATUSES,
@@ -47,5 +48,14 @@ describe('order helpers', () => {
   it('offers status changes only for manual orders', () => {
     expect(nextStatuses({ channel: 'manual', status: 'created' })).toContain('picking');
     expect(nextStatuses({ channel: 'trendyol', status: 'created' })).toEqual([]);
+  });
+});
+
+describe('safeTrackingUrl (SHP-02)', () => {
+  it('keeps https links only', () => {
+    expect(safeTrackingUrl('https://kargotakip.example/?t=1')).toBe('https://kargotakip.example/?t=1');
+    for (const bad of [null, '', 'http://x.test', 'javascript:alert(1)', 'https:x.test', 'HTTPS://x', 'https://']) {
+      expect(safeTrackingUrl(bad)).toBeNull();
+    }
   });
 });

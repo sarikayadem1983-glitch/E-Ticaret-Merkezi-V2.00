@@ -14,6 +14,8 @@ interface BffRoute {
   body?: boolean;
   /** Whether raw bytes are forwarded instead (image upload only). */
   raw?: boolean;
+  /** Whether a file response (cargo label) is relayed instead of JSON. */
+  file?: boolean;
 }
 
 const CHANNEL = '[a-z0-9]+(?:-[a-z0-9]+)*';
@@ -120,6 +122,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: new RegExp(`^orders/${UUID}$`) },
   { method: 'POST', path: /^orders$/, body: true },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
+  // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
   // Stock (INV-02/03).
   { method: 'GET', path: /^warehouses$/, query: ['company_id'] },
   { method: 'POST', path: /^warehouses$/, body: true },
@@ -153,7 +157,7 @@ const SEGMENT = /^[a-z0-9-]{1,64}$/;
 const MAX_QUERY_VALUE = 100;
 
 export type BffMatch =
-  | { ok: true; path: string; search: URLSearchParams; body: boolean; raw: boolean }
+  | { ok: true; path: string; search: URLSearchParams; body: boolean; raw: boolean; file: boolean }
   | { ok: false; status: 404 | 400 };
 
 export function matchBffRoute(
@@ -176,5 +180,12 @@ export function matchBffRoute(
     }
     search.set(key, value);
   }
-  return { ok: true, path, search, body: route.body ?? false, raw: route.raw ?? false };
+  return {
+    ok: true,
+    path,
+    search,
+    body: route.body ?? false,
+    raw: route.raw ?? false,
+    file: route.file ?? false,
+  };
 }
