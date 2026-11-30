@@ -64,9 +64,14 @@ export function setupApp(
   // here in the standard format, before Nest turns them into raw messages.
   // IMP-02: only the queued import takes a larger body (CSV up to ~1.9 MB); every other
   // route keeps BODY_LIMIT. Registered first so the general parser sees a parsed body.
+  const importJson = express.json({ limit: IMPORT_BODY_LIMIT });
+  // Only POST to the collection itself; sub-paths and other methods keep BODY_LIMIT.
   app.use(
     `/${API_PREFIX}/imports/products/jobs`,
-    express.json({ limit: IMPORT_BODY_LIMIT }),
+    (req: Request, res: Response, next: NextFunction) =>
+      req.method === 'POST' && (req.path === '/' || req.path === '')
+        ? importJson(req, res, next)
+        : next(),
   );
   app.use(express.json({ limit: security.bodyLimit }));
   app.use(express.urlencoded({ limit: security.bodyLimit, extended: false }));

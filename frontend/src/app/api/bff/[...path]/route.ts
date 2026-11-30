@@ -10,11 +10,7 @@ import {
   relayFile,
   unauthenticated,
 } from '@/server/http';
-import {
-  clearSessionCookie,
-  currentSession,
-  withSessionErrors,
-} from '@/server/session';
+import { clearSessionCookie, currentSession, withSessionErrors } from '@/server/session';
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -28,11 +24,7 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
     const csrf = checkCsrf(req);
     if (csrf) return csrf;
 
-    const route = matchBffRoute(
-      req.method,
-      (await params).path,
-      new URL(req.url).searchParams,
-    );
+    const route = matchBffRoute(req.method, (await params).path, new URL(req.url).searchParams);
     if (!route.ok) {
       return route.status === 404
         ? errorResponse(404, 'NOT_FOUND', 'Bulunamadı')
@@ -40,7 +32,7 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
     }
 
     let body: unknown;
-    if (route.body) {
+    if (route.body && !route.bodyLimit) {
       const parsed = await readJsonBody(req);
       if (!parsed.ok) return parsed.response;
       body = parsed.body;
@@ -54,6 +46,11 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
     }
 
     // After the session check: nobody signed out can make the BFF buffer a file.
+    if (route.body && route.bodyLimit) {
+      const parsed = await readJsonBody(req, route.bodyLimit);
+      if (!parsed.ok) return parsed.response;
+      body = parsed.body;
+    }
     let raw: Uint8Array<ArrayBuffer> | undefined;
     if (route.raw) {
       const parsed = await readRawBody(req);
@@ -63,33 +60,29 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
 
     // TOKEN_STALE: one refresh + one retry. SESSION_REVOKED or a second 401:
     // the session is destroyed (membership or store deactivated).
-    const result = await current.manager.send(
-      current.sid,
-      current.session,
-      (accessToken) =>
-        backendFetch(route.path, {
-          method: req.method,
-          body,
-          raw,
-          accessToken,
-          client,
-          search: route.search,
-        }),
+    const result = await current.manager.send(current.sid, current.session, (accessToken) =>
+      backendFetch(route.path, {
+        method: req.method,
+        body,
+        raw,
+        accessToken,
+        client,
+        search: route.search,
+      }),
     );
     if (result.kind === 'signed-out') {
       await clearSessionCookie();
       return unauthenticated();
     }
     return route.file
-      ? relayFile(result.response, `kargo-etiketi-${route.path.split('/')[1]}`)
+      ? relayFile(
+          result.response,
+          route.path.startsWith('imports/')
+            ? `ice-aktarma-hatalari-${route.path.split('/')[3]}`
+            : `kargo-etiketi-${route.path.split('/')[1]}`,
+        )
       : relay(result.response);
   });
 }
 
-export {
-  handle as GET,
-  handle as POST,
-  handle as PATCH,
-  handle as PUT,
-  handle as DELETE,
-};
+export { handle as GET, handle as POST, handle as PATCH, handle as PUT, handle as DELETE };

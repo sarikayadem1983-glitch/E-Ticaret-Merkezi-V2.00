@@ -1082,10 +1082,13 @@ model ImportJob {
   status      String    @default("queued") @db.VarChar(20)
   /// The user the import runs as; permissions are re-read from the database per product.
   createdBy   String    @map("created_by") @db.Uuid
-  /// Uploaded file (validated before queueing). Business data, never logged.
+  /// Uploaded file (validated before queueing); emptied when the import succeeds. Never logged.
   csv         String
   /// BullMQ job id that owns this row; only that queue job may run it.
   runToken    String?   @map("run_token") @db.VarChar(64)
+  /// Fence of the run that holds the row (re-delivered queue jobs wait until it expires).
+  lease       String?   @db.Uuid
+  leaseUntil  DateTime? @map("lease_until") @db.Timestamptz
   total       Int
   processed   Int       @default(0)
   created     Int       @default(0)

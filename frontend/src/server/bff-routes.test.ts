@@ -26,7 +26,11 @@ describe('matchBffRoute', () => {
     ['POST', `invitations/${ID}/revoke`, ''],
     ['POST', `invitations/${ID}/resend`, ''],
     ['POST', 'invitations/accept-as-current', ''],
-    ['GET', 'products', 'page=1&per_page=20&search=x&status=active&company_id=a&category_id=b&brand_id=c'],
+    [
+      'GET',
+      'products',
+      'page=1&per_page=20&search=x&status=active&company_id=a&category_id=b&brand_id=c',
+    ],
     ['POST', 'products', ''],
     ['GET', `products/${ID}`, ''],
     ['PATCH', `products/${ID}`, ''],
@@ -173,7 +177,9 @@ describe('matchBffRoute', () => {
   it('allows the stock routes and nothing around them (INV-03)', () => {
     expect(match('GET', 'warehouses', 'company_id=x')).toMatchObject({ ok: true });
     expect(match('POST', 'warehouses')).toMatchObject({ ok: true, body: true });
-    expect(match('GET', 'stock-levels', 'page=1&per_page=50&warehouse_id=x')).toMatchObject({ ok: true });
+    expect(match('GET', 'stock-levels', 'page=1&per_page=50&warehouse_id=x')).toMatchObject({
+      ok: true,
+    });
     expect(match('GET', 'stock-levels/low', 'company_id=x')).toMatchObject({ ok: true });
     expect(match('POST', 'stock-movements')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'stock-transfers')).toMatchObject({ ok: true, body: true });
@@ -188,7 +194,10 @@ describe('matchBffRoute', () => {
   });
 
   it('allows the two exports read-only (IMP-04)', () => {
-    expect(match('GET', 'exports/products', 'company_id=x')).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'exports/products', 'company_id=x')).toMatchObject({
+      ok: true,
+      body: false,
+    });
     expect(match('GET', 'exports/stock')).toMatchObject({ ok: true });
     expect(match('GET', 'exports/users')).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'exports/products')).toEqual({ ok: false, status: 404 });
@@ -226,7 +235,11 @@ describe('matchBffRoute', () => {
 
   it('allows the sales report read-only (RPT-01)', () => {
     expect(
-      match('GET', 'reports/sales', 'from=2026-11-01&to=2026-11-14&group_by=day&company_id=x&channel=manual'),
+      match(
+        'GET',
+        'reports/sales',
+        'from=2026-11-01&to=2026-11-14&group_by=day&company_id=x&channel=manual',
+      ),
     ).toMatchObject({ ok: true, body: false });
     expect(match('POST', 'reports/sales')).toEqual({ ok: false, status: 404 });
     expect(match('GET', 'reports/sales', 'tenant=x')).toEqual({ ok: false, status: 400 });
@@ -237,7 +250,11 @@ describe('matchBffRoute', () => {
 
   it('allows the order routes and nothing around them (ORD-03)', () => {
     expect(
-      match('GET', 'orders', 'page=1&per_page=20&search=TY&status=created&company_id=x&channel=manual'),
+      match(
+        'GET',
+        'orders',
+        'page=1&per_page=20&search=TY&status=created&company_id=x&channel=manual',
+      ),
     ).toMatchObject({ ok: true, body: false });
     expect(match('GET', `orders/${ID}`).ok).toBe(true);
     expect(match('POST', 'orders')).toMatchObject({ ok: true, body: true });
@@ -249,10 +266,35 @@ describe('matchBffRoute', () => {
     expect(match('POST', 'orders/not-a-uuid/status')).toEqual({ ok: false, status: 404 });
   });
 
+  it('allows the queued import routes; only the upload gets a larger body (IMP-02)', () => {
+    expect(match('POST', 'imports/products/jobs')).toMatchObject({
+      ok: true,
+      body: true,
+      bodyLimit: 2_000_000,
+    });
+    expect(match('POST', 'imports/products')).toMatchObject({ ok: true, bodyLimit: 100_000 });
+    expect(match('GET', 'imports/products/jobs', 'company_id=x').ok).toBe(true);
+    expect(match('GET', `imports/products/jobs/${ID}`).ok).toBe(true);
+    expect(match('GET', `imports/products/jobs/${ID}/errors`)).toMatchObject({
+      ok: true,
+      file: true,
+    });
+    const retry = match('POST', `imports/products/jobs/${ID}/retry`);
+    expect(retry).toMatchObject({ ok: true, body: false });
+    expect(retry).not.toHaveProperty('bodyLimit');
+    expect(match('GET', 'imports/products/jobs', 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+    expect(match('DELETE', `imports/products/jobs/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'imports/products/jobs/x/errors')).toEqual({ ok: false, status: 404 });
+  });
+
   it('allows the customer routes and nothing around them (CRM-02)', () => {
-    expect(
-      match('GET', 'customers', 'page=1&per_page=20&search=123&company_id=x'),
-    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'customers', 'page=1&per_page=20&search=123&company_id=x')).toMatchObject({
+      ok: true,
+      body: false,
+    });
     expect(match('GET', `customers/${ID}`).ok).toBe(true);
     expect(match('GET', `customers/${ID}`, 'reveal=true').ok).toBe(true);
     expect(match('POST', `customers/${ID}/anonymize`)).toMatchObject({ ok: true, body: false });

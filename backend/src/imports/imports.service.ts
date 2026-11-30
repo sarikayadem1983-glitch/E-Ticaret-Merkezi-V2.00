@@ -26,6 +26,11 @@ import {
 
 /** Human-readable text of a Nest HTTP error (its response message) or any error. */
 export function errorText(error: unknown): string {
+  return errorTextRaw(error).slice(0, 300);
+}
+
+/** Only HTTP refusals carry a user-facing text; anything else (Prisma, network) never leaks. */
+function errorTextRaw(error: unknown): string {
   if (error instanceof HttpException) {
     const res = error.getResponse();
     if (typeof res === 'string') return res;
@@ -33,7 +38,7 @@ export function errorText(error: unknown): string {
     if (typeof msg === 'string') return msg;
     if (Array.isArray(msg)) return msg.map(String).join(', ');
   }
-  return error instanceof Error ? error.message : 'Beklenmeyen hata';
+  return 'Beklenmeyen hata';
 }
 
 export class ImportProductsDto {

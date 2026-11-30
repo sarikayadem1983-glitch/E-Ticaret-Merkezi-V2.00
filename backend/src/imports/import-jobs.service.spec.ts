@@ -7,6 +7,7 @@ import type { QueueService } from '../queue/queue.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { ImportJobsService } from './import-jobs.service.js';
 import type { ImportsService } from './imports.service.js';
+import type { MembershipsRepository } from '../memberships/memberships.repository.js';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const JOB = '22222222-2222-4222-8222-222222222222';
@@ -25,6 +26,9 @@ function setup(opts: {
   taken?: string[];
   create?: (sku: string) => Promise<unknown>;
   ownershipLost?: boolean;
+  /** The importer becomes unusable after this many create() calls. */
+  deactivateAt?: number;
+  leaseHeld?: boolean;
 }) {
   const updates: Record<string, unknown>[] = [];
   const prisma = {
@@ -39,6 +43,9 @@ function setup(opts: {
         errors: [],
       }),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        if (opts.leaseHeld && 'lease' in data && data.lease !== null) {
+          return { count: 0 };
+        }
         updates.push(data);
         const lost = opts.ownershipLost && 'processed' in data;
         return { count: lost ? 0 : 1 };
@@ -62,11 +69,20 @@ function setup(opts: {
       },
     ),
   };
+  const memberships = {
+    sessionState: vi.fn(async () => ({
+      usable:
+        !opts.deactivateAt ||
+        products.create.mock.calls.length < opts.deactivateAt,
+      authVersion: 1,
+    })),
+  };
   const svc = new ImportJobsService(
     prisma as unknown as TenantPrismaClient,
     { register: vi.fn() } as unknown as QueueService,
     {} as ImportsService,
     products as unknown as ProductsService,
+    memberships as unknown as MembershipsRepository,
   );
   const run = () =>
     TenantContext.run(TENANT, () =>
@@ -154,5 +170,56 @@ describe('ImportJobsService worker (IMP-02)', () => {
     const t = setup({ ownershipLost: true });
     await t.run();
     expect(t.updates.some((u) => u.status === 'succeeded')).toBe(false);
+  });
+
+  it('stops with IMPORT_FORBIDDEN when the importer is deactivated mid-run (roles kept)', async () => {
+    const t = setup({ deactivateAt: 1 });
+    await t.run();
+    expect(t.products.create).toHaveBeenCalledTimes(1);
+    expect(t.last()).toMatchObject({
+      status: 'failed',
+      errorCode: 'IMPORT_FORBIDDEN',
+    });
+  });
+
+  it('lets the queue retry infrastructure errors instead of recording a row error', async () => {
+    const t = setup({
+      create: async (sku) => {
+        if (sku === 'S-2')
+          throw new Error(
+            'Invalid `prisma.product.create()` invocation: column "x"',
+          );
+        return {};
+      },
+    });
+    await expect(t.run()).rejects.toThrow();
+    expect(t.progress()).toMatchObject({
+      processed: 1,
+      created: 1,
+      errors: [],
+    });
+    expect(t.updates.some((u) => u.status === 'succeeded')).toBe(false);
+  });
+
+  it('does not run while another worker holds the lease', async () => {
+    const t = setup({ leaseHeld: true });
+    await expect(t.run()).rejects.toThrow('IMPORT_LEASE_HELD');
+    expect(t.products.create).not.toHaveBeenCalled();
+  });
+
+  it('clears the stored file and the lease when the import succeeds', async () => {
+    const t = setup({});
+    await t.run();
+    expect(t.last()).toMatchObject({ csv: '', lease: null, leaseUntil: null });
+  });
+});
+
+describe('errorText', () => {
+  it('never exposes non-HTTP error messages and truncates HTTP ones', async () => {
+    const { errorText } = await import('./imports.service.js');
+    expect(errorText(new Error('SELECT secret FROM users'))).toBe(
+      'Beklenmeyen hata',
+    );
+    expect(errorText(new ConflictException('x'.repeat(500)))).toHaveLength(300);
   });
 });

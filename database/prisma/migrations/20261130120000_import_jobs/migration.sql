@@ -12,6 +12,8 @@ CREATE TABLE "import_jobs" (
     "created_by" UUID NOT NULL,
     "csv" TEXT NOT NULL,
     "run_token" VARCHAR(64),
+    "lease" UUID,
+    "lease_until" TIMESTAMPTZ,
     "total" INTEGER NOT NULL,
     "processed" INTEGER NOT NULL DEFAULT 0,
     "created" INTEGER NOT NULL DEFAULT 0,
@@ -41,10 +43,11 @@ ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_tenant_id_company_id_fkey"
 -- SQL-only CHECKs ------------------------------------------------------------------
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_kind_known" CHECK ("kind" IN ('products'));
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_status_known" CHECK ("status" IN ('queued', 'running', 'succeeded', 'failed'));
-ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_csv_size" CHECK (octet_length("csv") BETWEEN 1 AND 2000000);
+ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_csv_size" CHECK (octet_length("csv") <= 2000000);
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_counts" CHECK ("total" >= 0 AND "processed" BETWEEN 0 AND "total" AND "created" >= 0 AND "skipped" >= 0 AND "created" + "skipped" <= "processed");
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_run_token_hex" CHECK ("run_token" IS NULL OR "run_token" ~ '^[0-9a-f]{64}$');
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_error_code_format" CHECK ("error_code" IS NULL OR "error_code" ~ '^[A-Z][A-Z0-9_:]{0,79}$');
+ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_lease_pair" CHECK (("lease" IS NULL) = ("lease_until" IS NULL));
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_errors_array" CHECK (jsonb_typeof("errors") = 'array');
 
 -- Application role privileges: import history is kept, never deleted by the app.

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
+  PayloadTooLargeException,
   Injectable,
   Logger,
   NotFoundException,
@@ -23,6 +25,7 @@ import {
   type JobContext,
   type JobDefinition,
 } from '../queue/queue.types.js';
+import { MembershipsRepository } from '../memberships/memberships.repository.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { toCsv } from './csv-writer.js';
 import { errorText, ImportsService } from './imports.service.js';
@@ -61,6 +64,8 @@ const LIVE_QUEUE_STATES = new Set([
 export const MAX_STORED_ERRORS = 1000;
 /** Progress is written after this many products (and always at the end). */
 export const PROGRESS_EVERY = 25;
+/** A run holds the row this long; every progress save extends it. */
+export const LEASE_MS = 120_000;
 
 export const IMPORT_ERROR_MESSAGES: Record<string, string> = {
   IMPORT_FORBIDDEN:
@@ -82,6 +87,7 @@ const VIEW_FIELDS = {
   errors: true,
   errorCode: true,
   runToken: true,
+  createdBy: true,
   queuedAt: true,
   startedAt: true,
   finishedAt: true,
@@ -91,7 +97,7 @@ type ViewRow = Prisma.ImportJobGetPayload<{ select: typeof VIEW_FIELDS }>;
 
 /** API view: no CSV (business data), no run token, error count instead of the list. */
 function view(row: ViewRow) {
-  const { errors, runToken: _runToken, ...rest } = row;
+  const { errors, runToken: _runToken, createdBy: _createdBy, ...rest } = row;
   return {
     ...rest,
     errorCount: Array.isArray(errors) ? errors.length : 0,
@@ -142,6 +148,7 @@ export class ImportJobsService implements OnModuleInit {
     private readonly queue: QueueService,
     private readonly imports: ImportsService,
     private readonly products: ProductsService,
+    private readonly memberships: MembershipsRepository,
   ) {}
 
   onModuleInit(): void {
@@ -155,6 +162,13 @@ export class ImportJobsService implements OnModuleInit {
    * returned (job: null). Otherwise the job is stored and queued.
    */
   async start(user: AuthUser, dto: StartImportJobDto) {
+    // MaxLength counts characters; the stored limit is bytes.
+    if (Buffer.byteLength(dto.csv) > ASYNC_MAX_BYTES) {
+      throw new PayloadTooLargeException({
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Dosya çok büyük; bölün',
+      });
+    }
     const parsed = await this.imports.prepare(
       user,
       dto.companyId,
@@ -170,6 +184,14 @@ export class ImportJobsService implements OnModuleInit {
     if (parsed.errors.length > 0 || parsed.products.length === 0) {
       return { data: { report, job: null } };
     }
+    // One running import per company: bounds stored files and worker load.
+    const active = await this.prisma.importJob.count({
+      where: {
+        companyId: dto.companyId,
+        status: { in: ['queued', 'running'] },
+      },
+    });
+    if (active > 0) throw notRetryable('IMPORT_JOB_ACTIVE');
     const tenantId = TenantContext.requireTenantId();
     const id = randomUUID();
     const runToken = jobIdFor(this.definition, tenantId, id);
@@ -224,7 +246,13 @@ export class ImportJobsService implements OnModuleInit {
    */
   async retry(user: AuthUser, id: string) {
     const row = await this.load(user, id);
-    // The importer must still be allowed to write; the worker checks again per product.
+    // The job runs as its importer, so only the importer may resume it.
+    if (row.createdBy !== user.sub) {
+      throw new ForbiddenException({
+        code: 'IMPORT_NOT_OWNER',
+        message: 'Yalnızca içe aktarmayı başlatan kullanıcı devam ettirebilir',
+      });
+    }
     if (row.status === 'succeeded') throw notRetryable('IMPORT_JOB_DONE');
     if (row.status !== 'failed') {
       const state = row.runToken
@@ -311,15 +339,34 @@ export class ImportJobsService implements OnModuleInit {
     });
     // Not ours (retried elsewhere), finished, or gone: nothing to do.
     if (!job) return;
+    // Lease: a re-delivered copy of the same queue job (stalled lock) cannot run the row
+    // while another worker holds it. Every later write is fenced by this lease.
+    const lease = randomUUID();
+    const now = new Date();
+    const claimed = await this.prisma.importJob.updateMany({
+      where: {
+        ...owned,
+        status: { in: ['queued', 'running'] },
+        OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
+      },
+      data: {
+        status: 'running',
+        lease,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+      },
+    });
+    // Held by a live run: the queue retries later (abandoned if that keeps happening).
+    if (claimed.count === 0) throw new Error('IMPORT_LEASE_HELD');
+    const fenced: Fence = { ...owned, lease };
     await this.prisma.importJob.updateMany({
-      where: owned,
-      data: { status: 'running', startedAt: new Date() },
+      where: { ...fenced, startedAt: null },
+      data: { startedAt: now },
     });
 
     // Format only: existing SKUs are expected on resume and handled per product.
     const parsed = validate(job.csv, ASYNC_MAX_ROWS);
     if (parsed.errors.length > 0) {
-      await this.finish(owned, 'failed', 'IMPORT_INVALID_FILE');
+      await this.finish(fenced, 'failed', 'IMPORT_INVALID_FILE');
       return;
     }
     // The importer as a token-less principal: every permission check on the write path
@@ -330,14 +377,22 @@ export class ImportJobsService implements OnModuleInit {
       perms: [],
       ver: 0,
     };
-    await RequestContext.enter({ requestId: `import-${importJobId}` }, () => {
-      RequestContext.setUser(job.createdBy);
-      return this.process(owned, job, parsed.products, user);
-    });
+    try {
+      await RequestContext.enter({ requestId: `import-${importJobId}` }, () => {
+        RequestContext.setUser(job.createdBy);
+        return this.process(fenced, job, parsed.products, user);
+      });
+    } catch (error) {
+      // Hand the row back so the queue's retry can take it right away (progress is saved).
+      await this.prisma.importJob
+        .updateMany({ where: fenced, data: { lease: null, leaseUntil: null } })
+        .catch(() => undefined);
+      throw error;
+    }
   }
 
   private async process(
-    owned: { id: string; runToken: string },
+    owned: Fence,
     start: {
       companyId: string;
       processed: number;
@@ -361,14 +416,24 @@ export class ImportJobsService implements OnModuleInit {
           created,
           skipped,
           errors: errors as unknown as Prisma.InputJsonValue,
+          leaseUntil: new Date(Date.now() + LEASE_MS),
         },
       });
       dirty = 0;
       return count > 0;
     };
 
+    const tenantId = TenantContext.requireTenantId();
     for (let i = processed; i < products.length; i++) {
       const p = products[i];
+      // Roles are re-read inside create(); this covers what roles do not: a deactivated
+      // user or membership, a removed user, a suspended store.
+      const state = await this.memberships.sessionState(tenantId, user.sub);
+      if (!state?.usable) {
+        await save();
+        await this.finish(owned, 'failed', 'IMPORT_FORBIDDEN');
+        return;
+      }
       // Resume after a crash between "product created" and "progress saved".
       const taken = await this.products.takenIdentifiers(
         p.variants.map((v) => v.sku),
@@ -395,6 +460,12 @@ export class ImportJobsService implements OnModuleInit {
             await this.finish(owned, 'failed', 'IMPORT_FORBIDDEN');
             return;
           }
+          // Infrastructure errors (DB, network) are retried by the queue from the cursor;
+          // only a refusal of this product (4xx) becomes a row error.
+          if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+            await save();
+            throw error;
+          }
           if (errors.length < MAX_STORED_ERRORS) {
             errors.push({
               row: p.variants[0].row,
@@ -417,16 +488,26 @@ export class ImportJobsService implements OnModuleInit {
   }
 
   private async finish(
-    owned: { id: string; runToken: string },
+    owned: Fence,
     status: 'succeeded' | 'failed',
     errorCode: string | null,
   ): Promise<void> {
     await this.prisma.importJob.updateMany({
       where: owned,
-      data: { status, errorCode, finishedAt: new Date() },
+      data: {
+        status,
+        errorCode,
+        finishedAt: new Date(),
+        lease: null,
+        leaseUntil: null,
+        // A finished import no longer needs the file (business data).
+        ...(status === 'succeeded' ? { csv: '' } : {}),
+      },
     });
   }
 }
+
+type Fence = { id: string; runToken: string; lease: string };
 
 function notRetryable(code: 'IMPORT_JOB_DONE' | 'IMPORT_JOB_ACTIVE') {
   return new ConflictException({
