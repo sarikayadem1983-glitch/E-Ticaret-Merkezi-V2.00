@@ -119,13 +119,17 @@ const ROUTES: readonly BffRoute[] = [
   {
     method: 'GET',
     path: /^orders$/,
-    query: [...LIST_QUERY, 'status', 'company_id', 'channel'],
+    query: [...LIST_QUERY, 'status', 'company_id', 'channel', 'customer_id'],
   },
   { method: 'GET', path: new RegExp(`^orders/${UUID}$`) },
   { method: 'POST', path: /^orders$/, body: true },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
   // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
   { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
+  // Customers (CRM-02): masked by default; reveal is audited and rate-limited by the backend.
+  { method: 'GET', path: /^customers$/, query: [...LIST_QUERY, 'company_id'] },
+  { method: 'GET', path: new RegExp(`^customers/${UUID}$`), query: ['reveal'] },
+  { method: 'POST', path: new RegExp(`^customers/${UUID}/anonymize$`) },
   // Stock (INV-02/03).
   { method: 'GET', path: /^warehouses$/, query: ['company_id'] },
   { method: 'POST', path: /^warehouses$/, body: true },

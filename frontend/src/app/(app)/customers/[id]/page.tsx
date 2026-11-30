@@ -68,6 +68,7 @@ export default function CustomerPage() {
   const [confirm, setConfirm] = useState(false);
   const perms = session.data?.user.permissions ?? [];
   const canPii = hasPermission(perms, 'customers:pii');
+  const canOrders = hasPermission(perms, 'orders:read');
 
   if (customer.isLoading) {
     return (
@@ -206,6 +207,7 @@ export default function CustomerPage() {
         )}
       </section>
 
+      {canOrders && (
       <section aria-label="Sipariş geçmişi" className="rounded-xl border bg-card shadow-xs">
         <h2 className="border-b p-4 font-medium text-brand-navy">Sipariş geçmişi</h2>
         {orders.isError ? (
@@ -279,6 +281,7 @@ export default function CustomerPage() {
           </div>
         )}
       </section>
+      )}
 
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>

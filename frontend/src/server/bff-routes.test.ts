@@ -248,4 +248,19 @@ describe('matchBffRoute', () => {
     expect(match('GET', `orders/${ID}/status`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'orders/not-a-uuid/status')).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows the customer routes and nothing around them (CRM-02)', () => {
+    expect(
+      match('GET', 'customers', 'page=1&per_page=20&search=123&company_id=x'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', `customers/${ID}`).ok).toBe(true);
+    expect(match('GET', `customers/${ID}`, 'reveal=true').ok).toBe(true);
+    expect(match('POST', `customers/${ID}/anonymize`)).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'orders', `customer_id=${ID}`).ok).toBe(true);
+    expect(match('GET', 'customers', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+    expect(match('GET', `customers/${ID}`, 'fields=pii')).toEqual({ ok: false, status: 400 });
+    expect(match('DELETE', `customers/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('PATCH', `customers/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', 'customers/not-a-uuid/anonymize')).toEqual({ ok: false, status: 404 });
+  });
 });
