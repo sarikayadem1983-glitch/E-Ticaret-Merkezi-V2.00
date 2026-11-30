@@ -19,6 +19,9 @@ export type ColumnKey = (typeof COLUMNS)[number]['key'];
 export const MAX_ROWS = 1000;
 /** Under the global 100 KB JSON body limit (BODY_LIMIT), which is not raised for imports. */
 export const MAX_BYTES = 95_000;
+/** IMP-02 queued import: one route raises the body limit for this size only. */
+export const ASYNC_MAX_ROWS = 10_000;
+export const ASYNC_MAX_BYTES = 1_900_000;
 const VAT = ['0', '1', '10', '20'];
 const CURRENCIES = ['TRY', 'USD', 'EUR'];
 const AMOUNT = /^(0|[1-9]\d{0,9})(\.\d{1,2})?$/;
@@ -124,7 +127,10 @@ export function parseAmount(input: string): string | null {
   return AMOUNT.test(s) ? s : null;
 }
 
-export function validate(input: string): {
+export function validate(
+  input: string,
+  maxRows: number = MAX_ROWS,
+): {
   products: ParsedProduct[];
   errors: RowError[];
   rows: number;
@@ -164,14 +170,14 @@ export function validate(input: string): {
   if (errors.length) return { products: [], errors, rows: all.length - 1 };
 
   const data = all.slice(1);
-  if (data.length > MAX_ROWS) {
+  if (data.length > maxRows) {
     return {
       products: [],
       errors: [
         {
           row: 1,
           column: null,
-          message: `En çok ${MAX_ROWS} satır içe aktarılabilir (dosyada ${data.length})`,
+          message: `En çok ${maxRows} satır içe aktarılabilir (dosyada ${data.length})`,
         },
       ],
       rows: data.length,

@@ -16,6 +16,8 @@ import {
 } from './config/security.config.js';
 
 const API_PREFIX = 'api/v1';
+/** IMP-02 queued import body (CSV up to ASYNC_MAX_BYTES plus JSON escaping). */
+const IMPORT_BODY_LIMIT = '2mb';
 /** Load balancer probes often use plain HTTP inside the private network. */
 const HTTPS_EXEMPT = new Set([`/${API_PREFIX}/health`]);
 
@@ -60,6 +62,12 @@ export function setupApp(
 
   // Registered directly (not via useBodyParser) so parser errors are answered
   // here in the standard format, before Nest turns them into raw messages.
+  // IMP-02: only the queued import takes a larger body (CSV up to ~1.9 MB); every other
+  // route keeps BODY_LIMIT. Registered first so the general parser sees a parsed body.
+  app.use(
+    `/${API_PREFIX}/imports/products/jobs`,
+    express.json({ limit: IMPORT_BODY_LIMIT }),
+  );
   app.use(express.json({ limit: security.bodyLimit }));
   app.use(express.urlencoded({ limit: security.bodyLimit, extended: false }));
   app.use(bodyParserErrorHandler);
