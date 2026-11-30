@@ -93,7 +93,7 @@ function setup(opts: {
     );
   const progress = () => updates.find((u) => 'processed' in u);
   const last = () => updates[updates.length - 1];
-  return { run, prisma, products, updates, actors, progress, last };
+  return { run, svc, prisma, products, updates, actors, progress, last };
 }
 
 describe('ImportJobsService worker (IMP-02)', () => {
@@ -204,6 +204,36 @@ describe('ImportJobsService worker (IMP-02)', () => {
   it('does not run while another worker holds the lease', async () => {
     const t = setup({ leaseHeld: true });
     await expect(t.run()).rejects.toThrow('IMPORT_LEASE_HELD');
+    expect(t.products.create).not.toHaveBeenCalled();
+  });
+
+  it('waits for a held lease to expire instead of spending an attempt', async () => {
+    const t = setup({ leaseHeld: true });
+    const until = new Date(Date.now() + 60_000);
+    t.prisma.importJob.findFirst
+      .mockResolvedValueOnce({
+        companyId: 'c',
+        createdBy: USER,
+        csv: CSV,
+        processed: 0,
+        created: 0,
+        skipped: 0,
+        errors: [],
+      })
+      .mockResolvedValueOnce({ leaseUntil: until });
+    const defer = vi.fn(async () => {
+      throw new Error('DELAYED');
+    });
+    await expect(
+      TenantContext.run(TENANT, () =>
+        t.svc.run(
+          { importJobId: JOB },
+          { tenantId: TENANT, jobId: TOKEN, attempt: 1, defer },
+        ),
+      ),
+    ).rejects.toThrow('DELAYED');
+    const waited = (defer.mock.calls[0] as unknown as [number])[0];
+    expect(waited).toBeGreaterThan(55_000);
     expect(t.products.create).not.toHaveBeenCalled();
   });
 

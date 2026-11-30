@@ -195,19 +195,28 @@ export class ImportJobsService implements OnModuleInit {
     const tenantId = TenantContext.requireTenantId();
     const id = randomUUID();
     const runToken = jobIdFor(this.definition, tenantId, id);
-    const row = await this.prisma.importJob.create({
-      data: {
-        id,
-        tenantId,
-        companyId: dto.companyId,
-        kind: 'products',
-        createdBy: user.sub,
-        csv: dto.csv,
-        total: parsed.products.length,
-        runToken,
-      },
-      select: VIEW_FIELDS,
-    });
+    // The partial unique index import_jobs_one_active_per_company closes the race
+    // between the count above and this insert.
+    const row = await this.prisma.importJob
+      .create({
+        data: {
+          id,
+          tenantId,
+          companyId: dto.companyId,
+          kind: 'products',
+          createdBy: user.sub,
+          csv: dto.csv,
+          total: parsed.products.length,
+          runToken,
+        },
+        select: VIEW_FIELDS,
+      })
+      .catch((error: unknown) => {
+        if ((error as { code?: unknown })?.code === 'P2002') {
+          throw notRetryable('IMPORT_JOB_ACTIVE');
+        }
+        throw error;
+      });
     await this.enqueue(id, id);
     return { data: { report, job: view(row) } };
   }
@@ -268,10 +277,18 @@ export class ImportJobsService implements OnModuleInit {
       TenantContext.requireTenantId(),
       key,
     );
-    const { count } = await this.prisma.importJob.updateMany({
-      where: { id, status: row.status, runToken: row.runToken },
-      data: { status: 'queued', runToken, errorCode: null, finishedAt: null },
-    });
+    const { count } = await this.prisma.importJob
+      .updateMany({
+        where: { id, status: row.status, runToken: row.runToken },
+        data: { status: 'queued', runToken, errorCode: null, finishedAt: null },
+      })
+      .catch((error: unknown) => {
+        // Another import of the company is active (one-active index).
+        if ((error as { code?: unknown })?.code === 'P2002') {
+          throw notRetryable('IMPORT_JOB_ACTIVE');
+        }
+        throw error;
+      });
     if (count === 0) throw notRetryable('IMPORT_JOB_ACTIVE');
     await this.enqueue(id, key);
     return this.get(user, id);
@@ -309,12 +326,20 @@ export class ImportJobsService implements OnModuleInit {
   private async abandon(raw: unknown, jobId: string): Promise<void> {
     const id = (raw as { importJobId?: unknown } | null)?.importJobId;
     if (typeof id !== 'string' || !UUID.test(id)) return;
+    // A run that still holds a live lease is not abandoned: it finishes the row itself.
     await this.prisma.importJob.updateMany({
-      where: { id, runToken: jobId, status: { in: ['queued', 'running'] } },
+      where: {
+        id,
+        runToken: jobId,
+        status: { in: ['queued', 'running'] },
+        OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date() } }],
+      },
       data: {
         status: 'failed',
         errorCode: 'IMPORT_ABANDONED',
         finishedAt: new Date(),
+        lease: null,
+        leaseUntil: null,
       },
     });
   }
@@ -355,8 +380,19 @@ export class ImportJobsService implements OnModuleInit {
         leaseUntil: new Date(now.getTime() + LEASE_MS),
       },
     });
-    // Held by a live run: the queue retries later (abandoned if that keeps happening).
-    if (claimed.count === 0) throw new Error('IMPORT_LEASE_HELD');
+    if (claimed.count === 0) {
+      // Held by another run, or by one that crashed: wait until the lease ends without
+      // spending an attempt (a crashed run's lease simply expires), then try again.
+      const held = await this.prisma.importJob.findFirst({
+        where: owned,
+        select: { leaseUntil: true },
+      });
+      const waitMs = held?.leaseUntil
+        ? held.leaseUntil.getTime() - Date.now() + 1000
+        : 1000;
+      if (context.defer) await context.defer(Math.max(1000, waitMs));
+      throw new Error('IMPORT_LEASE_HELD');
+    }
     const fenced: Fence = { ...owned, lease };
     await this.prisma.importJob.updateMany({
       where: { ...fenced, startedAt: null },

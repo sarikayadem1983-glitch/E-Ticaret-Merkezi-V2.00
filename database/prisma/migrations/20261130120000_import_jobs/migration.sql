@@ -40,6 +40,9 @@ ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_tenant_id_fkey" FOREIGN KE
 -- AddForeignKey
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_tenant_id_company_id_fkey" FOREIGN KEY ("tenant_id", "company_id") REFERENCES "companies"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- One queued or running import per company (closes the check-then-insert race).
+CREATE UNIQUE INDEX "import_jobs_one_active_per_company" ON "import_jobs"("tenant_id", "company_id") WHERE "status" IN ('queued', 'running');
+
 -- SQL-only CHECKs ------------------------------------------------------------------
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_kind_known" CHECK ("kind" IN ('products'));
 ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_status_known" CHECK ("status" IN ('queued', 'running', 'succeeded', 'failed'));
