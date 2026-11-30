@@ -138,6 +138,7 @@ export class TrendyolOrdersSync implements OnModuleInit {
         orderedAt: pkg.orderedAt,
         lines: pkg.lines,
         cargo: pkg.cargo,
+        customer: pkg.customer,
       },
       {
         claim: (tx) =>

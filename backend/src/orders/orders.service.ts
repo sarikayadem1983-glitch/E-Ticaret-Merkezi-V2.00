@@ -12,6 +12,8 @@ import { money } from '../catalog/pricing.js';
 import { ProductsService } from '../catalog/products.service.js';
 import { ReservationsRepository } from '../inventory/inventory.repository.js';
 import { InventoryService } from '../inventory/inventory.service.js';
+import type { CustomerPii } from '../customers/customer-pii.js';
+import { CustomersService } from '../customers/customers.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import {
   InjectPrisma,
@@ -62,6 +64,7 @@ const ORDER_FIELDS = {
   cargoProvider: true,
   trackingNo: true,
   trackingUrl: true,
+  customerId: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OrderSelect;
@@ -142,6 +145,7 @@ export class OrdersService {
     private readonly products: ProductsService,
     private readonly reservations: ReservationsRepository,
     private readonly inventory: InventoryService,
+    private readonly customers: CustomersService,
   ) {}
 
   async list(user: AuthUser, q: ListOrdersQuery) {
@@ -156,6 +160,7 @@ export class OrdersService {
     }
     const where: Prisma.OrderWhereInput = {
       ...(companyIds ? { companyId: { in: companyIds } } : {}),
+      ...(q.customer_id ? { customerId: q.customer_id } : {}),
       ...(q.status ? { status: q.status } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),
@@ -699,10 +704,19 @@ export class OrdersService {
     pkg: ChannelPackage,
     deps: { variantIdsByBarcode: Map<string, string>; syncJobId: string },
   ): Promise<string> {
+    const customerId = pkg.customer
+      ? await this.customers.upsertFromChannel(tx, {
+          companyId: pkg.companyId,
+          channel: pkg.channel,
+          channelAccountId: pkg.channelAccountId,
+          ...pkg.customer,
+        })
+      : null;
     const order = await tx.order.create({
       data: {
         tenantId: TenantContext.requireTenantId(),
         companyId: pkg.companyId,
+        customerId,
         channel: pkg.channel,
         channelAccountId: pkg.channelAccountId,
         externalOrderNo: pkg.externalOrderNo,
@@ -815,5 +829,12 @@ export interface ChannelPackage {
     provider: string | null;
     trackingNo: string;
     trackingUrl: string | null;
+  } | null;
+  /** CRM-01: undefined/null = no customer reported. Personal data: never log. */
+  customer?: {
+    externalCustomerId: string;
+    city: string | null;
+    district: string | null;
+    pii: CustomerPii;
   } | null;
 }

@@ -43,6 +43,7 @@ model Tenant {
   syncJobs                  SyncJob[]
   channelExternalRefs       ChannelExternalRef[]
   orders                    Order[]
+  customers                 Customer[]
   orderItems                OrderItem[]
   orderStatusHistory        OrderStatusHistory[]
   warehouses                Warehouse[]
@@ -175,6 +176,7 @@ model Company {
   channelAccounts ChannelAccount[]
   syncJobs        SyncJob[]
   orders          Order[]
+  customers       Customer[]
   warehouses      Warehouse[]
 
   @@unique([tenantId, taxNumber])
@@ -306,6 +308,8 @@ enum AuditAction {
   ROLE_CHANGED
   COMPANY_ACCESS_CHANGED
   TENANT_SWITCH
+  PII_READ
+  PII_ERASED
 
   @@map("audit_action")
 }
@@ -570,6 +574,7 @@ model ChannelAccount {
   syncJobs            SyncJob[]
   channelExternalRefs ChannelExternalRef[]
   orders              Order[]
+  customers           Customer[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -790,12 +795,15 @@ model Order {
   cargoProvider        String?  @map("cargo_provider") @db.VarChar(100)
   trackingNo           String?  @map("tracking_no") @db.VarChar(100)
   trackingUrl          String?  @map("tracking_url") @db.VarChar(500)
+  /// CRM-01: personal data lives encrypted in customers, never on the order.
+  customerId           String?  @map("customer_id") @db.Uuid
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   company        Company              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
   channelAccount ChannelAccount?      @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Restrict)
+  customer       Customer?            @relation(fields: [tenantId, companyId, customerId], references: [tenantId, companyId, id], onDelete: Restrict)
   items          OrderItem[]
   statusHistory  OrderStatusHistory[]
 
@@ -805,6 +813,7 @@ model Order {
   @@index([tenantId, companyId, orderedAt(sort: Desc)])
   @@index([tenantId, status, orderedAt(sort: Desc)])
   @@index([tenantId, channelAccountId])
+  @@index([tenantId, customerId])
   @@map("orders")
 }
 
@@ -1023,4 +1032,38 @@ model ProductImage {
   @@index([tenantId, companyId, productId])
   @@index([tenantId, companyId, variantId])
   @@map("product_images")
+}
+
+/// CRM-01. Personal data only encrypted (pii_* envelope, AAD = tenant + customer id).
+/// SQL-only: partial unique (tenant_id, channel_account_id, external_customer_id)
+/// WHERE external_customer_id IS NOT NULL; CHECK customers_pii_complete.
+model Customer {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  companyId          String    @map("company_id") @db.Uuid
+  channel            String    @db.VarChar(50)
+  channelAccountId   String?   @map("channel_account_id") @db.Uuid
+  externalCustomerId String?   @map("external_customer_id") @db.VarChar(100)
+  city               String?   @db.VarChar(100)
+  district           String?   @db.VarChar(100)
+  piiCiphertext      Bytes?    @map("pii_ciphertext")
+  piiIv              Bytes?    @map("pii_iv")
+  piiTag             Bytes?    @map("pii_tag")
+  piiWrappedDek      Bytes?    @map("pii_wrapped_dek")
+  piiDekIv           Bytes?    @map("pii_dek_iv")
+  piiDekTag          Bytes?    @map("pii_dek_tag")
+  piiKekId           String?   @map("pii_kek_id") @db.VarChar(32)
+  anonymizedAt       DateTime? @map("anonymized_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company        Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  channelAccount ChannelAccount? @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Restrict)
+  orders         Order[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@index([tenantId, companyId])
+  @@map("customers")
 }

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CustomersModule } from '../customers/customers.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
@@ -8,7 +9,13 @@ import { OrdersService } from './orders.service.js';
 
 /** Orders (ORD-02). Variants are read through ProductsService, companies through CompaniesService. */
 @Module({
-  imports: [AccessModule, CompaniesModule, CatalogModule, InventoryModule],
+  imports: [
+    AccessModule,
+    CompaniesModule,
+    CatalogModule,
+    InventoryModule,
+    CustomersModule,
+  ],
   controllers: [OrdersController],
   providers: [OrdersService],
   exports: [OrdersService],

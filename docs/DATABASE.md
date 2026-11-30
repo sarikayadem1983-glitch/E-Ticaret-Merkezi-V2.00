@@ -181,7 +181,7 @@
   - Tekillik kararı: `(tenant_id, channel, external_order_no)`; aynı tenant'ta aynı kanalın iki hesabı olsa da Trendyol sipariş numaraları global tekil olduğundan çakışma beklenmez.
   - Para: tutarlar pazaryerinin bildirdiği gibi **olduğu gibi** saklanır, hepsi ≥ 0 (CHECK). Pazaryeri indirimi satırlara kuruş kuruş dağıtıp her alanı ayrı yuvarladığından toplamlar arasında eşitlik CHECK'i yoktur; tutarsızlık ORD-02/INT-TY-03'te uzlaştırılıp işaretlenir. `channel` biçimi `variant_prices.channel` ile aynı.
   - Kargo (SHP-02, migration `20261129100000_order_cargo`): CHECK `orders_cargo_valid` — `tracking_no` `^[A-Za-z0-9-]{1,100}$`, `tracking_url` `^https://`. Uymayan pazaryeri değeri adaptörde düşürülür (senkron çökmez). Kargo verisi gelmeyen paket son bilinen takibi silmez. Etiket saklanmaz.
-  - **Müşteri kişisel verisi (ad, adres, telefon) burada tutulmaz**; CRM-01 KVKK maskelemesiyle ekler.
+  - **Müşteri kişisel verisi (ad, adres, telefon) burada tutulmaz**; `customer_id` ile `customers` tablosunda şifreli tutulur (CRM-01).
 - `order_items` — id, tenant_id, company_id, order_id, variant_id (NULL = yerel varyantla eşleşmeyen pazaryeri satırı), external_line_id (100, NULL), sku (100), name (300), quantity, unit_price, discount, vat_rate `NUMERIC(5,2)` NULL, line_total, created_at, updated_at
   - sku/name sipariş anının kopyasıdır; katalog değişikliği geçmiş siparişi değiştirmez.
   - CHECK `quantity > 0`, tutarlar ≥ 0, KDV 0–100. `line_total` pazaryerinin bildirdiği tutardır (yuvarlama nedeniyle `quantity × unit_price − discount`'a eşit olmak zorunda değil).
@@ -191,6 +191,19 @@
   - **Append-only:** `tm_app` yalnızca SELECT/INSERT; Prisma tenant eklentisi de güncelleme/silmeyi reddeder (`APPEND_ONLY_MODELS`).
 - `tm_app`: `orders`, `order_items` için SELECT/INSERT/UPDATE.
 - Geri dönüş: `down.sql` (üç tablodan birinde satır varsa hiçbir şey değiştirmeden durur).
+
+### Müşteriler (CRM-01, migration `20261129200000_customers`)
+
+- `customers` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle), external_customer_id (100, NULL), city (100, NULL), district (100, NULL), pii_ciphertext / pii_iv / pii_tag / pii_wrapped_dek / pii_dek_iv / pii_dek_tag (`BYTEA`, NULL), pii_kek_id (32, NULL), anonymized_at (NULL), created_at, updated_at.
+  - Kişisel veri (ad, soyad, e-posta, telefon, teslimat ve fatura adresi, fatura vergi no) **yalnızca şifreli** tek bir JSON olarak tutulur: kayıt başına DEK (AES-256-GCM), DEK kanal KEK'iyle sarılır (INT-01 zarf şifrelemesi). AAD = (tenant, müşteri id, `customer`): başka kayda kopyalanan şifreli metin çözülmez. Prod KMS: INF-13 / R-25.
+  - Açık tutulan: il, ilçe (raporlama ve maskeli gösterim). Arama kişisel veri üzerinde yapılmaz.
+  - Tekil `(tenant_id, channel_account_id, external_customer_id) WHERE external_customer_id IS NOT NULL`; FK `(tenant_id, company_id, channel, channel_account_id)` → `channel_accounts`.
+  - CHECK: şifreli alanların hepsi dolu ya da hepsi NULL; `anonymized_at` doluysa hepsi NULL.
+  - Anonimleştirme (KVKK silme talebi): şifreli alanlar NULL, il/ilçe NULL, `anonymized_at` dolar; sonraki pazaryeri çekimleri anonim müşteriyi yeniden doldurmaz. Satır silinmez (siparişler bağlı kalır).
+- `orders.customer_id` (NULL) → `customers(tenant_id, company_id, id)`.
+- `tm_app`: `customers` için SELECT/INSERT/UPDATE (DELETE yok).
+- `audit_action` + `PII_READ`, `PII_ERASED`.
+- Geri dönüş: `down.sql` (müşteri satırı varken durur).
 
 ## Notlar
 
