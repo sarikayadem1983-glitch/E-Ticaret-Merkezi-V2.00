@@ -160,6 +160,7 @@ export class OrdersService {
     }
     const where: Prisma.OrderWhereInput = {
       ...(companyIds ? { companyId: { in: companyIds } } : {}),
+      ...(q.customer_id ? { customerId: q.customer_id } : {}),
       ...(q.status ? { status: q.status } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),

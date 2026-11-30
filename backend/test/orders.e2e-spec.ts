@@ -410,4 +410,19 @@ describe('Orders API (e2e, ORD-02)', () => {
       .set(bearer(tokenA))
       .expect(422);
   });
+
+  it('filters by customer (CRM-02): unknown customer lists nothing, bad id 422', async () => {
+    const none = await http()
+      .get('/api/v1/orders')
+      .query({ customer_id: randomUUID() })
+      .set(bearer(tokenA))
+      .expect(200);
+    expect(none.body.data).toEqual([]);
+    expect(none.body.meta.total).toBe(0);
+    await http()
+      .get('/api/v1/orders')
+      .query({ customer_id: 'not-a-uuid' })
+      .set(bearer(tokenA))
+      .expect(422);
+  });
 });
