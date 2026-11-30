@@ -505,7 +505,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | PLANNED | 3 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
-| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-PR (PR #114) | 2 | CRITICAL | Öneri (onay bekliyor) |
+| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-NOT-DEPLOYED (PR #114, merge 02ca571) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
