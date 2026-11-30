@@ -215,3 +215,46 @@ export interface OrderDetail extends Order {
   items: OrderItem[];
   statusHistory: OrderHistoryEntry[];
 }
+
+/** CRM-02: masked customer view; personal data only through an audited reveal. */
+export interface Customer {
+  id: string;
+  companyId: string;
+  channel: string;
+  externalCustomerId: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  district: string | null;
+  anonymized: boolean;
+  piiAvailable: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerAddress {
+  fullName: string | null;
+  address: string | null;
+  city: string | null;
+  district: string | null;
+  postalCode: string | null;
+  phone: string | null;
+}
+
+export interface CustomerPii {
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  shipping: CustomerAddress | null;
+  invoice: (CustomerAddress & {
+    company: string | null;
+    taxNumber: string | null;
+    taxOffice: string | null;
+  }) | null;
+}
+
+export interface RevealedCustomer extends Customer {
+  pii: CustomerPii | null;
+}

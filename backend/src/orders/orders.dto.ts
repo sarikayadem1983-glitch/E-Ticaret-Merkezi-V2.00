@@ -43,6 +43,11 @@ export class ListOrdersQuery {
   @IsUUID()
   company_id?: string;
 
+  /** CRM-02: one customer's order history. */
+  @IsOptional()
+  @IsUUID()
+  customer_id?: string;
+
   @IsOptional()
   @IsIn(ORDER_STATUSES)
   status?: OrderStatus;
