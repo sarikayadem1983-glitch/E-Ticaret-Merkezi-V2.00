@@ -33,6 +33,8 @@ export const ROLE_CATALOG: Record<RoleKey, CatalogRole> = {
       'orders:write',
       'inventory:read',
       'inventory:write',
+      'customers:read',
+      'customers:pii',
     ],
   },
   operations: {
@@ -46,6 +48,8 @@ export const ROLE_CATALOG: Record<RoleKey, CatalogRole> = {
       'orders:write',
       'inventory:read',
       'inventory:write',
+      'customers:read',
+      'customers:pii',
     ],
   },
   accounting: {
@@ -56,6 +60,8 @@ export const ROLE_CATALOG: Record<RoleKey, CatalogRole> = {
       'products:read',
       'orders:read',
       'inventory:read',
+      'customers:read',
+      'customers:pii',
     ],
   },
   viewer: {
@@ -66,6 +72,7 @@ export const ROLE_CATALOG: Record<RoleKey, CatalogRole> = {
       'products:read',
       'orders:read',
       'inventory:read',
+      'customers:read',
     ],
   },
 };

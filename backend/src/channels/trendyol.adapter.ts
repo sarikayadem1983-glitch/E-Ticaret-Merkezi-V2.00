@@ -1,3 +1,7 @@
+import type {
+  CustomerAddress,
+  CustomerPii,
+} from '../customers/customer-pii.js';
 import type { ChannelAdapter, ConnectionResult } from './channel-adapter.js';
 import { channelDefinition } from './channel-adapter.js';
 import { SyncError, httpFailure } from '../sync/sync-errors.js';
@@ -466,6 +470,15 @@ export interface TrendyolPackage {
   lines: TrendyolPackageLine[];
   /** SHP-02: null until Trendyol assigns a cargo tracking number. */
   cargo: TrendyolCargo | null;
+  /** CRM-01: null without a Trendyol customer id. Personal data: never log. */
+  customer: TrendyolCustomer | null;
+}
+
+export interface TrendyolCustomer {
+  externalCustomerId: string;
+  city: string | null;
+  district: string | null;
+  pii: CustomerPii;
 }
 
 export interface TrendyolCargo {
@@ -636,6 +649,7 @@ function parsePackage(raw: Record<string, unknown>): TrendyolPackage | null {
       typeof lm === 'number' && Number.isFinite(lm) ? new Date(lm) : null,
     lines,
     cargo: parseCargo(raw),
+    customer: parseCustomer(raw),
   };
 }
 
@@ -730,5 +744,63 @@ export function parseClaimPage(body: unknown): TrendyolClaimPage {
     items,
     totalPages: Number.isInteger(tp) && tp >= 0 ? Math.min(tp, 10_000) : 0,
     invalid,
+  };
+}
+
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+
+function parseAddress(raw: unknown): CustomerAddress | null {
+  const a = obj(raw);
+  if (!a) return null;
+  const fullName =
+    str(a.fullName, 200) ??
+    ([str(a.firstName, 100), str(a.lastName, 100)].filter(Boolean).join(' ') ||
+      null);
+  const address =
+    str(a.fullAddress, 500) ??
+    ([str(a.address1, 250), str(a.address2, 250)].filter(Boolean).join(' ') ||
+      null);
+  return {
+    fullName,
+    address,
+    city: str(a.city, 100),
+    district: str(a.district, 100),
+    postalCode: str(a.postalCode, 20),
+    phone: str(a.phone, 30),
+  };
+}
+
+/** CRM-01, exported for tests. Personal data only goes into the encrypted record. */
+export function parseCustomer(
+  raw: Record<string, unknown>,
+): TrendyolCustomer | null {
+  const externalCustomerId = idStr(raw.customerId);
+  if (!externalCustomerId) return null;
+  const shipping = parseAddress(raw.shipmentAddress);
+  const inv = obj(raw.invoiceAddress);
+  const invoiceBase = parseAddress(inv);
+  return {
+    externalCustomerId,
+    city: shipping?.city ?? invoiceBase?.city ?? null,
+    district: shipping?.district ?? invoiceBase?.district ?? null,
+    pii: {
+      firstName: str(raw.customerFirstName, 100),
+      lastName: str(raw.customerLastName, 100),
+      email: str(raw.customerEmail, 254),
+      phone: shipping?.phone ?? null,
+      shipping,
+      invoice:
+        inv && invoiceBase
+          ? {
+              ...invoiceBase,
+              company: str(inv.company, 200),
+              taxNumber: str(inv.taxNumber, 20),
+              taxOffice: str(inv.taxOffice, 100),
+            }
+          : null,
+    },
   };
 }

@@ -7,6 +7,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { ImportsModule } from './imports/imports.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
 import { RecoveryModule } from './recovery/recovery.module.js';
@@ -32,6 +33,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     CompaniesModule,
     CatalogModule,
     OrdersModule,
+    CustomersModule,
     InventoryModule,
     ReportsModule,
     ImportsModule,

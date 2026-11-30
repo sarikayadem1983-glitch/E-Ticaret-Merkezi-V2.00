@@ -25,6 +25,6 @@ import { CredentialCipher, parseCipherConfig } from './credential-cipher.js';
       },
     },
   ],
-  exports: [ChannelsService],
+  exports: [ChannelsService, CREDENTIAL_CIPHER],
 })
 export class ChannelsModule {}

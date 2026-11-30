@@ -260,3 +260,66 @@ describe('cargo (SHP-02)', () => {
     );
   });
 });
+
+describe('parseCustomer (CRM-01)', () => {
+  it('reads the Trendyol customer and addresses, none without a customer id', () => {
+    const page = parsePackagePage({
+      content: [
+        raw({
+          customerId: 777,
+          customerFirstName: 'Ayşe',
+          customerLastName: 'Yılmaz',
+          customerEmail: 'pf+x@trendyolmail.com',
+          shipmentAddress: {
+            firstName: 'Ayşe',
+            lastName: 'Yılmaz',
+            address1: 'Atatürk Cad. 1',
+            city: 'İstanbul',
+            district: 'Kadıköy',
+            postalCode: '34710',
+            phone: '05321234567',
+          },
+          invoiceAddress: {
+            fullName: 'Ayşe Yılmaz',
+            fullAddress: 'Atatürk Cad. 1 Kadıköy',
+            city: 'İstanbul',
+            district: 'Kadıköy',
+            taxNumber: '12345678901',
+          },
+        }),
+        raw(),
+      ],
+    });
+    expect(page.items[0].customer).toEqual({
+      externalCustomerId: '777',
+      city: 'İstanbul',
+      district: 'Kadıköy',
+      pii: {
+        firstName: 'Ayşe',
+        lastName: 'Yılmaz',
+        email: 'pf+x@trendyolmail.com',
+        phone: '05321234567',
+        shipping: {
+          fullName: 'Ayşe Yılmaz',
+          address: 'Atatürk Cad. 1',
+          city: 'İstanbul',
+          district: 'Kadıköy',
+          postalCode: '34710',
+          phone: '05321234567',
+        },
+        invoice: {
+          fullName: 'Ayşe Yılmaz',
+          address: 'Atatürk Cad. 1 Kadıköy',
+          city: 'İstanbul',
+          district: 'Kadıköy',
+          postalCode: null,
+          phone: null,
+          company: null,
+          taxNumber: '12345678901',
+          taxOffice: null,
+        },
+      },
+    });
+    expect(page.items[1].customer).toBeNull();
+  });
+});
