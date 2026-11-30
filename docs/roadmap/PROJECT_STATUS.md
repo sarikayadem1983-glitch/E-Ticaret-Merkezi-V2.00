@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 54 / 59 görev dev'de. Kalan 5: OPS-03 (prod altyapısı), INT-TY-01…03 ve SHP-02 (BLK-01) |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | [#113](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/113) merge sonrası doküman · [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) CRM-02 müşteri ekranı |
+| Açık PR | [#113](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/113) merge sonrası doküman · [#116](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/116) CRM-01/02 merge doküman |
 | `origin/main` | `e87ae50` (2026-11-27, PR #106 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -50,6 +50,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | PR | Konu | Merge | Not |
 |---|---|---|---|
 | [#114](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/114) | CRM-01 şifreli müşteri + KVKK maskeleme | `02ca571` | migration `20261129200000_customers` dev DB'ye uygulandı (2026-11-30, onaylı; yedek + prova 12/12, verify 4/4); uygulama deploy edilmedi |
+| [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) | CRM-02 müşteri ekranı | `a143a97` | migration yok |
 
 Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -467,3 +468,5 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | 2026-11-29 | INT-TY-03 UI → PR: senkron logunda sipariş çekme ve iade okuma butonları, BFF allowlist, sayaç etiketleri | [#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) | frontend unit 224/224, typecheck temiz, lint 0 hata | yok |
 | 2026-11-29 | CRM-01 → DONE-PR: şifreli müşteri kaydı (zarf şifreleme), maskeli görünüm, `customers:pii` ile audit'li açık görünüm (30/dk), anonimleştirme, Trendyol siparişinden türetme. CRITICAL inceleme: 2 MED + 4 LOW kapatıldı; R-30 eklendi | [#114](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/114) | backend unit 706/706; e2e (izole DB) 523/524 (1 skip); prova 12/12; lint/tsc temiz | migration dev DB'ye uygulanmadı (onay bekliyor) |
 | 2026-11-30 | CRM-01 → DONE-NOT-DEPLOYED: #114 kullanıcı onayıyla merge, customers migration dev DB'ye uygulandı | [#114](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/114) `02ca571` | prova 12/12, verify.sql 4/4 | uygulama deploy edilmedi; migration dev DB'de |
+| 2026-11-30 | CRM-02 → DONE-PR: `/customers` maskeli liste (yalnız pazaryeri müşteri no ile arama), detay, `customers:pii` ile audit'li açık görünüm (yalnız bileşen state'i), onaylı KVKK anonimleştirme, sipariş geçmişi (`GET /orders?customer_id=`), BFF allowlist; #114 üstüne kurulu | [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) | frontend 229/229, typecheck temiz, lint 0 hata; backend unit 706/706; e2e orders 8/8 (izole DB) | yok |
+| 2026-11-30 | CRM-02 → DONE-NOT-DEPLOYED: #115 merge (kullanıcının genel merge onayıyla) | [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) `a143a97` | CI ✓ backend/frontend/integration | yok |
