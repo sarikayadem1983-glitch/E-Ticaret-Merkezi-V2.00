@@ -53,9 +53,10 @@ export function checkCsrf(req: Request, appOrigin = serverEnv().appOrigin) {
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-/** Reads a JSON object body of at most 64 KB; anything else is rejected. */
+/** Reads a JSON object body of at most `maxBytes` (64 KB by default); anything else is rejected. */
 export async function readJsonBody(
   req: Request,
+  maxBytes: number = MAX_BODY_BYTES,
 ): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
   if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) {
     return {
@@ -64,14 +65,10 @@ export async function readJsonBody(
     };
   }
   const text = await req.text();
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
+  if (Buffer.byteLength(text) > maxBytes) {
     return {
       ok: false,
-      response: errorResponse(
-        413,
-        'PAYLOAD_TOO_LARGE',
-        'İstek gövdesi izin verilen boyutu aşıyor',
-      ),
+      response: errorResponse(413, 'PAYLOAD_TOO_LARGE', 'İstek gövdesi izin verilen boyutu aşıyor'),
     };
   }
   try {
@@ -89,9 +86,7 @@ const MAX_RAW_BYTES = 8 * 1024 * 1024;
 /** Reads raw bytes of at most 8 MB, counting while reading (Content-Length is not trusted). */
 export async function readRawBody(
   req: Request,
-): Promise<
-  { ok: true; raw: Uint8Array<ArrayBuffer> } | { ok: false; response: Response }
-> {
+): Promise<{ ok: true; raw: Uint8Array<ArrayBuffer> } | { ok: false; response: Response }> {
   if (req.headers.get('content-type') !== 'application/octet-stream') {
     return {
       ok: false,
@@ -139,6 +134,8 @@ export async function relay(res: Response): Promise<Response> {
 const FILE_TYPES: Record<string, string> = {
   'application/pdf': 'pdf',
   'text/plain': 'zpl',
+  // IMP-02 import error report.
+  'text/csv': 'csv',
 };
 const FILE_NAME = /^[A-Za-z0-9-]{1,100}$/;
 
@@ -158,7 +155,7 @@ export async function relayFile(res: Response, baseName: string): Promise<Respon
     status: 200,
     headers: {
       'Cache-Control': 'no-store',
-      'Content-Type': type === 'text/plain' ? 'text/plain; charset=utf-8' : type,
+      'Content-Type': type.startsWith('text/') ? `${type}; charset=utf-8` : type,
       'Content-Disposition': `attachment; filename="${name}.${ext}"`,
       'X-Content-Type-Options': 'nosniff',
     },

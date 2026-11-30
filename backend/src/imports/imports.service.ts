@@ -16,10 +16,21 @@ import { AccessService } from '../access/access.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import { ProductsService } from '../catalog/products.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
-import { MAX_BYTES, type RowError, validate } from './product-csv.js';
+import {
+  MAX_BYTES,
+  MAX_ROWS,
+  type ParsedProduct,
+  type RowError,
+  validate,
+} from './product-csv.js';
 
 /** Human-readable text of a Nest HTTP error (its response message) or any error. */
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
+  return errorTextRaw(error).slice(0, 300);
+}
+
+/** Only HTTP refusals carry a user-facing text; anything else (Prisma, network) never leaks. */
+function errorTextRaw(error: unknown): string {
   if (error instanceof HttpException) {
     const res = error.getResponse();
     if (typeof res === 'string') return res;
@@ -27,7 +38,7 @@ function errorText(error: unknown): string {
     if (typeof msg === 'string') return msg;
     if (Array.isArray(msg)) return msg.map(String).join(', ');
   }
-  return error instanceof Error ? error.message : 'Beklenmeyen hata';
+  return 'Beklenmeyen hata';
 }
 
 export class ImportProductsDto {
@@ -63,11 +74,12 @@ export class ImportsService {
     private readonly products: ProductsService,
   ) {}
 
-  async importProducts(user: AuthUser, dto: ImportProductsDto) {
+  /** products:write in the company and the company exists in this tenant (404 otherwise). */
+  async assertCompany(user: AuthUser, companyId: string): Promise<void> {
     try {
       await this.access.assertCompanyPermission(
         user,
-        dto.companyId,
+        companyId,
         'products:write',
       );
     } catch (error) {
@@ -79,16 +91,33 @@ export class ImportsService {
       }
       throw error;
     }
-    if (
-      !(await this.companies.namesByIds([dto.companyId])).has(dto.companyId)
-    ) {
+    if (!(await this.companies.namesByIds([companyId])).has(companyId)) {
       throw new NotFoundException({
         code: 'NOT_FOUND',
         message: 'Firma bulunamadı',
       });
     }
+  }
 
-    const parsed = validate(dto.csv);
+  /**
+   * Checks the importer's role in the company and validates every row (format, CSV
+   * injection, duplicates in the file and against existing SKUs/barcodes). Writes nothing.
+   * Shared by the synchronous import and the queued one (IMP-02).
+   */
+  async prepare(
+    user: AuthUser,
+    companyId: string,
+    csv: string,
+    maxRows: number = MAX_ROWS,
+  ): Promise<{
+    products: ParsedProduct[];
+    errors: RowError[];
+    rows: number;
+    variants: number;
+  }> {
+    await this.assertCompany(user, companyId);
+
+    const parsed = validate(csv, maxRows);
     const errors: RowError[] = [...parsed.errors];
     const variants = parsed.products.flatMap((p) => p.variants);
     const taken = await this.products.takenIdentifiers(
@@ -112,10 +141,21 @@ export class ImportsService {
       }
     }
     errors.sort((a, b) => a.row - b.row);
+    return {
+      products: parsed.products,
+      errors,
+      rows: parsed.rows,
+      variants: variants.length,
+    };
+  }
+
+  async importProducts(user: AuthUser, dto: ImportProductsDto) {
+    const parsed = await this.prepare(user, dto.companyId, dto.csv);
+    const errors = parsed.errors;
     const report = {
       rows: parsed.rows,
       products: parsed.products.length,
-      variants: variants.length,
+      variants: parsed.variants,
       errors,
       dryRun: dto.dryRun,
       created: 0,

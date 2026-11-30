@@ -16,6 +16,11 @@ interface BffRoute {
   raw?: boolean;
   /** Whether a file response (cargo label) is relayed instead of JSON. */
   file?: boolean;
+  /**
+   * Larger JSON body than the 64 KB default (IMP-02 import file). Such a body is read only
+   * after the session check, so nobody signed out can make the BFF buffer it.
+   */
+  bodyLimit?: number;
 }
 
 const CHANNEL = '[a-z0-9]+(?:-[a-z0-9]+)*';
@@ -146,7 +151,13 @@ const ROUTES: readonly BffRoute[] = [
   // Exports (IMP-04): CSV text inside a JSON body.
   { method: 'GET', path: /^exports\/(products|stock)$/, query: ['company_id'] },
   // Product import (IMP-01): CSV text in the JSON body; dry run by default.
-  { method: 'POST', path: /^imports\/products$/, body: true },
+  { method: 'POST', path: /^imports\/products$/, body: true, bodyLimit: 100_000 },
+  // Queued product import (IMP-02): file up to ~1.9 MB, progress, error report, resume.
+  { method: 'POST', path: /^imports\/products\/jobs$/, body: true, bodyLimit: 2_000_000 },
+  { method: 'GET', path: /^imports\/products\/jobs$/, query: ['company_id'] },
+  { method: 'GET', path: new RegExp(`^imports/products/jobs/${UUID}$`) },
+  { method: 'GET', path: new RegExp(`^imports/products/jobs/${UUID}/errors$`), file: true },
+  { method: 'POST', path: new RegExp(`^imports/products/jobs/${UUID}/retry$`) },
   // Dashboard KPIs (DSH-02).
   { method: 'GET', path: /^dashboard\/kpis$/, query: ['company_id'] },
   // Reports (RPT-01): read-only.
@@ -163,7 +174,15 @@ const SEGMENT = /^[a-z0-9-]{1,64}$/;
 const MAX_QUERY_VALUE = 100;
 
 export type BffMatch =
-  | { ok: true; path: string; search: URLSearchParams; body: boolean; raw: boolean; file: boolean }
+  | {
+      ok: true;
+      path: string;
+      search: URLSearchParams;
+      body: boolean;
+      raw: boolean;
+      file: boolean;
+      bodyLimit?: number;
+    }
   | { ok: false; status: 404 | 400 };
 
 export function matchBffRoute(
@@ -193,5 +212,6 @@ export function matchBffRoute(
     body: route.body ?? false,
     raw: route.raw ?? false,
     file: route.file ?? false,
+    ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
   };
 }
