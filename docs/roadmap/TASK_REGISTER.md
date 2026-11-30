@@ -305,7 +305,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | DONE-PR (PR #114; CRITICAL: bağımsız inceleme temiz, migration `20261129200000_customers` provası 12/12, dev DB'ye uygulanmadı) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
+| CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | DONE-NOT-DEPLOYED (PR #114, merge 02ca571; CRITICAL: bağımsız inceleme temiz, migration `20261129200000_customers` provası 12/12, dev DB'ye uygulanmadı) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | P2 | CRM-01 | 2 | FAST | B | PLANNED | — | F | Düşük | Öneri (onay bekliyor) |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | PLANNED | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
 
