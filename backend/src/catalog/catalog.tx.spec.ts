@@ -1,7 +1,11 @@
 import { ConflictException } from '@nestjs/common';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { CATALOG_WRITE_ATTEMPTS, catalogWrite } from './catalog.tx.js';
+import {
+  CATALOG_WRITE_ATTEMPTS,
+  catalogBackoffMs,
+  catalogWrite,
+} from './catalog.tx.js';
 
 const serialization = () =>
   new Prisma.PrismaClientKnownRequestError('could not serialize access', {
@@ -51,5 +55,20 @@ describe('catalogWrite (R-26)', () => {
       catalogWrite(f.prisma, async () => 'ok', noSleep),
     ).rejects.toThrow('boom');
     expect(f.calls()).toBe(1);
+  });
+});
+
+describe('catalogBackoffMs', () => {
+  it('grows exponentially, is capped, and keeps the total wait under 4 s', () => {
+    for (let a = 1; a < CATALOG_WRITE_ATTEMPTS; a++) {
+      const base = Math.min(20 * 2 ** (a - 1), 640);
+      const ms = catalogBackoffMs(a);
+      expect(ms).toBeGreaterThanOrEqual(base);
+      expect(ms).toBeLessThan(2 * base);
+    }
+    let worst = 0;
+    for (let a = 1; a < CATALOG_WRITE_ATTEMPTS; a++)
+      worst += 2 * Math.min(20 * 2 ** (a - 1), 640);
+    expect(worst).toBeLessThan(4000);
   });
 });

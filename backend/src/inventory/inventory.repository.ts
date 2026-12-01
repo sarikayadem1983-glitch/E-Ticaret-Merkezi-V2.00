@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
+import { isWriteConflict } from '../database/write-conflict.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 
 /** Custom SQLSTATEs raised by the stock_* SQL functions (migration 20261114170000). */
@@ -98,9 +99,9 @@ function sqlState(error: unknown): string | undefined {
 export function mapStockError(error: unknown): never {
   if (error instanceof ConflictException || error instanceof NotFoundException)
     throw error;
-  // Prisma reports a serialization failure of an interactive transaction as P2034.
-  if ((error as { code?: unknown } | null)?.code === 'P2034')
-    throw BY_SQLSTATE['40001']();
+  // Serialization failure / deadlock of an interactive transaction: P2034 or the driver
+  // adapter's TransactionWriteConflict (no SQLSTATE left on it).
+  if (isWriteConflict(error)) throw BY_SQLSTATE['40001']();
   const state = sqlState(error);
   if (state === 'TS006') throw error; // tenant mismatch is a programming error: 500, never hidden
   if (state && BY_SQLSTATE[state]) throw BY_SQLSTATE[state]();
