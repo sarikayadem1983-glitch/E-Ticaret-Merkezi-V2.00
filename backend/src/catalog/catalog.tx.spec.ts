@@ -20,7 +20,7 @@ function fake(failures: number, error: () => Error = serialization) {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       calls++;
       if (calls <= failures) throw error();
-      return fn({});
+      return fn({ $executeRawUnsafe: async () => 0 });
     },
   } as unknown as TenantPrismaClient;
   return { prisma, calls: () => calls };
@@ -47,6 +47,21 @@ describe('catalogWrite (R-26)', () => {
       code: 'CONCURRENT_UPDATE',
     });
     expect(f.calls()).toBe(CATALOG_WRITE_ATTEMPTS);
+  });
+
+  it('turns off sequential scans inside the transaction (R-31)', async () => {
+    const sql: string[] = [];
+    const prisma = {
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          $executeRawUnsafe: async (q: string) => {
+            sql.push(q);
+            return 0;
+          },
+        }),
+    } as unknown as TenantPrismaClient;
+    await catalogWrite(prisma, async () => 'ok', noSleep);
+    expect(sql).toEqual(['SET LOCAL enable_seqscan = off']);
   });
 
   it('never retries other errors (e.g. a taken SKU)', async () => {

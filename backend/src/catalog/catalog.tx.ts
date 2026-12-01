@@ -50,6 +50,17 @@ export function describeDbError(error: unknown): string {
   return parts.join(' <- ') || String(error);
 }
 
+/**
+ * R-31: a sequential scan under SERIALIZABLE takes a predicate lock on the whole
+ * relation, so on small tables (CI, a fresh tenant) writes of unrelated tenants
+ * abort each other and exhaust the retries. Postgres advises encouraging index
+ * scans ("A sequential scan will always necessitate a relation-level predicate
+ * lock"). SET LOCAL lasts only for this transaction; isolation is unchanged.
+ */
+export async function preferIndexScans(tx: PrismaTx): Promise<void> {
+  await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+}
+
 export async function catalogWrite<T>(
   prisma: TenantPrismaClient,
   fn: (tx: PrismaTx) => Promise<T>,
@@ -60,7 +71,13 @@ export async function catalogWrite<T>(
   // safe; only after the last attempt does the client see 409 CONCURRENT_UPDATE (R-26).
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
+      return await prisma.$transaction(
+        async (tx) => {
+          await preferIndexScans(tx);
+          return fn(tx);
+        },
+        { isolationLevel: 'Serializable' },
+      );
     } catch (error) {
       const conflict = isWriteConflict(error);
       // Only a conflict that survived every retry is worth a log line.
