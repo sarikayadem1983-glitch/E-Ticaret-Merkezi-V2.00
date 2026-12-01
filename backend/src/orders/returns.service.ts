@@ -347,13 +347,10 @@ export class ReturnsService {
               'Bu kalem stoktan düşülmemiş; stoğa geri alınamaz. Stoğa almadan onaylayın',
           });
         }
-        const restocked = item.quantity;
-        if (restocked > 0) {
-          await tx.orderReturnItem.updateMany({
-            where: { id: item.id },
-            data: { restockedQuantity: restocked },
-          });
-        }
+        await tx.orderReturnItem.updateMany({
+          where: { id: item.id },
+          data: { restockedQuantity: item.quantity },
+        });
       }
       await this.audit.record(
         {
