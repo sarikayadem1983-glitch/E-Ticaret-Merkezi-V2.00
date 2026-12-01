@@ -330,16 +330,24 @@ export class ReturnsService {
         decisionNote: dto.note ?? null,
       });
       for (const item of row.items) {
-        const restocked = dto.restock
-          ? (await this.reservations.restock(
-              tx,
-              item.orderItemId,
-              item.quantity,
-              user.sub,
-            )) > 0
-            ? item.quantity
-            : 0
-          : 0;
+        if (!dto.restock) continue;
+        const n = await this.reservations.restock(
+          tx,
+          item.orderItemId,
+          item.quantity,
+          user.sub,
+        );
+        // The line never consumed stock (no warehouse, unmatched line, order shipped
+        // without a reservation): restocking would silently do nothing. Refuse; the
+        // user can approve without restock instead.
+        if (n === 0) {
+          throw new ConflictException({
+            code: 'NOTHING_TO_RESTOCK',
+            message:
+              'Bu kalem stoktan düşülmemiş; stoğa geri alınamaz. Stoğa almadan onaylayın',
+          });
+        }
+        const restocked = item.quantity;
         if (restocked > 0) {
           await tx.orderReturnItem.updateMany({
             where: { id: item.id },
@@ -403,6 +411,30 @@ export class ReturnsService {
     });
     if (!row) throw returnNotFound();
     await this.assertPermission(user, row.companyId, WRITE, returnNotFound);
+    // Serialise every decision of the same order (full-return closure sees all
+    // approvals) and re-check that its returns are still managed here.
+    const order = await tx.order.findFirst({
+      where: { id: row.orderId },
+      select: { status: true, channelAccountId: true },
+    });
+    if (!order) throw returnNotFound();
+    if (order.channelAccountId !== null) {
+      throw new ConflictException({
+        code: 'CHANNEL_MANAGED',
+        message:
+          'Bu pazaryeri siparişinin iadeleri pazaryerinden gelir; buradan karar verilemez',
+      });
+    }
+    const { count } = await tx.order.updateMany({
+      where: { id: row.orderId, status: order.status },
+      data: { updatedAt: new Date() },
+    });
+    if (count !== 1) {
+      throw new ConflictException({
+        code: 'CONCURRENT_UPDATE',
+        message: 'Sipariş başka bir işlemle değişti; yeniden deneyin',
+      });
+    }
     if (row.status !== 'requested') {
       throw new ConflictException({
         code: 'RETURN_ALREADY_DECIDED',

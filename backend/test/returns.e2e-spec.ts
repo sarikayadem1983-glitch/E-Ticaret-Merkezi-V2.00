@@ -297,7 +297,65 @@ describe('Manual returns (e2e, SHP-01)', () => {
       createReturn(o.id, [{ orderItemId: o.l1, quantity: 2 }]),
       createReturn(o.id, [{ orderItemId: o.l1, quantity: 2 }]),
     ]);
-    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      201, 409,
+    ]);
+  });
+
+  it('restock of a line that never left stock is refused, not silently skipped', async () => {
+    // A company without warehouses keeps no stock: shipping consumes nothing.
+    const bare = (
+      await http()
+        .post('/api/v1/companies')
+        .set(bearer(tokenA))
+        .send({
+          legalName: `Depo yok ${run}`,
+          taxNumber: uniqueVkn(),
+          taxOffice: 'Kadıköy',
+          addressLine: 'Moda Cad. No: 2',
+          district: 'Kadıköy',
+          city: 'İstanbul',
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const [variant] = (
+      await http()
+        .post('/api/v1/products')
+        .set(bearer(tokenA))
+        .send({
+          companyId: bare,
+          name: `Şapka ${run}`,
+          variants: [{ sku: `R3-${run}` }],
+        })
+        .expect(201)
+    ).body.data.variants.map((v: { id: string }) => v.id);
+    const order = (
+      await http()
+        .post('/api/v1/orders')
+        .set(bearer(tokenA))
+        .send({
+          companyId: bare,
+          currency: 'TRY',
+          items: [{ variantId: variant, quantity: 1, unitPrice: '5.00' }],
+        })
+        .expect(201)
+    ).body.data;
+    await setStatus(order.id, 'shipped');
+    const r = await createReturn(order.id, [
+      { orderItemId: order.items[0].id, quantity: 1 },
+    ]).expect(201);
+    const refused = await http()
+      .post(`/api/v1/returns/${r.body.data.id}/approve`)
+      .set(bearer(tokenA))
+      .send({ restock: true })
+      .expect(409);
+    expect(refused.body.error.code).toBe('NOTHING_TO_RESTOCK');
+    // Still open; approving without restock works.
+    await http()
+      .post(`/api/v1/returns/${r.body.data.id}/approve`)
+      .set(bearer(tokenA))
+      .send({ restock: false })
+      .expect(200);
   });
 
   it('lists returns and filters by status; the other tenant sees nothing', async () => {
