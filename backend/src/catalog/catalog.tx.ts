@@ -3,6 +3,7 @@ import type { AccessService } from '../access/access.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
+import { preferIndexScans } from '../database/prefer-index-scans.js';
 import { isWriteConflict } from '../database/write-conflict.js';
 import { mapCatalogError } from './catalog.errors.js';
 
@@ -50,17 +51,6 @@ export function describeDbError(error: unknown): string {
   return parts.join(' <- ') || String(error);
 }
 
-/**
- * R-31: a sequential scan under SERIALIZABLE takes a predicate lock on the whole
- * relation, so on small tables (CI, a fresh tenant) writes of unrelated tenants
- * abort each other and exhaust the retries. Postgres advises encouraging index
- * scans ("A sequential scan will always necessitate a relation-level predicate
- * lock"). SET LOCAL lasts only for this transaction; isolation is unchanged.
- */
-export async function preferIndexScans(tx: PrismaTx): Promise<void> {
-  await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
-}
-
 export async function catalogWrite<T>(
   prisma: TenantPrismaClient,
   fn: (tx: PrismaTx) => Promise<T>,
@@ -73,6 +63,7 @@ export async function catalogWrite<T>(
     try {
       return await prisma.$transaction(
         async (tx) => {
+          // R-31: see preferIndexScans.
           await preferIndexScans(tx);
           return fn(tx);
         },

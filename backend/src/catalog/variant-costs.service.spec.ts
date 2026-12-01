@@ -14,7 +14,7 @@ const cost = (amount: string | null) => ({
 describe('variant purchase costs (RPT-02 prerequisite)', () => {
   function setup(amount: string | null = null) {
     const tx = {
-      $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+      $executeRaw: vi.fn().mockResolvedValue(0),
       productVariant: {
         findFirst: vi.fn().mockResolvedValue(cost(amount)),
         update: vi.fn().mockImplementation(({ data }) =>

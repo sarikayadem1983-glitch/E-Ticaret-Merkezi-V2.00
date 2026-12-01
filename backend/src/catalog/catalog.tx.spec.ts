@@ -20,7 +20,7 @@ function fake(failures: number, error: () => Error = serialization) {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       calls++;
       if (calls <= failures) throw error();
-      return fn({ $executeRawUnsafe: async () => 0 });
+      return fn({ $executeRaw: async () => 0 });
     },
   } as unknown as TenantPrismaClient;
   return { prisma, calls: () => calls };
@@ -54,8 +54,8 @@ describe('catalogWrite (R-26)', () => {
     const prisma = {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
-          $executeRawUnsafe: async (q: string) => {
-            sql.push(q);
+          $executeRaw: async (q: TemplateStringsArray) => {
+            sql.push(q.join('?'));
             return 0;
           },
         }),
