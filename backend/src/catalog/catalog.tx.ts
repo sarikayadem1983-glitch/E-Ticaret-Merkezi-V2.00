@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import type { AccessService } from '../access/access.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
@@ -17,6 +17,30 @@ export const MODULE = 'catalog';
  */
 export const CATALOG_WRITE_ATTEMPTS = 5;
 
+const log = new Logger('CatalogWrite');
+
+/** Short, secret-free description of a database error (code, kind, target). */
+export function describeDbError(error: unknown): string {
+  const parts: string[] = [];
+  let e: unknown = error;
+  for (let depth = 0; e && typeof e === 'object' && depth < 5; depth++) {
+    const o = e as Record<string, unknown>;
+    const bit = [
+      o.name,
+      o.code,
+      o.kind,
+      o.originalCode,
+      o.meta && JSON.stringify(o.meta),
+    ]
+      .filter((x) => x !== undefined && x !== null && x !== '')
+      .map(String)
+      .join(' ');
+    if (bit) parts.push(bit);
+    e = o.cause;
+  }
+  return parts.join(' <- ') || String(error);
+}
+
 export async function catalogWrite<T>(
   prisma: TenantPrismaClient,
   fn: (tx: PrismaTx) => Promise<T>,
@@ -29,7 +53,13 @@ export async function catalogWrite<T>(
     try {
       return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
     } catch (error) {
-      if (isWriteConflict(error) && attempt < CATALOG_WRITE_ATTEMPTS) {
+      const conflict = isWriteConflict(error);
+      if (conflict || attempt > 1) {
+        log.warn(
+          `attempt ${attempt}/${CATALOG_WRITE_ATTEMPTS} failed (writeConflict=${conflict}): ${describeDbError(error)}`,
+        );
+      }
+      if (conflict && attempt < CATALOG_WRITE_ATTEMPTS) {
         // Jittered backoff: concurrent writers that collided should not collide again.
         await sleep(20 * attempt + Math.floor(Math.random() * 40 * attempt));
         continue;
