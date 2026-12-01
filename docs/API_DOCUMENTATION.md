@@ -523,6 +523,32 @@ Gövde `{ status }`. Geçişler `backend/src/orders/order-status.ts` tablosuna g
 
 Hatalar: 409 `ORDER_TRANSITION_INVALID`, 409 `CONCURRENT_UPDATE` (eşzamanlı değişiklik), 409 `CHANNEL_MANAGED` (pazaryeri siparişi: durum pazaryerinden gelir, INT-TY-03), 422 bilinmeyen durum, 404.
 
+### İadeler (SHP-01)
+
+Elle iade akışı: talep → onay (stoğa dönüşlü/dönüşsüz) veya ret. Erişim siparişin firmasına göre (rol yok → 404, yetki yok → 403). Bağlı pazaryeri hesabı olan siparişlerin iadesi pazaryerinden gelir (INT-TY-03b). Kanal bildirimi (Trendyol'a onay/ret gönderme) INT-TY-03c'dedir, burada yapılmaz.
+
+İade gövdesi (yanıt): `{ id, companyId, orderId, channel, externalOrderNo, status, reason, note, restock, decisionNote, createdBy, decidedBy, decidedAt, createdAt, updatedAt, items: [{ id, orderItemId, sku, name, quantity, restockedQuantity }] }`.
+
+#### POST /api/v1/orders/:id/returns
+
+Yetki `orders:write`. Gövde `{ reason, note?, items: [{ orderItemId, quantity }] }` (1–100 kalem, her kalem bir kez). Sipariş `shipped | at_collection_point | delivered | undelivered | returned` durumunda olmalı. Stoğa dokunmaz. 201 → iade.
+
+Hatalar: 409 `ORDER_NOT_RETURNABLE`, 409 `RETURN_QUANTITY_EXCEEDS` (açık + onaylı iade adedi sipariş adedini aşar), 409 `CHANNEL_MANAGED`, 409 `CONCURRENT_UPDATE`, 422 (başka siparişin kalemi, tekrarlanan kalem, adet < 1), 404.
+
+#### POST /api/v1/returns/:id/approve
+
+Yetki `orders:write`; `restock: true` ise firmada ayrıca `inventory:write`. Gövde `{ restock, note? }`. `restock: true` → her kalem `stock_return` ile kargolandığı depoya döner (hepsi ya da hiçbiri); `false` → stok hareketi yok (imha/hasarlı). Elle girilmiş siparişin tüm kalemleri tamamen iade edildiyse sipariş `returned` olur (history source `user`). 200 → iade.
+
+Hatalar: 409 `RETURN_ALREADY_DECIDED`, 409 `STOCK_RETURN_EXCEEDS`, 403, 404.
+
+#### POST /api/v1/returns/:id/reject
+
+Yetki `orders:write`. Gövde `{ note? }`. Reddedilen talebin adedi yeniden iade edilebilir. 200 → iade. Hatalar: 409 `RETURN_ALREADY_DECIDED`, 404.
+
+#### GET /api/v1/returns · GET /api/v1/returns/:id · GET /api/v1/orders/:id/returns
+
+Yetki `orders:read`. Liste: `page`, `per_page` (≤ 100), `company_id`, `status`; en yeni önce; `meta.total`. Üye yalnızca okuyabildiği firmaların iadelerini görür.
+
 #### GET /api/v1/orders/:id/cargo-label (SHP-02)
 
 Yetki `orders:read`. Trendyol siparişinin ortak kargo etiketi Trendyol'dan **salt okuma** ile alınır (`getCommonLabel`) ve saklanmaz. Yanıt dosya: `application/pdf` (`kargo-<takipNo>.pdf`) veya ZPL `text/plain`; `Cache-Control: no-store`. BFF: `GET /api/bff/orders/:id/cargo-label` yalnızca PDF/text geçirir, dosya adını yeniden kurar, `nosniff` ekler. Kullanıcı başına ve hesap başına hız limiti.

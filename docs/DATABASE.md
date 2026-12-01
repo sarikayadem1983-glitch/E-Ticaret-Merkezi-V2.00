@@ -192,6 +192,18 @@
 - `tm_app`: `orders`, `order_items` için SELECT/INSERT/UPDATE.
 - Geri dönüş: `down.sql` (üç tablodan birinde satır varsa hiçbir şey değiştirmeden durur).
 
+### İadeler (SHP-01, migration `20261201120000_order_returns`, dev'e uygulanmadı)
+
+- `order_returns` — id, tenant_id, company_id, order_id, status (`requested | approved | rejected`), reason (`damaged | wrong_item | not_as_described | changed_mind | other`), note (500, NULL), restock (NULL = karar yok; onayda zorunlu), decision_note (500, NULL), created_by, decided_by (NULL), decided_at (NULL), created_at, updated_at
+  - CHECK `order_returns_decision_valid`: `requested` → karar alanları boş; `approved` → decided_by/decided_at/restock dolu; `rejected` → decided_by/decided_at dolu, restock boş.
+  - FK `(tenant_id, company_id, order_id)` → `orders`: iade, siparişin firmasındadır.
+- `order_return_items` — id, tenant_id, company_id, return_id, order_item_id, quantity, restocked_quantity
+  - CHECK `quantity > 0`, `0 ≤ restocked_quantity ≤ quantity`. Tekil `(tenant_id, return_id, order_item_id)`.
+  - FK `(tenant_id, company_id, order_item_id)` → `order_items`; kalemin aynı siparişe ait olması uygulamada denetlenir.
+  - Üst sınır uygulamada: bir kalemin açık + onaylı iade adedi sipariş adedini aşamaz (sipariş satırı koşullu güncellemeyle kilitlenir, eşzamanlı iki talepten biri 409). Stoğa dönüş `stock_return` ile; kargolanan − iade edilen sınırı veritabanında (`TS007`).
+- Bağlı pazaryeri hesabı olan siparişlerin iadesi buradan açılmaz (INT-TY-03b claim'leri `channel_external_refs` üzerinden ayrı işlenir); çift stok iadesi böyle önlenir.
+- `tm_app`: SELECT/INSERT/UPDATE; DELETE yok. Geri dönüş: `down.sql` (onaylarla yazılmış `return` stok hareketleri kalır).
+
 ### Müşteriler (CRM-01, migration `20261129200000_customers`)
 
 - `customers` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle), external_customer_id (100, NULL), city (100, NULL), district (100, NULL), pii_ciphertext / pii_iv / pii_tag / pii_wrapped_dek / pii_dek_iv / pii_dek_tag (`BYTEA`, NULL), pii_kek_id (32, NULL), anonymized_at (NULL), created_at, updated_at.

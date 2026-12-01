@@ -42,6 +42,8 @@ model Tenant {
   productChannelValues      ProductChannelAttributeValue[]
   syncJobs                  SyncJob[]
   importJobs                ImportJob[]
+  orderReturns              OrderReturn[]
+  orderReturnItems          OrderReturnItem[]
   channelExternalRefs       ChannelExternalRef[]
   orders                    Order[]
   customers                 Customer[]
@@ -177,6 +179,7 @@ model Company {
   channelAccounts ChannelAccount[]
   syncJobs        SyncJob[]
   importJobs      ImportJob[]
+  orderReturns    OrderReturn[]
   orders          Order[]
   customers       Customer[]
   warehouses      Warehouse[]
@@ -808,6 +811,7 @@ model Order {
   customer       Customer?            @relation(fields: [tenantId, companyId, customerId], references: [tenantId, companyId, id], onDelete: Restrict)
   items          OrderItem[]
   statusHistory  OrderStatusHistory[]
+  returns        OrderReturn[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -845,6 +849,7 @@ model OrderItem {
   order        Order              @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
   variant      ProductVariant?    @relation(fields: [tenantId, companyId, variantId], references: [tenantId, companyId, id], onDelete: Restrict)
   reservations StockReservation[]
+  returnItems  OrderReturnItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1109,4 +1114,58 @@ model ImportJob {
   @@unique([tenantId, id])
   @@index([tenantId, companyId, queuedAt(sort: Desc)])
   @@map("import_jobs")
+}
+
+// SHP-01: manual return requests of any channel. Requested lines are checked against what
+// was ordered; approving restocks through stock_return (never more than shipped). Kept,
+// never deleted (no DELETE for tm_app). Marketplace claims stay in INT-TY-03b.
+model OrderReturn {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  orderId      String    @map("order_id") @db.Uuid
+  /// requested | approved | rejected (SQL CHECK)
+  status       String    @default("requested") @db.VarChar(20)
+  /// damaged | wrong_item | not_as_described | changed_mind | other (SQL CHECK)
+  reason       String    @db.VarChar(30)
+  note         String?   @db.VarChar(500)
+  /// Approval with restock = goods inspected and put back; false = written off (damaged).
+  restock      Boolean?
+  decisionNote String?   @map("decision_note") @db.VarChar(500)
+  createdBy    String    @map("created_by") @db.Uuid
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company           @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  order   Order             @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+  items   OrderReturnItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@index([tenantId, orderId])
+  @@index([tenantId, companyId, status, createdAt(sort: Desc)])
+  @@map("order_returns")
+}
+
+model OrderReturnItem {
+  id                String @id @default(uuid()) @db.Uuid
+  tenantId          String @map("tenant_id") @db.Uuid
+  companyId         String @map("company_id") @db.Uuid
+  returnId          String @map("return_id") @db.Uuid
+  orderItemId       String @map("order_item_id") @db.Uuid
+  /// 1..order line quantity (SQL CHECK > 0; upper bound in the application, per order).
+  quantity          Int
+  /// Units put back into stock on approval (0 when not restocked or the line kept no stock).
+  restockedQuantity Int    @default(0) @map("restocked_quantity")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  orderReturn OrderReturn @relation(fields: [tenantId, companyId, returnId], references: [tenantId, companyId, id], onDelete: Restrict)
+  orderItem   OrderItem   @relation(fields: [tenantId, companyId, orderItemId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, returnId, orderItemId])
+  @@index([tenantId, orderItemId])
+  @@map("order_return_items")
 }
