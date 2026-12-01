@@ -71,6 +71,8 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'stock_movements',
         'stock_levels',
         'warehouses',
+        'order_return_items',
+        'order_returns',
         'order_status_history',
         'order_items',
         'orders',

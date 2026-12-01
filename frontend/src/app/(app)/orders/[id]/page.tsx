@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { ReturnsSection } from '@/components/orders/returns';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -241,6 +242,8 @@ export default function OrderPage() {
           </div>
         </dl>
       </section>
+
+      <ReturnsSection order={o} canWrite={canWrite} canStock={canStock} />
 
       <section className="rounded-xl border bg-card shadow-xs">
         <h2 className="border-b px-4 py-3 text-sm font-medium text-brand-navy">Durum geçmişi</h2>
