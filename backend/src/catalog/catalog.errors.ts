@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { isWriteConflict } from '../database/write-conflict.js';
 import { Prisma } from '../generated/prisma/client.js';
 
 export const notFound = (message: string) =>
@@ -49,12 +50,12 @@ export function mapCatalogError(error: unknown): never {
       const hit = UNIQUE_CONFLICTS.find(([re]) => re.test(where));
       if (hit) throw conflict(hit[1], hit[2]);
     }
-    if (error.code === 'P2034') {
-      throw conflict(
-        'CONCURRENT_UPDATE',
-        'Kayıt aynı anda değiştirildi, tekrar deneyin',
-      );
-    }
+  }
+  if (isWriteConflict(error)) {
+    throw conflict(
+      'CONCURRENT_UPDATE',
+      'Kayıt aynı anda değiştirildi, tekrar deneyin',
+    );
   }
   throw error;
 }

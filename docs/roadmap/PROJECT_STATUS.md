@@ -7,16 +7,16 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 65 (%45,8) — `DONE-MERGED` |
+| Tamamlanan | 69 (%48,6) — `DONE-MERGED` (2026-11-30: SHP-02, IMP-02, CRM-01, CRM-02 eklendi) |
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 54 / 59 görev dev'de. Kalan 5: OPS-03 (prod altyapısı), INT-TY-01…03 ve SHP-02 (BLK-01) |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | [#118](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/118) dev deploy dokümanı · [#119](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/119) e2e yazma çakışması düzeltmesi · [#120](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/120) SHP-01 iade (migration onayı bekliyor) |
-| `origin/main` | `e87ae50` (2026-11-27, PR #106 merge) |
+| Açık PR | [#120](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/120) SHP-01 elle iade · [#121](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/121) e2e hata gövdesi teşhisi |
+| `origin/main` | `6f9f220` (2026-12-01, PR #118 merge; önce #119 `3431469`) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
-| Dev ortamı | `e87ae50` (2026-11-27, kullanıcı onayıyla; #103, #104, #105, #106; migration `20261126200000_variant_purchase_cost` uygulandı, verify.sql 2/2; yedek `tm-backups/deploy-e87ae50/ticaret_merkezi-20261127-152413.dump` (42 tablo eşit); smoke 46/46 `tm-backups/smoke-e87ae50.log`; geri alma: `git checkout 4570e31` + build + yeniden başlatma, şema için `down.sql`). Önceki `4570e31` (2026-11-25, kullanıcı onayıyla; #99 düzeltmesi, migration yok; #100 yalnız doküman). Önceki `3f0c6dc` (2026-11-24, kullanıcı onayıyla; #95 `1a855ad`, #97 `b96aa2d`, #98 `3f0c6dc` sırayla deploy edildi, migration yok). Önceki `ceee47e` (2026-11-22, kullanıcı onayıyla, bkz. §3v); #88–#90 uygulama kodu içermez (CI, test, betik, doküman), yeniden deploy gerekmedi. Smoke: `tm-backups/smoke-ceee47e.log`. Önceki `804886c` (2026-11-22, kullanıcı onayı 2026-11-19, bkz. §3u). Önceki `cb07e60` (2026-11-14, kullanıcı onayıyla, bkz. §3t). Önceki `dc64348` (bkz. §3s). Önceki `70bae17` (2026-11-13, bkz. §3d). Backend `node dist/main` (WMI ile ayrık). Smoke: `tm-backups/smoke-804886c.log`. Önceki: `736cb40` (bkz. §3c) |
-| Dev DB şeması | Tüm migration'lar (19) uygulandı; son `20261126200000_variant_purchase_cost` (RPT-02, 2026-11-27, kullanıcı onayıyla). Önceki `20261122170000_product_images` (IMG-01, 2026-11-22, kullanıcı onayıyla; yedek `deploy-ceee47e/ticaret_merkezi-20261122-150035.dump`, izole prova 13/13). Önceki `20261114190000_stock_thresholds`. Önceki `20261113120000_sync_engine` (INT-02, 2026-11-13, kullanıcı onayıyla; yedek `ticaret_merkezi-20261113-210949.dump`, izole prova ok). Önceki `20261112210000_user_tokens` (USR-19, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-210146.dump`; `migrate status` 2026-11-13: güncel). Önceki `20261112190000_channel_mapping` (CAT-06, 2026-11-12, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-184613.dump` + izole prova 10/10). Aşama 2 (`migrations-pending/`) uygulanmadı |
+| Dev ortamı | `c0d13f9` (2026-11-30, kullanıcı onayıyla; #108–#112, #114, #115, #117; migration `20261130120000_import_jobs` uygulandı (tm_app: INSERT var, DELETE yok); yedek `tm-backups/ticaret_merkezi-pre-imp02-2249.dump`; `/health` ok (database, queue up), `/login` 200, yeni uçlar oturumsuz 401; tam smoke koşulmadı; geri alma: `git checkout e87ae50` + build + yeniden başlatma, şema için ilgili `down.sql`'ler). Önceki `e87ae50` (2026-11-27, kullanıcı onayıyla; #103, #104, #105, #106; migration `20261126200000_variant_purchase_cost` uygulandı, verify.sql 2/2; yedek `tm-backups/deploy-e87ae50/ticaret_merkezi-20261127-152413.dump` (42 tablo eşit); smoke 46/46 `tm-backups/smoke-e87ae50.log`; geri alma: `git checkout 4570e31` + build + yeniden başlatma, şema için `down.sql`). Önceki `4570e31` (2026-11-25, kullanıcı onayıyla; #99 düzeltmesi, migration yok; #100 yalnız doküman). Önceki `3f0c6dc` (2026-11-24, kullanıcı onayıyla; #95 `1a855ad`, #97 `b96aa2d`, #98 `3f0c6dc` sırayla deploy edildi, migration yok). Önceki `ceee47e` (2026-11-22, kullanıcı onayıyla, bkz. §3v); #88–#90 uygulama kodu içermez (CI, test, betik, doküman), yeniden deploy gerekmedi. Smoke: `tm-backups/smoke-ceee47e.log`. Önceki `804886c` (2026-11-22, kullanıcı onayı 2026-11-19, bkz. §3u). Önceki `cb07e60` (2026-11-14, kullanıcı onayıyla, bkz. §3t). Önceki `dc64348` (bkz. §3s). Önceki `70bae17` (2026-11-13, bkz. §3d). Backend `node dist/main` (WMI ile ayrık). Smoke: `tm-backups/smoke-804886c.log`. Önceki: `736cb40` (bkz. §3c) |
+| Dev DB şeması | Tüm migration'lar (23) uygulandı; son `20261130120000_import_jobs` (IMP-02, 2026-11-30, kullanıcı onayıyla); öncekiler `20261129200000_customers`, `20261129180000_channel_returns`, `20261129100000_order_cargo`. Önceki son son `20261126200000_variant_purchase_cost` (RPT-02, 2026-11-27, kullanıcı onayıyla). Önceki `20261122170000_product_images` (IMG-01, 2026-11-22, kullanıcı onayıyla; yedek `deploy-ceee47e/ticaret_merkezi-20261122-150035.dump`, izole prova 13/13). Önceki `20261114190000_stock_thresholds`. Önceki `20261113120000_sync_engine` (INT-02, 2026-11-13, kullanıcı onayıyla; yedek `ticaret_merkezi-20261113-210949.dump`, izole prova ok). Önceki `20261112210000_user_tokens` (USR-19, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-210146.dump`; `migrate status` 2026-11-13: güncel). Önceki `20261112190000_channel_mapping` (CAT-06, 2026-11-12, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-184613.dump` + izole prova 10/10). Aşama 2 (`migrations-pending/`) uygulanmadı |
 | Son testler (`ceee47e`, yerel, 2026-11-22) | backend unit 600/600, e2e 496 geçti + 1 skip (Mailpit); frontend unit 215/215; Playwright 23/23 (çalışan dev), ayrıca eski süre sınırlarıyla izole DB'de 23/23 ×2; smoke 46/46. Önceki (`804886c`, 2026-11-18): unit 591/591, e2e 479 + 1 skip, frontend 208/208 |
 
 ### Modül bazında tamamlanma (görev sayısına göre)
@@ -28,14 +28,14 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
 | M05 — AI destekli ürün yükleme (AIU) | 0 / 3 | 0 | Başlanmadı |
-| M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 2 / 4 | 50 | Kalanlar PLANNED |
+| M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 3 / 25 | 12 | Kalanlar PLANNED |
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
-| M11 — Kargo, iptal ve iade (SHP) | 0 / 3 | 0 | Başlanmadı |
+| M11 — Kargo, iptal ve iade (SHP) | 1 / 3 | 33 | SHP-02 dev'de |
 | M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Başlanmadı |
-| M13 — Müşteriler ve tedarikçiler (CRM) | 0 / 3 | 0 | Başlanmadı |
+| M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
 | M14 — Kampanya ve reklam (CMP) | 0 / 3 | 0 | Başlanmadı |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 0 / 3 | 0 | Başlanmadı |
 | M16 — Hakediş ve mutabakat (STL) | 0 / 3 | 0 | Başlanmadı |
@@ -43,21 +43,13 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
 | M19 — Abonelik ve ödeme (SUB) | 0 / 4 | 0 | Başlanmadı |
 | M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **65 / 142** | **45,8** | TASK_REGISTER kanonik tablolarından sayıldı (2026-11-22) |
+| **Toplam** | **69 / 142** | **48,6** | TASK_REGISTER kanonik tablolarından sayıldı (2026-11-22) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
-| PR | Konu | Merge | Not |
-|---|---|---|---|
-| [#108](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/108) | INT-TY-03a Trendyol sipariş çekme + durum senkronu | `6122926` | migration yok |
-| [#109](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/109) | SHP-02 kargo takip no + etiket indirme | `cac3977` | migration `20261129100000_order_cargo` yerel dev DB'de |
-| [#110](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/110) | SHP-02b sipariş detayı kargo/etiket UI | `8893659` | — |
-| [#111](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/111) | INT-TY-03b iade okuma + tek seferlik stok iadesi | `d67ad80` | migration `20261129180000_channel_returns` yerel dev DB'de |
-| [#112](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/112) | Sipariş/iade çekme butonları | `99248d2` | — |
-| [#114](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/114) | CRM-01 şifreli müşteri + KVKK maskeleme | `02ca571` | migration `20261129200000_customers` dev DB'ye uygulandı (2026-11-30, onaylı; yedek + prova 12/12, verify 4/4); uygulama deploy edilmedi |
-| [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) | CRM-02 müşteri ekranı | `a143a97` | migration yok |
+Yok.
 
-Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
+Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
 Aşama 2 SQL'i (`migrations-pending/`) uygulanmadı (USR-18).
 
@@ -406,6 +398,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
 | 2026-12-01 | SHP-01 → DONE-PR: elle iade (talep, stoğa dönüşlü/dönüşsüz onay, ret), migration `20261201120000_order_returns` (CRITICAL; bağımsız inceleme temiz, prova 14/14). Bağlı pazaryeri siparişinde elle iade yok (INT-TY-03b). Kanala bildirim INT-TY-03c | [#120](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/120) | CI ✓: backend unit 718/718, e2e 529 + 7 skip, frontend 235/235, integration 17/17; lint/tsc temiz | yok; migration dev DB'ye uygulanmadı (onay bekliyor) |
+| 2026-11-30 | #117 merge `c0d13f9` (kullanıcı onayıyla); import_jobs migration dev DB'ye; dev deploy `c0d13f9`: INT-TY-03a/03b, SHP-02, CRM-01, CRM-02, IMP-02 → DONE-MERGED | #108–#112, #114, #115, #117 | #117 CI ✓; deploy sonrası `/health` ok, `/login` 200, yeni uçlar oturumsuz 401 (tam smoke koşulmadı) | dev `c0d13f9` |
 | 2026-11-27 | INT-TY-03a → DONE-PR: Trendyol sipariş çekme (salt okuma, `POST .../trendyol/orders-pull`), paket başına idempotent sipariş, kanal durumu ORD-02 tablosundan (iptal rezervasyonu bırakır, kargo stok düşer), kargo öncesi siparişte rezervasyon; migration yok. 03b claim, 03c kanala yazma PLANNED | [#108](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/108) | CI ✓: backend unit 676/676, e2e 513 + 7 skip, frontend 218/218, integration 17/17; lint/tsc temiz | yok |
 | 2026-11-27 | RPT-02 → DONE-MERGED; #106 merge `e87ae50`; dev deploy + variant_purchase_cost migration (kullanıcı onayıyla) | #103–#106 | smoke 46/46, verify.sql 2/2, `/health` ok | dev `e87ae50` |
 | 2026-11-27 | #104, #103, #105 kullanıcı onayıyla merge edildi → RPT-02 DONE-NOT-DEPLOYED | #104 `91a2b5b`, #103 `3e85af3`, #105 `b6f2f2f` | main CI ✓ `b6f2f2f` | yok; migration uygulanmadı |
