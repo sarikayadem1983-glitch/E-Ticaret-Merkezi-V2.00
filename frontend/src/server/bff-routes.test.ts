@@ -216,6 +216,18 @@ describe('matchBffRoute', () => {
     expect(match('GET', 'orders/x/cargo-label')).toEqual({ ok: false, status: 404 });
   });
 
+  it('allows the SHP-01 return routes and nothing around them', () => {
+    expect(match('GET', 'returns')).toMatchObject({ ok: true });
+    expect(match('GET', `returns/${ID}`)).toMatchObject({ ok: true });
+    expect(match('GET', `orders/${ID}/returns`)).toMatchObject({ ok: true });
+    expect(match('POST', `orders/${ID}/returns`)).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `returns/${ID}/approve`)).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `returns/${ID}/reject`)).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `returns/${ID}/delete`)).toEqual({ ok: false, status: 404 });
+    expect(match('PATCH', `returns/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', 'returns/x/approve')).toEqual({ ok: false, status: 404 });
+  });
+
   it('allows asking for a verification e-mail without a body (USR-19)', () => {
     expect(match('POST', 'auth/email/verification')).toEqual({
       ok: true,

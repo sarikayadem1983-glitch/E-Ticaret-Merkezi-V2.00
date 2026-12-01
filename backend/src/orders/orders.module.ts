@@ -6,6 +6,8 @@ import { CompaniesModule } from '../companies/companies.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
+import { ReturnsController } from './returns.controller.js';
+import { ReturnsService } from './returns.service.js';
 
 /** Orders (ORD-02). Variants are read through ProductsService, companies through CompaniesService. */
 @Module({
@@ -16,8 +18,8 @@ import { OrdersService } from './orders.service.js';
     InventoryModule,
     CustomersModule,
   ],
-  controllers: [OrdersController],
-  providers: [OrdersService],
+  controllers: [OrdersController, ReturnsController],
+  providers: [OrdersService, ReturnsService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

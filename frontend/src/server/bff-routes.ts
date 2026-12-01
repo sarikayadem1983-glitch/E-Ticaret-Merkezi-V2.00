@@ -131,6 +131,12 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
   // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
   { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
+  // SHP-01: manual returns. Restock on approval also needs inventory:write (backend).
+  { method: 'GET', path: /^returns$/, query: ['page', 'per_page', 'company_id', 'status'] },
+  { method: 'GET', path: new RegExp(`^returns/${UUID}$`) },
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/returns$`) },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/returns$`), body: true },
+  { method: 'POST', path: new RegExp(`^returns/${UUID}/(approve|reject)$`), body: true },
   // Customers (CRM-02): masked by default; reveal is audited and rate-limited by the backend.
   { method: 'GET', path: /^customers$/, query: [...LIST_QUERY, 'company_id'] },
   { method: 'GET', path: new RegExp(`^customers/${UUID}$`), query: ['reveal'] },
