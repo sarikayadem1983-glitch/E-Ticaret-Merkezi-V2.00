@@ -283,7 +283,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | P0 | ORD-02, INV-02 | 4 | CRITICAL | B | DONE-PR (PR #120; 2026-12-01; mod STANDARD → CRITICAL: migration `20261201120000_order_returns`, bağımsız inceleme temiz (1 orta + 2 düşük düzeltildi), prova 14/14, dev DB'ye uygulanmadı. Kanal bildirimi INT-TY-03c'de, canlı yazma) | İade stok hareketi üretir; kanal durumu senkron. B kapsamı: çok kanallı genel iptal/iade iş akışı, manuel iade, iade UI. Trendyol iptal/iade senkronu ve stok iadesi MVP'de INT-TY-03 içindedir | U, E | Orta | Öneri (onay bekliyor) |
+| SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | P0 | ORD-02, INV-02 | 4 | CRITICAL | B | DONE-MERGED (PR #120, merge `ef0754c`; dev `ef0754c`, 2026-12-01; migration `20261201120000_order_returns` dev DB'ye uygulandı (kullanıcı onayıyla; yedek `tm-backups/deploy-ef0754c/`, prova 14/14, verify 6/6). CRITICAL: bağımsız inceleme temiz) | İade stok hareketi üretir; kanal durumu senkron. B kapsamı: çok kanallı genel iptal/iade iş akışı, manuel iade, iade UI. Trendyol iptal/iade senkronu ve stok iadesi MVP'de INT-TY-03 içindedir | U, E | Orta | Öneri (onay bekliyor) |
 | SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | P0 | ORD-03, INT-TY-03 | 3 | CRITICAL | A | DONE-MERGED (PR #109 merge `cac3977`, UI PR #110 merge `8893659`; dev `c0d13f9`, 2026-11-30. CRITICAL: bağımsız inceleme temiz, migration provası 10/10) | Etiket PDF indirilir, takip no siparişe işlenir | E, P | Düşük | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | P2 | SHP-02, INT-01 | 5 | STANDARD | B | PLANNED | En az 2 firma; kimlik bilgileri INT-01 ile saklanır | U, E | Orta | Öneri (onay bekliyor) |
 
@@ -499,7 +499,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | ORD-04 | Manuel / telefonla sipariş girişi | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
-| SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-PR (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
+| SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
