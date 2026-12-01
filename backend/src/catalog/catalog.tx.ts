@@ -63,7 +63,8 @@ export async function catalogWrite<T>(
       return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
     } catch (error) {
       const conflict = isWriteConflict(error);
-      if (conflict || attempt > 1) {
+      // Only a conflict that survived every retry is worth a log line.
+      if (conflict && attempt === CATALOG_WRITE_ATTEMPTS) {
         log.warn(
           `attempt ${attempt}/${CATALOG_WRITE_ATTEMPTS} failed (writeConflict=${conflict}): ${describeDbError(error)}`,
         );
