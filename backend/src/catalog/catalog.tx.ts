@@ -15,7 +15,16 @@ export const MODULE = 'catalog';
  * (Postgres aborts one; it answers 409 CONCURRENT_UPDATE). Database errors
  * are mapped to stable API errors.
  */
-export const CATALOG_WRITE_ATTEMPTS = 5;
+// Postgres takes SERIALIZABLE predicate locks per index page, so unrelated inserts
+// (other tenants, other SKUs) can still abort each other under load; CI saw a write
+// lose all 5 attempts. 8 attempts with exponential backoff (under 4 s of waiting in the worst case).
+export const CATALOG_WRITE_ATTEMPTS = 8;
+
+/** Jittered exponential backoff before attempt `attempt + 1`, capped at 640 ms. */
+export function catalogBackoffMs(attempt: number): number {
+  const base = Math.min(20 * 2 ** (attempt - 1), 640);
+  return base + Math.floor(Math.random() * base);
+}
 
 const log = new Logger('CatalogWrite');
 
@@ -61,7 +70,7 @@ export async function catalogWrite<T>(
       }
       if (conflict && attempt < CATALOG_WRITE_ATTEMPTS) {
         // Jittered backoff: concurrent writers that collided should not collide again.
-        await sleep(20 * attempt + Math.floor(Math.random() * 40 * attempt));
+        await sleep(catalogBackoffMs(attempt));
         continue;
       }
       mapCatalogError(error);
