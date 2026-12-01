@@ -3,7 +3,7 @@ import type { AccessService } from '../access/access.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { isWriteConflict } from '../database/write-conflict.js';
 import { mapCatalogError } from './catalog.errors.js';
 
 export const MODULE = 'catalog';
@@ -15,11 +15,7 @@ export const MODULE = 'catalog';
  * (Postgres aborts one; it answers 409 CONCURRENT_UPDATE). Database errors
  * are mapped to stable API errors.
  */
-export const CATALOG_WRITE_ATTEMPTS = 3;
-
-const isSerializationFailure = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2034';
+export const CATALOG_WRITE_ATTEMPTS = 5;
 
 export async function catalogWrite<T>(
   prisma: TenantPrismaClient,
@@ -33,8 +29,9 @@ export async function catalogWrite<T>(
     try {
       return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
     } catch (error) {
-      if (isSerializationFailure(error) && attempt < CATALOG_WRITE_ATTEMPTS) {
-        await sleep(10 * attempt + Math.floor(Math.random() * 20));
+      if (isWriteConflict(error) && attempt < CATALOG_WRITE_ATTEMPTS) {
+        // Jittered backoff: concurrent writers that collided should not collide again.
+        await sleep(20 * attempt + Math.floor(Math.random() * 40 * attempt));
         continue;
       }
       mapCatalogError(error);
