@@ -306,6 +306,31 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     expect((await byNo(num))[0].status).toBe('created');
   });
 
+  it('claim approve/reject (INT-TY-03c-2) checks auth, body and live flag', async () => {
+    const base = `/api/v1/companies/${companyId}/channel-accounts/${accountId}/trendyol/claims`;
+    await http()
+      .post(`${base}/c1/approve`)
+      .send({ claimItemIds: ['i1'] })
+      .expect(401);
+    const bad = await http()
+      .post(`${base}/c1/reject`)
+      .set(bearer(token))
+      .send({ claimItemIds: ['i1'], reasonId: 51, description: 'x' })
+      .expect(422);
+    expect(JSON.stringify(bad.body)).toContain('VALIDATION_ERROR');
+    const off = await http()
+      .post(`${base}/c1/approve`)
+      .set(bearer(token))
+      .send({ claimItemIds: ['i1'] })
+      .expect(422);
+    expect(JSON.stringify(off.body)).toContain('SYNC_LIVE_CALLS_DISABLED');
+    const list = await http()
+      .get(`${base}/waiting`)
+      .set(bearer(token))
+      .expect(422);
+    expect(JSON.stringify(list.body)).toContain('SYNC_LIVE_CALLS_DISABLED');
+  });
+
   it('starting a pull validates days', async () => {
     await http()
       .post(
