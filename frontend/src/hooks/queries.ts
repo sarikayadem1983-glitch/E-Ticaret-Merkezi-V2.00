@@ -377,3 +377,45 @@ export function useRetrySyncJob(companyId: string, accountId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
   });
 }
+
+export interface WaitingClaimItem {
+  claimId: string;
+  claimItemId: string;
+  orderNumber: string;
+  orderLineId: string;
+}
+
+/** INT-TY-03c-2: Trendyol claim items waiting for the seller (live read, only on demand). */
+export function useWaitingTrendyolClaims(companyId: string, accountId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['trendyol-claims-waiting', companyId, accountId],
+    queryFn: () =>
+      bff<{ data: WaitingClaimItem[]; meta: { days: number; truncated: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/trendyol/claims/waiting?days=30`,
+      ),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export type ClaimDecision =
+  | { action: 'approve'; claimId: string; claimItemIds: string[] }
+  | {
+      action: 'reject';
+      claimId: string;
+      claimItemIds: string[];
+      reasonId: 451 | 1651;
+      description: string;
+    };
+
+/** INT-TY-03c-2: WRITES approve/reject of one Trendyol claim. */
+export function useDecideTrendyolClaim(companyId: string, accountId: string) {
+  return useMutation({
+    mutationFn: ({ action, claimId, ...body }: ClaimDecision) =>
+      bff<{ data: { claimId: string } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/trendyol/claims/${claimId}/${action}`,
+        { method: 'POST', body },
+      ),
+  });
+}

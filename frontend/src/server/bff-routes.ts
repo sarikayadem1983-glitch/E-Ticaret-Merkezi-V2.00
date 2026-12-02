@@ -118,6 +118,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-pull$`) },
   // INT-TY-03a/b: read-only order and return (claim) pulls; local stock follows.
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/(orders|claims)-pull$`) },
+  // INT-TY-03c-2: Trendyol claims waiting for the seller (live read) and approve/reject (live write).
+  { method: 'GET', path: new RegExp(`^${ACCOUNT}/trendyol/claims/waiting$`), query: ['days'] },
+  {
+    method: 'POST',
+    path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/(approve|reject)$`),
+    body: true,
+  },
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },
   // Orders (ORD-03). Status changes of marketplace orders are refused by the backend.

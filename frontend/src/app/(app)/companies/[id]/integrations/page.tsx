@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { AccountDialog } from '@/components/integrations/account-dialog';
 import { SyncLog } from '@/components/integrations/sync-log';
+import { TrendyolClaimsPanel } from '@/components/integrations/trendyol-claims';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -185,6 +186,9 @@ export default function IntegrationsPage() {
                     </Alert>
                   )}
                   <SyncLog companyId={companyId} accountId={account.id} channel={account.channel} />
+                  {account.channel === 'trendyol' && (
+                    <TrendyolClaimsPanel companyId={companyId} accountId={account.id} />
+                  )}
                 </div>
               </section>
             );
