@@ -291,6 +291,61 @@ export class TrendyolAdapter implements ChannelAdapter {
     );
   }
 
+  /**
+   * INT-TY-03c-2: WRITES approval of return claim items (approveClaimLineItems).
+   * Trendyol accepts only items in WaitingInAction. The response body is not read.
+   */
+  async approveClaimItems(
+    credentials: Readonly<Record<string, string>>,
+    claimId: string,
+    claimItemIds: readonly string[],
+  ): Promise<void> {
+    if (!CLAIM_REF.test(claimId) || !validClaimItems(claimItemIds)) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    await this.request(
+      credentials,
+      (id) =>
+        `/integration/order/sellers/${id}/claims/${claimId}/items/approve`,
+      'PUT',
+      { claimLineItemIdList: claimItemIds, params: {} },
+    );
+  }
+
+  /**
+   * INT-TY-03c-2: WRITES a rejection request for return claim items
+   * (createClaimIssue, multipart). Only the reasons that need no attachment
+   * are supported (451, 1651). The response body is not read.
+   */
+  async rejectClaimItems(
+    credentials: Readonly<Record<string, string>>,
+    claimId: string,
+    claimItemIds: readonly string[],
+    reasonId: ClaimRejectReason,
+    description: string,
+  ): Promise<void> {
+    const text = description.trim();
+    if (
+      !CLAIM_REF.test(claimId) ||
+      !validClaimItems(claimItemIds) ||
+      !CLAIM_REJECT_REASONS.includes(reasonId) ||
+      text.length === 0 ||
+      text.length > 500
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    const form = new FormData();
+    form.set('claimIssueReasonId', String(reasonId));
+    form.set('claimItemIdList', claimItemIds.join(','));
+    form.set('description', text);
+    await this.request(
+      credentials,
+      (id) => `/integration/order/sellers/${id}/claims/${claimId}/issue`,
+      'POST',
+      form,
+    );
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
@@ -321,11 +376,17 @@ export class TrendyolAdapter implements ChannelAdapter {
           Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`,
           'User-Agent': `${supplierId} - SelfIntegration`,
           Accept: 'application/json',
-          ...(payload !== undefined
+          // FormData sets its own multipart boundary header.
+          ...(payload !== undefined && !(payload instanceof FormData)
             ? { 'Content-Type': 'application/json' }
             : {}),
         },
-        body: payload !== undefined ? JSON.stringify(payload) : undefined,
+        body:
+          payload instanceof FormData
+            ? payload
+            : payload !== undefined
+              ? JSON.stringify(payload)
+              : undefined,
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -336,8 +397,8 @@ export class TrendyolAdapter implements ChannelAdapter {
       await res.body?.cancel();
       throw httpFailure(res.status, res.headers.get('retry-after'));
     }
-    if (method === 'PUT') {
-      // Package writes: success is the 2xx status; the body is not documented.
+    if (method === 'PUT' || payload instanceof FormData) {
+      // Order/claim writes: success is the 2xx status; the body is not documented.
       await res.body?.cancel();
       return null;
     }
@@ -356,6 +417,20 @@ export const INVOICE_NO = /^[A-Z0-9]{3}20\d{2}\d{9}$/;
 /** Trendyol unsupplied reasons (500 stock out … 506 force majeure). */
 export const UNSUPPLIED_REASONS = [500, 501, 502, 503, 504, 505, 506] as const;
 export type UnsuppliedReason = (typeof UNSUPPLIED_REASONS)[number];
+
+/** Trendyol claim / claim item id (numeric or UUID). */
+export const CLAIM_REF = /^[A-Za-z0-9-]{1,40}$/;
+/** Reject reasons that need no attachment: 451 sent for analysis, 1651 return package not delivered. */
+export const CLAIM_REJECT_REASONS = [451, 1651] as const;
+export type ClaimRejectReason = (typeof CLAIM_REJECT_REASONS)[number];
+/** Claim items per approve/reject request. */
+export const MAX_CLAIM_ITEMS = 50;
+
+const validClaimItems = (ids: readonly string[]): boolean =>
+  ids.length > 0 &&
+  ids.length <= MAX_CLAIM_ITEMS &&
+  ids.every((i) => CLAIM_REF.test(i)) &&
+  new Set(ids).size === ids.length;
 
 export interface TrendyolPackageLineQty {
   /** Trendyol order line id (number; ids stay below 2^53). */
