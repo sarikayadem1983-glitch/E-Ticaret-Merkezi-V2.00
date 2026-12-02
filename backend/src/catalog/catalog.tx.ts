@@ -3,6 +3,7 @@ import type { AccessService } from '../access/access.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
+import { preferIndexScans } from '../database/prefer-index-scans.js';
 import { isWriteConflict } from '../database/write-conflict.js';
 import { mapCatalogError } from './catalog.errors.js';
 
@@ -60,7 +61,14 @@ export async function catalogWrite<T>(
   // safe; only after the last attempt does the client see 409 CONCURRENT_UPDATE (R-26).
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
+      return await prisma.$transaction(
+        async (tx) => {
+          // R-31: see preferIndexScans.
+          await preferIndexScans(tx);
+          return fn(tx);
+        },
+        { isolationLevel: 'Serializable' },
+      );
     } catch (error) {
       const conflict = isWriteConflict(error);
       // Only a conflict that survived every retry is worth a log line.
