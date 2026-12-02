@@ -24,6 +24,15 @@ const claim = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('parseClaimPage (INT-TY-03b)', () => {
+  it('reads an empty body or a page without content as no claims', () => {
+    const none = { items: [], totalPages: 0, invalid: 0 };
+    expect(parseClaimPage(null)).toEqual(none);
+    expect(parseClaimPage({ totalElements: 0, totalPages: 0 })).toEqual(none);
+    expect(() => parseClaimPage({ totalElements: 3 })).toThrow(
+      'CHANNEL_BAD_RESPONSE',
+    );
+  });
+
   it('maps every claim item as one unit of its order line', () => {
     const page = parseClaimPage({ content: [claim()], totalPages: 2 });
     expect(page).toEqual({

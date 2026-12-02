@@ -2,6 +2,7 @@ import type {
   CustomerAddress,
   CustomerPii,
 } from '../customers/customer-pii.js';
+import { Logger } from '@nestjs/common';
 import type { ChannelAdapter, ConnectionResult } from './channel-adapter.js';
 import { channelDefinition } from './channel-adapter.js';
 import { SyncError, httpFailure } from '../sync/sync-errors.js';
@@ -482,13 +483,30 @@ export class TrendyolAdapter implements ChannelAdapter {
       await res.body?.cancel();
       return null;
     }
+    const text = await res.text().catch(() => null);
+    // An empty 2xx body (Trendyol sends one for some empty lists) reads as null.
+    if (text !== null && text.trim() === '') return null;
     try {
-      return await res.json();
+      return JSON.parse(text ?? '');
     } catch {
+      // Shape only: never the body (it may hold customer data).
+      log.warn(
+        `Trendyol ${method} ${res.status}: non-JSON body (${res.headers.get('content-type') ?? '-'}, ${text?.length ?? 0} chars)`,
+      );
       throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
     }
   }
 }
+
+const log = new Logger('TrendyolAdapter');
+
+/** Top-level keys of a response (no values), for logs. */
+const shape = (body: unknown): string =>
+  body && typeof body === 'object'
+    ? Array.isArray(body)
+      ? `array(${body.length})`
+      : Object.keys(body).slice(0, 12).join(',')
+    : String(body === null ? 'null' : typeof body);
 
 /** Trendyol shipment package id (numeric). */
 export const PACKAGE_ID = /^\d{1,15}$/;
@@ -1030,8 +1048,23 @@ const CLAIM_STATUS = /^[A-Za-z]{1,40}$/;
 
 /** Exported for tests. Every claim item is one unit; malformed ones are counted, not imported. */
 export function parseClaimPage(body: unknown): TrendyolClaimPage {
-  const b = body as { content?: unknown; totalPages?: unknown } | null;
+  const b = body as {
+    content?: unknown;
+    totalPages?: unknown;
+    totalElements?: unknown;
+  } | null;
+  // No claims: Trendyol may send an empty body or a page without `content`.
+  if (
+    b === null ||
+    (b &&
+      typeof b === 'object' &&
+      b.content === undefined &&
+      (Number(b.totalElements) === 0 || Number(b.totalPages) === 0))
+  ) {
+    return { items: [], totalPages: 0, invalid: 0 };
+  }
   if (!b || !Array.isArray(b.content)) {
+    log.warn(`Trendyol claims: unexpected page shape [${shape(body)}]`);
     throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
   }
   const items: TrendyolClaimItem[] = [];
