@@ -10,6 +10,8 @@ const ALLOWED = new Set([
   'auth/accounts.service.ts',
   'auth/auth.service.ts',
   'database/database-role.check.ts',
+  // R-31: one constant SET LOCAL enable_seqscan = off; reads and writes no rows.
+  'database/prefer-index-scans.ts',
   'health/health.service.ts',
   // INV-02: stock_* SQL functions filter by the tenant id passed in.
   'inventory/inventory.repository.ts',
