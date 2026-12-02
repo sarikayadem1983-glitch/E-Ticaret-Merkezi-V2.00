@@ -331,6 +331,27 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     expect(JSON.stringify(list.body)).toContain('SYNC_LIVE_CALLS_DISABLED');
   });
 
+  it('content push (INT-TY-01b) validates the selection and starts one job', async () => {
+    const url = `/api/v1/companies/${companyId}/channel-accounts/${accountId}/trendyol/content-push`;
+    await http()
+      .post(url)
+      .set(bearer(token))
+      .send({ productIds: [] })
+      .expect(422);
+    const id = randomUUID();
+    const first = await http()
+      .post(url)
+      .set(bearer(token))
+      .send({ productIds: [id] })
+      .expect(202);
+    const again = await http()
+      .post(url)
+      .set(bearer(token))
+      .send({ productIds: [id] })
+      .expect(202);
+    expect(again.body.data.syncJobId).toBe(first.body.data.syncJobId);
+  });
+
   it('starting a pull validates days', async () => {
     await http()
       .post(

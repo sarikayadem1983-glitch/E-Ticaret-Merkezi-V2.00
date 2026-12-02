@@ -17,6 +17,7 @@ import { TrendyolStockPricePush } from './trendyol-stock-price-push.sync.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { TrendyolOrdersSync } from './trendyol-orders.sync.js';
 import { TrendyolClaimsSync } from './trendyol-claims.sync.js';
+import { TrendyolContentPush } from './trendyol-content-push.sync.js';
 import { TrendyolLabelController } from './trendyol-label.controller.js';
 import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
 import { TrendyolClaimsController } from './trendyol-claims.controller.js';
@@ -51,6 +52,7 @@ import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
     TrendyolStockPricePush,
     TrendyolOrdersSync,
     TrendyolClaimsSync,
+    TrendyolContentPush,
   ],
 })
 export class TrendyolModule {}

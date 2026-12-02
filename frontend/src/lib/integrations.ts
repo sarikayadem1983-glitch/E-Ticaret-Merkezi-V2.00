@@ -93,6 +93,7 @@ const SYNC_KIND_LABELS: Record<string, string> = {
   'trendyol.stock-price.push': "Trendyol'a stok ve fiyat gönderme",
   'trendyol.orders.pull': "Trendyol'dan sipariş çekme",
   'trendyol.claims.pull': "Trendyol'dan iade (claim) okuma",
+  'trendyol.content.push': "Trendyol'a ürün adı/açıklama gönderimi",
 };
 
 /** Turkish name of a sync kind; unknown kinds are shown as their code. */
@@ -116,6 +117,7 @@ export function statsSummary(stats: Record<string, number>): string {
     ['pushFailed', 'Trendyol reddetti'],
     ['pushPending', 'sonucu bekleniyor'],
     ['priceGuard', 'fiyat şüpheli, gönderilmedi'],
+    ['tooLong', 'ad/açıklama çok uzun, gönderilmedi'],
     ['statusChanged', 'durum değişti'],
     ['statusRefused', 'durum reddedildi'],
     ['unreserved', 'stok ayrılamadı'],

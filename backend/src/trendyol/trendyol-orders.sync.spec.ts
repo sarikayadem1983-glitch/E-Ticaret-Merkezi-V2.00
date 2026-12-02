@@ -237,8 +237,10 @@ describe('cargo (SHP-02)', () => {
         .cargo,
     ).toEqual({ provider: null, trackingNo: '733-1', trackingUrl: null });
     expect(
-      one({ cargoTrackingNumber: '1', cargoTrackingLink: 'javascript:alert(1)' })
-        .cargo?.trackingUrl,
+      one({
+        cargoTrackingNumber: '1',
+        cargoTrackingLink: 'javascript:alert(1)',
+      }).cargo?.trackingUrl,
     ).toBeNull();
     // Accepted by `new URL` but rejected by the orders_cargo_valid CHECK.
     for (const link of [

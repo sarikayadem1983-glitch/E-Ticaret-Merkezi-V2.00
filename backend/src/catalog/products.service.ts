@@ -415,6 +415,43 @@ export class ProductsService {
   }
 
   /**
+   * INT-TY-01b: name, description and active variant ids of the given active
+   * products of a company (for a content push to a marketplace). No user check.
+   */
+  async contentFor(
+    companyId: string,
+    productIds: string[],
+  ): Promise<
+    {
+      id: string;
+      name: string;
+      description: string | null;
+      variantIds: string[];
+    }[]
+  > {
+    if (productIds.length === 0) return [];
+    const rows = await this.repository.prisma.product.findMany({
+      where: { id: { in: productIds }, companyId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        variants: {
+          where: { deletedAt: null },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      variantIds: r.variants.map((v) => v.id),
+    }));
+  }
+
+  /**
    * For exports (IMP-04): one row per active variant of active products in the given
    * companies (all when undefined), with its list price. Caller checks products:read.
    */
