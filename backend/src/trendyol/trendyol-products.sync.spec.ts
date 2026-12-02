@@ -25,6 +25,61 @@ const item = (barcode: string, stockCode: string | null = null) => ({
 });
 
 describe('parseProductPage', () => {
+  it('flattens V2 approved variants and reads flat unapproved items', () => {
+    const approved = parseProductPage({
+      totalPages: 1,
+      content: [
+        {
+          contentId: 7,
+          title: 'Kılıf',
+          productMainId: 'M1',
+          lastModifiedDate: 1700000000000,
+          variants: [
+            {
+              barcode: 'B1',
+              stockCode: 'S1',
+              vatRate: 20,
+              sellerModifiedDate: 1700000005000,
+              stock: { quantity: 4, lastModifiedDate: 1700000001000 },
+              price: { salePrice: 99.9, listPrice: 120 },
+            },
+            { stockCode: 'no-barcode' },
+          ],
+        },
+      ],
+    });
+    expect(approved.items).toEqual([
+      {
+        barcode: 'B1',
+        stockCode: 'S1',
+        title: 'Kılıf',
+        productMainId: 'M1',
+        approved: true,
+        lastUpdateDate: new Date(1700000005000),
+        vatRate: 20,
+        quantity: 4,
+        salePrice: '99.90',
+        listPrice: '120.00',
+      },
+    ]);
+    const pending = parseProductPage(
+      {
+        totalPages: 1,
+        content: [{ barcode: 'U1', quantity: 2, salePrice: 5 }],
+      },
+      'unapproved',
+    );
+    expect(pending.items[0]).toMatchObject({
+      barcode: 'U1',
+      approved: false,
+      quantity: 2,
+      salePrice: '5.00',
+    });
+    expect(
+      parseProductPage({ totalElements: 0, totalPages: 0, content: null }),
+    ).toEqual({ items: [], totalPages: 0 });
+  });
+
   it('keeps only known fields and skips items without barcode', () => {
     const page = parseProductPage({
       totalPages: 3,
@@ -46,7 +101,7 @@ describe('parseProductPage', () => {
         stockCode: 'SKU-1',
         title: null,
         productMainId: null,
-        approved: null,
+        approved: true,
         lastUpdateDate: new Date(1700000000000),
         vatRate: null,
         quantity: null,
@@ -171,8 +226,13 @@ describe('parsePullPayload / productHash', () => {
 describe('TrendyolProductsSync.run', () => {
   function setup(pages: ReturnType<typeof item>[][], liveCallsAllowed = true) {
     const adapter = {
-      listProducts: vi.fn((_c: unknown, page: number) =>
-        Promise.resolve({ items: pages[page] ?? [], totalPages: pages.length }),
+      listProducts: vi.fn(
+        (_c: unknown, page: number, _s: number, source: string) =>
+          Promise.resolve(
+            source === 'approved'
+              ? { items: pages[page] ?? [], totalPages: pages.length }
+              : { items: [], totalPages: 0 },
+          ),
       ),
     };
     const products = {
@@ -236,8 +296,8 @@ describe('TrendyolProductsSync.run', () => {
       [item('888')],
     ]);
     await svc.run(ctx);
-    expect(adapter.listProducts).toHaveBeenCalledTimes(2);
-    expect(takeRate).toHaveBeenCalledTimes(2);
+    expect(adapter.listProducts).toHaveBeenCalledTimes(3);
+    expect(takeRate).toHaveBeenCalledTimes(3);
     expect(linked).toEqual([['ref-111', 'v1']]);
     expect(ctx.stats.skipped).toBe(2);
   });

@@ -158,7 +158,7 @@ describe('Channel connection test (e2e, INT-03)', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({
       method: 'GET',
-      url: `/integration/product/sellers/${GOOD.supplierId}/products?page=0&size=1`,
+      url: `/integration/product/sellers/${GOOD.supplierId}/products/approved?page=0&size=1`,
       ua: `${GOOD.supplierId} - SelfIntegration`,
     });
     expect(JSON.stringify(res.body)).not.toContain(GOOD.apiSecret);
