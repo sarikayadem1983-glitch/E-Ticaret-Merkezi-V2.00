@@ -33,6 +33,11 @@ import {
   TRENDYOL_ORDERS_PULL,
 } from './trendyol-orders.sync.js';
 import {
+  MAX_CONTENT_PRODUCTS,
+  parseContentPushPayload,
+  TRENDYOL_CONTENT_PUSH,
+} from './trendyol-content-push.sync.js';
+import {
   CLAIM_DEFAULT_DAYS,
   CLAIM_MAX_DAYS,
   parseClaimsPayload,
@@ -182,6 +187,58 @@ export class TrendyolController {
       kind: TRENDYOL_STOCK_PRICE_PUSH,
       payload: { ...payload },
       idempotencyKey: `stock-price-push:${new Date().toISOString().slice(0, 16)}:${selection}`,
+    });
+    return { data: job };
+  }
+
+  /**
+   * INT-TY-01b: WRITES the local name and description of the given products
+   * (1–20) to their approved Trendyol content. Manual only; needs
+   * products:write. The same selection within a minute returns the same job.
+   */
+  @Post('content-push')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async contentPush(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+    @Body() body: { productIds?: unknown },
+  ) {
+    let payload;
+    try {
+      payload = parseContentPushPayload({
+        actorUserId: user.sub,
+        productIds: body?.productIds,
+      });
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [
+          {
+            field: 'productIds',
+            message: `1–${MAX_CONTENT_PRODUCTS} benzersiz ürün id`,
+          },
+        ],
+      });
+    }
+    await this.access.assertCompanyPermission(
+      user,
+      companyId,
+      'products:write',
+    );
+    const selection = createHash('sha256')
+      .update([...payload.productIds].sort().join(','))
+      .digest('hex')
+      .slice(0, 16);
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_CONTENT_PUSH,
+      payload: { ...payload },
+      idempotencyKey: `content-push:${new Date().toISOString().slice(0, 16)}:${selection}`,
     });
     return { data: job };
   }

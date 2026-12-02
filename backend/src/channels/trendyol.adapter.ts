@@ -346,6 +346,86 @@ export class TrendyolAdapter implements ChannelAdapter {
     );
   }
 
+  /**
+   * INT-TY-01b: the approved product content holding this barcode (read-only,
+   * V2 filterProducts approved), or null. Only the fields a content update needs.
+   */
+  async findApprovedContent(
+    credentials: Readonly<Record<string, string>>,
+    barcode: string,
+  ): Promise<TrendyolApprovedContent | null> {
+    const body = await this.getJson(
+      credentials,
+      (id) =>
+        `/integration/product/sellers/${id}/products/approved?barcode=${encodeURIComponent(barcode)}&size=1`,
+    );
+    return parseApprovedContent(body, barcode);
+  }
+
+  /**
+   * INT-TY-01b: WRITES title/description of approved products (V2
+   * content-bulk-update, partial: omitted fields stay unchanged). Returns the
+   * batch request id; the outcome comes from getContentBatchStatus.
+   */
+  async updateApprovedContent(
+    credentials: Readonly<Record<string, string>>,
+    items: readonly TrendyolContentUpdate[],
+  ): Promise<string> {
+    if (
+      items.length === 0 ||
+      items.length > 1000 ||
+      !items.every(
+        (i) =>
+          CONTENT_ID.test(i.contentId) &&
+          (i.title === undefined ||
+            (i.title.trim() !== '' && i.title.length <= MAX_TITLE)) &&
+          (i.description === undefined ||
+            i.description.length <= MAX_DESCRIPTION) &&
+          (i.title !== undefined || i.description !== undefined),
+      )
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    const body = await this.request(
+      credentials,
+      (id) => `/integration/product/sellers/${id}/products/content-bulk-update`,
+      'POST',
+      {
+        items: items.map((i) => ({
+          contentId: Number(i.contentId),
+          ...(i.title !== undefined ? { title: i.title } : {}),
+          ...(i.description !== undefined
+            ? { description: i.description }
+            : {}),
+        })),
+      },
+    );
+    const batchId = str(
+      (body as { batchRequestId?: unknown })?.batchRequestId,
+      100,
+    );
+    if (!batchId || !/^[A-Za-z0-9-]{1,100}$/.test(batchId)) {
+      throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+    }
+    return batchId;
+  }
+
+  /** INT-TY-01b: overall outcome of a content batch (read-only). */
+  async getContentBatchStatus(
+    credentials: Readonly<Record<string, string>>,
+    batchRequestId: string,
+  ): Promise<TrendyolContentBatchStatus> {
+    if (!/^[A-Za-z0-9-]{1,100}$/.test(batchRequestId)) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    const body = await this.getJson(
+      credentials,
+      (id) =>
+        `/integration/product/sellers/${id}/products/batch-requests/${batchRequestId}`,
+    );
+    return parseContentBatchStatus(body);
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
@@ -462,6 +542,79 @@ const validLines = (lines: readonly TrendyolPackageLineQty[]): boolean =>
       l.quantity <= 10_000,
   ) &&
   new Set(lines.map((l) => l.lineId)).size === lines.length;
+
+/** Trendyol product content id (numeric). */
+export const CONTENT_ID = /^\d{1,15}$/;
+/** Trendyol limits: title 100, description 30000 characters. */
+export const MAX_TITLE = 100;
+export const MAX_DESCRIPTION = 30_000;
+
+export interface TrendyolApprovedContent {
+  contentId: string;
+  title: string | null;
+  description: string | null;
+}
+
+export interface TrendyolContentUpdate {
+  contentId: string;
+  title?: string;
+  description?: string;
+}
+
+export interface TrendyolContentBatchStatus {
+  completed: boolean;
+  succeeded: number;
+  failed: number;
+}
+
+/** Exported for tests. The content whose variants include the barcode, or null. */
+export function parseApprovedContent(
+  body: unknown,
+  barcode: string,
+): TrendyolApprovedContent | null {
+  const b = body as { content?: unknown } | null;
+  if (!b || !Array.isArray(b.content)) {
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  for (const raw of b.content as (Record<string, unknown> | null)[]) {
+    if (!raw || typeof raw !== 'object') continue;
+    const variants = Array.isArray(raw.variants)
+      ? (raw.variants as (Record<string, unknown> | null)[])
+      : [];
+    if (!variants.some((v) => v && v.barcode === barcode)) continue;
+    const contentId = idStr(raw.contentId);
+    if (!contentId || !CONTENT_ID.test(contentId)) continue;
+    return {
+      contentId,
+      title: typeof raw.title === 'string' ? raw.title : null,
+      description: typeof raw.description === 'string' ? raw.description : null,
+    };
+  }
+  return null;
+}
+
+/** Exported for tests. Item texts (failure reasons) are dropped. */
+export function parseContentBatchStatus(
+  body: unknown,
+): TrendyolContentBatchStatus {
+  const b = body as { status?: unknown; items?: unknown } | null;
+  if (!b || typeof b !== 'object') {
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  const items = Array.isArray(b.items)
+    ? (b.items as (Record<string, unknown> | null)[])
+    : [];
+  const st = (v: unknown) => (typeof v === 'string' ? v.toUpperCase() : '');
+  const succeeded = items.filter((i) => i && st(i.status) === 'SUCCESS').length;
+  const failed = items.filter((i) => i && st(i.status) === 'FAILED').length;
+  return {
+    completed:
+      st(b.status) === 'COMPLETED' ||
+      (items.length > 0 && succeeded + failed === items.length),
+    succeeded,
+    failed,
+  };
+}
 
 export interface TrendyolStockPriceItem {
   barcode: string;
