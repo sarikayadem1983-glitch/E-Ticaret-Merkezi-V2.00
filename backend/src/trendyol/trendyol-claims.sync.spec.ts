@@ -28,6 +28,9 @@ describe('parseClaimPage (INT-TY-03b)', () => {
     const none = { items: [], totalPages: 0, invalid: 0 };
     expect(parseClaimPage(null)).toEqual(none);
     expect(parseClaimPage({ totalElements: 0, totalPages: 0 })).toEqual(none);
+    expect(
+      parseClaimPage({ totalElements: 0, totalPages: 0, content: null }),
+    ).toEqual(none);
     expect(() => parseClaimPage({ totalElements: 3 })).toThrow(
       'CHANNEL_BAD_RESPONSE',
     );

@@ -1058,13 +1058,15 @@ export function parseClaimPage(body: unknown): TrendyolClaimPage {
     b === null ||
     (b &&
       typeof b === 'object' &&
-      b.content === undefined &&
+      (b.content === undefined || b.content === null) &&
       (Number(b.totalElements) === 0 || Number(b.totalPages) === 0))
   ) {
     return { items: [], totalPages: 0, invalid: 0 };
   }
   if (!b || !Array.isArray(b.content)) {
-    log.warn(`Trendyol claims: unexpected page shape [${shape(body)}]`);
+    log.warn(
+      `Trendyol claims: unexpected page shape [${shape(body)}] content=${shape(b?.content)} totalElements=${typeof b?.totalElements}`,
+    );
     throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
   }
   const items: TrendyolClaimItem[] = [];
