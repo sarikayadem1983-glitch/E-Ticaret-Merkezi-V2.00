@@ -43,7 +43,7 @@ function setup(order: Record<string, unknown> = {}, live = true) {
     hits as never,
     adapter as never,
   );
-  return { c, orders, adapter, limiter };
+  return { c, orders, adapter, limiter, hits };
 }
 
 const code = (e: unknown) =>
@@ -143,6 +143,34 @@ describe('TrendyolPackageStatusController (INT-TY-03c)', () => {
     expect(code(e)).toBe(expected);
     expect(limiter.take).not.toHaveBeenCalled();
     expect(adapter.updatePackageStatus).not.toHaveBeenCalled();
+  });
+
+  it('refuses unsupplied after the invoice', async () => {
+    const { c, adapter } = setup({ status: 'invoiced' });
+    const e = await c
+      .send(user, 'o1', { status: 'unsupplied', reasonId: 500 })
+      .catch((x) => x);
+    expect(code(e)).toBe('CHANNEL_STATUS_NOT_ALLOWED');
+    expect(adapter.markUnsupplied).not.toHaveBeenCalled();
+  });
+
+  it('locks the same status of the same order for a minute', async () => {
+    const { c, hits } = setup();
+    await c.send(user, 'o1', { status: 'picking' });
+    expect(hits.hit).toHaveBeenCalledWith('channel-status:o1:picking', {
+      limit: 1,
+      windowMs: 60_000,
+    });
+  });
+
+  it('reports a timeout as an unknown result, not a rejection', async () => {
+    const { c, adapter } = setup();
+    adapter.updatePackageStatus.mockRejectedValueOnce(
+      new SyncError('CHANNEL_TIMEOUT', 'transient') as never,
+    );
+    const e = await c.send(user, 'o1', { status: 'picking' }).catch((x) => x);
+    expect(e.getStatus()).toBe(504);
+    expect(code(e)).toBe('CHANNEL_RESULT_UNKNOWN');
   });
 
   it('refuses while live calls are off', async () => {

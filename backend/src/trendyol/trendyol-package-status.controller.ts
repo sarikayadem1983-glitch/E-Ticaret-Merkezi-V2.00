@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -35,6 +36,10 @@ import { TRENDYOL_ADAPTER } from './trendyol-products.sync.js';
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 /** Manual status writes: at most 20 per user per minute (429 with Retry-After). */
 export const STATUS_LIMIT = { limit: 20, windowMs: 60_000 };
+/** The same status for the same order once per minute: no double send on a double click. */
+export const SAME_STATUS_LIMIT = { limit: 1, windowMs: 60_000 };
+/** Trendyol cancels (unsupplied) only before the invoice is notified. */
+const UNSUPPLIED_FROM: readonly OrderStatus[] = ['created', 'picking'];
 
 export type ChannelStatusTarget = 'picking' | 'invoiced' | 'unsupplied';
 
@@ -102,6 +107,8 @@ export function parseChannelStatusBody(raw: unknown): ChannelStatusBody {
  */
 @Controller('orders')
 export class TrendyolPackageStatusController {
+  private readonly log = new Logger(TrendyolPackageStatusController.name);
+
   constructor(
     private readonly orders: OrdersService,
     private readonly channels: ChannelsService,
@@ -135,7 +142,10 @@ export class TrendyolPackageStatusController {
       );
     }
     const from = order.status as OrderStatus;
-    if (!canTransition(from, req.status)) {
+    if (
+      !canTransition(from, req.status) ||
+      (req.status === 'unsupplied' && !UNSUPPLIED_FROM.includes(from))
+    ) {
       throw refused(
         'CHANNEL_STATUS_NOT_ALLOWED',
         `Sipariş "${from}" durumundayken "${req.status}" gönderilemez`,
@@ -162,6 +172,11 @@ export class TrendyolPackageStatusController {
       );
     }
     await this.hits.hit(`channel-status:${user.sub}`, STATUS_LIMIT);
+    // The local status lags until the next pull: block a repeat of the same write.
+    await this.hits.hit(
+      `channel-status:${order.id}:${req.status}`,
+      SAME_STATUS_LIMIT,
+    );
     // Resolve credentials before taking the shared account budget, so a
     // missing account or cipher (404/503) does not burn a token.
     const credentials = await this.channels.credentialsFor(
@@ -199,6 +214,17 @@ export class TrendyolPackageStatusController {
       }
     } catch (e) {
       if (!(e instanceof SyncError)) throw e;
+      if (e.code === 'CHANNEL_TIMEOUT') {
+        // The write may have reached Trendyol: do not suggest sending again.
+        throw new HttpException(
+          {
+            code: 'CHANNEL_RESULT_UNKNOWN',
+            message:
+              'Trendyol yanıt vermedi; sonuç belirsiz, siparişleri yeniden çekin',
+          },
+          HttpStatus.GATEWAY_TIMEOUT,
+        );
+      }
       throw new HttpException(
         { code: e.code, message: 'Trendyol durumu kabul etmedi' },
         HttpStatus.BAD_GATEWAY,
@@ -209,7 +235,9 @@ export class TrendyolPackageStatusController {
     const { status: _s, ...details } = req as Record<string, unknown>;
     await this.orders
       .recordChannelStatusWrite(order, { status: req.status, ...details })
-      .catch(() => undefined);
+      .catch(() =>
+        this.log.error(`channel status audit failed for order ${order.id}`),
+      );
     return { data: { sent: req.status, localStatus: from } };
   }
 }
