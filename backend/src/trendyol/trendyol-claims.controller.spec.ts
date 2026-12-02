@@ -133,15 +133,17 @@ function setup(opts: { channel?: string; live?: boolean } = {}) {
     approveClaimItems: vi.fn(() => Promise.resolve()),
     rejectClaimItems: vi.fn(() => Promise.resolve()),
   };
+  const audit = { record: vi.fn(() => Promise.resolve()) };
   const c = new TrendyolClaimsController(
     access as never,
+    audit as never,
     channels as never,
     { liveCallsAllowed: opts.live ?? true } as never,
     limiter as never,
     hits as never,
     adapter as never,
   );
-  return { c, access, adapter, hits, limiter };
+  return { c, access, adapter, hits, limiter, audit };
 }
 
 const code = (e: unknown) =>
@@ -168,7 +170,7 @@ describe('TrendyolClaimsController (INT-TY-03c-2)', () => {
   });
 
   it('approves and rejects one claim with locks', async () => {
-    const { c, adapter, hits } = setup();
+    const { c, adapter, hits, audit } = setup();
     await expect(
       c.approve(user, C, A, 'c1', { claimItemIds: ['i1'] }),
     ).resolves.toEqual({ data: { claimId: 'c1', approved: 1 } });
@@ -188,6 +190,12 @@ describe('TrendyolClaimsController (INT-TY-03c-2)', () => {
       ['i2'],
       451,
       'analiz',
+    );
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(audit.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        after: { accountId: A, claimId: 'c2', rejected: ['i2'], reasonId: 451 },
+      }),
     );
   });
 

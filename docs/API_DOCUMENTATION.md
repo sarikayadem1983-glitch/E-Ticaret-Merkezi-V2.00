@@ -569,11 +569,11 @@ Yerel durum değişmez; Trendyol'un yeni durumu sonraki `orders-pull` ile gelir 
 
 Taban: `/api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/claims`. Yetki: entegrasyon yönetimi (`channels:manage`) + firmada `orders:write`; hesap Trendyol olmalı (`CHANNEL_NOT_SUPPORTED`). `SYNC_LIVE_CALLS` kapalıyken 422 `SYNC_LIVE_CALLS_DISABLED`. Her Trendyol çağrısı hesabın ortak limitinden düşer (429 `CHANNEL_RATE_LIMITED`).
 
-- `GET /waiting?days=1–60` (varsayılan 30): Trendyol'dan **canlı okuma**, `WaitingInAction` iade kalemleri `{ claimId, claimItemId, orderNumber, orderLineId }`; saklanmaz. 14 günlük pencerelerde, pencere başına en çok 5 sayfa (`meta.truncated`). Kullanıcı başına 10/dk.
+- `GET /waiting?days=1–60` (varsayılan 30): Trendyol'dan **canlı okuma**, `WaitingInAction` iade kalemleri `{ claimId, claimItemId, orderNumber, orderLineId }`; saklanmaz. 14 günlük pencerelerde, pencere başına en çok 3 sayfa (`meta.truncated`). Hesap başına 3/dk.
 - `POST /:claimId/approve` `{ claimItemIds: [1–50] }` → `approveClaimLineItems` (**canlı yazma**). 200 `{ data: { claimId, approved } }`.
 - `POST /:claimId/reject` `{ claimItemIds, reasonId: 451 | 1651, description: 1–500 }` → `createClaimIssue` multipart, dosyasız (**canlı yazma**). Yalnız dosya gerektirmeyen nedenler: 451 ürün analize gönderilecek, 1651 iade paketi ulaşmadı (iadeden sonraki 24 saat içinde seçilemez). Dosyalı ret sonraki adım.
 
-Yazmalar: kullanıcı başına 20/dk, aynı iade dakikada 1. 504 `CHANNEL_RESULT_UNKNOWN` (zaman aşımı, sonuç belirsiz), 502 Trendyol reddi (pazaryeri metni dönmez). Onaylanan kalemin yerel stok girişi `claims-pull` ile bir kez yapılır.
+Yazmalar: kullanıcı başına 20/dk, aynı iade dakikada 1 (hesap limiti aşılırsa kilitlenmez); başarılı yazma audit'e `UPDATE` / `TrendyolClaim` olarak yazılır. 504 `CHANNEL_RESULT_UNKNOWN` (zaman aşımı, sonuç belirsiz), 502 Trendyol reddi (pazaryeri metni dönmez). Onaylanan kalemin yerel stok girişi `claims-pull` ile bir kez yapılır.
 
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/(orders|claims)-pull (INT-TY-03a/b)
 

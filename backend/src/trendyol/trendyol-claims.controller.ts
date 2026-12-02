@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -13,6 +14,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import {
   type AuthUser,
   CurrentUser,
@@ -39,9 +41,9 @@ const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 14;
 const PAGE = 50;
 /** Pages per window for the waiting list (live reads). */
-const MAX_LIST_PAGES = 5;
-/** Waiting list reads: 10 per user per minute. */
-export const LIST_LIMIT = { limit: 10, windowMs: 60_000 };
+const MAX_LIST_PAGES = 3;
+/** Waiting list reads: 3 per account per minute (each read is up to 15 live calls). */
+export const LIST_LIMIT = { limit: 3, windowMs: 60_000 };
 /** Claim writes: 20 per user per minute, the same claim once per minute. */
 export const WRITE_LIMIT = { limit: 20, windowMs: 60_000 };
 export const SAME_CLAIM_LIMIT = { limit: 1, windowMs: 60_000 };
@@ -119,8 +121,11 @@ export function parseRejectBody(raw: unknown): {
  */
 @Controller('companies/:companyId/channel-accounts/:accountId/trendyol/claims')
 export class TrendyolClaimsController {
+  private readonly log = new Logger(TrendyolClaimsController.name);
+
   constructor(
     private readonly access: AccessService,
+    private readonly audit: AuditService,
     private readonly channels: ChannelsService,
     private readonly sync: SyncService,
     private readonly limiter: ChannelRateLimiter,
@@ -141,7 +146,7 @@ export class TrendyolClaimsController {
       throw invalid('days', `1–${CLAIM_MAX_DAYS} arası tam sayı`);
     }
     const credentials = await this.prepare(user, companyId, accountId);
-    await this.hits.hit(`claims-waiting:${user.sub}`, LIST_LIMIT);
+    await this.hits.hit(`claims-waiting:${accountId}`, LIST_LIMIT);
     const now = Date.now();
     const from = now - days * DAY_MS;
     const items: {
@@ -203,6 +208,7 @@ export class TrendyolClaimsController {
     await this.call(() =>
       this.adapter.approveClaimItems(credentials, claimId, req.claimItemIds),
     );
+    await this.record(accountId, claimId, { approved: req.claimItemIds });
     return { data: { claimId, approved: req.claimItemIds.length } };
   }
 
@@ -229,6 +235,10 @@ export class TrendyolClaimsController {
         req.description,
       ),
     );
+    await this.record(accountId, claimId, {
+      rejected: req.claimItemIds,
+      reasonId: req.reasonId,
+    });
     return { data: { claimId, rejected: req.claimItemIds.length } };
   }
 
@@ -251,11 +261,29 @@ export class TrendyolClaimsController {
   private async writeGate(user: AuthUser, accountId: string, claimId: string) {
     await this.hits.hit(`claims-write:${user.sub}`, WRITE_LIMIT);
     // No double send of the same claim on a double click.
+    await this.take(accountId);
+    // After the budget: a 429 does not lock the claim. No double send on a double click.
     await this.hits.hit(
       `claims-write:${accountId}:${claimId}`,
       SAME_CLAIM_LIMIT,
     );
-    await this.take(accountId);
+  }
+
+  /** Audit after a live write; its failure must not turn the write into an error. */
+  private async record(
+    accountId: string,
+    claimId: string,
+    after: Record<string, unknown>,
+  ) {
+    await this.audit
+      .record({
+        action: 'UPDATE',
+        module: 'trendyol',
+        entityType: 'TrendyolClaim',
+        entityId: null,
+        after: { accountId, claimId, ...after },
+      })
+      .catch(() => this.log.error(`claim audit failed for claim ${claimId}`));
   }
 
   private async take(accountId: string) {
