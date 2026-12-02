@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { ReturnsSection } from '@/components/orders/returns';
+import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -114,13 +115,17 @@ export default function OrderPage() {
       {o.channel !== 'manual' && (
         <Alert>
           <AlertDescription>
-            Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir. Buradan
-            pazaryerine hiçbir değişiklik gönderilmez.
+            Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
+            {o.channel === 'trendyol'
+              ? ' Trendyol’a yalnızca aşağıdaki “Trendyol’a durum bildir” ile, onayınızla bilgi gönderilir.'
+              : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
           </AlertDescription>
         </Alert>
       )}
 
       <CargoSection order={o} />
+
+      <TrendyolStatusSection order={o} canWrite={canWrite} />
 
       {canStock && RESERVABLE.includes(o.status) && (
         <section aria-label="Stok" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs">

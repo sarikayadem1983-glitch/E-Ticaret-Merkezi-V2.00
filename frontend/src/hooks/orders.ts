@@ -97,3 +97,19 @@ export function useReserveOrder(id: string) {
   });
 }
 
+
+export type ChannelStatusRequest =
+  | { status: 'picking' }
+  | { status: 'invoiced'; invoiceNumber: string }
+  | { status: 'unsupplied'; reasonId: number };
+
+/** INT-TY-03c: sends the package status to Trendyol (live write). The local status follows the next pull. */
+export function useSendChannelStatus(id: string) {
+  return useMutation({
+    mutationFn: (body: ChannelStatusRequest) =>
+      bff<{ data: { sent: string; localStatus: string } }>(`orders/${id}/channel-status`, {
+        method: 'POST',
+        body,
+      }),
+  });
+}
