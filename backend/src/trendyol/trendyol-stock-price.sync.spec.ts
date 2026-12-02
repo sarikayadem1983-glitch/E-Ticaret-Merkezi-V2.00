@@ -36,7 +36,13 @@ function setup(
   liveCallsAllowed = true,
 ) {
   const adapter = {
-    listProducts: vi.fn(() => Promise.resolve({ items, totalPages: 1 })),
+    listProducts: vi.fn((_c: unknown, _p: number, _s: number, source: string) =>
+      Promise.resolve(
+        source === 'approved'
+          ? { items, totalPages: 1 }
+          : { items: [], totalPages: 0 },
+      ),
+    ),
   };
   const products = {
     setPriceFromChannel: vi.fn(() => Promise.resolve('created')),

@@ -3,6 +3,7 @@ import { ProductsService } from '../catalog/products.service.js';
 import {
   TrendyolAdapter,
   type TrendyolProduct,
+  PRODUCT_SOURCES,
 } from '../channels/trendyol.adapter.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { SyncError } from '../sync/sync-errors.js';
@@ -55,20 +56,23 @@ export class TrendyolStockPriceSync implements OnModuleInit {
     if (!ctx.liveCallsAllowed) {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
-    let page = 0;
-    let totalPages = 1;
-    while (page < totalPages && page < MAX_PAGES) {
-      await ctx.takeRate();
-      const res = await this.adapter.listProducts(
-        ctx.credentials,
-        page,
-        PAGE_SIZE,
-      );
-      totalPages = res.totalPages;
-      for (const item of res.items) {
-        await this.apply(item, ctx, actorUserId);
+    for (const source of PRODUCT_SOURCES) {
+      let page = 0;
+      let totalPages = 1;
+      while (page < totalPages && page < MAX_PAGES) {
+        await ctx.takeRate();
+        const res = await this.adapter.listProducts(
+          ctx.credentials,
+          page,
+          PAGE_SIZE,
+          source,
+        );
+        totalPages = res.totalPages;
+        for (const item of res.items) {
+          await this.apply(item, ctx, actorUserId);
+        }
+        page += 1;
       }
-      page += 1;
     }
   }
 

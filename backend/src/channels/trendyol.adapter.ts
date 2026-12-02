@@ -37,7 +37,7 @@ export class TrendyolAdapter implements ChannelAdapter {
     ) {
       return { ok: false, code: 'INVALID_CREDENTIALS' };
     }
-    const url = `${this.baseUrl}/integration/product/sellers/${supplierId}/products?page=0&size=1`;
+    const url = `${this.baseUrl}/integration/product/sellers/${supplierId}/products/approved?page=0&size=1`;
     let status: number;
     try {
       const res = await this.fetchImpl(url, {
@@ -72,43 +72,15 @@ export class TrendyolAdapter implements ChannelAdapter {
     credentials: Readonly<Record<string, string>>,
     page: number,
     size: number,
+    source: TrendyolProductSource = 'approved',
   ): Promise<TrendyolProductPage> {
-    const { supplierId, apiKey, apiSecret } = credentials;
-    if (
-      !supplierId ||
-      !apiKey ||
-      !apiSecret ||
-      !/^\d{1,20}$/.test(supplierId)
-    ) {
-      throw new SyncError('CHANNEL_AUTH_FAILED', 'auth');
-    }
-    const url = `${this.baseUrl}/integration/product/sellers/${supplierId}/products?page=${page}&size=${size}`;
-    let res: Response;
-    try {
-      res = await this.fetchImpl(url, {
-        method: 'GET',
-        headers: {
-          Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`,
-          'User-Agent': `${supplierId} - SelfIntegration`,
-          Accept: 'application/json',
-        },
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      throw new SyncError('CHANNEL_TIMEOUT', 'transient');
-    }
-    if (res.status < 200 || res.status >= 300) {
-      await res.body?.cancel();
-      throw httpFailure(res.status, res.headers.get('retry-after'));
-    }
-    let body: unknown;
-    try {
-      body = await res.json();
-    } catch {
-      throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
-    }
-    return parseProductPage(body);
+    // R-32: V2 filterProducts (V1 product services sunset 2026-10-15).
+    const body = await this.getJson(
+      credentials,
+      (id) =>
+        `/integration/product/sellers/${id}/products/${source}?page=${page}&size=${Math.min(size, PRODUCT_PAGE_MAX)}`,
+    );
+    return parseProductPage(body, source);
   }
 
   /** INT-TY-02b: the seller's product with this barcode (read-only), or null. */
@@ -116,15 +88,18 @@ export class TrendyolAdapter implements ChannelAdapter {
     credentials: Readonly<Record<string, string>>,
     barcode: string,
   ): Promise<TrendyolProduct | null> {
-    const page = await this.getJson(
-      credentials,
-      (id) =>
-        `/integration/product/sellers/${id}/products?page=0&size=1&barcode=${encodeURIComponent(barcode)}`,
-    );
-    const item = parseProductPage(page).items.find(
-      (i) => i.barcode === barcode,
-    );
-    return item ?? null;
+    for (const source of PRODUCT_SOURCES) {
+      const page = await this.getJson(
+        credentials,
+        (id) =>
+          `/integration/product/sellers/${id}/products/${source}?page=0&size=1&barcode=${encodeURIComponent(barcode)}`,
+      );
+      const item = parseProductPage(page, source).items.find(
+        (i) => i.barcode === barcode,
+      );
+      if (item) return item;
+    }
+    return null;
   }
 
   /**
@@ -714,6 +689,16 @@ export function priceString(v: unknown): string | null {
   return (Math.round(v * 100) / 100).toFixed(2);
 }
 
+/** V2 product lists: approved (content + variants) and unapproved (flat). */
+export type TrendyolProductSource = 'approved' | 'unapproved';
+export const PRODUCT_SOURCES: readonly TrendyolProductSource[] = [
+  'approved',
+  'unapproved',
+];
+/** V2 approved filter: size ≤ 100 and page × size ≤ 10000. */
+export const PRODUCT_PAGE_MAX = 100;
+export const PRODUCT_MAX_PAGES = 100;
+
 export interface TrendyolProductPage {
   items: TrendyolProduct[];
   totalPages: number;
@@ -725,37 +710,95 @@ const str = (v: unknown, max: number): string | null =>
       Array.from(v.trim()).slice(0, max).join('')
     : null;
 
-/** Exported for tests. Rejects a body without a content array; skips items without a barcode. */
-export function parseProductPage(body: unknown): TrendyolProductPage {
-  const b = body as { content?: unknown; totalPages?: unknown } | null;
+const num = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+const quantity = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1_000_000_000
+    ? v
+    : null;
+
+const latest = (...vs: unknown[]): Date | null => {
+  const ms = vs.map(num).filter((v): v is number => v !== null);
+  return ms.length > 0 ? new Date(Math.max(...ms)) : null;
+};
+
+/**
+ * Exported for tests. V2 filterProducts page: approved items are contents
+ * with `variants` (one product per variant barcode), unapproved items are
+ * flat. An empty page may carry `content: null`. Items without a barcode are
+ * skipped.
+ */
+export function parseProductPage(
+  body: unknown,
+  source: TrendyolProductSource = 'approved',
+): TrendyolProductPage {
+  const b = body as {
+    content?: unknown;
+    totalPages?: unknown;
+    totalElements?: unknown;
+  } | null;
+  if (
+    b &&
+    typeof b === 'object' &&
+    (b.content === null || b.content === undefined) &&
+    (Number(b.totalElements) === 0 || Number(b.totalPages) === 0)
+  ) {
+    return { items: [], totalPages: 0 };
+  }
   if (!b || !Array.isArray(b.content)) {
     throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
   }
   const items: TrendyolProduct[] = [];
   for (const raw of b.content as (Record<string, unknown> | null)[]) {
     if (!raw || typeof raw !== 'object') continue;
+    const variants = Array.isArray(raw.variants)
+      ? (raw.variants as (Record<string, unknown> | null)[])
+      : null;
+    if (variants) {
+      for (const v of variants) {
+        if (!v || typeof v !== 'object') continue;
+        const barcode = str(v.barcode, 50);
+        if (!barcode) continue;
+        const stock = obj(v.stock);
+        const price = obj(v.price);
+        items.push({
+          barcode,
+          stockCode: str(v.stockCode, 100),
+          title: str(raw.title, 250),
+          productMainId: str(raw.productMainId, 100),
+          approved: true,
+          lastUpdateDate: latest(
+            raw.lastModifiedDate,
+            v.sellerModifiedDate,
+            stock?.lastModifiedDate,
+          ),
+          vatRate: num(v.vatRate),
+          quantity: quantity(stock?.quantity),
+          salePrice: priceString(price?.salePrice),
+          listPrice: priceString(price?.listPrice),
+        });
+      }
+      continue;
+    }
     const barcode = str(raw.barcode, 50);
     if (!barcode) continue;
-    const ts = raw.lastUpdateDate;
     items.push({
       barcode,
       stockCode: str(raw.stockCode, 100),
       title: str(raw.title, 250),
       productMainId: str(raw.productMainId, 100),
-      approved: typeof raw.approved === 'boolean' ? raw.approved : null,
-      lastUpdateDate:
-        typeof ts === 'number' && Number.isFinite(ts) ? new Date(ts) : null,
-      vatRate:
-        typeof raw.vatRate === 'number' && Number.isFinite(raw.vatRate)
-          ? raw.vatRate
-          : null,
-      quantity:
-        typeof raw.quantity === 'number' &&
-        Number.isInteger(raw.quantity) &&
-        raw.quantity >= 0 &&
-        raw.quantity <= 1_000_000_000
-          ? raw.quantity
-          : null,
+      approved:
+        typeof raw.approved === 'boolean'
+          ? raw.approved
+          : source === 'approved',
+      lastUpdateDate: latest(
+        raw.lastUpdateDate,
+        raw.lastPriceChangeDate,
+        raw.lastStockChangeDate,
+      ),
+      vatRate: num(raw.vatRate),
+      quantity: quantity(raw.quantity),
       salePrice: priceString(raw.salePrice),
       listPrice: priceString(raw.listPrice),
     });
