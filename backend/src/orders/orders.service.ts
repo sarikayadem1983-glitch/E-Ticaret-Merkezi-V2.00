@@ -226,6 +226,50 @@ export class OrdersService {
     return order;
   }
 
+  /**
+   * INT-TY-03c: what a channel package-status write needs (status, lines with
+   * the marketplace line ids). Needs orders:write on the order's company
+   * (404 / 403 as elsewhere). Other modules get these fields only here.
+   */
+  async channelStatusTarget(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        channelAccountId: true,
+        externalOrderNo: true,
+        status: true,
+        items: {
+          select: { externalLineId: true, quantity: true },
+          orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+        },
+      },
+    });
+    if (!order) throw notFound();
+    await this.assertPermission(user, order.companyId, WRITE);
+    return order;
+  }
+
+  /**
+   * INT-TY-03c: audit row for a status sent to the marketplace. The local
+   * status is not changed here: it follows the next channel pull.
+   */
+  async recordChannelStatusWrite(
+    order: { id: string; status: string },
+    sent: { status: string; invoiceNumber?: string; reasonId?: number },
+  ): Promise<void> {
+    await this.audit.record({
+      action: 'UPDATE',
+      module: MODULE,
+      entityType: ENTITY,
+      entityId: order.id,
+      before: { status: order.status },
+      after: { status: order.status, channelStatusSent: sent },
+    });
+  }
+
   /** Manual order: items are snapshots of the company's own active variants. */
   async create(user: AuthUser, dto: CreateOrderDto) {
     await this.assertPermission(user, dto.companyId, WRITE);

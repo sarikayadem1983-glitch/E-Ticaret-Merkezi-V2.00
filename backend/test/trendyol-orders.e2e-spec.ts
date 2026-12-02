@@ -273,6 +273,39 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     expect(await level()).toMatchObject({ onHand: 8, reserved: 0 });
   });
 
+  it('channel status write (INT-TY-03c) checks body, package and live flag', async () => {
+    const send = (id: string, body: unknown, auth = true) => {
+      const r = http().post(`/api/v1/orders/${id}/channel-status`);
+      return (auth ? r.set(bearer(token)) : r).send(body as object);
+    };
+    // Numeric package and line ids, as Trendyol sends them.
+    const num = `7${String(Date.now()).slice(-9)}`;
+    const p = pkg(num, 'created');
+    p.lines[0].externalLineId = `8${num.slice(1)}`;
+    expect(await apply(p)).toBe('created');
+    const [o] = await byNo(num);
+
+    await send(o.id, { status: 'picking' }, false).expect(401);
+    const bad = await send(o.id, { status: 'shipped' }).expect(422);
+    expect(JSON.stringify(bad.body)).toContain('VALIDATION_ERROR');
+    await send(randomUUID(), { status: 'picking' }).expect(404);
+
+    // A line without a Trendyol line id cannot be sent.
+    const [old] = await byNo('P4');
+    const r1 = await send(old.id, { status: 'unsupplied', reasonId: 500 });
+    expect(r1.status).toBe(422);
+    expect(JSON.stringify(r1.body)).toContain('CHANNEL_STATUS_NOT_SUPPORTED');
+
+    // A valid request is refused while live calls are off.
+    const r2 = await send(o.id, {
+      status: 'invoiced',
+      invoiceNumber: 'ABC2026000000001',
+    });
+    expect(r2.status).toBe(422);
+    expect(JSON.stringify(r2.body)).toContain('SYNC_LIVE_CALLS_DISABLED');
+    expect((await byNo(num))[0].status).toBe('created');
+  });
+
   it('starting a pull validates days', async () => {
     await http()
       .post(
