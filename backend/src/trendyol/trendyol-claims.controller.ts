@@ -260,7 +260,6 @@ export class TrendyolClaimsController {
 
   private async writeGate(user: AuthUser, accountId: string, claimId: string) {
     await this.hits.hit(`claims-write:${user.sub}`, WRITE_LIMIT);
-    // No double send of the same claim on a double click.
     await this.take(accountId);
     // After the budget: a 429 does not lock the claim. No double send on a double click.
     await this.hits.hit(
