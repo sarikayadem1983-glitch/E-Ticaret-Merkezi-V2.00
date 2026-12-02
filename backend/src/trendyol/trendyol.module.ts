@@ -18,6 +18,7 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { TrendyolOrdersSync } from './trendyol-orders.sync.js';
 import { TrendyolClaimsSync } from './trendyol-claims.sync.js';
 import { TrendyolLabelController } from './trendyol-label.controller.js';
+import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 
@@ -32,7 +33,11 @@ import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
     ChannelsModule,
     RateLimitModule,
   ],
-  controllers: [TrendyolController, TrendyolLabelController],
+  controllers: [
+    TrendyolController,
+    TrendyolLabelController,
+    TrendyolPackageStatusController,
+  ],
   providers: [
     {
       provide: TRENDYOL_ADAPTER,

@@ -229,6 +229,68 @@ export class TrendyolAdapter implements ChannelAdapter {
     return parseLabel(body);
   }
 
+  /**
+   * INT-TY-03c: WRITES a package status to Trendyol (updatePackage): `Picking`,
+   * or `Invoiced` with the invoice number. Trendyol sets every other status
+   * itself. The response body is not read.
+   */
+  async updatePackageStatus(
+    credentials: Readonly<Record<string, string>>,
+    packageId: string,
+    update: TrendyolPackageStatusUpdate,
+  ): Promise<void> {
+    if (!PACKAGE_ID.test(packageId) || !validLines(update.lines)) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    if (
+      update.status === 'Invoiced'
+        ? !update.invoiceNumber || !INVOICE_NO.test(update.invoiceNumber)
+        : update.status !== 'Picking' || update.invoiceNumber !== undefined
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    await this.request(
+      credentials,
+      (id) => `/integration/order/sellers/${id}/shipment-packages/${packageId}`,
+      'PUT',
+      {
+        lines: update.lines,
+        params:
+          update.status === 'Invoiced'
+            ? { invoiceNumber: update.invoiceNumber }
+            : {},
+        status: update.status,
+      },
+    );
+  }
+
+  /**
+   * INT-TY-03c: WRITES "cannot supply" for the given lines (unsupplied). Trendyol
+   * cancels them; a partly cancelled package is split under a new package id,
+   * so callers send every line of the package (whole-package cancel only).
+   */
+  async markUnsupplied(
+    credentials: Readonly<Record<string, string>>,
+    packageId: string,
+    lines: readonly TrendyolPackageLineQty[],
+    reasonId: UnsuppliedReason,
+  ): Promise<void> {
+    if (
+      !PACKAGE_ID.test(packageId) ||
+      !validLines(lines) ||
+      !UNSUPPLIED_REASONS.includes(reasonId)
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    await this.request(
+      credentials,
+      (id) =>
+        `/integration/order/sellers/${id}/shipment-packages/${packageId}/items/unsupplied`,
+      'PUT',
+      { lines, reasonId, shouldKeepPreviousStatus: false },
+    );
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
@@ -239,7 +301,7 @@ export class TrendyolAdapter implements ChannelAdapter {
   private async request(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     payload?: unknown,
   ): Promise<unknown> {
     const { supplierId, apiKey, apiSecret } = credentials;
@@ -274,6 +336,11 @@ export class TrendyolAdapter implements ChannelAdapter {
       await res.body?.cancel();
       throw httpFailure(res.status, res.headers.get('retry-after'));
     }
+    if (method === 'PUT') {
+      // Package writes: success is the 2xx status; the body is not documented.
+      await res.body?.cancel();
+      return null;
+    }
     try {
       return await res.json();
     } catch {
@@ -281,6 +348,45 @@ export class TrendyolAdapter implements ChannelAdapter {
     }
   }
 }
+
+/** Trendyol shipment package id (numeric). */
+export const PACKAGE_ID = /^\d{1,15}$/;
+/** e-Fatura / e-Arşiv number: 3-character prefix, year, 9-digit sequence. */
+export const INVOICE_NO = /^[A-Z0-9]{3}20\d{2}\d{9}$/;
+/** Trendyol unsupplied reasons (500 stock out … 506 force majeure). */
+export const UNSUPPLIED_REASONS = [500, 501, 502, 503, 504, 505, 506] as const;
+export type UnsuppliedReason = (typeof UNSUPPLIED_REASONS)[number];
+
+export interface TrendyolPackageLineQty {
+  /** Trendyol order line id (number; ids stay below 2^53). */
+  lineId: number;
+  quantity: number;
+}
+
+export type TrendyolPackageStatusUpdate =
+  | {
+      status: 'Picking';
+      lines: TrendyolPackageLineQty[];
+      invoiceNumber?: undefined;
+    }
+  | {
+      status: 'Invoiced';
+      lines: TrendyolPackageLineQty[];
+      invoiceNumber: string;
+    };
+
+const validLines = (lines: readonly TrendyolPackageLineQty[]): boolean =>
+  lines.length > 0 &&
+  lines.length <= 500 &&
+  lines.every(
+    (l) =>
+      Number.isSafeInteger(l.lineId) &&
+      l.lineId > 0 &&
+      Number.isInteger(l.quantity) &&
+      l.quantity > 0 &&
+      l.quantity <= 10_000,
+  ) &&
+  new Set(lines.map((l) => l.lineId)).size === lines.length;
 
 export interface TrendyolStockPriceItem {
   barcode: string;

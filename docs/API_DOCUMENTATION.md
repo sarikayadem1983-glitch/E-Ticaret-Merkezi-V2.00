@@ -555,6 +555,16 @@ Yetki `orders:read`. Trendyol siparişinin ortak kargo etiketi Trendyol'dan **sa
 
 Hatalar: 409 `CARGO_LABEL_NOT_SUPPORTED` (Trendyol siparişi değil), 409 `CARGO_TRACKING_MISSING`, 409 `SYNC_LIVE_CALLS_DISABLED`, 409 `CARGO_LABEL_NOT_FOUND` (etiket Trendyol'da oluşturulmamış; `createCommonLabel` canlı yazmadır, yapılmaz), 429 `CHANNEL_RATE_LIMITED`, 502 pazaryeri hatası.
 
+#### POST /api/v1/orders/:id/channel-status (INT-TY-03c)
+
+Yetki `orders:write`. Trendyol paketinin durumunu Trendyol'a **canlı yazar** (elle, sipariş başına bir istek). Gövde (fazla alan reddedilir):
+
+- `{ "status": "picking" }` → `updatePackage` `Picking`
+- `{ "status": "invoiced", "invoiceNumber": "ABC2026000000001" }` → `updatePackage` `Invoiced` (16 karakter: 3 harf/rakam + yıl + 9 hane)
+- `{ "status": "unsupplied", "reasonId": 500 }` → `items/unsupplied`, paketin **tüm** kalemleri tam adetle (kısmi iptal yok; Trendyol kısmi iptalde paketi böler). `reasonId` 500 stok yok, 501 kusurlu, 502 hatalı fiyat, 503 hatalı görsel/barkod/adet, 504 entegrasyon hatası, 505 toplu alım, 506 mücbir sebep.
+
+Yerel durum değişmez; Trendyol'un yeni durumu sonraki `orders-pull` ile gelir (iptalde stok serbest bırakma da o zaman). Başarı 200 `{ data: { sent, localStatus } }`, audit kaydı `UPDATE` (`channelStatusSent`). Hatalar: 422 `VALIDATION_ERROR`, 422 `CHANNEL_STATUS_NOT_SUPPORTED` (Trendyol paketi değil / paket ya da satır numarası yok), 422 `CHANNEL_STATUS_NOT_ALLOWED` (yerel durumdan bu geçiş ORD-02 tablosunda yok; `unsupplied` yalnızca `created`/`picking`), 422 `SYNC_LIVE_CALLS_DISABLED`, 429 (kullanıcı başına 20/dk, aynı sipariş + aynı durum dakikada 1, hesap limiti `CHANNEL_RATE_LIMITED`), 504 `CHANNEL_RESULT_UNKNOWN` (zaman aşımı; yazma gerçekleşmiş olabilir, yeniden göndermeden önce siparişleri çekin), 502 Trendyol reddi (pazaryeri metni döndürülmez).
+
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/(orders|claims)-pull (INT-TY-03a/b)
 
 Gövde `{ days? }` (`orders-pull` 1–14, varsayılan 3). Yetki: entegrasyon yönetimi + firmada `orders:write` ve `inventory:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + `days` için tekrar aynı işi döner. Trendyol'a **yazmaz** (`SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter).
