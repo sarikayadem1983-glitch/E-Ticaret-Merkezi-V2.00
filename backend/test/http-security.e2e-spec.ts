@@ -203,6 +203,24 @@ describe('HTTP security (e2e)', () => {
           .expect(201);
       }));
 
+    it('lets only the claim reject route take up to 7 MB (INT-TY-03c-2 files)', () =>
+      withApp({ BODY_LIMIT: '1kb' }, async (http) => {
+        const id = '00000000-0000-4000-8000-000000000001';
+        const path = `/api/v1/companies/${id}/channel-accounts/${id}/trendyol/claims/c1/reject`;
+        // Parsed, then refused by auth (not by size).
+        await http().post(path).send({ data: 'x'.repeat(2048) }).expect(401);
+        const big = await http()
+          .post(path)
+          .send({ data: 'x'.repeat(7 * 1024 * 1024 + 1) })
+          .expect(413);
+        expect(big.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+        // Other claim routes keep BODY_LIMIT.
+        await http()
+          .post(path.replace('/reject', '/approve'))
+          .send({ data: 'x'.repeat(2048) })
+          .expect(413);
+      }));
+
     it('returns 400 for malformed JSON without parser internals', () =>
       withApp({}, async (http) => {
         const res = await http()

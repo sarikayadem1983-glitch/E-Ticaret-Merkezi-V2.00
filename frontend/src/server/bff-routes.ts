@@ -120,10 +120,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/(orders|claims)-pull$`) },
   // INT-TY-03c-2: Trendyol claims waiting for the seller (live read) and approve/reject (live write).
   { method: 'GET', path: new RegExp(`^${ACCOUNT}/trendyol/claims/waiting$`), query: ['days'] },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/approve$`), body: true },
+  // Reject may carry up to 5 MB of files as base64 (backend limit 7 MB).
   {
     method: 'POST',
-    path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/(approve|reject)$`),
+    path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/reject$`),
     body: true,
+    bodyLimit: 7_000_000,
   },
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },

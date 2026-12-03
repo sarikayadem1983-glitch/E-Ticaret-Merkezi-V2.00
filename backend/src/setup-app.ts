@@ -18,6 +18,11 @@ import {
 const API_PREFIX = 'api/v1';
 /** IMP-02 queued import body (CSV up to ASYNC_MAX_BYTES plus JSON escaping). */
 const IMPORT_BODY_LIMIT = '2mb';
+/** 5 MB of files as base64 (~6.7 MB) plus the rest of the body. */
+const CLAIM_REJECT_BODY_LIMIT = '7mb';
+const CLAIM_REJECT_PATH = new RegExp(
+  `^/${API_PREFIX}/companies/[0-9a-f-]{36}/channel-accounts/[0-9a-f-]{36}/trendyol/claims/[A-Za-z0-9-]{1,40}/reject$`,
+);
 /** Load balancer probes often use plain HTTP inside the private network. */
 const HTTPS_EXEMPT = new Set([`/${API_PREFIX}/health`]);
 
@@ -72,6 +77,13 @@ export function setupApp(
       req.method === 'POST' && (req.path === '/' || req.path === '')
         ? importJson(req, res, next)
         : next(),
+  );
+  // INT-TY-03c-2: a claim rejection carries up to 5 MB of files as base64.
+  const claimRejectJson = express.json({ limit: CLAIM_REJECT_BODY_LIMIT });
+  app.use((req: Request, res: Response, next: NextFunction) =>
+    req.method === 'POST' && CLAIM_REJECT_PATH.test(req.path)
+      ? claimRejectJson(req, res, next)
+      : next(),
   );
   app.use(express.json({ limit: security.bodyLimit }));
   app.use(express.urlencoded({ limit: security.bodyLimit, extended: false }));

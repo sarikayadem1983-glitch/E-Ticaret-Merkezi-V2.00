@@ -418,8 +418,10 @@ export type ClaimDecision =
       action: 'reject';
       claimId: string;
       claimItemIds: string[];
-      reasonId: 451 | 1651;
+      reasonId: number;
       description: string;
+      /** Base64 attachments; required by reasons other than 451/1651. */
+      files?: { name: string; data: string }[];
     };
 
 /** INT-TY-03c-2: WRITES approve/reject of one Trendyol claim. */
