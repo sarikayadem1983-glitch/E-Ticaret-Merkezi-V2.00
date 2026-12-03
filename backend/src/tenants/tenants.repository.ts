@@ -22,6 +22,17 @@ export class TenantsRepository {
     });
   }
 
+  findPlan(tx: PrismaTx, id: string) {
+    return tx.tenant.findFirst({
+      where: { id, deletedAt: null },
+      select: { plan: true },
+    });
+  }
+
+  setPlan(tx: PrismaTx, id: string, plan: string) {
+    return tx.tenant.update({ where: { id }, data: { plan }, select: { id: true } });
+  }
+
   findProfile(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },

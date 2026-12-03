@@ -97,6 +97,11 @@ export class ProductsService {
     private readonly attributes: AttributesRepository,
   ) {}
 
+  /** SUB-01: products of the current tenant that are not deleted (plan usage). */
+  countActive(): Promise<number> {
+    return this.repository.prisma.product.count({ where: { deletedAt: null } });
+  }
+
   async list(user: AuthUser, q: ListProductsQuery) {
     const scope = await this.access.companyScope(user, 'products:read');
     let companyIds: string[] | undefined;

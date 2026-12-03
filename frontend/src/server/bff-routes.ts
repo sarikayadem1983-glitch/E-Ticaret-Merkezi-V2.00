@@ -42,6 +42,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PATCH', path: new RegExp(`^companies/${UUID}$`), body: true },
   { method: 'POST', path: new RegExp(`^companies/${UUID}/(de)?activate$`) },
   { method: 'GET', path: /^auth\/me$/ },
+  // SUB-01: plan, limits and usage (users:manage, checked by the backend).
+  { method: 'GET', path: /^plan$/ },
   { method: 'GET', path: /^auth\/memberships$/ },
   // USR-19: ask for a new verification e-mail (no body; the backend uses the session user).
   { method: 'POST', path: /^auth\/email\/verification$/ },

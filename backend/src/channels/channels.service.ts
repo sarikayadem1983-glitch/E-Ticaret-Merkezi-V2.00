@@ -79,6 +79,13 @@ export class ChannelsService {
     @Inject(CREDENTIAL_CIPHER) private readonly cipher: CredentialCipher | null,
   ) {}
 
+  /** SUB-01: active, not deleted channel accounts of the current tenant (plan usage). */
+  countActiveAccounts(): Promise<number> {
+    return this.prisma.channelAccount.count({
+      where: { isActive: true, deletedAt: null },
+    });
+  }
+
   private requireCipher(): CredentialCipher {
     if (!this.cipher) {
       throw new ServiceUnavailableException({

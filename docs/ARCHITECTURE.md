@@ -119,6 +119,7 @@ Tenant filtresi geliştiriciye bırakılmaz; Prisma seviyesinde zorunludur ve **
 | Modül | Sorumluluk |
 |---|---|
 | `tenants` | Kiracı (müşteri hesabı), abonelik, tenant ayarları |
+| `plans` | Abonelik paket kataloğu (kodda), plan ve kullanım okuma, operatör plan değişikliği (audit'li). Sayıları ilgili modüllerin servislerinden alır; tablolara doğrudan erişmez. Limit uygulama SUB-04 |
 | `companies` | Tenant altındaki işletmeler: unvan, vergi, adres, e-Fatura bilgileri |
 | `audit` | Değiştirilemez işlem geçmişi |
 | `auth` | Kullanıcı, rol, yetki, oturum |

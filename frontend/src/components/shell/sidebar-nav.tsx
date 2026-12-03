@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  BadgeCheck,
   Boxes,
   Building2,
   Contact,
@@ -32,6 +33,7 @@ const NAV = [
 
 /** Shown only to members who manage users; the backend checks again. */
 const USERS_ITEM = { href: '/users', label: 'Kullanıcılar', icon: Users };
+const PLAN_ITEM = { href: '/plan', label: 'Paket', icon: BadgeCheck };
 
 /** Planned modules, shown so the menu reflects the roadmap; not clickable yet. */
 const SOON = [
@@ -43,7 +45,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
   const items = session.data?.user.canManageUsers
-    ? [...NAV.slice(0, 2), USERS_ITEM, ...NAV.slice(2)]
+    ? [...NAV.slice(0, 2), USERS_ITEM, ...NAV.slice(2), PLAN_ITEM]
     : NAV;
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">

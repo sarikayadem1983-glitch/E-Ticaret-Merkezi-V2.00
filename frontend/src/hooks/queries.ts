@@ -159,6 +159,29 @@ export function useSwitchTenant() {
   });
 }
 
+export interface PlanInfo {
+  plan: string;
+  name: string;
+  limits: PlanCounts;
+  usage: PlanCounts;
+}
+export interface PlanCounts {
+  companies: number | null;
+  channelAccounts: number | null;
+  products: number | null;
+  users: number | null;
+}
+
+/** SUB-01: the tenant's plan and usage. */
+export function usePlan(enabled = true) {
+  return useQuery({
+    queryKey: ['plan'],
+    queryFn: () => bff<{ data: PlanInfo }>('plan'),
+    select: (r) => r.data,
+    enabled,
+  });
+}
+
 export function useUsers() {
   return useQuery({
     queryKey: keys.users,
