@@ -24,7 +24,11 @@ import { ChannelsService, MANAGE } from '../channels/channels.service.js';
 import {
   CLAIM_REF,
   CLAIM_REJECT_REASONS,
+  type ClaimFile,
   type ClaimRejectReason,
+  MAX_CLAIM_FILES,
+  MAX_CLAIM_FILES_BYTES,
+  needsClaimFile,
   MAX_CLAIM_ITEMS,
   type TrendyolAdapter,
 } from '../channels/trendyol.adapter.js';
@@ -81,39 +85,115 @@ export function parseApproveBody(raw: unknown): { claimItemIds: string[] } {
   return { claimItemIds: claimItemIds(r.claimItemIds) };
 }
 
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const FILE_NAME = /^[\w. -]{1,100}$/;
+
+/** The file type by its first bytes; the declared type and name are not trusted. */
+export function sniffClaimFile(data: Buffer): ClaimFile['contentType'] | null {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    data.length >= 8 &&
+    data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return 'image/png';
+  }
+  if (data.length >= 5 && data.subarray(0, 5).toString('latin1') === '%PDF-') {
+    return 'application/pdf';
+  }
+  return null;
+}
+
+const EXT: Record<ClaimFile['contentType'], string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'application/pdf': '.pdf',
+};
+
+function claimFiles(raw: unknown): ClaimFile[] {
+  const bad = () =>
+    invalid(
+      'files',
+      `1–${MAX_CLAIM_FILES} JPEG, PNG veya PDF dosyası, toplam en çok 5 MB`,
+    );
+  if (!Array.isArray(raw) || raw.length > MAX_CLAIM_FILES) throw bad();
+  let total = 0;
+  return raw.map((f: unknown, i) => {
+    const o = f as Record<string, unknown> | null;
+    if (
+      !o ||
+      typeof o !== 'object' ||
+      Object.keys(o).length !== 2 ||
+      typeof o.name !== 'string' ||
+      typeof o.data !== 'string' ||
+      o.data.length === 0 ||
+      o.data.length % 4 !== 0 ||
+      !BASE64.test(o.data)
+    ) {
+      throw bad();
+    }
+    const data = Buffer.from(o.data, 'base64');
+    total += data.length;
+    const type = sniffClaimFile(data);
+    if (!type || total > MAX_CLAIM_FILES_BYTES) throw bad();
+    // Only a safe base name is kept; the extension follows the real type.
+    const base = (o.name.split(/[\\/]/).pop() ?? '')
+      .replace(/\.[^.]*$/, '')
+      .replace(/[^\w -]/g, '_')
+      .slice(0, 60);
+    const name = `${base.trim() || `ek-${i + 1}`}${EXT[type]}`;
+    if (!FILE_NAME.test(name)) throw bad();
+    return { name, contentType: type, data };
+  });
+}
+
 /** Exported for tests. */
 export function parseRejectBody(raw: unknown): {
   claimItemIds: string[];
   reasonId: ClaimRejectReason;
   description: string;
+  files: ClaimFile[];
 } {
   const r = raw as Record<string, unknown> | null;
-  if (!r || typeof r !== 'object' || Object.keys(r).length !== 3) {
-    throw invalid('body', 'claimItemIds, reasonId, description');
+  const keys = r && typeof r === 'object' ? Object.keys(r) : [];
+  const allowed = ['claimItemIds', 'reasonId', 'description', 'files'];
+  if (
+    !r ||
+    typeof r !== 'object' ||
+    keys.length < 3 ||
+    !keys.every((k) => allowed.includes(k)) ||
+    !['claimItemIds', 'reasonId', 'description'].every((k) => keys.includes(k))
+  ) {
+    throw invalid('body', 'claimItemIds, reasonId, description, files');
   }
   const ids = claimItemIds(r.claimItemIds);
   if (!CLAIM_REJECT_REASONS.includes(r.reasonId as ClaimRejectReason)) {
-    throw invalid(
-      'reasonId',
-      '451 (analize gönderilecek) veya 1651 (iade paketi ulaşmadı)',
-    );
+    throw invalid('reasonId', `Desteklenen nedenler: ${CLAIM_REJECT_REASONS.join(', ')}`);
   }
+  const reasonId = r.reasonId as ClaimRejectReason;
   const d = typeof r.description === 'string' ? r.description.trim() : '';
   if (d.length === 0 || d.length > 500) {
     throw invalid('description', '1–500 karakter açıklama');
   }
-  return {
-    claimItemIds: ids,
-    reasonId: r.reasonId as ClaimRejectReason,
-    description: d,
-  };
+  const files = r.files === undefined ? [] : claimFiles(r.files);
+  if (needsClaimFile(reasonId) ? files.length === 0 : files.length > 0) {
+    throw invalid(
+      'files',
+      needsClaimFile(reasonId)
+        ? 'Bu neden için en az bir dosya gerekli'
+        : 'Bu neden için dosya gönderilmez',
+    );
+  }
+  return { claimItemIds: ids, reasonId, description: d, files };
 }
 
 /**
  * INT-TY-03c-2: Trendyol return claims waiting for the seller.
  * - GET lists WaitingInAction claim items (live read, not stored).
  * - POST approve / reject WRITE to Trendyol (manual, one claim per request).
- *   Reject supports only reasons without attachments (451, 1651).
+ *   Reject: 451/1651 without attachments; other reasons need 1–3 files
+ *   (JPEG/PNG/PDF by first bytes, 5 MB together; base64 in the JSON body).
  * Needs integration management + orders:write on the company. Refused while
  * SYNC_LIVE_CALLS is off; every request takes from the account's rate bucket.
  * Accepted items restock locally through the claims pull (INT-TY-03b), not here.
@@ -233,11 +313,19 @@ export class TrendyolClaimsController {
         req.claimItemIds,
         req.reasonId,
         req.description,
+        req.files,
       ),
     );
+    // File contents are never audited: only count and total size.
     await this.record(accountId, claimId, {
       rejected: req.claimItemIds,
       reasonId: req.reasonId,
+      ...(req.files.length > 0
+        ? {
+            files: req.files.length,
+            fileBytes: req.files.reduce((n, f) => n + f.data.length, 0),
+          }
+        : {}),
     });
     return { data: { claimId, rejected: req.claimItemIds.length } };
   }

@@ -64,13 +64,26 @@ export async function readJsonBody(
       response: errorResponse(415, 'UNSUPPORTED_MEDIA_TYPE', 'JSON bekleniyor'),
     };
   }
-  const text = await req.text();
-  if (Buffer.byteLength(text) > maxBytes) {
-    return {
-      ok: false,
-      response: errorResponse(413, 'PAYLOAD_TOO_LARGE', 'İstek gövdesi izin verilen boyutu aşıyor'),
-    };
+  const tooLarge = {
+    ok: false as const,
+    response: errorResponse(413, 'PAYLOAD_TOO_LARGE', 'İstek gövdesi izin verilen boyutu aşıyor'),
+  };
+  if (Number(req.headers.get('content-length') ?? 0) > maxBytes) return tooLarge;
+  // Counted while reading: a body over the limit is never buffered whole.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return tooLarge;
+    }
+    chunks.push(value);
   }
+  const text = Buffer.concat(chunks).toString('utf8');
   try {
     return { ok: true, body: JSON.parse(text) as unknown };
   } catch {
