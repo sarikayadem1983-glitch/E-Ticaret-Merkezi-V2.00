@@ -399,6 +399,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-03 | SUB-04 → DONE-PR: paket limitleri (firma, pazaryeri hesabı, ürün, kullanıcı koltuğu = üye + bekleyen davet) eklemede `403 PLAN_LIMIT_REACHED`; test fikstürleri Kurumsal paket | [#144](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/144) | backend unit 804/804, e2e 546+1 atlandı/547 (yerel); CI 3/3 | Deploy edilmedi |
 | 2026-12-03 | #142 merge (genel onay); SUB-01 → DONE-MERGED; dev deploy `575627c` | [#142](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/142) | CI 3/3; smoke 46/46 | Dev `575627c` |
 | 2026-12-03 | SUB-01 → DONE-PR: paket kataloğu (Deneme/Başlangıç/Profesyonel/Kurumsal), `GET /plan`, `/plan` sayfası, operatör CLI ile audit'li plan değişikliği; migration yok (CRITICAL; bağımsız inceleme engel yok) | [#142](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/142) | backend unit 804/804, plans e2e 4/4; frontend typecheck ok, ilgili 92/92 | Deploy edilmedi |
 | 2026-12-03 | INT-TY-03 → DONE-MERGED (kod tamam, dev `c613d19`); kısmi iptal sonrası takip no yazma CANCELLED (Trendyol'da servis yok, sipariş çekme günceller) | — | Kod değişikliği yok | Dev `c613d19` |
