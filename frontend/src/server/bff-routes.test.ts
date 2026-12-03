@@ -160,7 +160,7 @@ describe('matchBffRoute', () => {
     expect(match('POST', `${acc}/${ID}/trendyol/claims/c-1/reject`)).toMatchObject({
       ok: true,
       body: true,
-      bodyLimit: 7_000_000,
+      bodyLimit: 7 * 1024 * 1024,
     });
     expect(match('POST', `${acc}/${ID}/trendyol/claims/c-1/approve`)).not.toHaveProperty('bodyLimit');
     expect(match('POST', `${acc}/${ID}/trendyol/content-push`)).toMatchObject({

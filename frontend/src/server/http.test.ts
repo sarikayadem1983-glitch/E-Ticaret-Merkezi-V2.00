@@ -56,6 +56,16 @@ describe('readJsonBody', () => {
     );
     expect(!big.ok && big.response.status).toBe(413);
   });
+
+  it('refuses by Content-Length before reading and honours a larger route limit', async () => {
+    const declared = await readJsonBody(
+      req('POST', { 'content-type': 'application/json', 'content-length': '999999' }, '{}'),
+    );
+    expect(!declared.ok && declared.response.status).toBe(413);
+    const body = JSON.stringify({ x: 'a'.repeat(70_000) });
+    const ok = await readJsonBody(req('POST', { 'content-type': 'application/json' }, body), 100_000);
+    expect(ok.ok).toBe(true);
+  });
 });
 
 describe('readRawBody (IMG-01)', () => {

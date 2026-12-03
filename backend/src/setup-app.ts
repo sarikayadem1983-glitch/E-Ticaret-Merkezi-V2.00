@@ -4,6 +4,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
+import { JwtService } from '@nestjs/jwt';
 import helmet from 'helmet';
 import {
   bodyParserErrorHandler,
@@ -20,6 +21,16 @@ const API_PREFIX = 'api/v1';
 const IMPORT_BODY_LIMIT = '2mb';
 /** 5 MB of files as base64 (~6.7 MB) plus the rest of the body. */
 const CLAIM_REJECT_BODY_LIMIT = '7mb';
+function hasValidAccessToken(jwt: JwtService, req: Request): boolean {
+  const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+  if (scheme !== 'Bearer' || !token) return false;
+  try {
+    jwt.verify(token);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const CLAIM_REJECT_PATH = new RegExp(
   `^/${API_PREFIX}/companies/[0-9a-f-]{36}/channel-accounts/[0-9a-f-]{36}/trendyol/claims/[A-Za-z0-9-]{1,40}/reject$`,
 );
@@ -79,9 +90,14 @@ export function setupApp(
         : next(),
   );
   // INT-TY-03c-2: a claim rejection carries up to 5 MB of files as base64.
+  // The larger limit applies only with a valid access token, so an anonymous
+  // caller cannot make the API buffer 7 MB (it gets BODY_LIMIT, then 401/413).
   const claimRejectJson = express.json({ limit: CLAIM_REJECT_BODY_LIMIT });
+  const jwt = app.get(JwtService, { strict: false });
   app.use((req: Request, res: Response, next: NextFunction) =>
-    req.method === 'POST' && CLAIM_REJECT_PATH.test(req.path)
+    req.method === 'POST' &&
+    CLAIM_REJECT_PATH.test(req.path) &&
+    hasValidAccessToken(jwt, req)
       ? claimRejectJson(req, res, next)
       : next(),
   );

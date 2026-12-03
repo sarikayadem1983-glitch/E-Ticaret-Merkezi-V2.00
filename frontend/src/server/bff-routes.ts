@@ -126,7 +126,7 @@ const ROUTES: readonly BffRoute[] = [
     method: 'POST',
     path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/reject$`),
     body: true,
-    bodyLimit: 7_000_000,
+    bodyLimit: 7 * 1024 * 1024,
   },
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },
