@@ -9,7 +9,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
 | Tamamlanan | 72 / 130 tekil görev ID'si (%55) — `DONE-MERGED` (2026-12-02 yeniden sayım: A 56, B 16, C 0) |
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
-| Sürüm A (Trendyol-only MVP) ilerleme | 56 / 59 görev dev'de. Kalan 3: INT-TY-01 (01b ürün yazma), INT-TY-03 (03c-1 dev'de, ilk canlı çağrı + UI + 03c-2 claim), OPS-03 (prod altyapısı) |
+| Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
 | Açık PR | — |
 | `origin/main` | `c613d19` (2026-12-03, PR #139 merge) |
@@ -399,6 +399,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-03 | INT-TY-03 → DONE-MERGED (kod tamam, dev `c613d19`); kısmi iptal sonrası takip no yazma CANCELLED (Trendyol'da servis yok, sipariş çekme günceller) | — | Kod değişikliği yok | Dev `c613d19` |
 | 2026-12-03 | #139 merge (genel onay); INT-TY-03c-2 dosyalı ret → DONE-MERGED; dev deploy `c613d19` | [#139](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/139) | CI 3/3; smoke 46/46 | Dev `c613d19` |
 | 2026-12-03 | INT-TY-03c-2 dosyalı iade reddi → DONE-PR (CRITICAL; bağımsız inceleme: engel yok; orta bulgular düzeltildi: büyük gövde yalnız geçerli JWT ile, BFF sayarak okur) | [#139](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/139) | backend unit 801/801, http-security e2e 19/19, trendyol 127/127; frontend typecheck ok, ilgili 111+18 geçti | Deploy edilmedi |
 | 2026-12-03 | #136, #137 merge (kullanıcının genel onayı); INT-TY-01b-1 UI → DONE-MERGED; dev deploy `2ce1389` | [#137](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/137) | CI 3/3 geçti; smoke 46/46 | Dev `2ce1389` |
