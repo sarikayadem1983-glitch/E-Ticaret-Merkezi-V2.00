@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 56 / 59 görev dev'de. Kalan 3: INT-TY-01 (01b ürün yazma), INT-TY-03 (03c-1 dev'de, ilk canlı çağrı + UI + 03c-2 claim), OPS-03 (prod altyapısı) |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | — |
+| Açık PR | #139 (INT-TY-03c-2 dosyalı ret) |
 | `origin/main` | `2ce1389` (2026-12-03, PR #137 merge; önce #136) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -399,6 +399,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-03 | INT-TY-03c-2 dosyalı iade reddi → DONE-PR (CRITICAL; bağımsız inceleme: engel yok; orta bulgular düzeltildi: büyük gövde yalnız geçerli JWT ile, BFF sayarak okur) | [#139](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/139) | backend unit 801/801, http-security e2e 19/19, trendyol 127/127; frontend typecheck ok, ilgili 111+18 geçti | Deploy edilmedi |
 | 2026-12-03 | #136, #137 merge (kullanıcının genel onayı); INT-TY-01b-1 UI → DONE-MERGED; dev deploy `2ce1389` | [#137](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/137) | CI 3/3 geçti; smoke 46/46 | Dev `2ce1389` |
 | 2026-12-03 | INT-TY-01b-1 UI → DONE-PR: ürün detayında ad/açıklama gönderme butonu (onaylı), BFF rotası; ürün adı E-Ticaret Merkezi V2.00 (#136 merge `df76042`, deploy edilmedi) | [#137](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/137) | frontend typecheck ok, lint 0 hata, bff-routes+lib 143/143; tam paket CI | Deploy edilmedi |
 | 2026-12-01 | #119 `3431469`, #118 `6f9f220`, #120 `ef0754c` merge (kullanıcı onayıyla); order_returns migration dev DB'ye; dev deploy `ef0754c`: SHP-01 → DONE-MERGED | #118–#120 | main CI `ef0754c`: unit 722/722, e2e 529 + 7 skip, frontend 235/235, integration 17/17 (ilk koşuda `stock-thresholds` aralıklı 409, yeniden koşu yeşil); smoke 46/46 | dev `ef0754c` |
