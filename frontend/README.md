@@ -1,4 +1,4 @@
-# Ticaret Merkezi 2.0 — Frontend
+# E-Ticaret Merkezi V2.00 — Frontend
 
 Next.js (App Router) + TypeScript + Tailwind CSS + shadcn/ui. Next.js sunucusu aynı zamanda BFF'tir: tarayıcı backend'e doğrudan erişmez. Güvenlik modeli: [`docs/SECURITY.md` §5](../docs/SECURITY.md).
 

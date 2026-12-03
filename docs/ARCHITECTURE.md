@@ -2,7 +2,7 @@
 
 ## Genel Yaklaşım
 
-Ticaret Merkezi 2.0, ayrı backend (API) ve frontend (yönetim paneli) uygulamalarından oluşur. Backend **modüler monolit** olarak tasarlanır: tek uygulama, modüller arası net sınırlar. İleride gerekirse modüller ayrı servislere bölünebilir.
+E-Ticaret Merkezi V2.00, ayrı backend (API) ve frontend (yönetim paneli) uygulamalarından oluşur. Backend **modüler monolit** olarak tasarlanır: tek uygulama, modüller arası net sınırlar. İleride gerekirse modüller ayrı servislere bölünebilir.
 
 ```
 [Frontend Panel] --HTTP/JSON--> [Backend API] --> [Veritabanı]

@@ -1,4 +1,4 @@
-# Ticaret Merkezi 2.0
+# E-Ticaret Merkezi V2.00
 
 Çok kanallı e-ticaret yönetim merkezi. Ürün, stok, sipariş ve pazaryeri entegrasyonlarını tek panelden yönetmeyi hedefler.
 
