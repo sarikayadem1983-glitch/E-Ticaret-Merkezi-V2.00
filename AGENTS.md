@@ -1,4 +1,4 @@
-# Ticaret Merkezi 2.0
+# E-Ticaret Merkezi V2.00
 
 Multi-tenant e-ticaret yönetim SaaS. Modüler monolit.
 
