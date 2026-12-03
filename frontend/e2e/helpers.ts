@@ -2,6 +2,7 @@ import { type Page, expect } from '@playwright/test';
 import { Redis } from 'ioredis';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 export const PASSWORD = 'E2e-Sifre-2026!';
 
@@ -43,7 +44,7 @@ export async function setUnlimitedPlan(slug: string) {
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) throw new Error('MIGRATION_DATABASE_URL gerekli (SUB-04 test paketi)');
   // The frontend has no pg dependency; the backend's is reused (both are installed in CI).
-  const { Client } = createRequire(new URL('../../backend/package.json', import.meta.url))('pg') as {
+  const { Client } = createRequire(join(__dirname, '..', '..', 'backend', 'package.json'))('pg') as {
     Client: new (o: { connectionString: string }) => {
       connect(): Promise<void>;
       query(sql: string, params: unknown[]): Promise<unknown>;
