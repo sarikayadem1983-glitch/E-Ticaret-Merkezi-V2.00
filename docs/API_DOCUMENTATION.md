@@ -148,6 +148,13 @@ Açıklama: Tarayıcının mağaza değiştirme çağrısı. CSRF kontrolü (§5
 Yanıt: `204` (gövde yok, token dönmez)
 Hatalar: `401` (oturum yok; veya yeni oturum kurulamadı — eski oturum silinir), `403` (CSRF), `404` (backend'den aynen; oturum değişmez), `415`, `422`, `503` (aynı oturumda token yenileme sürüyor, `Retry-After: 1`; veya oturum deposu (Redis) hatası. Hata backend değişikliğinden sonra yeni oturum yazılmadan olursa BFF `switch-tenant/abort` ile değişikliği geri alır: eski oturum ve cookie aynen kalır, tekrar kullanım alarmı oluşmaz; geri alma da başarısızsa cookie silinir ve kullanıcı yeniden giriş yapar)
 
+### GET /api/v1/plan (SUB-01)
+
+Yetki: `users:manage` (kiracı geneli kullanım sayıları içerir)
+İstek: —
+Yanıt: `200` `{ "data": { "plan": "free", "name": "Deneme", "limits": { "companies": 1, "channelAccounts": 1, "products": 100, "users": 2 }, "usage": { "companies": 1, "channelAccounts": 0, "products": 12, "users": 1 } } }`. Limit `null` = sınırsız. Kullanım: aktif firmalar, aktif ve silinmemiş kanal hesapları, silinmemiş ürünler, aktif üyelikler. Plan kataloğu kodda (`backend/src/plans/plans.catalog.ts`); `tenants.plan` kataloğta yoksa `free` limitleri uygulanır. Limitler bu görevde uygulanmaz (SUB-04).
+Plan değişikliği: API yok (ödeme SUB-02 ile gelecek). Operatör: `QUEUE_WORKERS=false node dist/plans/set-plan.cli.js <tenantId> <plan> "<neden>"`; değişiklik `UPDATE` audit kaydıyla (modül `plans`, varlık `Tenant`, önce/sonra plan, neden, kaynak `operator-cli`) aynı işlemde yazılır.
+
 ### GET /api/v1/companies
 Açıklama: Firmalar, unvana göre sıralı. `companies:all` izni olmayan kullanıcı yalnızca atandığı firmaları görür.
 Yetki: Bearer token + `companies:read`

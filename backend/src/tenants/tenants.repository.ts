@@ -22,6 +22,18 @@ export class TenantsRepository {
     });
   }
 
+  findPlan(tx: PrismaTx, id: string) {
+    return tx.tenant.findFirst({
+      where: { id, deletedAt: null },
+      select: { plan: true },
+    });
+  }
+
+  /** Changes the plan only if it is still `from` (concurrent changes do not both win). */
+  setPlan(tx: PrismaTx, id: string, from: string, plan: string) {
+    return tx.tenant.updateMany({ where: { id, plan: from }, data: { plan } });
+  }
+
   findProfile(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },

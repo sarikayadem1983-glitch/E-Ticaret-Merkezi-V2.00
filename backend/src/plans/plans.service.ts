@@ -1,0 +1,104 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { ChannelsService } from '../channels/channels.service.js';
+import { CompaniesService } from '../companies/companies.service.js';
+import { ProductsService } from '../catalog/products.service.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
+import { MembershipsRepository } from '../memberships/memberships.repository.js';
+import { TenantContext } from '../tenancy/tenant-context.js';
+import { TenantsService } from '../tenants/tenants.service.js';
+import {
+  isPlanCode,
+  type PlanCode,
+  type PlanLimits,
+  planFor,
+  PLANS,
+} from './plans.catalog.js';
+
+export type PlanUsage = PlanLimits;
+
+/**
+ * SUB-01: the tenant's plan, its limits and current usage. Counts come from
+ * the owning modules' services; this module reads no other table itself.
+ * Runs in the caller's tenant context.
+ */
+@Injectable()
+export class PlansService {
+  private readonly log = new Logger(PlansService.name);
+
+  constructor(
+    private readonly tenants: TenantsService,
+    private readonly companies: CompaniesService,
+    private readonly channels: ChannelsService,
+    private readonly products: ProductsService,
+    private readonly memberships: MembershipsRepository,
+    private readonly audit: AuditService,
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
+  ) {}
+
+  async current() {
+    const tenantId = TenantContext.requireTenantId();
+    const stored = await this.tenants.plan(this.prisma, tenantId);
+    if (stored === null) throw new NotFoundException('Hesap bulunamadı');
+    if (!isPlanCode(stored)) {
+      this.log.debug(`Unknown plan code on tenant ${tenantId}; default limits apply`);
+    }
+    const plan = planFor(stored);
+    const [companies, channelAccounts, products, users] = await Promise.all([
+      this.companies.countActive(),
+      this.channels.countActiveAccounts(),
+      this.products.countActive(),
+      this.memberships.countActive(),
+    ]);
+    const usage: PlanUsage = { companies, channelAccounts, products, users };
+    return { plan: plan.code, name: plan.name, limits: plan.limits, usage };
+  }
+
+  /**
+   * Operator-only plan change (no API until SUB-02). Runs in the target
+   * tenant's context; the change and its audit row commit together.
+   */
+  async changePlan(code: string, reason: string): Promise<{ from: string; to: PlanCode }> {
+    if (!isPlanCode(code)) {
+      throw new BadRequestException(
+        `Bilinmeyen plan: geçerli kodlar ${PLANS.map((p) => p.code).join(', ')}`,
+      );
+    }
+    const why = reason.trim();
+    if (why.length === 0 || why.length > 200) {
+      throw new BadRequestException('Neden 1–200 karakter olmalı');
+    }
+    const tenantId = TenantContext.requireTenantId();
+    return this.prisma.$transaction(async (tx) => {
+      const from = await this.tenants.plan(tx, tenantId);
+      if (from === null) throw new NotFoundException('Hesap bulunamadı');
+      if (from !== code) {
+        if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
+          throw new ConflictException('Plan aynı anda değişti; yeniden deneyin');
+        }
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: 'plans',
+            entityType: 'Tenant',
+            entityId: tenantId,
+            actorUserId: null,
+            before: { plan: from },
+            after: { plan: code, reason: why, source: 'operator-cli' },
+          },
+          tx,
+        );
+      }
+      return { from, to: code };
+    });
+  }
+}

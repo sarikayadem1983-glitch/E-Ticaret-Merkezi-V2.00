@@ -23,6 +23,19 @@ export class TenantsService {
     return (await this.repository.findActive(tx, id)) !== null;
   }
 
+  /** SUB-01: the tenant's plan code as stored (may be unknown to the catalog). */
+  async plan(tx: PrismaTx, id: string): Promise<string | null> {
+    return (await this.repository.findPlan(tx, id))?.plan ?? null;
+  }
+
+  /**
+   * SUB-01: only PlansService calls this, with a catalog-checked code and an
+   * audit row (pinned by plans.guard.spec.ts). False when the plan changed meanwhile.
+   */
+  async setPlan(tx: PrismaTx, id: string, from: string, plan: string): Promise<boolean> {
+    return (await this.repository.setPlan(tx, id, from, plan)).count === 1;
+  }
+
   /** Name and slug for display, e.g. the signed-in user's profile. */
   profile(tx: PrismaTx, id: string) {
     return this.repository.findProfile(tx, id);

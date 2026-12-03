@@ -33,6 +33,11 @@ export interface LoginMembership extends ActiveMembership {
 export class MembershipsRepository {
   constructor(@InjectPrisma() private readonly prisma: TenantPrismaClient) {}
 
+  /** SUB-01: active members of the current tenant (plan usage). */
+  countActive(): Promise<number> {
+    return this.prisma.tenantMembership.count({ where: { status: 'active' } });
+  }
+
   /**
    * System context: the user's active memberships in active tenants, ordered by
    * tenant name (login's default when last_tenant_id is not usable).

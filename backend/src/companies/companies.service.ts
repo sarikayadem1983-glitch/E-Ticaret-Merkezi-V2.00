@@ -45,6 +45,11 @@ export class CompaniesService {
       : { assignedTo: user.sub };
   }
 
+  /** SUB-01: active companies of the current tenant (plan usage). */
+  countActive(): Promise<number> {
+    return this.repository.prisma.company.count({ where: { isActive: true } });
+  }
+
   /**
    * The active companies of the current tenant among `ids` (others, inactive
    * ones and ids of other tenants are left out). For other modules, e.g.

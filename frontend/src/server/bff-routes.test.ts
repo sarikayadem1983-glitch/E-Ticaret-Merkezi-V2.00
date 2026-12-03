@@ -156,6 +156,7 @@ describe('matchBffRoute', () => {
       ['POST', `${acc}/${ID}/trendyol/stock-price-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/content-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims/c-1/approve`, ''],
+      ['GET', 'plan', ''],
     ];
     expect(match('POST', `${acc}/${ID}/trendyol/claims/c-1/reject`)).toMatchObject({
       ok: true,

@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | — |
+| Açık PR | #142 (SUB-01) |
 | `origin/main` | `c613d19` (2026-12-03, PR #139 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -399,6 +399,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-03 | SUB-01 → DONE-PR: paket kataloğu (Deneme/Başlangıç/Profesyonel/Kurumsal), `GET /plan`, `/plan` sayfası, operatör CLI ile audit'li plan değişikliği; migration yok (CRITICAL; bağımsız inceleme engel yok) | [#142](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/142) | backend unit 804/804, plans e2e 4/4; frontend typecheck ok, ilgili 92/92 | Deploy edilmedi |
 | 2026-12-03 | INT-TY-03 → DONE-MERGED (kod tamam, dev `c613d19`); kısmi iptal sonrası takip no yazma CANCELLED (Trendyol'da servis yok, sipariş çekme günceller) | — | Kod değişikliği yok | Dev `c613d19` |
 | 2026-12-03 | #139 merge (genel onay); INT-TY-03c-2 dosyalı ret → DONE-MERGED; dev deploy `c613d19` | [#139](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/139) | CI 3/3; smoke 46/46 | Dev `c613d19` |
 | 2026-12-03 | INT-TY-03c-2 dosyalı iade reddi → DONE-PR (CRITICAL; bağımsız inceleme: engel yok; orta bulgular düzeltildi: büyük gövde yalnız geçerli JWT ile, BFF sayarak okur) | [#139](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/139) | backend unit 801/801, http-security e2e 19/19, trendyol 127/127; frontend typecheck ok, ilgili 111+18 geçti | Deploy edilmedi |
