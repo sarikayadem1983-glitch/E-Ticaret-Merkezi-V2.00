@@ -127,6 +127,7 @@ const ROUTES: readonly BffRoute[] = [
   },
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/content-push$`), body: true },
   // Orders (ORD-03). Status changes of marketplace orders are refused by the backend.
   {
     method: 'GET',

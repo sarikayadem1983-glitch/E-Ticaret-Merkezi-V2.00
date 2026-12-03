@@ -367,6 +367,19 @@ export function usePushTrendyolStockPrice(companyId: string, accountId: string) 
   });
 }
 
+/** INT-TY-01b-1: writes the products' name/description to approved Trendyol content. */
+export function usePushTrendyolContent(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (productIds: string[]) =>
+      bff<{ data: { syncJobId: string; duplicate: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/trendyol/content-push`,
+        { method: 'POST', body: { productIds } },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
 export function useRetrySyncJob(companyId: string, accountId: string) {
   const qc = useQueryClient();
   return useMutation({
