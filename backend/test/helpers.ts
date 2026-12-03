@@ -254,6 +254,16 @@ export async function createTestApp(
  * response. Registers, waits for that work, then signs in, so a test gets the
  * new owner's session (`res.body.data`) as before.
  */
+/** Test fixture: sets a tenant's plan by slug (schema owner, no audit). */
+export async function setTenantPlan(slug: string, plan: string): Promise<void> {
+  const pool = ownerPool();
+  try {
+    await pool.query('UPDATE tenants SET plan = $2 WHERE slug = $1', [slug, plan]);
+  } finally {
+    await pool.end();
+  }
+}
+
 export async function registerOwner(
   app: INestApplication,
   body: {
@@ -271,6 +281,9 @@ export async function registerOwner(
     .send(body)
     .expect(202);
   await app.get(AuthService).settled();
+  // SUB-04: fixtures get the unlimited plan so suites are not bound by the
+  // default plan's limits; plan-limit tests set their plan explicitly.
+  await setTenantPlan(body.tenantSlug, 'business');
   return request(app.getHttpServer())
     .post('/api/v1/auth/login')
     .set(headers)

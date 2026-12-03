@@ -44,6 +44,14 @@ export default function PlanPage() {
       ) : (
         <div className="space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
           <p className="text-lg font-semibold text-brand-navy">{plan.data.name} paketi</p>
+          {usageRows(plan.data.limits, plan.data.usage).some((r) => r.full) && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                Dolan limitlerde yeni kayıt eklenemez. Mevcut kayıtlarınız etkilenmez; paketi
+                yükseltmek için bizimle iletişime geçin.
+              </AlertDescription>
+            </Alert>
+          )}
           <ul className="space-y-4">
             {usageRows(plan.data.limits, plan.data.usage).map((r) => (
               <li key={r.key} className="space-y-1.5">

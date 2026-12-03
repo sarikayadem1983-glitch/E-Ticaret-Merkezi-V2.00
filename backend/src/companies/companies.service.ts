@@ -12,6 +12,7 @@ import {
   type CompanyFilter,
   CompaniesRepository,
 } from './companies.repository.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 const MODULE = 'companies';
 const ENTITY = 'Company';
@@ -33,6 +34,7 @@ export class CompaniesService {
     private readonly repository: CompaniesRepository,
     private readonly audit: AuditService,
     private readonly access: AccessService,
+    private readonly limits: PlanLimitsService,
   ) {}
 
   /**
@@ -100,6 +102,11 @@ export class CompaniesService {
 
   async create(dto: CreateCompanyDto) {
     const company = await this.repository.prisma.$transaction(async (tx) => {
+      await this.limits.assertCanAdd(
+        tx,
+        'companies',
+        await tx.company.count({ where: { isActive: true } }),
+      );
       const created = await this.repository.create(tx, dto);
       await this.audit.record(
         {
@@ -135,6 +142,13 @@ export class CompaniesService {
     const company = await this.repository.prisma.$transaction(async (tx) => {
       const before = await this.repository.findById(id, {}, tx);
       if (!before) throw notFound();
+      if (data.isActive === true && !before.isActive) {
+        await this.limits.assertCanAdd(
+          tx,
+          'companies',
+          await tx.company.count({ where: { isActive: true } }),
+        );
+      }
       const after = await this.repository.update(tx, id, data);
       await this.audit.record(
         {

@@ -13,6 +13,7 @@ import {
   purgeTenants,
   registerOwner,
   seedMember,
+  setTenantPlan,
 } from './helpers.js';
 
 const PASSWORD = 'Correct-Horse-9';
@@ -60,6 +61,8 @@ describe('Plans (e2e, SUB-01)', () => {
     tokenA = await register(slugs[0]);
     tokenB = await register(slugs[1]);
     tenantA = claims(tokenA).tid;
+    // Fixtures default to the unlimited plan; this suite tests the default one.
+    for (const slug of slugs) await setTenantPlan(slug, 'free');
   });
 
   afterAll(async () => {
@@ -151,6 +154,80 @@ describe('Plans (e2e, SUB-01)', () => {
     expect(
       await sql(`SELECT 1 FROM audit_logs WHERE tenant_id = $1 AND module = 'plans'`, [tenantA]),
     ).toHaveLength(1);
+  });
+
+  describe('limits (SUB-04)', () => {
+    const slug = `plan-c-${run}`;
+    let token: string;
+    let companyId: string;
+    const company = (t: string) =>
+      http()
+        .post('/api/v1/companies')
+        .set(bearer(t))
+        .send({
+          legalName: `Limit ${seq}`,
+          taxNumber: uniqueVkn(),
+          taxOffice: 'Kadıköy',
+          addressLine: 'Moda Cad. No: 1',
+          district: 'Kadıköy',
+          city: 'İstanbul',
+        });
+    const refused = (res: request.Response, resource: string) => {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('PLAN_LIMIT_REACHED');
+      expect(res.body.error.details[0].resource).toBe(resource);
+    };
+
+    beforeAll(async () => {
+      slugs.push(slug);
+      token = await register(slug);
+      await setTenantPlan(slug, 'free');
+      companyId = (await company(token).expect(201)).body.data.id;
+    });
+
+    it('refuses a second company on the free plan, also by reactivation', async () => {
+      refused(await company(token), 'companies');
+      await setTenantPlan(slug, 'business');
+      const second = (await company(token).expect(201)).body.data.id;
+      await http().post(`/api/v1/companies/${second}/deactivate`).set(bearer(token)).expect(200);
+      await setTenantPlan(slug, 'free');
+      refused(
+        await http().post(`/api/v1/companies/${second}/activate`).set(bearer(token)),
+        'companies',
+      );
+    });
+
+    it('counts pending invitations as user seats', async () => {
+      await http()
+        .post('/api/v1/invitations')
+        .set(bearer(token))
+        .send({ email: `lim-1-${run}@test.local`, tenantRole: 'admin' })
+        .expect(201);
+      refused(
+        await http()
+          .post('/api/v1/invitations')
+          .set(bearer(token))
+          .send({ email: `lim-2-${run}@test.local`, tenantRole: 'admin' }),
+        'users',
+      );
+    });
+
+    it('refuses the product over the limit', async () => {
+      const tid = claims(token).tid;
+      await sql(
+        `INSERT INTO products (id, tenant_id, company_id, name, updated_at)
+         SELECT gen_random_uuid(), $1, $2, 'Dolgu ' || g, now() FROM generate_series(1, 99) g`,
+        [tid, companyId],
+      );
+      const add = (n: string) =>
+        http()
+          .post('/api/v1/products')
+          .set(bearer(token))
+          .send({ companyId, name: n, variants: [{ sku: `${n}-${run}` }] });
+      await add('Son').expect(201);
+      refused(await add('Fazla'), 'products');
+      expect((await plan(token)).usage.products).toBe(100);
+    });
   });
 
   it('falls back to the default limits for an unknown stored plan', async () => {

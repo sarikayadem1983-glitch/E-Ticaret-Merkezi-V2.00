@@ -34,8 +34,8 @@ export class MembershipsRepository {
   constructor(@InjectPrisma() private readonly prisma: TenantPrismaClient) {}
 
   /** SUB-01: active members of the current tenant (plan usage). */
-  countActive(): Promise<number> {
-    return this.prisma.tenantMembership.count({ where: { status: 'active' } });
+  countActive(db: PrismaTx = this.prisma): Promise<number> {
+    return db.tenantMembership.count({ where: { status: 'active' } });
   }
 
   /**
