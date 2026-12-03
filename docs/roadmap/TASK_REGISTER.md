@@ -372,7 +372,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | P0 | PR #6 merge | 2 | CRITICAL | B | IN-PROGRESS (2026-12-03 kullanıcı seçimi; katalog kodda, migration yok; plan/kullanım okuma, operatör CLI ile audit'li değişiklik; limit uygulama SUB-04) | Plan değişikliği audit'li | U, E | Orta | Öneri (onay bekliyor) |
 | SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | PLANNED | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | P0 | SUB-02, EFT-02 | 4 | CRITICAL | B | PLANNED | Çift tahsilat olmaz (idempotent) | U, E | Yüksek | Öneri (onay bekliyor) |
-| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | PLANNED | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
+| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | PLANNED (SUB-01 inceleme notu: kullanıcı limitinde bekleyen davetler ve pasif üyeler sayılacak mı, ürün limitinde taslak/arşiv sayılacak mı kararlaştırılmalı; aksi halde davetle limit aşılır. Ödeme ile `billing:read` izni düşünülmeli) | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
 
 ## M20 — Sistem yönetimi, izleme ve güvenlik (`OPS`)
 

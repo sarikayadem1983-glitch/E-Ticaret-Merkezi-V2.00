@@ -4,6 +4,7 @@
  *   QUEUE_WORKERS=false node dist/plans/set-plan.cli.js <tenantId> <plan> "<reason>"
  * Runs in the target tenant's context only; prints no secrets.
  */
+import { HttpException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
@@ -18,10 +19,11 @@ async function main(): Promise<number> {
     return 2;
   }
   process.env.QUEUE_WORKERS = 'false';
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ['error', 'warn'],
-  });
+  let app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>> | undefined;
   try {
+    app = await NestFactory.createApplicationContext(AppModule, {
+      logger: ['error', 'warn'],
+    });
     const plans = app.get(PlansService);
     const r = await TenantContext.run(tenantId, () => plans.changePlan(plan, reason));
     console.log(
@@ -29,10 +31,11 @@ async function main(): Promise<number> {
     );
     return 0;
   } catch (e) {
-    console.error(e instanceof Error ? e.message : 'Hata');
+    // Only our own (HTTP) errors are shown; anything else may carry query text.
+    console.error(e instanceof HttpException ? e.message : 'Hata: plan değiştirilemedi');
     return 1;
   } finally {
-    await app.close();
+    await app?.close();
   }
 }
 

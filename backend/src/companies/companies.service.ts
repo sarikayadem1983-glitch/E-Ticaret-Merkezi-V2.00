@@ -45,16 +45,16 @@ export class CompaniesService {
       : { assignedTo: user.sub };
   }
 
-  /**
-   * The active companies of the current tenant among `ids` (others, inactive
-   * ones and ids of other tenants are left out). For other modules, e.g.
-   * invitations, that must not read the companies table.
-   */
   /** SUB-01: active companies of the current tenant (plan usage). */
   countActive(): Promise<number> {
     return this.repository.prisma.company.count({ where: { isActive: true } });
   }
 
+  /**
+   * The active companies of the current tenant among `ids` (others, inactive
+   * ones and ids of other tenants are left out). For other modules, e.g.
+   * invitations, that must not read the companies table.
+   */
   activeByIds(
     ids: string[],
     db?: PrismaTx,

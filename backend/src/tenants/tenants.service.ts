@@ -28,9 +28,12 @@ export class TenantsService {
     return (await this.repository.findPlan(tx, id))?.plan ?? null;
   }
 
-  /** SUB-01: only PlansService calls this, with a catalog-checked code and an audit row. */
-  async setPlan(tx: PrismaTx, id: string, plan: string): Promise<void> {
-    await this.repository.setPlan(tx, id, plan);
+  /**
+   * SUB-01: only PlansService calls this, with a catalog-checked code and an
+   * audit row (pinned by plans.guard.spec.ts). False when the plan changed meanwhile.
+   */
+  async setPlan(tx: PrismaTx, id: string, from: string, plan: string): Promise<boolean> {
+    return (await this.repository.setPlan(tx, id, from, plan)).count === 1;
   }
 
   /** Name and slug for display, e.g. the signed-in user's profile. */

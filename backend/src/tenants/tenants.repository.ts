@@ -29,8 +29,9 @@ export class TenantsRepository {
     });
   }
 
-  setPlan(tx: PrismaTx, id: string, plan: string) {
-    return tx.tenant.update({ where: { id }, data: { plan }, select: { id: true } });
+  /** Changes the plan only if it is still `from` (concurrent changes do not both win). */
+  setPlan(tx: PrismaTx, id: string, from: string, plan: string) {
+    return tx.tenant.updateMany({ where: { id, plan: from }, data: { plan } });
   }
 
   findProfile(tx: PrismaTx, id: string) {

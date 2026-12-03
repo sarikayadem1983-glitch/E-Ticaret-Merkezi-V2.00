@@ -31,9 +31,9 @@ export default function PlanPage() {
         title="Paket"
         description="Mağazanızın paketi ve kullanım durumu. Paket değişikliği için bizimle iletişime geçin."
       />
-      {plan.isError ? (
+      {session.isError || plan.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{errorMessage(plan.error)}</AlertDescription>
+          <AlertDescription>{errorMessage(session.error ?? plan.error)}</AlertDescription>
         </Alert>
       ) : !plan.data ? (
         <div className="space-y-3">

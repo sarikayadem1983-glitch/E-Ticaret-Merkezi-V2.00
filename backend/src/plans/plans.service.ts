@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { ChannelsService } from '../channels/channels.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
@@ -44,7 +50,7 @@ export class PlansService {
     const stored = await this.tenants.plan(this.prisma, tenantId);
     if (stored === null) throw new NotFoundException('Hesap bulunamadı');
     if (!isPlanCode(stored)) {
-      this.log.warn(`Unknown plan code on tenant ${tenantId}; default limits apply`);
+      this.log.debug(`Unknown plan code on tenant ${tenantId}; default limits apply`);
     }
     const plan = planFor(stored);
     const [companies, channelAccounts, products, users] = await Promise.all([
@@ -76,7 +82,9 @@ export class PlansService {
       const from = await this.tenants.plan(tx, tenantId);
       if (from === null) throw new NotFoundException('Hesap bulunamadı');
       if (from !== code) {
-        await this.tenants.setPlan(tx, tenantId, code);
+        if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
+          throw new ConflictException('Plan aynı anda değişti; yeniden deneyin');
+        }
         await this.audit.record(
           {
             action: 'UPDATE',
