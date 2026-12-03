@@ -32,6 +32,7 @@ import {
   generatedSku,
   MAX_COMBINATIONS,
 } from './variant-matrix.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 const PRODUCT = 'Product';
 const VARIANT = 'ProductVariant';
@@ -95,7 +96,17 @@ export class ProductsService {
     private readonly access: AccessService,
     private readonly companies: CompaniesService,
     private readonly attributes: AttributesRepository,
+    private readonly limits: PlanLimitsService,
   ) {}
+
+  /** SUB-04: inside the write transaction, before a product is created. */
+  private async assertProductSlot(tx: PrismaTx): Promise<void> {
+    await this.limits.assertCanAdd(
+      tx,
+      'products',
+      await tx.product.count({ where: { deletedAt: null } }),
+    );
+  }
 
   /** SUB-01: products of the current tenant that are not deleted (plan usage). */
   countActive(): Promise<number> {
@@ -289,6 +300,7 @@ export class ProductsService {
   }> {
     return catalogWrite(this.repository.prisma, async (tx) => {
       await this.assertCompanyActive(companyId, tx);
+      await this.assertProductSlot(tx);
       const created = await this.repository.createProduct(
         tx,
         { companyId, name: input.name, vatRate: input.vatRate },
@@ -612,6 +624,7 @@ export class ProductsService {
     const { variants, ...fields } = dto;
     const product = await catalogWrite(this.repository.prisma, async (tx) => {
       await this.assertCompanyActive(dto.companyId, tx);
+      await this.assertProductSlot(tx);
       await this.assertLinks(tx, fields);
       variants.forEach((v) => assertPriceChannels(v.prices));
       const sets = variants.map((v) => (v.attributes ?? []).map(asAxis));

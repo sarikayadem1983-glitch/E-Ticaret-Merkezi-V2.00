@@ -5,6 +5,8 @@ import { CompaniesModule } from '../companies/companies.module.js';
 import { MembershipsModule } from '../memberships/memberships.module.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
+import { InvitationsModule } from '../invitations/invitations.module.js';
+import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 /**
  * Member list, access editing and deactivation (USR-T11a). Owns no table:
@@ -12,7 +14,14 @@ import { UsersService } from './users.service.js';
  * modules' services.
  */
 @Module({
-  imports: [AccessModule, AuthModule, CompaniesModule, MembershipsModule],
+  imports: [
+    AccessModule,
+    AuthModule,
+    CompaniesModule,
+    InvitationsModule,
+    MembershipsModule,
+    PlanLimitsModule,
+  ],
   controllers: [UsersController],
   providers: [UsersService],
 })

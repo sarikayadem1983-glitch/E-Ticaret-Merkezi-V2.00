@@ -41,6 +41,7 @@ import {
   InvitationsRepository,
   type StoredCompanyRole,
 } from './invitations.repository.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 const MODULE = 'invitations';
 const ENTITY = 'Invitation';
@@ -113,7 +114,20 @@ export class InvitationsService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     @Inject(INVITATIONS_CONFIG) private readonly config: InvitationsConfig,
+    private readonly limits: PlanLimitsService,
   ) {}
+
+  /**
+   * SUB-04: user seats in use = active members + pending, unexpired invitations,
+   * so the user limit cannot be passed by inviting. Exported for UsersService.
+   */
+  async seatsInUse(tx: PrismaTx): Promise<number> {
+    const [members, pending] = await Promise.all([
+      this.memberships.countActive(tx),
+      this.repository.countPending(tx),
+    ]);
+    return members + pending;
+  }
 
   // ---- Tenant side (authenticated, tenant context) ----------------------
 
@@ -173,6 +187,7 @@ export class InvitationsService {
     let id: string;
     try {
       id = await this.repository.prisma.$transaction(async (tx) => {
+        await this.limits.assertCanAdd(tx, 'users', await this.seatsInUse(tx));
         const created = await this.repository.create(tx, {
           email: dto.email,
           tenantRoleId: tenantRole,
@@ -254,6 +269,10 @@ export class InvitationsService {
     const { token, hash } = newInvitationToken();
     const expiresAt = new Date(Date.now() + this.config.ttlMs);
     await this.repository.prisma.$transaction(async (tx) => {
+      // An expired invitation holds no seat; renewing it takes one again.
+      if (invitation.expiresAt <= new Date()) {
+        await this.limits.assertCanAdd(tx, 'users', await this.seatsInUse(tx));
+      }
       if (!(await this.repository.rotateToken(tx, id, hash, expiresAt))) {
         throw notPending();
       }
