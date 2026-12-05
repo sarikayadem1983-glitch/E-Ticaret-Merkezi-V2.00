@@ -8,6 +8,7 @@ import { ImportsModule } from './imports/imports.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CustomersModule } from './customers/customers.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PlansModule } from './plans/plans.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
@@ -35,6 +36,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     CatalogModule,
     OrdersModule,
     CustomersModule,
+    PaymentsModule,
     PlansModule,
     InventoryModule,
     ReportsModule,

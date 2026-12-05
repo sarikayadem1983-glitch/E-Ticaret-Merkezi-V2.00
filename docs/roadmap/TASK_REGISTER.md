@@ -370,7 +370,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | P0 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #142, merge `575627c`; dev `575627c`, 2026-12-03; CRITICAL: bağımsız inceleme engel yok, 9 düşük bulgunun 7'si düzeltildi, 2'si SUB-04 notu. 2026-12-03 kullanıcı seçimi; katalog kodda, migration yok; plan/kullanım okuma, operatör CLI ile audit'li değişiklik; limit uygulama SUB-04) | Plan değişikliği audit'li | U, E | Orta | Öneri (onay bekliyor) |
-| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | PLANNED | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
+| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | IN-PROGRESS (sağlayıcıdan bağımsız arayüz + mock; gerçek sağlayıcı seçimi bekliyor) | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | P0 | SUB-02, EFT-02 | 4 | CRITICAL | B | PLANNED | Çift tahsilat olmaz (idempotent) | U, E | Yüksek | Öneri (onay bekliyor) |
 | SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | DONE-MERGED (PR #144, merge `6029902`; dev `6029902`, 2026-12-03; dev'de mevcut mağaza `aya` ve 2 smoke mağazası operatör CLI ile `business` paketine alındı (audit'li); 2026-12-03; kararlar: kullanıcı koltuğu = aktif üye + bekleyen süresi dolmamış davet; ürün = silinmemiş tüm ürünler (taslak/arşiv dahil); yumuşak limit, kilitsiz. SUB-01 inceleme notu: kullanıcı limitinde bekleyen davetler ve pasif üyeler sayılacak mı, ürün limitinde taslak/arşiv sayılacak mı kararlaştırılmalı; aksi halde davetle limit aşılır. Ödeme ile `billing:read` izni düşünülmeli) | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
 
@@ -518,7 +518,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | DONE-MERGED (PR #103, #105; dev `e87ae50`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | DONE-MERGED (PR #142) | 2 | CRITICAL | Öneri (onay bekliyor) |
-| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
+| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | IN-PROGRESS | 5 | CRITICAL | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | DONE-MERGED (PR #144) | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-02 | Metrikler, uptime ve alarm (DB, Redis, kuyruk, entegrasyon hata oranı) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
