@@ -322,3 +322,12 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - `CHANNEL_KEKS` yoksa müşteri kişisel verisi saklanmaz (uyarı logu yalnızca id içerir).
 - Anonimleştirme `POST /customers/:id/anonymize` (`customers:pii`), geri alınamaz, `PII_ERASED` audit.
 
+
+## Ödeme sağlayıcı (SUB-02)
+
+- Kart verisi sistemimize girmez: müşteri sağlayıcının barındırılan ödeme sayfasında öder; yalnızca sağlayıcı kimlikleri (`sessionId`, `providerPaymentId`) tutulur. PCI kapsamı sağlayıcıdadır.
+- Tutarlar tam sayı kuruş; `idempotencyKey` (tenant başına) aynı ödeme oturumunu döndürür, aynı anahtarla farklı tutar/plan `INVALID_INPUT`.
+- Webhook'lar imzalı: HMAC-SHA256 (`timestamp.body`), sabit zamanlı karşılaştırma, ±5 dk zaman penceresi (tekrar oynatma koruması). Doğrulanamayan gövde olay olarak işlenmez (`WEBHOOK_INVALID`). Zaman penceresi içindeki tekrarları durdurmaz: çağıran `eventId` ile tekrarları ayıklamak zorundadır (webhook ucu gerçek sağlayıcıyla gelir). `getPayment` tenant kimliği ister; başka tenant’ın oturumu `NOT_FOUND`.
+- Açık risk: `returnUrl` yalnız `https` kontrol edilir; gerçek sağlayıcıyla birlikte panel alan adı allowlist’i eklenecek.
+- `PAYMENT_PROVIDER` varsayılanı `none`. `mock` yalnız `NODE_ENV` `development` veya `test` iken açılır; başka her değerde (boş dahil) açılış hatası (fail-closed). `PAYMENT_WEBHOOK_SECRET` en az 32 karakter, commit edilmez.
+- Hata yanıtları yalnız kod taşır; sağlayıcı metinleri ve sırlar dışarı verilmez.

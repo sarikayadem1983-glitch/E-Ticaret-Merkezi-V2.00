@@ -120,6 +120,7 @@ Tenant filtresi geliştiriciye bırakılmaz; Prisma seviyesinde zorunludur ve **
 |---|---|
 | `tenants` | Kiracı (müşteri hesabı), abonelik, tenant ayarları |
 | `plans` | Abonelik paket kataloğu (kodda), plan ve kullanım okuma, operatör plan değişikliği (audit'li). Sayıları ilgili modüllerin servislerinden alır; tablolara doğrudan erişmez. Limit uygulama SUB-04 |
+| `payments` | Ödeme sağlayıcı soyutlaması (`PaymentProvider`: ödeme oturumu, durum sorgu, imzalı webhook doğrulama). Şimdilik yalnız `mock` (üretimde kapalı); uç nokta ve tablo yok. Gerçek sağlayıcı ve abonelik kayıtları SUB-02/SUB-03 devamında |
 | `companies` | Tenant altındaki işletmeler: unvan, vergi, adres, e-Fatura bilgileri |
 | `audit` | Değiştirilemez işlem geçmişi |
 | `auth` | Kullanıcı, rol, yetki, oturum |
