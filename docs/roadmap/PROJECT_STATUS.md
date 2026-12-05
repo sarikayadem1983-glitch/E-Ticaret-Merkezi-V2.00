@@ -12,7 +12,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
 | Açık PR | — |
-| `origin/main` | `6029902` (2026-12-03, PR #144 merge) |
+| `origin/main` | `5c2028a` (2026-12-06, PR #146 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
 | Dev ortamı | `6029902` (2026-12-03, #144 SUB-04 limitler; migration yok; `aya` + smoke mağazaları `business` paketine (operatör CLI, audit'li); smoke 46/46 `tm-backups/smoke-6029902.log`). Önceki: `575627c` (2026-12-03, #142 SUB-01 paketler; migration yok; smoke 46/46 `tm-backups/smoke-575627c.log`). Önceki: `c613d19` (2026-12-03, #139 dosyalı iade reddi; migration yok; smoke 46/46 `tm-backups/smoke-c613d19.log`). Önceki: `2ce1389` (2026-12-03, kullanıcının genel onayıyla; #136 ürün adı E-Ticaret Merkezi V2.00, #137 INT-TY-01b-1 UI; migration yok; smoke 46/46 `tm-backups/smoke-2ce1389.log`). Önceki: `3aeb97f` (2026-12-02, kullanıcı onayıyla; #129 doküman, #130 bekleyen iadeler paneli, #131 INT-TY-01b-1 içerik gönderimi, #132/#133 boş iade sayfası düzeltmesi; migration yok; smoke tümü geçti `tm-backups/smoke-3aeb97f.log`; ilk canlı okuma (bekleyen iadeler) sonrası `SYNC_LIVE_CALLS` yeniden kapatıldı; canlı yazma yapılmadı; geri alma: `git checkout 66a7a29` + build + yeniden başlat) |
@@ -47,7 +47,9 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
-Yok.
+| PR | İçerik | Merge | Migration |
+|---|---|---|---|
+| [#146](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/146) | SUB-02 (kısmi): ödeme sağlayıcı soyutlaması + mock; uç nokta yok, varsayılan `PAYMENT_PROVIDER=none` | `5c2028a` (2026-12-06, kullanıcı onayıyla) | Yok |
 
 Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -399,6 +401,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-06 | #146 merge (kullanıcı onayıyla): SUB-02 kısmi (ödeme soyutlaması + mock); görev IN-PROGRESS kalır. Kullanıcı kararı: gerçek sağlayıcı **iyzico** | [#146](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/146) | backend unit 818/818 (yerel); e2e yerelde koşulmadı (Docker kapalı); CI ilk koşu 2 e2e zaman aşımı (IMP-02, RPT-01; ilgisiz), yeniden koşu 3/3 | Deploy edilmedi |
 | 2026-12-03 | #144 merge (genel onay); SUB-04 → DONE-MERGED; dev deploy `6029902`; `aya` (203 ürün) Deneme limitini aştığı için `business` paketine alındı — kullanıcı kesin paketi belirleyecek | [#144](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/144) | CI 3/3; smoke 46/46 | Dev `6029902` |
 | 2026-12-03 | SUB-04 → DONE-PR: paket limitleri (firma, pazaryeri hesabı, ürün, kullanıcı koltuğu = üye + bekleyen davet) eklemede `403 PLAN_LIMIT_REACHED`; test fikstürleri Kurumsal paket | [#144](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/144) | backend unit 804/804, e2e 546+1 atlandı/547 (yerel); CI 3/3 | Deploy edilmedi |
 | 2026-12-03 | #142 merge (genel onay); SUB-01 → DONE-MERGED; dev deploy `575627c` | [#142](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/142) | CI 3/3; smoke 46/46 | Dev `575627c` |
