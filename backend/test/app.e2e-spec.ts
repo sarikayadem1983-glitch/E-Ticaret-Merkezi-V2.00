@@ -474,7 +474,7 @@ describe('API (e2e)', () => {
     });
 
     it('a pre-migration owner (post-migration shape) logs in with owner permissions', async () => {
-      // The shape phase 1 produces for an existing owner: users.tenant_id still set,
+      // The shape phases 1 and 2 (USR-18) leave for an existing owner: no users.tenant_id,
       // the legacy role named "owner" mapped to key owner, one membership.
       const pool = ownerPool();
       const slug = `legacy-${run}`;
@@ -487,9 +487,9 @@ describe('API (e2e)', () => {
         );
         const tenantId = t.rows[0].id;
         const u = await pool.query<{ id: string }>(
-          `INSERT INTO users (id, tenant_id, name, email, password_hash, updated_at)
-           VALUES (gen_random_uuid(), $1, 'Eski Sahip', $2, $3, now()) RETURNING id`,
-          [tenantId, email, await hash(PASSWORD)],
+          `INSERT INTO users (id, name, email, password_hash, updated_at)
+           VALUES (gen_random_uuid(), 'Eski Sahip', $1, $2, now()) RETURNING id`,
+          [email, await hash(PASSWORD)],
         );
         const r = await pool.query<{ id: string }>(
           `INSERT INTO roles (id, tenant_id, name, permissions, key, scope, is_system, updated_at)

@@ -8,9 +8,9 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 |---|---|
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
 | Tamamlanan | 76 / 142 tekil görev ID'si (%53,5) — `DONE-MERGED` (2026-12-06 TASK_REGISTER kanonik tablolarından yeniden sayım: A 57, B 19, C 0; OPS-05 dev'de; önceki 72/130 ve modül tablosundaki 69/142 eskiydi) |
-| BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
+| BLOCKED | 0 (USR-18 2026-12-06'da IN-PROGRESS: kod + izole prova; dev DB uygulaması kullanıcı onayı bekler) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 62 / 21 görev. B: 19 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 1 BLOCKED (USR-18), 41 PLANNED; C: 21 PLANNED |
+| Sürüm B / C | 62 / 21 görev. B: 19 DONE-MERGED, 2 IN-PROGRESS (SUB-02 kısmi, USR-18 dev DB onayı bekliyor), 41 PLANNED; C: 21 PLANNED |
 | Açık PR | [#151](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/151) KVKK saklama ve imha politikası taslağı (doküman) |
 | `origin/main` | `21cd4b8` (2026-12-06, PR #150 merge; #149 `c035b95`) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
@@ -52,7 +52,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 
 Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
-Aşama 2 SQL'i (`migrations-pending/`) uygulanmadı (USR-18).
+Aşama 2 (USR-18) `database/prisma/migrations/20261206120000_drop_users_tenant_id/` altında; dev DB'ye uygulanmadı, kullanıcı onayı bekler.
 
 ## 3v. Dev deploy kaydı (2026-11-22, `main` @ `ceee47e`)
 
@@ -317,7 +317,7 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 | 0c | OPS-05 | Dev'de. Kalan: aydınlatma metnindeki 2 boş alan (yurt dışı aktarım, imha politikası atfı) ve Gmail başvuru adresi kararı (KVKK m.9); `PRIVACY_NOTICE_DRAFT=false` hukuki inceleme sonrası | Politika taslağı #151 |
 | 3 | OPS-03 | Dev dilimi ve temiz ortam tatbikatı merge edildi (#85, #90) | Kalan: prod altyapı kararı (WAL/PITR, uzak şifreli kopya), zamanlayıcı (kullanıcı kararıyla şimdilik kurulmadı) |
 | 4 | IMP-02, RPT-02, CRM-01, SHP-01 | Sürüm B: asenkron içe aktarma, stok raporu, müşteri (KVKK), iade akışı | Sürüm A sonrası |
-| 5 | USR-18 | Aşama 2 migration (eski kullanıcı kolonları) | BLOCKED, onay |
+| 5 | USR-18 | Aşama 2 migration (`users.tenant_id`; `is_active` korunur) | IN-PROGRESS: PR + prova tamam, dev DB onayı bekler |
 
 **Dış iş (kullanıcı, hemen):** Trendyol satıcı hesabı, API anahtarı ve stage erişimi / IP whitelist başvurusu — MVP'nin ana dış kapısı, en geç ≈ 2026-12-14 (INT-TY-01 başlangıcı).
 
@@ -347,7 +347,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | ID | Ciddiyet | Risk | Bugünkü durum | Çözüm görevi |
 |---|---|---|---|---|
-| R-01 | Kritik | Aşama 2 migration'ı (`users.is_active`, `users.tenant_id` kaldırma) guard ve login/refresh hâlâ `users.is_active` okurken çalıştırılırsa tüm girişler bozulur veya pasif kullanıcı kontrolü kaybolur (`backend/src/auth/user-state.ts`, `auth.repository.ts`) | Aşama 2 uygulanmadı, `migrations-pending/`'de | USR-18 (önce kod, sonra migration, onay) |
+| R-01 | Kritik | Aşama 2 migration'ı `users.is_active`'i kaldırırsa pasif kullanıcı kontrolü kaybolur; `User.tenantId` okuyan eski kod çalışırken uygulanırsa Prisma sorguları kırılır | 2026-12-06: migration yalnızca `users.tenant_id`'yi siler, `is_active` korunur (`pending-migrations.spec.ts`); sıra: önce kod deploy, sonra migration; dev DB'ye uygulanmadı | USR-18 (önce kod, sonra migration, onay) |
 | R-02 | Kritik | Prod öncesi otomatik yedek, PITR ve geri yükleme tatbikatı yok; şu an yalnızca elle çalışan betik var | Kısmen: dev yedeği ve geri yükleme doğrulandı, temiz kümede DB + nesne geri yükleme tatbikatı (#90, dev verisi), PITR provası sentetik veriyle (#85); zamanlayıcı ve prod altyapısı yok | OPS-03 |
 | R-03 | Yüksek | Firma rolü yetki sınırları henüz uygulanmıyor: `user_company_roles` var ama companies modülü firma bazlı izin kontrol etmiyor; davet/kullanıcı yönetimi gelince yetki yükseltme yüzeyi açılır | USR-T7/T8 `main`'de (firma rolü kontrolü var); davet/kullanıcı yönetimi gelince yüzey açılır | USR-T14 |
 | R-04 | Yüksek | (Kapandı: PR #10 merge `113b522`; dev'e deploy edildi `f010233`, 2026-10-30) Mağaza değiştirme sırasında Redis çökerse refresh zinciri yeniden kullanım (token hırsızlığı) olarak algılanabilir → sahte audit kaydı ve kullanıcının tüm cihazlardan çıkışı | Açık | INF-18 |
@@ -383,7 +383,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
-1. R-01 — USR-18: `users.is_active` okumaları kaldırılmadan Aşama 2 çalıştırılmaz.
+1. R-01 — USR-18: önce `User.tenantId`'siz kod deploy edilir, sonra migration; `users.is_active` korunur.
 2. R-02 — OPS-03: otomatik yedek + geri yükleme tatbikatı.
 3. R-03 — USR-T14: yetki yükseltme paketi (USR-T7/T8 `main`'de).
 4. R-04 — INF-18: Redis hatasında sahte hırsızlık/çıkış.

@@ -57,7 +57,7 @@ export class AuthRepository {
     });
   }
 
-  /** System context only. The deprecated users.tenant_id stays NULL. */
+  /** System context only. */
   createUser(
     db: PrismaTx,
     data: {
