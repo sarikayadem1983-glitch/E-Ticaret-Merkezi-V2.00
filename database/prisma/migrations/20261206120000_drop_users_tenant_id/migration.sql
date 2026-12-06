@@ -1,7 +1,8 @@
 -- USR-18, user management phase 2: drop the deprecated users.tenant_id.
 -- users.is_active is KEPT: login, refresh, JwtAuthGuard, recovery and account erasure read it
 -- to refuse deactivated global users (backend/src/auth/user-state.ts).
--- Deploy order: first the code without User.tenantId (it works with the column present), then this.
+-- Deploy order: first the code without User.tenantId (it works with the column present), then this,
+-- with no instance of the old code still running (its Prisma client selects tenant_id).
 -- Rollback: down.sql restores the column and its values from _mig_snapshot_users, which this
 -- migration deliberately keeps; dropping the phase 1 snapshots is a separate, later change.
 
@@ -18,7 +19,8 @@ BEGIN
     RAISE EXCEPTION 'USR-18 durdu: users.tenant_id üyeliğe karşılık gelmeyen kullanıcı var';
   END IF;
   IF EXISTS (SELECT 1 FROM users u LEFT JOIN _mig_snapshot_users s ON s.id = u.id
-       WHERE u.tenant_id IS NOT NULL AND s.tenant_id IS DISTINCT FROM u.tenant_id) THEN
+       WHERE (u.tenant_id IS NOT NULL AND s.tenant_id IS DISTINCT FROM u.tenant_id)
+          OR (u.tenant_id IS NULL AND s.tenant_id IS NOT NULL)) THEN
     RAISE EXCEPTION 'USR-18 durdu: users.tenant_id snapshot ile eşleşmiyor, geri dönüş kayıplı olur';
   END IF;
 END $$;

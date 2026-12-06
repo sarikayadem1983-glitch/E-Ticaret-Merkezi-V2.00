@@ -11,7 +11,7 @@
 - `tenants` tablosu: id, name, slug (unique), plan, is_active, deleted_at.
 - `tenants` dışındaki tüm iş tablolarında `tenant_id` zorunludur ve indekslidir.
 - Tekil alanlar tenant içinde tekildir: örn. `(tenant_id, sku)`.
-- Tenant'a ait tablolarda `(tenant_id, id)` tekildir. Tenant'a ait tablolar arası yabancı anahtarlar composite'tir: `(tenant_id, user_id)` → `users(tenant_id, id)`. Böylece farklı tenant'ın kaydına bağlantı veritabanında da imkânsızdır (migration `tenant_composite_fks`).
+- Tenant'a ait tablolarda `(tenant_id, id)` tekildir. Tenant'a ait tablolar arası yabancı anahtarlar composite'tir: `(tenant_id, user_id)` → `tenant_memberships(tenant_id, user_id)` (Aşama 1'den beri; ilk sürümde `users(tenant_id, id)`). Böylece farklı tenant'ın kaydına bağlantı veritabanında da imkânsızdır (migration `tenant_composite_fks`).
 
 ## Kurallar
 
@@ -25,7 +25,7 @@
 ## Taslak Tablolar
 
 ### auth (kesinleşti — migration `init_tenants_auth`)
-- `users` — id, tenant_id, name, email (global unique), password_hash, is_active, last_login_at, deleted_at
+- `users` — id, name, email (global unique), password_hash, is_active, last_tenant_id, email_verified_at, last_login_at, deleted_at (`tenant_id` USR-18'de kaldırıldı)
   - Bir kullanıcı tek bir tenant'a aittir. Email global tekil olduğu için giriş yalnızca email + şifre ile yapılır; tenant kullanıcıdan çözülür.
 - `roles` — id, tenant_id, name, permissions (`text[]`, örn. `products:read`) — `(tenant_id, name)` tekil
 - `user_roles` — tenant_id, user_id, role_id — birincil anahtar `(user_id, role_id)`
