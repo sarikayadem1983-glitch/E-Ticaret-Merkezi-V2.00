@@ -33,10 +33,18 @@ checks() {
     || { log "/health ok değil"; return 1; }
   if [ -n "${APP_URL:-}" ]; then
     curl -fsS ${CURL_CA:+--cacert "$CURL_CA"} ${CURL_OPTS:-} -o /dev/null "$APP_URL/login" || { log "$APP_URL/login erişilemiyor"; return 1; }
+    # Full chain Caddy → BFF (production mode) → backend (ENFORCE_HTTPS): a wrong login must be a 401
+    # from the backend, not a 426 (HTTPS not forwarded) or a 5xx.
+    local code
+    code="$(curl -sS ${CURL_CA:+--cacert "$CURL_CA"} ${CURL_OPTS:-} -o /dev/null -w '%{http_code}'       -H "Origin: $APP_URL" -H 'x-tm-csrf: 1' -H 'content-type: application/json'       --data '{"email":"deploy-check@invalid.example","password":"Deploy-Check-1"}' "$APP_URL/api/auth/login")"
+    [ "$code" = 401 ] || { log "giriş zinciri beklenmeyen yanıt: $code (401 bekleniyordu)"; return 1; }
   fi
   if [ "${FULL_SMOKE:-}" = 1 ]; then
     # Git Bash (staging on Windows): no argument path rewriting; mounts as C:/... paths.
-    MSYS_NO_PATHCONV=1 docker run --rm --network "$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')" \
+    # The smoke container joins the backend's "edge" network (backend and the files. alias are there).
+    local net
+    net="$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | tr ' ' '\n' | grep '_edge$')"
+    MSYS_NO_PATHCONV=1 docker run --rm --network "$net" \
       -e SMOKE_API=http://backend:4000/api/v1 -e SMOKE_FORWARDED_PROTO=https \
       -e SMOKE_PRIVACY_NOTICE_VERSION="$(sed -n "s/^export const PRIVACY_NOTICE_VERSION = '\(.*\)';/\1/p" ../backend/src/legal/privacy-notice.ts)" \
       -e SMOKE_FRESH=1 ${CERTS_DIR:+-e NODE_EXTRA_CA_CERTS=/certs/ca.crt -v "$CERTS_DIR:/certs:ro"} -e SMOKE_CLIENT_IP="198.51.100.$((RANDOM % 254 + 1))" -v "$(hostpath .)/smoke.mjs:/smoke.mjs:ro" node:24-alpine node /smoke.mjs \
@@ -72,10 +80,14 @@ case "${1:-}" in
     ;;
   deploy)
     NEW="${2:?sha gerekli}"
+    # Image tag and state file name: a commit SHA in production, a short label in staging.
+    [[ "$NEW" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]] || { log "geçersiz etiket: $NEW"; exit 2; }
     PREV="$(cat "$STATE/current" 2>/dev/null || true)"
     log "deploy $NEW (önceki: ${PREV:-yok})"
     export APP_TAG="$NEW"
-    "${DC[@]}" pull -q backend frontend migrate 2>/dev/null || log "pull atlandı (yerel imaj)"
+    if ! PULL_ERR="$("${DC[@]}" pull -q backend frontend migrate 2>&1)"; then
+      log "pull başarısız (yerel imaj kullanılacak): $(tail -1 <<< "$PULL_ERR")"
+    fi
     "${DC[@]}" up -d --no-build postgres redis minio
     wait_healthy postgres
     if [ -n "$PREV" ]; then

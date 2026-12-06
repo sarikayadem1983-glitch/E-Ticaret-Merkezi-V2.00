@@ -9,6 +9,8 @@ services:
       MP_SMTP_TLS_KEY: /certs/staging.key
       MP_SMTP_REQUIRE_STARTTLS: "true"
     volumes: ["${CERTS_DIR}:/certs:ro"]
+    # SMTP on the internal data network (backend only); the UI is published on loopback through edge.
+    networks: [data, edge]
     ports: ["127.0.0.1:${MAILPIT_UI_PORT:-18025}:8025"]
   backend:
     environment: { NODE_EXTRA_CA_CERTS: /certs/ca.crt }

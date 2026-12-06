@@ -18,6 +18,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  compose:
+    # The rendered production config must be what we think it is: a stray quote once turned
+    # NODE_ENV into 'production"' and silently disabled the BFF's production checks.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render and check deploy/docker-compose.prod.yml
+        run: |
+          d=$(mktemp -d); touch "$d/secrets.env" "$d/app.env"
+          export APP_TAG=ci SECRETS_FILE="$d/secrets.env" APP_ENV_FILE="$d/app.env" CERTS_DIR="$d"
+          docker compose -f deploy/docker-compose.prod.yml --profile tools config --format json > "$d/c.json"
+          jq -e '[.services[] | (.environment // {}) | to_entries[] | .value | strings | select(test("\""))] | length == 0' "$d/c.json"
+          jq -e '[.services.backend, .services.frontend, .services.migrate] | all(.environment.NODE_ENV == "production")' "$d/c.json"
+          jq -e '.services.migrate.profiles == ["tools"]' "$d/c.json"
+          jq -e '[.services | to_entries[] | select(.value.ports != null) | .key] == ["caddy"]' "$d/c.json"
+          jq -e '.services.frontend.networks | keys == ["edge", "session"]' "$d/c.json"
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40

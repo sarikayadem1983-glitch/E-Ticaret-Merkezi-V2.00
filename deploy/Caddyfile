@@ -1,5 +1,6 @@
 # INF-11 / OPS-03 §9: apex = corporate site (static), app. = panel, files. = object storage (signed URLs).
-# Backend is never published. TLS: Let's Encrypt (prod) or Caddy's local CA (TLS_ISSUER=internal, staging).
+# Backend is never published. TLS: Let's Encrypt (prod, TLS=<acme e-mail>) or the staging CA
+# (TLS="/certs/staging.crt /certs/staging.key").
 {
 	email {$ACME_EMAIL:kvkk@pazarvision.com.tr}
 }
@@ -30,9 +31,31 @@ www.{$SITE_DOMAIN:pazarvision.com.tr} {
 	reverse_proxy frontend:3000
 }
 
+# Object storage. The internet gets object reads only (MinIO still checks the signature); writes,
+# listing and the admin API are accepted only from containers on the edge network (the backend).
+# The network gateway is excluded: published-port traffic may arrive from it (userland proxy).
 {$FILES_DOMAIN:files.pazarvision.com.tr} {
 	import common
-	reverse_proxy minio:9000 {
-		header_up Host {host}
+	@internal {
+		remote_ip {$EDGE_SUBNET:172.30.0.0/24}
+		not remote_ip {$EDGE_GATEWAY:172.30.0.1}
 	}
+	@public_read {
+		method GET HEAD
+		path /{$STORAGE_BUCKET:pazarvision}/*
+	}
+	handle @internal {
+		reverse_proxy minio:9000 {
+			header_up Host {host}
+		}
+	}
+	handle @public_read {
+		# User uploads: never sniffed or rendered as active content.
+		header X-Content-Type-Options nosniff
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		reverse_proxy minio:9000 {
+			header_up Host {host}
+		}
+	}
+	respond 403
 }
