@@ -1,0 +1,14 @@
+# INF-11 staging (local dev machine, OPS-03 §11): same images and compose file as production plus
+# a TLS Mailpit and a local CA. Created by deploy/staging/setup.sh. Never used on the prod host.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    environment:
+      MP_SMTP_TLS_CERT: /certs/staging.crt
+      MP_SMTP_TLS_KEY: /certs/staging.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+    volumes: ["${CERTS_DIR}:/certs:ro"]
+    ports: ["127.0.0.1:${MAILPIT_UI_PORT:-18025}:8025"]
+  backend:
+    environment: { NODE_EXTRA_CA_CERTS: /certs/ca.crt }

@@ -1,0 +1,60 @@
+name: Deploy
+
+# INF-11: manual production deploy. Runs only when started by hand and approved in the
+# "production" environment (required reviewers are set in the repository settings).
+# The host runs deploy/deploy.sh: backup → migrate → start → health → automatic rollback on failure.
+# Required environment secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit SHA on main whose images were built by the Images workflow
+        required: true
+      action:
+        description: deploy or rollback
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Check inputs
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "sha must be a full 40-character commit SHA"; exit 1; }
+      - name: Check the commit is on main
+        if: inputs.action == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${SHA}" -q .status)
+          [ "$status" = identical ] || [ "$status" = behind ] || { echo "$SHA is not on main ($status)"; exit 1; }
+      - name: Run on host
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          SHA: ${{ inputs.sha }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          [ -n "$HOST" ] && [ -n "$SSH_KEY" ] && [ -n "$KNOWN_HOSTS" ] || { echo "deploy secrets are not configured"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The host checks out the exact commit, then runs the script from it (forced command on the host side recommended).
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$USER@$HOST" \
+            "cd /opt/pazarvision && git fetch -q origin && git checkout -q --detach $SHA && sudo -n deploy/deploy-host.sh $ACTION $SHA"

@@ -28,7 +28,7 @@ export async function backendFetch(
     search?: URLSearchParams;
   },
 ): Promise<Response> {
-  const { backendUrl } = serverEnv();
+  const { backendUrl, production } = serverEnv();
   const url = new URL(`/api/v1/${path}`, backendUrl);
   if (url.origin !== backendUrl.origin) throw new Error('Geçersiz backend yolu');
   if (init.search) url.search = init.search.toString();
@@ -38,6 +38,10 @@ export async function backendFetch(
     'X-Forwarded-For': init.client.ip,
     'User-Agent': init.client.userAgent.slice(0, 512),
   };
+  // INF-11: in production the backend refuses plain HTTP (ENFORCE_HTTPS) unless a trusted proxy
+  // reports HTTPS. The BFF is that proxy: it only serves an https APP_ORIGIN, and the hop to the
+  // backend is the private container network. The backend's TRUST_PROXY must list the BFF.
+  if (production) headers['X-Forwarded-Proto'] = 'https';
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   if (init.raw) headers['Content-Type'] = 'application/octet-stream';
   if (init.accessToken) headers.Authorization = `Bearer ${init.accessToken}`;
