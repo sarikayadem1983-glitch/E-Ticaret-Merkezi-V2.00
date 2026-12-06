@@ -1,0 +1,211 @@
+# Prod kurulum planı (OPS-03) — TASLAK, onay bekliyor
+
+Durum: 2026-12-06 taslak; barındırma A (Türkiye VPS) kullanıcı onaylı, sağlayıcı seçimi bekliyor. Sunucu satın alınmadı, alan adı yönlendirilmedi, prod kurulumu yapılmadı.
+Fiyatlar 2026-12 itibarıyla **tahmindir**; sipariş öncesi sağlayıcıdan güncel teklif alınır.
+İlgili: `docs/BACKUP.md` (RPO/RTO, aday A teknik doğrulaması), `docs/SECURITY.md`,
+`docs/KVKK_SAKLAMA_IMHA_POLITIKASI.md`, görevler OPS-03, INF-11, INF-13, INF-14, INF-17, OPS-02.
+
+## 1. Karar: barındırma seçeneği
+
+| | A. Türkiye'de VPS (öneri) | B. DigitalOcean Frankfurt, yönetilen servisler |
+|---|---|---|
+| KVKK | Veri yurt içinde; m.9 yurt dışı aktarım yükümlülüğü yok | Yurt dışı aktarım: KVKK standart sözleşmesi + imzadan sonra 5 iş günü içinde Kurul'a bildirim; aydınlatma metni güncellenir |
+| PostgreSQL | Docker'da PG 16, kendi yönetimimiz; WAL arşivi + PITR bizim kurulumumuz | Yönetilen PG; 7 gün PITR hazır; 2026-11-30'dan beri Standard Edition en fazla 4 GiB RAM |
+| Redis | Docker'da Redis 7 (AOF açık) | Yönetilen Valkey (teknik doğrulama 2026-11-22'de geçti), yedeği yok |
+| Nesne depolama | MinIO (aynı sunucu) + uzak kopya | Spaces (S3 uyumlu) |
+| İşletim yükü | Yüksek: güncelleme, yedek, izleme bizde | Düşük-orta |
+| Erişilebilirlik | Tek düğüm; donanım arızasında yedekten dönüş (RTO hedefi 1 saat) | Tek düğüm SLA %99,5; isteğe bağlı standby |
+
+**Öneri: A.** Gerekçe: uygulamanın bugün yurt dışına kişisel veri aktarmaması korunur, maliyet düşük,
+mevcut `docker-compose` yapısına yakın. B, işletim yükünü azaltır ama KVKK m.9 sözleşme ve bildirim işi getirir.
+
+## 2. Sunucu gereksinimleri (A)
+
+| Sunucu | Görev | En az | Önerilen |
+|---|---|---|---|
+| `app-1` (İstanbul, Tier III) | Caddy, frontend (Next.js), backend (NestJS + worker), PostgreSQL 16, Redis 7, MinIO | 4 vCPU, 8 GB RAM, 160 GB NVMe | 4 vCPU, 16 GB RAM, 240 GB NVMe |
+| `backup-1` (farklı veri merkezi, Türkiye) | WAL arşivi, günlük dump, MinIO kopyası; şifreli | 1 vCPU, 2 GB RAM, 200 GB disk | Aynı; ya da Türkiye'de S3 uyumlu nesne depolama |
+
+İşletim sistemi Ubuntu 24.04 LTS, otomatik güvenlik güncellemeleri. Sağlayıcıdan istenecekler: Türkiye'de veri merkezi
+(adres), KVKK veri işleyen sözleşmesi, snapshot desteği, IPv4 + ters DNS, DDoS koruması.
+
+## 3. Aylık maliyet tahmini
+
+| Kalem | A (tahmin) | B (tahmin) |
+|---|---|---|
+| Uygulama sunucusu | ~15–40 USD | Droplet 2–4 vCPU / 4–8 GB: ~24–48 USD |
+| Veritabanı | (app-1 içinde) | Yönetilen PG: ~30–60 USD (standby ile ×2) |
+| Redis | (app-1 içinde) | Yönetilen Valkey 1 GB: ~15 USD |
+| Yedek sunucusu / depolama | ~5–15 USD | Spaces: ~5 USD + uzak şifreli dump |
+| Sağlayıcı snapshot | ~2–8 USD | Droplet yedeği (+%20): ~5–10 USD |
+| SMTP (işlem e-postası) | ~0–10 USD | ~0–10 USD |
+| KMS (`CHANNEL_KEKS`) | 0 (secret dosyası, INF-13) | AWS KMS ~1 USD (yurt dışı, yalnız anahtar) |
+| Alan adı `.com.tr` | yıllık, mevcut | yıllık, mevcut |
+| SSL | 0 (Let's Encrypt) | 0 |
+| **Toplam** | **~25–70 USD/ay** | **~85–150 USD/ay** |
+
+## 4. pazarvision.com.tr bağlantı planı
+
+| Kayıt | Değer | Amaç |
+|---|---|---|
+| `A` `app.pazarvision.com.tr` | `app-1` IPv4 | Uygulama (frontend + BFF) |
+| `A` `pazarvision.com.tr`, `CNAME` `www` | `app-1` (ya da tanıtım sitesi) | Ana alan, `app.`'e yönlendirme |
+| `CAA` `pazarvision.com.tr` | `0 issue "letsencrypt.org"` | Yalnız Let's Encrypt sertifika verir |
+| `SPF` (`TXT`), `DKIM`, `DMARC` (`_dmarc`, `p=quarantine`) | SMTP sağlayıcısının değerleri | `MAIL_FROM` (ör. `bildirim@pazarvision.com.tr`) teslim edilebilirliği |
+| `MX` | Türkiye'de barındırılan e-posta | KVKK başvuru adresi Gmail'den taşınır (yurt dışı aktarım kapanır) |
+
+Backend için ayrı alan adı **açılmaz**: BFF backend'e iç ağdan (`BACKEND_URL=http://backend:4000`) gider; backend
+portu dışarıya kapalıdır (INF-17). DNS önce TTL 300 sn ile kurulur, doğrulamadan sonra 3600'e çıkarılır.
+
+Prod ortam değişkenleri: `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` = `https://app.pazarvision.com.tr`;
+`TRUST_PROXY=1`, `BFF_TRUST_PROXY=1`, `ENFORCE_HTTPS=true`, `SYNC_LIVE_CALLS=true` (yalnız prod),
+`MAIL_TRANSPORT=smtp`, `PRIVACY_NOTICE_DRAFT=false` (yalnız hukuki onaydan sonra).
+
+## 5. Gereksinimler
+
+### SSL/TLS
+- Caddy ile otomatik Let's Encrypt (HTTP-01) ve yenileme; TLS 1.2+; HSTS önce `max-age=300`, sonra 1 yıl.
+- HTTP → HTTPS yönlendirme; `CAA` kaydı.
+
+### PostgreSQL
+- PG 16, yalnız Docker iç ağı; dışarıya port yok.
+- Roller: `setup-roles.sql` (`tm_app` en az yetki, `tm_migrator` migration). Uygulama sahip rolüyle çalışmaz.
+- `prisma migrate deploy` yalnız deploy adımında; öncesinde doğrulanmış yedek (`backup.sh`).
+- `shared_buffers` ~%25 RAM, `max_connections` ≤ 100, `log_min_duration_statement=500ms`.
+
+### Redis
+- Redis 7, iç ağ, `requirepass`, `maxmemory-policy noeviction` (BullMQ şartı), AOF `everysec`.
+- Kayıpta etki: oturumlar, rate-limit sayaçları, kuyruk. HA sonra (INF-14).
+
+### Docker
+- Tek `docker-compose.prod.yml`: caddy, frontend, backend, postgres, redis, minio; sabit sürüm etiketi/digest.
+- Kalıcı hacimler (postgres, redis, minio); `restart: unless-stopped`; sağlık kontrolleri; log döndürme (`max-size`).
+- İmajlar CI'da üretilir, commit SHA ile etiketlenir (INF-11); sunucuda build yapılmaz.
+- Konteynerler root olmayan kullanıcıyla çalışır.
+
+### Yedekleme (OPS-03 kalanı)
+- PITR: WAL arşivi (`archive_command` / wal-g) `backup-1`'e; RPO hedefi 5 dk.
+- Günlük `pg_dump` (custom) + MinIO kopyası, şifreli (age/GPG); saklama 35 gün (KVKK politika taslağıyla uyumlu).
+- Zamanlayıcı: systemd timer; başarısızlıkta alarm (OPS-02).
+- Aylık geri yükleme tatbikatı `backup-1` üzerinde (`restore-rehearsal.sh`); RTO ölçülür ve `BACKUP.md`'ye yazılır.
+
+### Güvenlik
+- SSH: yalnız anahtar, root girişi kapalı, `fail2ban`; mümkünse yalnız belirli IP veya WireGuard.
+- Güvenlik duvarı (`ufw`): yalnız 80/443 ve SSH açık.
+- Secret'lar repoda yok; sunucuda `chmod 600` env dosyası veya secret manager (INF-13). `JWT_ACCESS_SECRET`,
+  `SESSION_SECRET`, `CHANNEL_KEKS`, DB/Redis/MinIO şifreleri prod için yeniden üretilir.
+- `CHANNEL_KEKS` yedeği ayrı ve çevrimdışı saklanır (kaybı = pazaryeri kimlik bilgilerinin kaybı).
+- Uptime ve alarm (OPS-02); hata izleme kararı (OPS-01: Sentry hariç).
+- Canlı öncesi değerlendirilir: INF-15 (CAPTCHA), INF-16 (nonce CSP), INF-17 (ağ/TLS).
+
+## 6. Canlıya çıkış engelleri (kurulumdan bağımsız)
+
+1. Aydınlatma metni son hukuki onayı ve iki boş alan (yurt dışı aktarım, imha politikası atfı); sonra `PRIVACY_NOTICE_DRAFT=false`.
+2. KVKK başvuru adresi kararı (Gmail → Türkiye'de barındırılan e-posta).
+3. Prod SMTP sağlayıcısı seçimi.
+4. INF-11 deploy pipeline (onay kapısı, geri dönüş) ve INF-13 secret yönetimi.
+
+## 7. Uygulama sırası (onaydan sonra)
+
+1. Sağlayıcı teklifleri ve KVKK veri işleyen sözleşmesi; kullanıcı satın alma onayı.
+2. Sunucu sertleştirme (SSH, ufw, güncellemeler), Docker kurulumu.
+3. `docker-compose.prod.yml` ve secret'lar; boş DB'ye `setup-roles.sql` ve `migrate deploy`.
+4. DNS (TTL 300) ve TLS; `app.pazarvision.com.tr` sağlık kontrolü.
+5. Yedek + WAL arşivi + zamanlayıcı; ilk geri yükleme tatbikatı.
+6. Smoke testi (`smoke.mjs`), izleme ve alarm.
+7. Canlıya açma: bölüm 6 engelleri kapandıktan sonra, kullanıcı onayıyla.
+
+## 8. Sağlayıcı karşılaştırması (A onaylandı 2026-12-06)
+
+Kaynak: sağlayıcı sayfaları ve 2026 tarihli karşılaştırma siteleri (2026-12-06'da arandı). Fiyatlar kampanyalı/kur
+bazlı ve birbiriyle tutarsız olabilir; **hepsi teklifle doğrulanacak**. Hedef paket: 4 vCPU, 8 GB RAM, ≥160 GB NVMe.
+
+| Sağlayıcı | Hedefe en yakın paket (bulunan) | Aylık fiyat (doğrulanmadı) | Veri merkezi | SLA | Destek | Not |
+|---|---|---|---|---|---|---|
+| Natro | VDS Pro 4 vCPU / 8 GB / 300 GB NVMe (DDR5) | ~1.525–2.290 TL (~37–45 USD), kampanyalı | Türkiye (konum teklifte sorulacak) | Bulunamadı | 7/24 (teyit) | En iyi fiyat/donanım; kampanya sonrası fiyat sorulmalı |
+| Turhost | VDS TR 4: 4 vCPU / 8 GB / 200 GB SSD | ~72,79 USD | İstanbul (Radore/TGN, üçüncü taraf bilgisi) | %99,99 (üçüncü taraf iddiası) | 7/24 (teyit) | Pahalı; SSD/NVMe teyit |
+| Radore | Cloud Server (üst paket) | 8,5–72 USD aralığı (tarihsiz sayfa) | İstanbul (kendi veri merkezi) | %99,99 (üçüncü taraf) | 7/24 NOC | Köklü veri merkezi işletmecisi; güncel fiyat yok |
+| Ownhost | İstanbul VPS (VMware) | Bulunamadı | Kuzey Veri Merkezi, İstanbul, Tier III | %99,95 hedef; %99,9–99,99 SLA ücretli ek | 7/24 telefon, bilet, e-posta (İstanbul) | Yazılı SLA belgesi var (`ownhost.net/sla`) |
+| sunucu.com.tr | Bulut Sunucu #2: 4 vCPU / 8 GB / 120 GB NVMe | ~1.831 TL KDV dahil | İstanbul | Bulunamadı | Bulunamadı | Disk hedefin altında |
+| Turkcell Bulut | Yeni nesil sanal sunucu (1–16 vCPU, 1–32 GB) | Liste fiyatı bulunamadı | Türkiye (Turkcell veri merkezleri) | Kurumsal SLA (teklif) | Kurumsal | Kurumsal güvence; teklif gerekli |
+
+**Ön değerlendirme:** Fiyat/donanımda Natro, yazılı SLA ve Tier III belgesinde Ownhost, kurumsal güvencede Turkcell Bulut
+öne çıkıyor. Kısa liste: **Natro, Ownhost, Turkcell Bulut** (yedek sunucu `backup-1` farklı sağlayıcıdan seçilebilir:
+ör. app Natro, yedek Ownhost — tek sağlayıcı arızasına karşı).
+
+Her sağlayıcıya sorulacaklar (yazılı): veri merkezi adresi ve Tier belgesi; SLA metni ve tazminat; KVKK veri işleyen
+sözleşmesi ve alt işleyenler; yurt dışına yedek/kopya gönderimi var mı; snapshot ve fiyatı; DDoS koruması; IPv4 + ters
+DNS; kampanya sonrası yenileme fiyatı (TL mi USD mi, KDV); çıkışta veri imha belgesi.
+
+## 9. Alan adı yapısı
+
+| Ad | Hizmet | Barındırma |
+|---|---|---|
+| `pazarvision.com.tr`, `www` | Kurumsal tanıtım sitesi (statik: ürün, fiyatlar, iletişim, aydınlatma metni, çerez politikası) | `app-1` üzerinde Caddy ile statik dosya (ek maliyet yok); `www` → apex 301 |
+| `app.pazarvision.com.tr` | Uygulama paneli (Next.js + BFF) | `app-1`, Caddy ters vekil → frontend |
+| (yok) | Backend API | Yalnız iç ağ (`BACKEND_URL`) |
+
+- Tanıtım sitesi ayrı depo/klasör (`site/`), uygulamadan bağımsız deploy; form toplamaz (kişisel veri yok) ya da
+  iletişim formu eklenirse aydınlatma ve saklama kuralı ayrıca yazılır.
+- Çerezler `app.` alanına bağlı (`Domain` verilmez); tanıtım sitesi oturum çerezini görmez.
+- Tanıtım sitesinden panele "Giriş yap" bağlantısı `https://app.pazarvision.com.tr/login`.
+- Aydınlatma metni hem `pazarvision.com.tr/aydinlatma-metni` hem panelde (`/aydinlatma-metni`) aynı sürümle yayınlanır.
+
+## 10. KVKK: dış hizmet sağlayıcılarının veri aktarım durumu
+
+Kod taraması (2026-12-06): backend/frontend çalışma zamanında yalnız Trendyol API'sine (`apigw.trendyol.com`) çağrı
+yapıyor; `next/font/google` yazı tipini **derleme anında** indirip kendisi sunar (kullanıcı tarayıcısı Google'a gitmez);
+analitik, hata izleme, yapay zekâ veya ödeme SDK'sı yok.
+
+| Sağlayıcı | İşlenen veri | Konum | Yurt dışı aktarım | Durum / gerekli işlem |
+|---|---|---|---|---|
+| VPS (seçilecek; Natro/Ownhost/Turkcell) | Tüm uygulama verisi | Türkiye | Hayır (sözleşmede teyit) | Veri işleyen sözleşmesi |
+| Yedek sunucu/depolama | Şifreli yedekler | Türkiye | Hayır | Veri işleyen sözleşmesi |
+| Trendyol API | Ürün, sipariş, müşteri (alıcı) bilgisi | Türkiye | Hayır | Mevcut; satıcı–Trendyol ilişkisi |
+| iyzico (SUB-02, planlı) | Ödeme | Türkiye | Hayır (teyit) | Entegrasyon başlamadı |
+| SMTP (seçilmedi) | Ad, e-posta, davet/şifre bağlantıları | Seçime bağlı | Seçime bağlı | **Türkiye'de sağlayıcı seçilirse aktarım yok** |
+| `pazarvision@gmail.com` (başvuru adresi) | Başvuru yazışmaları | ABD/AB (Google) | **Evet** | Türkiye'de barındırılan `@pazarvision.com.tr` adrese taşınması önerilir |
+| DNS / alan adı (`.com.tr` kayıt firması) | Alan adı kayıtları (kişisel veri yok) | Türkiye | Hayır | Cloudflare gibi yurt dışı vekil **kullanılmaz** (trafik ve IP'ler yurt dışından geçer) |
+| Let's Encrypt | Yalnız alan adları | ABD | Kişisel veri yok | İşlem gerekmez |
+| GitHub (kod, CI) | Kod ve sentetik test verisi | ABD | Gerçek kişisel veri yok | Prod verisi, dump ve `.env` CI'ya/repoya konmaz |
+| Docker Hub / npm (imaj ve paket indirme) | Kişisel veri yok | ABD | Hayır | İşlem gerekmez |
+| AWS KMS | — | — | — | A seçeneğinde kullanılmıyor |
+
+Sonuç: A seçeneğiyle tek açık aktarım Gmail başvuru adresi; SMTP Türkiye'den seçilirse uygulama yurt dışına kişisel veri
+aktarmaz. Aydınlatma metnindeki "yurt dışı aktarım" alanı bu iki karardan sonra doldurulur.
+
+## 11. INF-11 / INF-13 hazırlık (başladı 2026-12-06)
+
+### INF-11 deploy pipeline (CRITICAL)
+Bugün: CI (lint, typecheck, unit, e2e, Playwright) var; Dockerfile ve prod compose yok; dev deploy elle (`tm-backups/*.cmd`).
+Tasarım:
+1. `backend/Dockerfile`, `frontend/Dockerfile` (çok aşamalı, root olmayan kullanıcı, `next build` standalone).
+2. `docker/docker-compose.prod.yml` (bölüm 5) ve `docker/Caddyfile` (apex statik site + `app.` vekil).
+3. GitHub Actions `deploy.yml`: `main` CI yeşilse imajları SHA ile üretir ve kayıt deposuna gönderir (kayıt deposu
+   Türkiye'de değilse imajda kişisel veri olmadığı için sorun yok).
+4. Deploy adımı (elle tetiklenir, **environment onay kapısı**): yedek (`backup.sh`) → eski backend durdur →
+   `prisma migrate deploy` (tm_migrator) → yeni imajlar → `/health` → `smoke.mjs`; başarısızsa önceki SHA'ya dön.
+5. Staging: `app-1` üzerinde ayrı compose projesi (`staging.app.pazarvision.com.tr`, ayrı DB) ya da ilk aşamada
+   yerel dev ortamı; karar kullanıcıda.
+6. Geri dönüş tatbikatı kabul ölçütü: bir sürüm geri alınır, smoke yeşil.
+
+### INF-13 secret yönetimi ve yapılandırma doğrulaması (CRITICAL)
+Bugünkü doğrulama envanteri (kod taraması):
+
+| Değişken | Açılışta doğrulama |
+|---|---|
+| `JWT_ACCESS_SECRET` | Var (≥32 karakter) |
+| `SESSION_SECRET` | Var (frontend `env.ts`) |
+| `CHANNEL_KEKS` | Var (biçim) ; `CHANNEL_KEK_ACTIVE` ayrıca kontrol edilmeli |
+| `SMTP_*`, `ENFORCE_HTTPS`, `CORS_ORIGINS`, `APP_ORIGIN` | Var |
+| `DATABASE_URL`, `REDIS_URL`, `STORAGE_SECRET_KEY`, `TRUST_PROXY` | Eksik/kısmi |
+
+Plan:
+1. Tek `config/env.schema.ts` (backend) ve `server/env.ts` (frontend) ile tüm değişkenler açılışta doğrulanır;
+   `NODE_ENV=production`'da eksik, örnek değer (`change-me` vb.) veya kısa secret ile uygulama **açılmaz**.
+2. Prod secret'ları `/etc/pazarvision/*.env` (`root:root 600`) ve Docker `env_file`; repo ve imajda secret yok.
+   Secret manager (ör. HashiCorp Vault / Infisical, kendi sunucumuzda) ikinci aşama.
+3. `CHANNEL_KEKS` rotasyon prosedürü ve çevrimdışı yedeği (`docs/SECURITY.md`).
+4. Testler: her zorunlu değişken için "eksikse açılmaz" birim testi.
+
+Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm hazırlıktır, kod değişikliği içermez.
