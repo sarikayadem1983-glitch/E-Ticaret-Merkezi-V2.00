@@ -304,7 +304,7 @@ describe('Queue (e2e)', () => {
     const keys = await redis.keys(`*${qn('idem')}*`);
     await redis.quit();
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.every((k) => k.startsWith('queue:'))).toBe(true);
+    expect(keys.every((k) => k.startsWith(`${QUEUE_PREFIX}:`))).toBe(true);
   });
 
   it("one tenant's mass failures do not change another's dead letters", async () => {
