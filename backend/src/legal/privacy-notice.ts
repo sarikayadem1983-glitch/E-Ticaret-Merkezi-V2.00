@@ -5,4 +5,4 @@
  * Change it together with frontend/src/lib/privacy-notice.ts whenever the
  * text changes (a frontend test checks the two match).
  */
-export const PRIVACY_NOTICE_VERSION = '2026-12-06-taslak';
+export const PRIVACY_NOTICE_VERSION = '2026-12-06-taslak-2';

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
+  DATA_CONTROLLER,
   PRIVACY_NOTICE_DRAFT,
   PRIVACY_NOTICE_SECTIONS,
   PRIVACY_NOTICE_TITLE,
@@ -26,6 +27,21 @@ export default function PrivacyNoticePage() {
           </AlertDescription>
         </Alert>
       )}
+      <dl className="mt-6 grid gap-x-4 gap-y-2 rounded-lg border p-4 text-sm sm:grid-cols-[max-content_1fr]">
+        {[
+          ['Veri sorumlusu', DATA_CONTROLLER.title],
+          ['Vergi dairesi', DATA_CONTROLLER.taxOffice],
+          ['Vergi numarası', DATA_CONTROLLER.taxNumber],
+          ['Adres', DATA_CONTROLLER.address],
+          ['E-posta', DATA_CONTROLLER.email],
+          ['Platform', `${DATA_CONTROLLER.platform} (${DATA_CONTROLLER.domain})`],
+        ].map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="font-medium text-brand-navy">{label}</dt>
+            <dd className="text-muted-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
       {PRIVACY_NOTICE_SECTIONS.map((section) => (
         <section key={section.title} className="mt-6">
           <h2 className="font-semibold text-brand-navy">{section.title}</h2>
