@@ -26,5 +26,8 @@ describe('USR-18 phase 2 migration', () => {
   it('keeps the phase 1 snapshot that down.sql restores from', () => {
     expect(statements('migration.sql')).not.toMatch(/DROP TABLE/i);
     expect(statements('down.sql')).toMatch(/_mig_snapshot_users/);
+    expect(statements('migration.sql')).toMatch(
+      /to_regclass\('public\._mig_snapshot_users'\)/,
+    );
   });
 });
