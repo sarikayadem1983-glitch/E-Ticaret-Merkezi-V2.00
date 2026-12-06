@@ -292,16 +292,18 @@ Kod: `backend/src/users/`.
 | `DATABASE_URL` geçerli `postgresql://` | ✔ | `tm_app` rolü (postgres/tm_migrator değil), şifre ≥ 16 ve güçlü |
 | `REDIS_URL` geçerli `redis(s)://` | tanımlıysa | zorunlu, şifre ≥ 16 ve güçlü (backend ve BFF) |
 | `SYNC_LIVE_CALLS`, `QUEUE_WORKERS`, `ENFORCE_HTTPS` true/false | ✔ | `SYNC_LIVE_CALLS` açıkça verilmeli |
-| `SESSION_SECRET` ≥ 32 | ✔ (BFF) | güçlü; `JWT_ACCESS_SECRET` ile aynı olamaz |
+| `SESSION_SECRET` ≥ 32 | ✔ (BFF) | güçlü (BFF). JWT ile aynılık yalnız backend env'inde varsa denetlenir; farklılığı üretici garanti eder |
 | `STORAGE_SECRET_KEY` | — | `STORAGE_BUCKET` varsa ≥ 20 ve güçlü |
 | `SMTP_PASSWORD` | — | `SMTP_USER` varsa ≥ 12 ve güçlü |
 
 "Zayıf": kısa, `change-me`/`secret`/`password`/`example`/`<...>` gibi şablon değer, `test`/`dev`/`local` ile başlayan
-ya da 10'dan az farklı karakter. Modül doğrulamaları (CORS/TLS/proxy, SMTP, depolama, `CHANNEL_KEKS`) ayrıca çalışır.
+ya da 10'dan az farklı karakter. Bu kural **en iyi çaba** korumasıdır, güç garantisi değildir; prod secret'ları yalnız üreticiyle oluşturulur. Modül doğrulamaları (CORS/TLS/proxy, SMTP, depolama, `CHANNEL_KEKS`) ayrıca çalışır.
+
+**`NODE_ENV=production` şart.** Prod kontrollerinin tamamı (bu tablo, CORS/TLS, SMTP, depolama, DB rolü) yalnız bu değerle çalışır; üretici dosyaya yazar, prod compose da ayrıca verir. Değer yoksa kontroller atlanır.
 
 **Üretme.** `node deploy/generate-secrets.mjs <repo-dışı-dosya>`: DB/Redis/MinIO şifreleri, JWT/oturum secret'ları,
-`CHANNEL_KEKS` + `CHANNEL_KEK_ACTIVE` ve bağlantı URL'leri; URL-güvenli rastgele değerler, mod 600, var olan dosyanın
-üzerine yazmaz, repo içine yazmayı reddeder, değer yazdırmaz.
+`CHANNEL_KEKS` + `CHANNEL_KEK_ACTIVE` ve bağlantı URL'leri; URL-güvenli rastgele değerler (256 bit), her çalıştırmada farklı KEK kimliği, POSIX'te mod 600 (Windows'ta izinler elle kısıtlanır), var olan dosyanın
+üzerine yazmaz, sembolik bağlantıları çözerek repo içine yazmayı reddeder, değer yazdırmaz.
 
 **Saklama (prod).** Sunucuda `/etc/pazarvision/secrets.env` (`root:root`, `600`), Docker `env_file` ile verilir; repo,
 imaj, CI ve log'larda secret yok. `CHANNEL_KEKS`'in çevrimdışı şifreli kopyası ayrı tutulur (kaybı = tüm pazaryeri

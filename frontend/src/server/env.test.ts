@@ -33,9 +33,21 @@ describe("serverEnv (INF-13)", () => {
     ["SESSION_SECRET", "change-me-change-me-change-me-12345"],
     ["REDIS_URL", "redis://redis:6379"],
     ["REDIS_URL", ""],
+    ["REDIS_URL", "redis://:p@ss%%word@%%"],
+    ["REDIS_URL", "http://:Xk7Pq2Lm9Rt4Vb8N@redis:6379"],
   ])("production refuses a weak or missing %s", (name, value) => {
     withEnv({ ...prodEnv, [name]: value });
     expect(() => serverEnv()).toThrow();
+  });
+
+  it("never puts a malformed URL (which may hold a password) into the error", () => {
+    withEnv({ ...prodEnv, REDIS_URL: "redis://:Sup3rS3cr3tPw0rdXYZ@[bad" });
+    expect(() => serverEnv()).toThrow("REDIS_URL geçerli bir URL olmalı");
+    try {
+      serverEnv();
+    } catch (error) {
+      expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain("Sup3rS3cr3t");
+    }
   });
 
   it("development keeps the length rule only", () => {

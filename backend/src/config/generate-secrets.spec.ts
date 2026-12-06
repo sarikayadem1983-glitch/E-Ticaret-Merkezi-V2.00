@@ -34,6 +34,10 @@ describe('deploy/generate-secrets.mjs (INF-13)', () => {
       }),
     ).not.toThrow();
     expect(res.stdout).not.toContain(env.JWT_ACCESS_SECRET);
+    expect(env.NODE_ENV).toBe('production');
+    expect(env.CHANNEL_KEKS.startsWith(`${env.CHANNEL_KEK_ACTIVE}:`)).toBe(
+      true,
+    );
     if (process.platform !== 'win32') {
       expect(statSync(out).mode & 0o777).toBe(0o600);
     }
@@ -44,5 +48,16 @@ describe('deploy/generate-secrets.mjs (INF-13)', () => {
     expect(run(out).status).toBe(0);
     expect(run(out).status).toBe(2);
     expect(run(join(SCRIPT, '..', 'x.env')).status).toBe(2);
+    expect(run(join(SCRIPT, '..', '..', '..foo.env')).status).toBe(2);
+  });
+
+  it('gives each run a different KEK id', () => {
+    const kek = (f: string) => {
+      run(join(dir, f));
+      return /CHANNEL_KEK_ACTIVE=(.+)/.exec(
+        readFileSync(join(dir, f), 'utf8'),
+      )![1];
+    };
+    expect(kek('a.env')).not.toBe(kek('b.env'));
   });
 });

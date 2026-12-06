@@ -18,7 +18,9 @@ export const MIN_SECRET_LENGTH = 32;
 
 /**
  * A production secret must be long, not a template value and not trivially repetitive.
- * Returns the reason it is weak, or undefined.
+ * Returns the reason it is weak, or undefined. Best-effort guard, not a strength guarantee:
+ * generate secrets with deploy/generate-secrets.mjs. Keep in sync with frontend/src/server/env.ts
+ * and the copy in deploy/generate-secrets.mjs.
  */
 export function weakSecretReason(
   value: string,
@@ -31,6 +33,15 @@ export function weakSecretReason(
 }
 
 const BOOLEAN_FLAGS = ['SYNC_LIVE_CALLS', 'QUEUE_WORKERS', 'ENFORCE_HTTPS'];
+
+/** Decoded URL password; a malformed %-sequence counts as no password. */
+function urlPassword(url: URL): string {
+  try {
+    return decodeURIComponent(url.password);
+  } catch {
+    return '';
+  }
+}
 
 function parseUrl(value: string): URL | undefined {
   try {
@@ -70,11 +81,16 @@ export function validateEnv<T extends Env>(env: T): T {
   } else if (!db || !['postgres:', 'postgresql:'].includes(db.protocol)) {
     problems.push('DATABASE_URL geçerli bir postgresql:// adresi olmalı');
   } else if (production) {
-    const user = decodeURIComponent(db.username);
+    let user = db.username;
+    try {
+      user = decodeURIComponent(db.username);
+    } catch {
+      problems.push('DATABASE_URL kullanıcı adı geçersiz kodlanmış');
+    }
     if (['postgres', 'tm_migrator'].includes(user)) {
       problems.push('DATABASE_URL uygulama rolüyle (tm_app) bağlanmalı');
     }
-    const reason = weakSecretReason(decodeURIComponent(db.password), 16);
+    const reason = weakSecretReason(urlPassword(db), 16);
     if (reason) problems.push(`DATABASE_URL şifresi zayıf: ${reason}`);
   }
 
@@ -85,7 +101,7 @@ export function validateEnv<T extends Env>(env: T): T {
         'REDIS_URL geçerli bir redis:// veya rediss:// adresi olmalı',
       );
     } else if (production) {
-      const reason = weakSecretReason(decodeURIComponent(redis.password), 16);
+      const reason = weakSecretReason(urlPassword(redis), 16);
       if (reason) problems.push(`REDIS_URL şifresi zayıf veya yok: ${reason}`);
     }
   } else if (production) {
