@@ -1,4 +1,5 @@
 import {
+  EnvValidationCheck,
   EnvValidationError,
   validateEnv,
   weakSecretReason,
@@ -96,5 +97,19 @@ describe('weakSecretReason', () => {
     expect(weakSecretReason('<JWT_ACCESS_SECRET>'.padEnd(40, 'z'))).toBe(
       'örnek/yer tutucu değer içeriyor',
     );
+  });
+});
+
+describe('EnvValidationCheck', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('validates the live process.env on every start', () => {
+    vi.stubEnv('JWT_ACCESS_SECRET', 'short');
+    expect(() => new EnvValidationCheck().onModuleInit()).toThrow(
+      EnvValidationError,
+    );
+    vi.stubEnv('JWT_ACCESS_SECRET', STRONG);
+    vi.stubEnv('DATABASE_URL', DB);
+    expect(() => new EnvValidationCheck().onModuleInit()).not.toThrow();
   });
 });

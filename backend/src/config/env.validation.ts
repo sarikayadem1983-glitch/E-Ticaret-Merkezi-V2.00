@@ -4,6 +4,8 @@
  * storage, channel keys) still validate their own settings; this adds what no module owned:
  * connection URLs, boolean flags and, in production, weak or placeholder secrets.
  */
+import { Injectable, OnModuleInit } from '@nestjs/common';
+
 type Env = Record<string, string | undefined>;
 
 export class EnvValidationError extends Error {
@@ -139,4 +141,16 @@ export function validateEnv<T extends Env>(env: T): T {
 
   if (problems.length > 0) throw new EnvValidationError(problems);
   return env;
+}
+
+/**
+ * Runs on every app start against the live process.env (ConfigModule has already loaded .env
+ * into it). Not ConfigModule's `validate`: that caches the first result, so later env changes
+ * (tests, reloads) would be invisible to ConfigService.
+ */
+@Injectable()
+export class EnvValidationCheck implements OnModuleInit {
+  onModuleInit(): void {
+    validateEnv(process.env);
+  }
 }
