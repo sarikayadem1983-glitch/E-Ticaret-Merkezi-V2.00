@@ -18,6 +18,7 @@ import {
 } from '../auth/decorators.js';
 import { InvitationsRateLimitService } from './invitations-rate-limit.service.js';
 import {
+  AcceptAsCurrentDto,
   AcceptInvitationDto,
   CreateInvitationDto,
   InvitationTokenDto,
@@ -83,11 +84,17 @@ export class InvitationsController {
   @HttpCode(HttpStatus.OK)
   async acceptAsCurrent(
     @CurrentUser() user: AuthUser,
-    @Body() dto: InvitationTokenDto,
+    @Body() dto: AcceptAsCurrentDto,
     @Ip() ip: string,
   ) {
     await this.limits.beforeAccept(ip);
-    return { data: await this.invitations.acceptAsCurrent(user.sub, dto.token) };
+    return {
+      data: await this.invitations.acceptAsCurrent(
+        user.sub,
+        dto.token,
+        dto.privacyNoticeVersion,
+      ),
+    };
   }
 
   @Public()

@@ -6,10 +6,22 @@
  * When the text changes, change PRIVACY_NOTICE_VERSION here and in
  * backend/src/legal/privacy-notice.ts (a test checks they match).
  */
-export const PRIVACY_NOTICE_VERSION = '2026-12-06-taslak';
+export const PRIVACY_NOTICE_VERSION = '2026-12-06-taslak-2';
 
 /** True until a lawyer approves the text; the page shows a draft banner. */
 export const PRIVACY_NOTICE_DRAFT = true;
+
+/** Data controller (veri sorumlusu) identity, shown as separate fields. */
+export const DATA_CONTROLLER = {
+  title: 'AYA Eğitim Danışmanlık Hizmetleri Sanayi ve Ticaret Limited Şirketi',
+  taxOffice: 'Karabük',
+  taxNumber: '9041027621',
+  address:
+    'Zonguldak Caddesi, Hürriyet Mahallesi, Çağrı İş Merkezi, Kat: 2, No: 204/5, Merkez/Karabük',
+  email: 'pazarvision@gmail.com',
+  platform: 'PazarVision',
+  domain: 'pazarvision.com.tr',
+} as const;
 
 export interface NoticeSection {
   title: string;
@@ -23,7 +35,7 @@ export const PRIVACY_NOTICE_SECTIONS: NoticeSection[] = [
   {
     title: '1. Veri sorumlusu',
     paragraphs: [
-      '6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, E-Ticaret Merkezi V2.00 hizmetini sunan [Şirket unvanı] ([adres], [MERSİS no]) veri sorumlusu sıfatıyla, panel kullanıcılarının kişisel verilerini bu metinde açıklanan şekilde işler.',
+      `6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, ${DATA_CONTROLLER.platform} (${DATA_CONTROLLER.domain}) platformunu sunan ${DATA_CONTROLLER.title} ("Şirket"), veri sorumlusu sıfatıyla, panel kullanıcılarının kişisel verilerini bu metinde açıklanan şekilde işler. Şirket bilgileri bu metnin başında yer almaktadır.`,
       'Mağazaların pazaryerlerinden aktardığı alıcı (son müşteri) verileri bakımından veri sorumlusu ilgili mağazadır; biz bu verileri mağaza adına ve onun talimatıyla, veri işleyen sıfatıyla işleriz.',
     ],
   },
@@ -61,7 +73,7 @@ export const PRIVACY_NOTICE_SECTIONS: NoticeSection[] = [
     title: '7. Haklarınız',
     paragraphs: [
       'KVKK m.11 uyarınca; verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, şartları oluşmuşsa silinmesini veya yok edilmesini isteme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz.',
-      'Başvurularınızı [başvuru e-posta adresi / KEP adresi] üzerinden iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz sonuçlandırılır.',
+      `Başvurularınızı ${DATA_CONTROLLER.email} e-posta adresine veya ${DATA_CONTROLLER.address} adresine yazılı olarak iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz sonuçlandırılır.`,
     ],
   },
 ];

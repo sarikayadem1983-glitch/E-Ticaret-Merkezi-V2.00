@@ -129,7 +129,8 @@ export class MembershipsRepository {
   /**
    * OPS-05, system context, inside the caller's transaction: locks every
    * membership of the user (FOR UPDATE, tenant_id order) and returns the ids of
-   * live tenants where the user is an active owner. Ownership changes in
+   * tenants (active or suspended, not deleted) where the user is an active
+   * owner, so a suspended store reactivated later still has its owner. Ownership changes in
    * users.service lock the same rows, so the answer holds until commit.
    */
   async lockAllForUserAndFindOwned(
@@ -151,7 +152,7 @@ export class MembershipsRepository {
         WHERE m.user_id = ${userId}::uuid
           AND m.status = 'active'
           AND r.key = 'owner'
-          AND t.is_active AND t.deleted_at IS NULL`;
+          AND t.deleted_at IS NULL`;
       return rows.map((r) => r.tenantId);
     });
   }

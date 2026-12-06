@@ -391,6 +391,7 @@ export class InvitationsService {
         tokenHash,
         account,
         newAccount,
+        dto.privacyNoticeVersion,
       );
     } catch (error) {
       // Another request created the account after our check: the whole
@@ -412,7 +413,11 @@ export class InvitationsService {
    * account is refused and the invitation stays pending. No tokens are returned
    * and the caller's current store does not change.
    */
-  async acceptAsCurrent(userId: string, token: string) {
+  async acceptAsCurrent(
+    userId: string,
+    token: string,
+    privacyNoticeVersion: string,
+  ) {
     const tokenHash = hashInvitationToken(token);
     const invitation = await this.repository.findUsableByTokenHash(tokenHash);
     if (!invitation) throw invalid();
@@ -423,7 +428,13 @@ export class InvitationsService {
         message: 'Bu davet başka bir e-posta adresine gönderilmiş',
       });
     }
-    return this.acceptInTransaction(invitation, tokenHash, account, null);
+    return this.acceptInTransaction(
+      invitation,
+      tokenHash,
+      account,
+      null,
+      privacyNoticeVersion,
+    );
   }
 
   private acceptInTransaction(
@@ -431,6 +442,7 @@ export class InvitationsService {
     tokenHash: string,
     account: Awaited<ReturnType<AccountsService['findByEmail']>>,
     newAccount: { name: string; passwordHash: string } | null,
+    privacyNoticeVersion: string,
   ) {
     const tenantId = invitation.tenantId;
     return TenantContext.run(tenantId, () =>
@@ -503,6 +515,21 @@ export class InvitationsService {
         }
         await this.repository.setAcceptedBy(tx, invitation.id, userId);
         await this.recordAccepted(tx, invitation, userId, grant, reactivated);
+        // OPS-05: proof of the accepted privacy notice for this store.
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'PrivacyNoticeAcceptance',
+            entityId: userId,
+            after: {
+              version: privacyNoticeVersion,
+              invitationId: invitation.id,
+            },
+            actorUserId: userId,
+          },
+          tx,
+        );
 
         const tenant = await this.tenants.profile(tx, tenantId);
         return { tenantId, tenantName: tenant?.name ?? '' };

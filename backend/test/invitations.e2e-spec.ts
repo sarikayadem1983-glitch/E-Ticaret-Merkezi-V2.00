@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
@@ -145,7 +146,13 @@ describe('Invitations (e2e)', () => {
   const accept = (token: string, body: Record<string, unknown> = {}) =>
     http()
       .post('/api/v1/invitations/accept')
-      .send({ token, name: 'Davetli', password: PASSWORD, ...body });
+      .send({
+        token,
+        name: 'Davetli',
+        password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        ...body,
+      });
 
   const roleId = async (tenantId: string, key: string) =>
     (
@@ -735,7 +742,7 @@ describe('Invitations (e2e)', () => {
       const res = await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(session))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(200);
       expect(res.body.data).toMatchObject({ tenantId: tenantA });
       expect(JSON.stringify(res.body)).not.toMatch(/accessToken|refreshToken/);
@@ -749,7 +756,7 @@ describe('Invitations (e2e)', () => {
       await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(session))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(404);
     });
 
@@ -760,7 +767,7 @@ describe('Invitations (e2e)', () => {
       const res = await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(ownerB))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(403);
       expect(res.body.error.code).toBe('INVITATION_OTHER_ACCOUNT');
       const [row] = await sql<{ status: string }>(
@@ -768,6 +775,34 @@ describe('Invitations (e2e)', () => {
         [sha256(token)],
       );
       expect(row.status).toBe('pending');
+    });
+
+    it('accept refuses a missing or old privacy notice version and keeps the invitation (OPS-05)', async () => {
+      const to = email('kvkk-missing');
+      await inviteCompany(ownerA, to).expect(201);
+      const token = mail.tokenFor(to);
+      for (const privacyNoticeVersion of [undefined, 'eski-surum']) {
+        const res = await accept(token, { privacyNoticeVersion }).expect(422);
+        expect(
+          res.body.error.details.map((d: { field: string }) => d.field),
+        ).toContain('privacyNoticeVersion');
+      }
+      const [row] = await sql<{ status: string }>(
+        'SELECT status FROM invitations WHERE token_hash = $1',
+        [sha256(token)],
+      );
+      expect(row.status).toBe('pending');
+
+      await accept(token).expect(200);
+      const proof = await sql<{ after: { version: string } }>(
+        `SELECT a.after FROM audit_logs a JOIN users u ON u.id::text = a.entity_id::text
+         WHERE u.email = $1 AND a.entity_type = 'PrivacyNoticeAcceptance'
+           AND a.tenant_id = $2`,
+        [to, tenantA],
+      );
+      expect(proof.map((p) => p.after.version)).toEqual([
+        PRIVACY_NOTICE_VERSION,
+      ]);
     });
 
     it('accept-as-current needs a session', async () => {
@@ -1024,7 +1059,12 @@ describe('Invitations rate limits (e2e)', () => {
         .set('X-Forwarded-For', ip)
         .send({
           token: 'x'.repeat(43),
-          ...(path === 'accept' ? { password: PASSWORD } : {}),
+          ...(path === 'accept'
+            ? {
+                password: PASSWORD,
+                privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+              }
+            : {}),
         });
     await call().expect(404);
     await call().expect(404);
@@ -1091,7 +1131,11 @@ describe('Invitations: existing-account lockout (e2e)', () => {
       http()
         .post('/api/v1/invitations/accept')
         .set('X-Forwarded-For', ip)
-        .send({ token, password });
+        .send({
+          token,
+          password,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        });
 
     await accept('Wrong-Password-1').expect(401);
     await accept('Wrong-Password-2').expect(401);
