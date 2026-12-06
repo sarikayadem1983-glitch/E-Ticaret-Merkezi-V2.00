@@ -44,12 +44,12 @@ if [ -n "${E2E_REDIS_URL:-}" ]; then
   export REDIS_URL="$E2E_REDIS_URL"
 elif [ "${CI:-}" = "true" ]; then
   RPW="$(openssl rand -hex 24)"
-  (cd "$FE/../backend" && node -e "
+  (cd "$FE/../backend" && RPW="$RPW" node -e "
     const { Redis } = require('ioredis');
     const r = new Redis(process.env.REDIS_URL);
-    r.config('SET', 'requirepass', process.argv[1]).then(() => r.quit(), (e) => { console.error(e.message); process.exit(1); });
-  " "$RPW")
-  REDIS_URL="$(node -e "const u = new URL(process.env.REDIS_URL); u.password = process.argv[1]; console.log(u.href)" "$RPW")"
+    r.config('SET', 'requirepass', process.env.RPW).then(() => r.quit(), (e) => { console.error(e.message); process.exit(1); });
+  ")
+  REDIS_URL="$(RPW="$RPW" node -e "const u = new URL(process.env.REDIS_URL); u.password = process.env.RPW; console.log(u.href)")"
   export REDIS_URL
 else
   echo "E2E_REDIS_URL gerekli: şifreli, atılabilir bir Redis (ör. redis://:<şifre>@127.0.0.1:6380)" >&2

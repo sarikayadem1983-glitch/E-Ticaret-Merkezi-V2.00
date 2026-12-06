@@ -283,7 +283,7 @@ Kod: `backend/src/users/`.
 
 ## Secret yönetimi ve yapılandırma doğrulaması (INF-13)
 
-**Açılış doğrulaması.** Backend `src/config/env.validation.ts` (`EnvValidationCheck`, her açılışta güncel `process.env`) ve frontend
+**Açılış doğrulaması.** Backend `src/config/env.validation.ts` (`main.ts` içinde `NestFactory.create`'ten önce; `EnvValidationCheck` ikinci koruma) ve frontend
 `src/server/env.ts` tüm sorunları tek seferde listeler; değerleri asla yazmaz.
 
 | Kural | Her ortam | Yalnız `NODE_ENV=production` |
