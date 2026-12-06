@@ -53,8 +53,7 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
     const ids = rows.map((r) => r.id);
     if (ids.length > 0) {
       const users = await client.query<{ id: string }>(
-        `SELECT user_id AS id FROM tenant_memberships WHERE tenant_id = ANY($1)
-         UNION SELECT id FROM users WHERE tenant_id = ANY($1)`,
+        'SELECT user_id AS id FROM tenant_memberships WHERE tenant_id = ANY($1)',
         [ids],
       );
       await client.query("SET LOCAL app.allow_audit_purge = 'on'");
