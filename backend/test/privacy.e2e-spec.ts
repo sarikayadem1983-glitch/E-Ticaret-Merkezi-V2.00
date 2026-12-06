@@ -20,6 +20,7 @@ describe('privacy: export and erasure (e2e)', () => {
   let app: INestApplication<App>;
   const run = randomUUID().slice(0, 8);
   const slug = `kvkk-${run}`;
+  const slug2 = `kvkk2-${run}`;
   const ownerEmail = `kvkk-owner-${run}@test.local`;
   let ownerToken = '';
   let tenantId = '';
@@ -72,7 +73,7 @@ describe('privacy: export and erasure (e2e)', () => {
   });
 
   afterAll(async () => {
-    await purgeTenants([slug]);
+    await purgeTenants([slug, slug2]);
     await app.close();
   }, 60_000);
 
@@ -125,6 +126,46 @@ describe('privacy: export and erasure (e2e)', () => {
       .expect(409);
     expect(res.body.error.code).toBe('OWNER_CANNOT_ERASE');
     await login(ownerEmail).expect(200);
+  });
+
+  it('refuses the owner of a suspended store, erasing via another store', async () => {
+    const res2 = await registerOwner(app, {
+      tenantName: `KVKK askı ${run}`,
+      tenantSlug: slug2,
+      name: 'Askı Sahip',
+      email: `kvkk-owner2-${run}@test.local`,
+      password: PASSWORD,
+    });
+    const suspended = claims(res2.body.data.accessToken).tid;
+    const ownerRole = await systemRoleId(suspended, 'owner');
+    const email = `dual-${run}@test.local`;
+    const userId = await seedMember({
+      email,
+      name: 'Çift Üye',
+      passwordHash: await hash(PASSWORD),
+      memberships: [
+        { tenantId: suspended, roleId: ownerRole },
+        { tenantId, roleId: adminRole },
+      ],
+      lastTenantId: tenantId,
+    });
+    await sql('UPDATE tenants SET is_active = false WHERE id = $1', [
+      suspended,
+    ]);
+    const session = (await login(email).expect(200)).body.data;
+    expect(claims(session.accessToken).tid).toBe(tenantId);
+
+    const res = await http()
+      .post('/api/v1/auth/me/erase')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ password: PASSWORD })
+      .expect(409);
+    expect(res.body.error.code).toBe('OWNER_CANNOT_ERASE');
+    const [user] = await sql<{ deleted_at: Date | null }>(
+      'SELECT deleted_at FROM users WHERE id = $1',
+      [userId],
+    );
+    expect(user.deleted_at).toBeNull();
   });
 
   it('erases a member: personal data gone, sessions ended, audit kept', async () => {

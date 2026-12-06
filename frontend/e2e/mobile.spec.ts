@@ -34,6 +34,7 @@ test('mobile: users list renders as cards (USR-T15b)', async ({ page, browser })
   await other.goto(link);
   await other.getByLabel('Ad soyad').fill('Mehmet Muhasebe');
   await other.getByLabel('Şifre').fill(PASSWORD);
+  await other.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
   await other.getByRole('button', { name: 'Hesap oluştur ve katıl' }).click();
   await expect(other.getByText(/mağazasına katıldınız$/)).toBeVisible();
   await context.close();
