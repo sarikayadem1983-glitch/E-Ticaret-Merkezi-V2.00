@@ -7,15 +7,15 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 75 / 142 tekil görev ID'si (%52,8) — `DONE-MERGED` (2026-12-06 TASK_REGISTER kanonik tablolarından yeniden sayım: A 57, B 18, C 0; önceki 72/130 ve modül tablosundaki 69/142 eskiydi) |
+| Tamamlanan | 76 / 142 tekil görev ID'si (%53,5) — `DONE-MERGED` (2026-12-06 TASK_REGISTER kanonik tablolarından yeniden sayım: A 57, B 19, C 0; OPS-05 dev'de; önceki 72/130 ve modül tablosundaki 69/142 eskiydi) |
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 62 / 21 görev. B: 18 DONE-MERGED, 1 DONE-NOT-DEPLOYED (OPS-05, #148), 1 IN-PROGRESS (SUB-02 kısmi), 1 BLOCKED (USR-18), 41 PLANNED; C: 21 PLANNED |
-| Açık PR | #149 (doküman) |
-| `origin/main` | `aac2fd2` (2026-12-06, PR #148 merge) |
+| Sürüm B / C | 62 / 21 görev. B: 19 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 1 BLOCKED (USR-18), 41 PLANNED; C: 21 PLANNED |
+| Açık PR | [#151](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/151) KVKK saklama ve imha politikası taslağı (doküman) |
+| `origin/main` | `21cd4b8` (2026-12-06, PR #150 merge; #149 `c035b95`) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
-| Dev ortamı | `6029902` (2026-12-03, #144 SUB-04 limitler; migration yok; `aya` + smoke mağazaları `business` paketine (operatör CLI, audit'li); smoke 46/46 `tm-backups/smoke-6029902.log`). Önceki: `575627c` (2026-12-03, #142 SUB-01 paketler; migration yok; smoke 46/46 `tm-backups/smoke-575627c.log`). Önceki: `c613d19` (2026-12-03, #139 dosyalı iade reddi; migration yok; smoke 46/46 `tm-backups/smoke-c613d19.log`). Önceki: `2ce1389` (2026-12-03, kullanıcının genel onayıyla; #136 ürün adı E-Ticaret Merkezi V2.00, #137 INT-TY-01b-1 UI; migration yok; smoke 46/46 `tm-backups/smoke-2ce1389.log`). Önceki: `3aeb97f` (2026-12-02, kullanıcı onayıyla; #129 doküman, #130 bekleyen iadeler paneli, #131 INT-TY-01b-1 içerik gönderimi, #132/#133 boş iade sayfası düzeltmesi; migration yok; smoke tümü geçti `tm-backups/smoke-3aeb97f.log`; ilk canlı okuma (bekleyen iadeler) sonrası `SYNC_LIVE_CALLS` yeniden kapatıldı; canlı yazma yapılmadı; geri alma: `git checkout 66a7a29` + build + yeniden başlat) |
+| Dev ortamı | `21cd4b8` (2026-12-06, kullanıcı onayıyla; #146 SUB-02 ödeme soyutlaması (varsayılan `PAYMENT_PROVIDER=none`), #148 + #150 OPS-05 KVKK; migration yok; yedek `tm-backups/deploy-21cd4b8/` (46 tablo geri yüklemede eşit); `/health` ok; smoke 45/46 `tm-backups/smoke-21cd4b8.log`: tek başarısız `test_connection_live_disabled`, nedeni `.env` içinde `SYNC_LIVE_CALLS=true` (2026-12-03 canlı test ayarı, kod değil); OPS-05 uçları dev'de doğrulandı: sürümsüz kayıt ve davet kabulü 422, oturumsuz dışa aktarma/silme 401; `/aydinlatma-metni` 200; geri alma: `git checkout 6029902` + backend build + yeniden başlat). Önceki: `6029902` (2026-12-03, #144 SUB-04 limitler; migration yok; `aya` + smoke mağazaları `business` paketine (operatör CLI, audit'li); smoke 46/46 `tm-backups/smoke-6029902.log`). Önceki: `575627c` (2026-12-03, #142 SUB-01 paketler; migration yok; smoke 46/46 `tm-backups/smoke-575627c.log`). Önceki: `c613d19` (2026-12-03, #139 dosyalı iade reddi; migration yok; smoke 46/46 `tm-backups/smoke-c613d19.log`). Önceki: `2ce1389` (2026-12-03, kullanıcının genel onayıyla; #136 ürün adı E-Ticaret Merkezi V2.00, #137 INT-TY-01b-1 UI; migration yok; smoke 46/46 `tm-backups/smoke-2ce1389.log`). Önceki: `3aeb97f` (2026-12-02, kullanıcı onayıyla; #129 doküman, #130 bekleyen iadeler paneli, #131 INT-TY-01b-1 içerik gönderimi, #132/#133 boş iade sayfası düzeltmesi; migration yok; smoke tümü geçti `tm-backups/smoke-3aeb97f.log`; ilk canlı okuma (bekleyen iadeler) sonrası `SYNC_LIVE_CALLS` yeniden kapatıldı; canlı yazma yapılmadı; geri alma: `git checkout 66a7a29` + build + yeniden başlat) |
 | Dev DB şeması | Tüm migration'lar (23) uygulandı; son `20261130120000_import_jobs` (IMP-02, 2026-11-30, kullanıcı onayıyla); öncekiler `20261129200000_customers`, `20261129180000_channel_returns`, `20261129100000_order_cargo`. Önceki son son `20261126200000_variant_purchase_cost` (RPT-02, 2026-11-27, kullanıcı onayıyla). Önceki `20261122170000_product_images` (IMG-01, 2026-11-22, kullanıcı onayıyla; yedek `deploy-ceee47e/ticaret_merkezi-20261122-150035.dump`, izole prova 13/13). Önceki `20261114190000_stock_thresholds`. Önceki `20261113120000_sync_engine` (INT-02, 2026-11-13, kullanıcı onayıyla; yedek `ticaret_merkezi-20261113-210949.dump`, izole prova ok). Önceki `20261112210000_user_tokens` (USR-19, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-210146.dump`; `migrate status` 2026-11-13: güncel). Önceki `20261112190000_channel_mapping` (CAT-06, 2026-11-12, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-184613.dump` + izole prova 10/10). Aşama 2 (`migrations-pending/`) uygulanmadı |
 | Son testler (`ceee47e`, yerel, 2026-11-22) | backend unit 600/600, e2e 496 geçti + 1 skip (Mailpit); frontend unit 215/215; Playwright 23/23 (çalışan dev), ayrıca eski süre sınırlarıyla izole DB'de 23/23 ×2; smoke 46/46. Önceki (`804886c`, 2026-11-18): unit 591/591, e2e 479 + 1 skip, frontend 208/208 |
 
@@ -41,16 +41,14 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M16 — Hakediş ve mutabakat (STL) | 0 / 3 | 0 | Başlanmadı |
 | M17 — Raporlama (RPT) | 2 / 4 | 50 | Kalanlar PLANNED |
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
-| M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (mock merge, dev'de değil) |
-| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03 IN PROGRESS, OPS-05 merge edildi, dev'de değil, kalanlar PLANNED |
-| **Toplam** | **75 / 142** | **52,8** | TASK_REGISTER kanonik tablolarından sayıldı (2026-12-06) |
+| M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (soyutlama + mock dev'de, `PAYMENT_PROVIDER=none`; iyzico başlanmadı) |
+| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 3 / 8 | 38 | OPS-05 dev'de; OPS-03 IN PROGRESS, kalanlar PLANNED |
+| **Toplam** | **76 / 142** | **53,5** | TASK_REGISTER kanonik tablolarından sayıldı (2026-12-06) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
-| [#148](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/148) | OPS-05 KVKK: aydınlatma onayı, dışa aktarma, hesap silme | `aac2fd2` (2026-12-06, kullanıcı onayıyla) | Yok |
-| [#146](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/146) | SUB-02 (kısmi): ödeme sağlayıcı soyutlaması + mock; uç nokta yok, varsayılan `PAYMENT_PROVIDER=none` | `5c2028a` (2026-12-06, kullanıcı onayıyla) | Yok |
 
 Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -316,7 +314,7 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 | 0b | INT-TY-03c | Kanala durum gönderme, claim onay/ret, `createCommonLabel` | Canlı Trendyol yazması: her adım kullanıcı onayıyla |
 | 1 | — | INF-12, IMG-01 tamamlandı | Dev'de doğrulandı (§3v) |
 | 2 | INT-TY-01 → 02 → 03 → SHP-02 | Trendyol ürün, stok/fiyat, sipariş, kargo | BLK-01: stage/IP erişimi; pazaryerine yazma her adımda kullanıcı onayıyla |
-| 0c | OPS-05 | Dev deploy; metindeki köşeli parantezli alanlar (unvan, adres, MERSİS, başvuru adresi, yurt dışı aktarım, imha politikası) doldurulup `PRIVACY_NOTICE_DRAFT=false` | Hukuki onay alındı (2026-12-06, kullanıcı beyanı) |
+| 0c | OPS-05 | Dev'de. Kalan: aydınlatma metnindeki 2 boş alan (yurt dışı aktarım, imha politikası atfı) ve Gmail başvuru adresi kararı (KVKK m.9); `PRIVACY_NOTICE_DRAFT=false` hukuki inceleme sonrası | Politika taslağı #151 |
 | 3 | OPS-03 | Dev dilimi ve temiz ortam tatbikatı merge edildi (#85, #90) | Kalan: prod altyapı kararı (WAL/PITR, uzak şifreli kopya), zamanlayıcı (kullanıcı kararıyla şimdilik kurulmadı) |
 | 4 | IMP-02, RPT-02, CRM-01, SHP-01 | Sürüm B: asenkron içe aktarma, stok raporu, müşteri (KVKK), iade akışı | Sürüm A sonrası |
 | 5 | USR-18 | Aşama 2 migration (eski kullanıcı kolonları) | BLOCKED, onay |
@@ -404,6 +402,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-06 | Dev deploy `21cd4b8`: OPS-05 → DONE-MERGED (#148, #150: davet kabulünde aydınlatma onayı, askıdaki mağaza sahibi silinemez, veri sorumlusu bilgileri, sürüm `2026-12-06-taslak-2`); #146 SUB-02 soyutlaması dev'e çıktı (SUB-02 IN-PROGRESS kalır). #149 merge `c035b95` | [#150](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/150) | CI `cb86166` yeşil (backend/frontend/integration); smoke 45/46 (SYNC_LIVE_CALLS=true yapılandırması) | Dev `21cd4b8` |
 | 2026-12-06 | #148 merge (kullanıcı onayıyla): OPS-05 → DONE-NOT-DEPLOYED. Kullanıcı: hukuki onay alındı | [#148](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/148) | CI `fb3a23d` yeşil (önceki satır) | Yok |
 | 2026-12-06 | OPS-05 → DONE-PR: kayıtta zorunlu aydınlatma onayı, `GET /auth/me/export`, `POST /auth/me/erase` (anonimleştirme, oturum iptali, davet e-postaları), saklama süreleri; görev sayıları TASK_REGISTER'dan yeniden sayıldı (75/142). Bağımsız inceleme: 1 zorunlu + 7 düşük bulgu, düzeltildi/belgelendi, yeniden inceleme temiz | [#148](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/148) | CI `fb3a23d`: backend unit 833/833, e2e 547 + 7 skip, frontend 252/252, integration 17/17 + Playwright 23/23 | Yok (merge bekliyor) |
 | 2026-12-06 | #146 merge (kullanıcı onayıyla): SUB-02 kısmi (ödeme soyutlaması + mock); görev IN-PROGRESS kalır. Kullanıcı kararı: gerçek sağlayıcı **iyzico** | [#146](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/146) | backend unit 818/818 (yerel); e2e yerelde koşulmadı (Docker kapalı); CI ilk koşu 2 e2e zaman aşımı (IMP-02, RPT-01; ilgisiz), yeniden koşu 3/3 | Deploy edilmedi |
