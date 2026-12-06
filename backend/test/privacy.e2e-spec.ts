@@ -74,7 +74,7 @@ describe('privacy: export and erasure (e2e)', () => {
   afterAll(async () => {
     await purgeTenants([slug]);
     await app.close();
-  });
+  }, 60_000);
 
   it('exports only the caller own data and audits PII_READ', async () => {
     const res = await http()

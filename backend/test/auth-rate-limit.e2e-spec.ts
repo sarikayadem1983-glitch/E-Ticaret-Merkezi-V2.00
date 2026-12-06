@@ -290,6 +290,7 @@ describe('Auth rate limiting with Redis down (e2e)', () => {
         name: 'Down',
         email: `down-${run}@example.com`,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       },
     ],
     ['refresh', { refreshToken: 'x'.repeat(43) }],

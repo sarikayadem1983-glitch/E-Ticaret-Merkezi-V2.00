@@ -68,6 +68,8 @@ export async function register(page: Page, account: Account) {
   await page.getByLabel('Ad soyad').fill(account.name);
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Şifre').fill(PASSWORD);
+  // OPS-05: the privacy notice must be accepted.
+  await page.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
   await page.getByRole('button', { name: 'Hesap oluştur' }).click();
   // INF-20: no session after registering; the account is created in the background.
   await expect(page.getByRole('heading', { name: 'E-postanızı kontrol edin' })).toBeVisible();
