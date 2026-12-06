@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
@@ -92,6 +93,7 @@ describe('inactive / deleted users (e2e)', () => {
       name: 'Sahip',
       email: `iu-owner-${run}@test.local`,
       password: PASSWORD,
+      privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
     });
     tenantId = claims(res.body.data.accessToken).tid;
     adminRole = await systemRoleId(tenantId, 'admin');
@@ -196,6 +198,7 @@ describe('inactive / deleted users (e2e)', () => {
         name: 'Tekrar',
         email,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       })
       .expect(202);
     // INF-20: the same answer as for a new address, and no session.

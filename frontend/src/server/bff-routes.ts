@@ -42,6 +42,9 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PATCH', path: new RegExp(`^companies/${UUID}$`), body: true },
   { method: 'POST', path: new RegExp(`^companies/${UUID}/(de)?activate$`) },
   { method: 'GET', path: /^auth\/me$/ },
+  // OPS-05: the caller's own personal data (KVKK). Erasure has its own route
+  // (/api/auth/account/erase) because it must also end the BFF session.
+  { method: 'GET', path: /^auth\/me\/export$/ },
   // SUB-01: plan, limits and usage (users:manage, checked by the backend).
   { method: 'GET', path: /^plan$/ },
   { method: 'GET', path: /^auth\/memberships$/ },

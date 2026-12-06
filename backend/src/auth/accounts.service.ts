@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import {
   InjectPrisma,
@@ -7,6 +8,13 @@ import {
 import type { PrismaTx } from '../database/prisma.types.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { DUMMY_HASH } from './auth.service.js';
+
+/** OPS-05: shown wherever an erased account's name used to appear. */
+export const ERASED_NAME = 'Silinmiş kullanıcı';
+
+/** OPS-05: unique, undeliverable (.invalid is reserved, RFC 2606) and free of personal data. */
+export const erasedEmail = (userId: string) =>
+  `silinmis-${userId}@erased.invalid`;
 
 export interface Account {
   id: string;
@@ -48,6 +56,112 @@ export class AccountsService {
         usable: user.isActive && user.deletedAt === null,
       }
     );
+  }
+
+  /** The account with this id, or null. System context, filtered by id. */
+  async findById(userId: string): Promise<Account | null> {
+    const user = await TenantContext.runAsSystem(() =>
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          passwordHash: true,
+          isActive: true,
+          deletedAt: true,
+        },
+      }),
+    );
+    return (
+      user && {
+        id: user.id,
+        name: user.name,
+        passwordHash: user.passwordHash,
+        usable: user.isActive && user.deletedAt === null,
+      }
+    );
+  }
+
+  /**
+   * OPS-05: the user's own profile for a personal data export. Never the
+   * password hash. System context, filtered by id.
+   */
+  exportProfile(userId: string) {
+    return TenantContext.runAsSystem(() =>
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          emailVerifiedAt: true,
+          lastLoginAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+    );
+  }
+
+  /**
+   * OPS-05, inside the caller's transaction: erases the account's personal
+   * data. The row stays (memberships, audit logs and orders refer to its id),
+   * but name and e-mail are replaced, the password can never match again, the
+   * account is switched off and every unused e-mail token is spent. Returns
+   * false when the account was already erased.
+   */
+  /**
+   * Hash of a fresh random secret nobody knows: no password verifies against
+   * it. Computed before the erasure transaction so no lock waits on argon2.
+   */
+  unusableHash(): Promise<string> {
+    return hash(randomBytes(32).toString('base64url'));
+  }
+
+  async anonymize(
+    tx: PrismaTx,
+    userId: string,
+    unusableHash: string,
+  ): Promise<boolean> {
+    return TenantContext.runAsSystem(async () => {
+      const current = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true, deletedAt: true },
+      });
+      if (!current || current.deletedAt) return false;
+      const erased = erasedEmail(userId);
+      // Exception to module boundaries, on purpose: the invitations module
+      // depends on auth, so auth cannot call it. Global account erasure must
+      // also clear the address from every store's invitations in the same
+      // transaction; pending ones are revoked.
+      await tx.invitation.updateMany({
+        where: { email: current.email, status: 'pending' },
+        data: { status: 'revoked', revokedAt: new Date() },
+      });
+      await tx.invitation.updateMany({
+        where: {
+          OR: [{ acceptedByUserId: userId }, { email: current.email }],
+        },
+        data: { email: erased },
+      });
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, deletedAt: null },
+        data: {
+          name: ERASED_NAME,
+          email: erased,
+          passwordHash: unusableHash,
+          isActive: false,
+          emailVerifiedAt: null,
+          lastTenantId: null,
+          deletedAt: new Date(),
+        },
+      });
+      await tx.userToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      return count === 1;
+    });
   }
 
   /**

@@ -15,6 +15,7 @@ describe('matchBffRoute', () => {
     ['POST', `companies/${ID}/deactivate`, ''],
     ['POST', `companies/${ID}/activate`, ''],
     ['GET', 'auth/me', ''],
+    ['GET', 'auth/me/export', ''],
     ['GET', 'auth/memberships', ''],
     ['GET', 'users', ''],
     ['PUT', `users/${ID}/access`, ''],
@@ -93,6 +94,9 @@ describe('matchBffRoute', () => {
     ['auth endpoint', 'POST', 'auth/refresh'],
     ['auth endpoint', 'POST', 'auth/logout'],
     ['auth endpoint', 'POST', 'auth/switch-tenant'],
+    // OPS-05: erasure only through /api/auth/account/erase, which ends the session.
+    ['erasure (own route)', 'POST', 'auth/me/erase'],
+    ['export write', 'POST', 'auth/me/export'],
     ['wrong method', 'POST', 'auth/memberships'],
     ['health', 'GET', 'health'],
     ['wrong method', 'DELETE', `companies/${ID}`],

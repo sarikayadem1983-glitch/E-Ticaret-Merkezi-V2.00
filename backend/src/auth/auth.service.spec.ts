@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../legal/privacy-notice.js';
 import { UnauthorizedException } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
 import { TenantContext } from '../tenancy/tenant-context.js';
@@ -472,6 +473,7 @@ describe('AuthService.register (INF-20)', () => {
     name: 'Sahip',
     email: 'sahip@test.local',
     password: PASSWORD,
+    privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
   };
 
   it('creates the account and sends a verification link for a new address', async () => {
@@ -486,6 +488,23 @@ describe('AuthService.register (INF-20)', () => {
     expect(recovery.requestEmailVerification).toHaveBeenCalledWith(USER);
     expect(recovery.notifyExistingAccount).not.toHaveBeenCalled();
     expect(repository.createRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('records the accepted privacy notice version in the audit log (OPS-05)', async () => {
+    const { service, repository, audit } = setup();
+    repository.findUserForLogin.mockResolvedValue(null);
+    await service.register(dto);
+    await service.settled();
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CREATE',
+        entityType: 'PrivacyNoticeAcceptance',
+        entityId: USER,
+        after: { version: PRIVACY_NOTICE_VERSION },
+        actorUserId: USER,
+      }),
+      expect.anything(),
+    );
   });
 
   it('only notifies the owner when the address already has an account', async () => {

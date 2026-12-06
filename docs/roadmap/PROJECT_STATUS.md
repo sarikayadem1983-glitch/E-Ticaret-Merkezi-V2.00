@@ -7,10 +7,10 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 72 / 130 tekil görev ID'si (%55) — `DONE-MERGED` (2026-12-02 yeniden sayım: A 56, B 16, C 0) |
+| Tamamlanan | 75 / 142 tekil görev ID'si (%52,8) — `DONE-MERGED` (2026-12-06 TASK_REGISTER kanonik tablolarından yeniden sayım: A 57, B 18, C 0; önceki 72/130 ve modül tablosundaki 69/142 eskiydi) |
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
+| Sürüm B / C | 62 / 21 görev. B: 18 DONE-MERGED, 2 IN-PROGRESS (SUB-02 kısmi, OPS-05), 1 BLOCKED (USR-18), 41 PLANNED; C: 21 PLANNED |
 | Açık PR | — |
 | `origin/main` | `5c2028a` (2026-12-06, PR #146 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
@@ -30,20 +30,20 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M05 — AI destekli ürün yükleme (AIU) | 0 / 3 | 0 | Başlanmadı |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
-| M08 — Pazaryeri API entegrasyonları (INT) | 3 / 25 | 12 | Kalanlar PLANNED |
+| M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
-| M11 — Kargo, iptal ve iade (SHP) | 1 / 3 | 33 | SHP-02 dev'de |
+| M11 — Kargo, iptal ve iade (SHP) | 2 / 3 | 67 | SHP-01, SHP-02 dev'de |
 | M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Başlanmadı |
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
 | M14 — Kampanya ve reklam (CMP) | 0 / 3 | 0 | Başlanmadı |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 0 / 3 | 0 | Başlanmadı |
 | M16 — Hakediş ve mutabakat (STL) | 0 / 3 | 0 | Başlanmadı |
-| M17 — Raporlama (RPT) | 1 / 4 | 25 | Kalanlar PLANNED |
+| M17 — Raporlama (RPT) | 2 / 4 | 50 | Kalanlar PLANNED |
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
-| M19 — Abonelik ve ödeme (SUB) | 0 / 4 | 0 | Başlanmadı |
-| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **69 / 142** | **48,6** | TASK_REGISTER kanonik tablolarından sayıldı (2026-11-22) |
+| M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (mock merge, dev'de değil) |
+| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03, OPS-05 IN-PROGRESS, kalanlar PLANNED |
+| **Toplam** | **75 / 142** | **52,8** | TASK_REGISTER kanonik tablolarından sayıldı (2026-12-06) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 

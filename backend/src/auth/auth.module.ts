@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import type { StringValue } from 'ms';
 import { AccessModule } from '../access/access.module.js';
+import { AccountPrivacyService } from './account-privacy.service.js';
 import { AccountsService } from './accounts.service.js';
 import { MembershipsModule } from '../memberships/memberships.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
@@ -44,6 +45,7 @@ import { TokenService } from './token.service.js';
   ],
   controllers: [AuthController],
   providers: [
+    AccountPrivacyService,
     AccountsService,
     AuthRateLimitService,
     AuthRepository,

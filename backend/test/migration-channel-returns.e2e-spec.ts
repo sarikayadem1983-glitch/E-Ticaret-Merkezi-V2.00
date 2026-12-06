@@ -51,7 +51,6 @@ const allMigrations = () =>
 let admin: pg.Client;
 let db: pg.Client;
 
-
 beforeAll(async () => {
   const target = urlFor(DB);
   admin = new pg.Client({
