@@ -111,4 +111,16 @@ bash deploy/deploy.sh deploy <etiket>
    `DEPLOY_HOST/USER/SSH_KEY/KNOWN_HOSTS` ortam secret'ları;
    GHCR okuma için sunucuda `docker login ghcr.io` (salt okuma token).
 4. `deploy-host.sh init`, ardından Actions → Deploy (sha).
+   `storage` ağı sabit `172.31.0.0/24` kullanır; sunucuda çakışan bir Docker ağı varsa `deploy.env` içinde
+   `STORAGE_SUBNET` / `STORAGE_GATEWAY` ile değiştirilir (Caddy kuralı aynı değişkenleri okur).
 5. Yedeklerin sunucu dışına kopyalanması (`backup-1`, OPS-03) ve zamanlayıcı — OPS-03 kurulum adımı.
+
+## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
+
+| Risk | Ciddiyet | Plan |
+|---|---|---|
+| MinIO root anahtarı = uygulama anahtarı (en az yetkili servis hesabı yok) | Düşük (yazma yalnız `storage` ağından) | Prod kurulumunda `mc admin user add` + bucket politikası |
+| Taban imajlar ve Actions digest ile sabitlenmemiş | Düşük | Prod öncesi digest sabitleme + Dependabot |
+| Secret'lar servis bazında ayrılmamış (postgres/redis/minio tüm `secrets.env`'i alır) | Düşük | Servis başına env dosyası |
+| Yedekler aynı sunucuda; PITR yok | Orta | OPS-03 kurulumu: `backup-1` kopyası, zamanlayıcı, WAL + taban yedek |
+| Deploy giriş kontrolü sabit adresle başarısız giriş kaydı üretir | Düşük | Kabul (`deploy-check@invalid.example`) |
