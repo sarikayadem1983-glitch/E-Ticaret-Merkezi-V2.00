@@ -7,9 +7,11 @@ import {
   Ip,
   Post,
 } from '@nestjs/common';
+import { AccountPrivacyService } from './account-privacy.service.js';
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import {
   AbortSwitchTenantDto,
+  EraseAccountDto,
   LoginDto,
   RefreshTokenDto,
   RegisterDto,
@@ -23,6 +25,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly limits: AuthRateLimitService,
+    private readonly privacy: AccountPrivacyService,
   ) {}
 
   /**
@@ -68,6 +71,24 @@ export class AuthController {
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
     return { data: await this.auth.me(user.tid, user.sub, user.perms) };
+  }
+
+  /**
+   * OPS-05: the caller's own personal data (KVKK m.11), as a JSON download.
+   */
+  @Get('me/export')
+  async exportMe(@CurrentUser() user: AuthUser) {
+    return { data: await this.privacy.exportOwnData(user.sub) };
+  }
+
+  /**
+   * OPS-05: erases the caller's own account after re-checking the password.
+   * 409 OWNER_CANNOT_ERASE while the caller owns a live store.
+   */
+  @Post('me/erase')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async eraseMe(@CurrentUser() user: AuthUser, @Body() dto: EraseAccountDto) {
+    await this.privacy.eraseOwnAccount(user.sub, dto.password);
   }
 
   /** The caller's active stores; `current` marks the one this token is for. */

@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Redis } from 'ioredis';
@@ -74,6 +75,7 @@ describe('Auth rate limiting (e2e)', () => {
         name: 'Test User',
         email,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       })
       .expect(202);
     await app.get(AuthService).settled();
@@ -191,6 +193,7 @@ describe('Auth rate limiting (e2e)', () => {
           name: 'Spam',
           email: `${slug}@example.com`,
           password: PASSWORD,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
         });
     };
     await send(0).expect(202);
@@ -211,6 +214,7 @@ describe('Auth rate limiting (e2e)', () => {
           name: 'Spam',
           email: `${slug}@example.com`,
           password: PASSWORD,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
         });
     // Past the per-address limit the answer stays 202 and identical.
     for (let i = 0; i < 4; i++) {
@@ -286,6 +290,7 @@ describe('Auth rate limiting with Redis down (e2e)', () => {
         name: 'Down',
         email: `down-${run}@example.com`,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       },
     ],
     ['refresh', { refreshToken: 'x'.repeat(43) }],

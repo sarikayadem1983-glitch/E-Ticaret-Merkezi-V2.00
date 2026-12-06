@@ -391,7 +391,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | P1 | USR-T11, SUB-01 | 5 | CRITICAL | B | PLANNED | Destek erişimi tenant onaylı, süreli, audit'li; normal kullanıcı erişemez | E, S | Kritik | Öneri (onay bekliyor) |
-| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | P0 | CRM-01, USR-T11 | 4 | CRITICAL | B | PLANNED | Silme talebi audit bütünlüğünü bozmadan anonimleştirir | E | Yüksek | Öneri (onay bekliyor) |
+| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | P0 | CRM-01, USR-T11 | 4 | CRITICAL | B | DONE-PR (PR #148; aydınlatma metni ve saklama süreleri taslak, hukuki onay bekliyor) | Silme talebi audit bütünlüğünü bozmadan anonimleştirir | E | Yüksek | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | P0 | B sürümü özellik tamamlığı | 4 | CRITICAL | B | PLANNED | Kritik/yüksek bulgu kalmaz | S | Yüksek | Öneri (onay bekliyor) |
 
 ## Sürümlere göre görev listeleri
@@ -524,7 +524,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | OPS-02 | Metrikler, uptime ve alarm (DB, Redis, kuyruk, entegrasyon hata oranı) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-06 | Yük ve performans testi (senkron, sipariş içeri alma, raporlar) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
-| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | DONE-PR (PR #148) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 
 ### Sürüm C — Gelişmiş SaaS (21 görev: 0 tamamlandı + 21 kalan; kalan tahmin 87 iş günü; 9 EPIC)

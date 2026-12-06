@@ -7,11 +7,11 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 142 (133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 72 / 130 tekil görev ID'si (%55) — `DONE-MERGED` (2026-12-02 yeniden sayım: A 56, B 16, C 0) |
+| Tamamlanan | 75 / 142 tekil görev ID'si (%52,8) — `DONE-MERGED` (2026-12-06 TASK_REGISTER kanonik tablolarından yeniden sayım: A 57, B 18, C 0; önceki 72/130 ve modül tablosundaki 69/142 eskiydi) |
 | BLOCKED | 1 — USR-18 (T16 + Aşama 2 migration onayı) |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 62 / 21 görev. B: 12 DONE-MERGED (RPT-02 dahil), 1 BLOCKED (USR-18), 49 PLANNED; C: 21 PLANNED |
-| Açık PR | — |
+| Sürüm B / C | 62 / 21 görev. B: 18 DONE-MERGED, 1 DONE-PR (OPS-05, #148), 1 IN-PROGRESS (SUB-02 kısmi), 1 BLOCKED (USR-18), 41 PLANNED; C: 21 PLANNED |
+| Açık PR | [#148](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/148) OPS-05 KVKK (CRITICAL; bağımsız inceleme temiz; CI yeşil) |
 | `origin/main` | `5c2028a` (2026-12-06, PR #146 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -30,20 +30,20 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M05 — AI destekli ürün yükleme (AIU) | 0 / 3 | 0 | Başlanmadı |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
-| M08 — Pazaryeri API entegrasyonları (INT) | 3 / 25 | 12 | Kalanlar PLANNED |
+| M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
-| M11 — Kargo, iptal ve iade (SHP) | 1 / 3 | 33 | SHP-02 dev'de |
+| M11 — Kargo, iptal ve iade (SHP) | 2 / 3 | 67 | SHP-01, SHP-02 dev'de |
 | M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Başlanmadı |
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
 | M14 — Kampanya ve reklam (CMP) | 0 / 3 | 0 | Başlanmadı |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 0 / 3 | 0 | Başlanmadı |
 | M16 — Hakediş ve mutabakat (STL) | 0 / 3 | 0 | Başlanmadı |
-| M17 — Raporlama (RPT) | 1 / 4 | 25 | Kalanlar PLANNED |
+| M17 — Raporlama (RPT) | 2 / 4 | 50 | Kalanlar PLANNED |
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
-| M19 — Abonelik ve ödeme (SUB) | 0 / 4 | 0 | Başlanmadı |
-| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **69 / 142** | **48,6** | TASK_REGISTER kanonik tablolarından sayıldı (2026-11-22) |
+| M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (mock merge, dev'de değil) |
+| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 2 / 8 | 25 | OPS-03 IN PROGRESS, OPS-05 DONE-PR (#148), kalanlar PLANNED |
+| **Toplam** | **75 / 142** | **52,8** | TASK_REGISTER kanonik tablolarından sayıldı (2026-12-06) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
@@ -315,6 +315,7 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 | 0b | INT-TY-03c | Kanala durum gönderme, claim onay/ret, `createCommonLabel` | Canlı Trendyol yazması: her adım kullanıcı onayıyla |
 | 1 | — | INF-12, IMG-01 tamamlandı | Dev'de doğrulandı (§3v) |
 | 2 | INT-TY-01 → 02 → 03 → SHP-02 | Trendyol ürün, stok/fiyat, sipariş, kargo | BLK-01: stage/IP erişimi; pazaryerine yazma her adımda kullanıcı onayıyla |
+| 0c | OPS-05 | PR #148 merge (kullanıcı onayıyla), sonra dev deploy | Aydınlatma metni ve saklama süreleri hukuki onaydan önce prod'a çıkmaz |
 | 3 | OPS-03 | Dev dilimi ve temiz ortam tatbikatı merge edildi (#85, #90) | Kalan: prod altyapı kararı (WAL/PITR, uzak şifreli kopya), zamanlayıcı (kullanıcı kararıyla şimdilik kurulmadı) |
 | 4 | IMP-02, RPT-02, CRM-01, SHP-01 | Sürüm B: asenkron içe aktarma, stok raporu, müşteri (KVKK), iade akışı | Sürüm A sonrası |
 | 5 | USR-18 | Aşama 2 migration (eski kullanıcı kolonları) | BLOCKED, onay |
@@ -379,6 +380,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-30 | Orta | KEK rotasyonu: `ChannelsService.rewrapAll` ve `CustomersService.rewrapAll` (CRM-01) için tenant başına çalıştıran iş/CLI yok. Eski KEK kaldırılırsa kanal kimlik bilgileri ve müşteri kişisel verisi çözülemez | Açık | INF-13: rotasyon işi; o zamana kadar KEK yalnızca eklenir, kaldırılmaz (SECURITY.md) |
 | R-31 | Orta | Backend e2e CI'da aralıklı 409: farklı spec'lerde kayıt oluştururken (ürün, içe aktarma, rapor) beklenmeyen 409 Conflict. #119 retry tükenmesini düzeltti, ama hata `ef0754c`'de sürüyor ve retry-tükenme logu yok, yani başka bir kural. Yeniden koşu yeşil; gerçek bir eşzamanlılık hatası gizleyebilir | Kapandı (2026-12-02) | Kök neden: SERIALIZABLE catalog yazmalarında seq scan → geniş predicate lock → P2034. PR #123 (merge `d6981b2`) `SET LOCAL enable_seqscan = off`; CI 3/3 yeşil. #121 kapatıldı |
 | R-32 | Orta | Trendyol dokümanı V1 ürün servislerinin 2026-10-15'ten itibaren geçersiz olduğunu yazıyor. `listProducts` ve `findByBarcode` (INT-TY-01a ürün çekme, 02a/02b stok-fiyat) hâlâ V1 `GET /integration/product/sellers/{id}/products` kullanıyor; 2026-11-24 canlı okuması çalıştı, ama her an kapanabilir. Yeni kod (01b) V2 `products/approved` kullanır | Açık | V2 `products/approved` (+ `unapproved`) okumaya geçiş; ayrı görev |
+| R-33 | Orta | Audit değiştirilemez: hesap açılış ve davet audit satırlarındaki ad/e-posta, KVKK silme talebinden sonra da kalır | Açık (OPS-05, #148): yeni silme ve dışa aktarma satırları değer içermez; eski satırlar dokunulmaz. Aydınlatma metni ve saklama süreleri taslak | Hukuki görüş; gerekirse audit `after` alanında kişisel veri yerine id yazımı |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
@@ -401,6 +403,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-06 | OPS-05 → DONE-PR: kayıtta zorunlu aydınlatma onayı, `GET /auth/me/export`, `POST /auth/me/erase` (anonimleştirme, oturum iptali, davet e-postaları), saklama süreleri; görev sayıları TASK_REGISTER'dan yeniden sayıldı (75/142). Bağımsız inceleme: 1 zorunlu + 7 düşük bulgu, düzeltildi/belgelendi, yeniden inceleme temiz | [#148](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/148) | CI `fb3a23d`: backend unit 833/833, e2e 547 + 7 skip, frontend 252/252, integration 17/17 + Playwright 23/23 | Yok (merge bekliyor) |
 | 2026-12-06 | #146 merge (kullanıcı onayıyla): SUB-02 kısmi (ödeme soyutlaması + mock); görev IN-PROGRESS kalır. Kullanıcı kararı: gerçek sağlayıcı **iyzico** | [#146](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/146) | backend unit 818/818 (yerel); e2e yerelde koşulmadı (Docker kapalı); CI ilk koşu 2 e2e zaman aşımı (IMP-02, RPT-01; ilgisiz), yeniden koşu 3/3 | Deploy edilmedi |
 | 2026-12-03 | #144 merge (genel onay); SUB-04 → DONE-MERGED; dev deploy `6029902`; `aya` (203 ürün) Deneme limitini aştığı için `business` paketine alındı — kullanıcı kesin paketi belirleyecek | [#144](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/144) | CI 3/3; smoke 46/46 | Dev `6029902` |
 | 2026-12-03 | SUB-04 → DONE-PR: paket limitleri (firma, pazaryeri hesabı, ürün, kullanıcı koltuğu = üye + bekleyen davet) eklemede `403 PLAN_LIMIT_REACHED`; test fikstürleri Kurumsal paket | [#144](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/144) | backend unit 804/804, e2e 546+1 atlandı/547 (yerel); CI 3/3 | Deploy edilmedi |

@@ -1,6 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-const PUBLIC_PAGES = new Set(['/login', '/register', '/forgot-password']);
+const PUBLIC_PAGES = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  // OPS-05: the privacy notice must be readable before registering.
+  '/aydinlatma-metni',
+]);
 /** Token links from e-mails (USR-19) and invitations: open without a session. */
 const PUBLIC_PREFIXES = ['/invite/', '/reset-password/', '/verify-email/'];
 

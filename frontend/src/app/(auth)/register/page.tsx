@@ -4,13 +4,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, MailCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { FormField, fieldAria } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ApiError, errorMessage, request } from '@/lib/api';
+import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy-notice';
 
 const schema = z.object({
   tenantName: z.string().trim().min(2, 'En az 2 karakter').max(100),
@@ -23,11 +25,15 @@ const schema = z.object({
   name: z.string().trim().min(2, 'En az 2 karakter').max(100),
   email: z.email('Geçerli bir email girin'),
   password: z.string().min(8, 'En az 8 karakter').max(128),
+  // OPS-05: the privacy notice must be read and accepted to register.
+  privacyAccepted: z.literal(true, {
+    error: 'Devam etmek için aydınlatma metnini okuyup onaylayın',
+  }),
 });
 type Values = z.infer<typeof schema>;
 
 const FIELDS: {
-  name: keyof Values;
+  name: Exclude<keyof Values, 'privacyAccepted'>;
   label: string;
   type?: string;
   autoComplete?: string;
@@ -53,18 +59,34 @@ const FIELDS: {
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const form = useForm<Values>({ resolver: zodResolver(schema) });
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { privacyAccepted: false as unknown as true },
+  });
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
     try {
-      await request('/api/auth/register', { method: 'POST', body: values });
+      const { tenantName, tenantSlug, name, email, password } = values;
+      await request('/api/auth/register', {
+        method: 'POST',
+        body: {
+          tenantName,
+          tenantSlug,
+          name,
+          email,
+          password,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        },
+      });
       setSentTo(values.email);
     } catch (e) {
       if (e instanceof ApiError) {
         for (const d of e.details) {
-          if (d.field in schema.shape) {
+          if (d.field === 'privacyNoticeVersion') {
+            form.setError('privacyAccepted', { message: d.message });
+          } else if (d.field in schema.shape) {
             form.setError(d.field as keyof Values, { message: d.message });
           }
         }
@@ -130,6 +152,48 @@ export default function RegisterPage() {
             />
           </FormField>
         ))}
+        <div>
+          <div className="flex items-start gap-3">
+            <Controller
+              control={form.control}
+              name="privacyAccepted"
+              render={({ field }) => (
+                <Checkbox
+                  id="privacyAccepted"
+                  className="mt-0.5"
+                  checked={field.value === true}
+                  onCheckedChange={(v) => field.onChange(v === true)}
+                  onBlur={field.onBlur}
+                  aria-invalid={!!errors.privacyAccepted}
+                  aria-describedby={
+                    errors.privacyAccepted ? 'privacyAccepted-error' : undefined
+                  }
+                />
+              )}
+            />
+            <label htmlFor="privacyAccepted" className="text-sm leading-5">
+              <Link
+                href="/aydinlatma-metni"
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-brand-navy underline underline-offset-4"
+              >
+                KVKK Aydınlatma Metni
+              </Link>
+              &apos;ni okudum ve kişisel verilerimin bu metinde açıklandığı
+              şekilde işlenmesini anladım.
+            </label>
+          </div>
+          {errors.privacyAccepted && (
+            <p
+              id="privacyAccepted-error"
+              role="alert"
+              className="mt-1.5 text-xs text-destructive"
+            >
+              {errors.privacyAccepted.message}
+            </p>
+          )}
+        </div>
         <Button
           type="submit"
           variant="brand"

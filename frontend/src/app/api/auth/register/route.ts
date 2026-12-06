@@ -8,6 +8,8 @@ const FIELDS = [
   'name',
   'email',
   'password',
+  // OPS-05: the accepted privacy notice version; the backend refuses any other.
+  'privacyNoticeVersion',
 ] as const;
 
 /**

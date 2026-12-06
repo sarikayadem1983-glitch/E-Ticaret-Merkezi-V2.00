@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
@@ -66,6 +67,7 @@ describe('API (e2e)', () => {
         name: `Sahip ${key}`,
         email: tenants[key].email,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       });
       tokens[key] = res.body.data;
     }
@@ -173,6 +175,28 @@ describe('API (e2e)', () => {
           expect(res.body.error.details.length).toBeGreaterThan(0);
         }));
 
+    it.each([undefined, 'eski-surum'])(
+      'refuses registration without the current privacy notice version (OPS-05): %s',
+      async (privacyNoticeVersion) => {
+        await http()
+          .post('/api/v1/auth/register')
+          .send({
+            tenantName: 'Onaysız',
+            tenantSlug: `kvkk-${run}`,
+            name: 'Onaysız Sahip',
+            email: `kvkk-${run}@test.local`,
+            password: PASSWORD,
+            privacyNoticeVersion,
+          })
+          .expect(422)
+          .expect((res) => {
+            expect(
+              res.body.error.details.map((d: { field: string }) => d.field),
+            ).toEqual(['privacyNoticeVersion']);
+          });
+      },
+    );
+
     it('answers a taken email like a new one (INF-20)', async () => {
       const res = await http()
         .post('/api/v1/auth/register')
@@ -182,6 +206,7 @@ describe('API (e2e)', () => {
           name: 'Başka Sahip',
           email: tenants.a.email,
           password: PASSWORD,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
         })
         .expect(202);
       expect(res.body).toEqual({ data: { status: 'check-email' } });
@@ -559,6 +584,7 @@ describe('API (e2e)', () => {
         name: 'Fikstür Sahip',
         email: fx.email,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       });
       fxTenant = claims(res.body.data.accessToken).tid;
       fxAdmin = await systemRoleId(fxTenant, 'admin');
@@ -855,6 +881,7 @@ describe('API (e2e)', () => {
         name: 'Yabancı',
         email: `${sw.e}@test.local`,
         password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
       });
       tenantE = claims(e.body.data.accessToken).tid;
       userId = await seedMember({

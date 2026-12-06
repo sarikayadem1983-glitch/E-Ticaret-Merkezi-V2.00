@@ -88,7 +88,11 @@ describe('Plans (e2e, SUB-01)', () => {
     await http()
       .post('/api/v1/products')
       .set(bearer(tokenA))
-      .send({ companyId, name: `Lamba ${run}`, variants: [{ sku: `L-${run}` }] })
+      .send({
+        companyId,
+        name: `Lamba ${run}`,
+        variants: [{ sku: `L-${run}` }],
+      })
       .expect(201);
 
     expect(await plan(tokenA)).toEqual({
@@ -116,7 +120,10 @@ describe('Plans (e2e, SUB-01)', () => {
       memberships: [{ tenantId: tenantA }],
     });
     const token = (
-      await http().post('/api/v1/auth/login').send({ email, password: PASSWORD }).expect(200)
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email, password: PASSWORD })
+        .expect(200)
     ).body.data.accessToken as string;
     await http().get('/api/v1/plan').set(bearer(token)).expect(403);
     await http().get('/api/v1/plan').expect(401);
@@ -132,7 +139,9 @@ describe('Plans (e2e, SUB-01)', () => {
     ).rejects.toThrow('Neden');
 
     await expect(
-      TenantContext.run(tenantA, () => plans.changePlan('pro', 'sözleşme 2026-12')),
+      TenantContext.run(tenantA, () =>
+        plans.changePlan('pro', 'sözleşme 2026-12'),
+      ),
     ).resolves.toEqual({ from: 'free', to: 'pro' });
     expect((await plan(tokenA)).plan).toBe('pro');
     expect((await plan(tokenB)).plan).toBe('free');
@@ -146,13 +155,20 @@ describe('Plans (e2e, SUB-01)', () => {
       {
         actor_user_id: null,
         before: { plan: 'free' },
-        after: { plan: 'pro', reason: 'sözleşme 2026-12', source: 'operator-cli' },
+        after: {
+          plan: 'pro',
+          reason: 'sözleşme 2026-12',
+          source: 'operator-cli',
+        },
       },
     ]);
     // Same plan again: no change, no second audit row.
     await TenantContext.run(tenantA, () => plans.changePlan('pro', 'tekrar'));
     expect(
-      await sql(`SELECT 1 FROM audit_logs WHERE tenant_id = $1 AND module = 'plans'`, [tenantA]),
+      await sql(
+        `SELECT 1 FROM audit_logs WHERE tenant_id = $1 AND module = 'plans'`,
+        [tenantA],
+      ),
     ).toHaveLength(1);
   });
 
@@ -189,10 +205,15 @@ describe('Plans (e2e, SUB-01)', () => {
       refused(await company(token), 'companies');
       await setTenantPlan(slug, 'business');
       const second = (await company(token).expect(201)).body.data.id;
-      await http().post(`/api/v1/companies/${second}/deactivate`).set(bearer(token)).expect(200);
+      await http()
+        .post(`/api/v1/companies/${second}/deactivate`)
+        .set(bearer(token))
+        .expect(200);
       await setTenantPlan(slug, 'free');
       refused(
-        await http().post(`/api/v1/companies/${second}/activate`).set(bearer(token)),
+        await http()
+          .post(`/api/v1/companies/${second}/activate`)
+          .set(bearer(token)),
         'companies',
       );
     });

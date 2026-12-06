@@ -242,6 +242,18 @@ export class AuthService {
             },
             tx,
           );
+          // OPS-05: proof of the accepted privacy notice (version + audit time).
+          await this.audit.record(
+            {
+              action: 'CREATE',
+              module: MODULE,
+              entityType: 'PrivacyNoticeAcceptance',
+              entityId: user.id,
+              after: { version: dto.privacyNoticeVersion },
+              actorUserId: user.id,
+            },
+            tx,
+          );
           return user.id;
         });
       }, REGISTER_TX_OPTIONS),

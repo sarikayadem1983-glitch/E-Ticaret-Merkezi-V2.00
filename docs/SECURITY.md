@@ -322,6 +322,27 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - `CHANNEL_KEKS` yoksa müşteri kişisel verisi saklanmaz (uyarı logu yalnızca id içerir).
 - Anonimleştirme `POST /customers/:id/anonymize` (`customers:pii`), geri alınamaz, `PII_ERASED` audit.
 
+## Panel kullanıcısı KVKK hakları (OPS-05)
+
+- **Aydınlatma ve onay:** Kayıt `privacyNoticeVersion` ister; backend yalnızca güncel sürümü (`backend/src/legal/privacy-notice.ts`) kabul eder (422). Kabul, kayıt transaction'ında `CREATE PrivacyNoticeAcceptance` audit satırıyla (sürüm + zaman) kanıtlanır. Metin herkese açık `/aydinlatma-metni` sayfasında; frontend ve backend sürümünün eşitliği testle denetlenir. Metin **taslaktır**, hukuki onaydan önce yayına alınmaz.
+- **Dışa aktarma:** `GET /auth/me/export` yalnızca çağıranın kendi profilini (şifre özeti ve token yok), üyeliklerini ve saklama sürelerini döner; `PII_READ` (entityType `PersonalDataExport`) audit'i değer içermez. Başka kullanıcı için dışa aktarma ucu yoktur.
+- **Silme talebi:** `POST /auth/me/erase` şifreyi yeniden doğrular (kullanıcı başına saatte 5 deneme), yanlışsa 403 `INVALID_PASSWORD`. Kullanıcı canlı bir mağazanın aktif sahibiyse 409 `OWNER_CANNOT_ERASE`; mağaza sahipsiz kalmaz. Tek system transaction'da (kullanıcı satırı + tüm üyelikler `FOR UPDATE`): üyelikler pasif, `auth_version` artırılır (erişim token'ları geçersiz), tüm refresh token'lar iptal, kullanılmamış e-posta token'ları harcanır; bu adrese giden bekleyen davetler iptal edilir ve kullanıcının kabul ettiği veya ona gönderilmiş tüm davetlerin e-postası silinmiş adresle değiştirilir (invitations modülü auth'a bağımlı olduğundan bu güncelleme `AccountsService.anonymize` içinde, bilinçli modül sınırı istisnası); ad `Silinmiş kullanıcı`, e-posta `silinmis-<id>@erased.invalid`, şifre özeti bilinmeyen rastgele bir sırrın özeti, `is_active=false`, `deleted_at` dolar. Satır silinmez (audit, üyelik ve sipariş referansları bütün kalır). Commit sonrası etkilenen her mağazaya `PII_ERASED` audit satırı (yalnızca kullanıcı id); audit yazılamazsa loglanır, silme geri alınmaz. BFF `/api/auth/account/erase` başarıdan sonra sunucu oturumunu ve çerezi siler.
+- **Kapsam dışı (bilinçli):** Pasif veya silinmiş mağazanın sahibi hesabını silebilir; böyle bir mağaza yeniden etkinleştirilirse önce sahip ataması gerekir (OPS-04 süper admin paneliyle). Davetle katılan kullanıcılardan aydınlatma onayı alınmaz; davet kabul ekranında onay ayrı bir iştir.
+- Çift gönderimde ikinci silme hiçbir şey değiştirmez ve audit yazmaz; kilitten sonra eşzamanlı oluşan üyelik de aynı transaction'da pasife alınır.
+- **Bilinen sınır:** Audit satırlarının `after` alanında (ör. kayıt `CREATE User`, davet) ad/e-posta bulunabilir; audit değişmez olduğu için silme bunlara dokunmaz (R-33). Saklama süresi dolan audit satırlarını temizleyen iş henüz yok.
+
+### KVKK saklama süreleri (taslak, hukuki onay bekliyor)
+
+Kaynak `backend/src/legal/retention.ts`; kullanıcıya dışa aktarmada gösterilir.
+
+| Veri | Süre |
+|---|---|
+| Hesap bilgileri (ad, e-posta) | Hesap açıkken; silme talebinde hemen anonimleştirilir |
+| İşlem (audit) kayıtları | 10 yıl; değiştirilemez, hesap açılış ve davet kayıtlarında ad ve e-posta bulunabilir (R-33) |
+| Oturum (refresh token) | Süresi dolunca geçersiz; silme talebinde hemen iptal |
+| Alıcı (son müşteri) bilgileri | Mağaza adına; mağaza talebinde anonimleştirilir |
+| Sipariş ve fatura kayıtları | 10 yıl (VUK, TTK) |
+
 
 ## Ödeme sağlayıcı (SUB-02)
 
