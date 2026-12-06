@@ -6,6 +6,6 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
-    setupFiles: ['./test/supertest-body.ts'],
+    setupFiles: ['./test/queue-isolation.ts', './test/supertest-body.ts'],
   },
 });
