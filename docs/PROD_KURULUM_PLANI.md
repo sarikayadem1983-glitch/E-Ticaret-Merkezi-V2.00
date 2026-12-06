@@ -1,6 +1,6 @@
 # Prod kurulum planı (OPS-03) — TASLAK, onay bekliyor
 
-Durum: 2026-12-06 taslak. Sunucu satın alınmadı, alan adı yönlendirilmedi, prod kurulumu yapılmadı.
+Durum: 2026-12-06 taslak; barındırma A (Türkiye VPS) kullanıcı onaylı, sağlayıcı seçimi bekliyor. Sunucu satın alınmadı, alan adı yönlendirilmedi, prod kurulumu yapılmadı.
 Fiyatlar 2026-12 itibarıyla **tahmindir**; sipariş öncesi sağlayıcıdan güncel teklif alınır.
 İlgili: `docs/BACKUP.md` (RPO/RTO, aday A teknik doğrulaması), `docs/SECURITY.md`,
 `docs/KVKK_SAKLAMA_IMHA_POLITIKASI.md`, görevler OPS-03, INF-11, INF-13, INF-14, INF-17, OPS-02.
@@ -114,3 +114,98 @@ Prod ortam değişkenleri: `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` = `https
 5. Yedek + WAL arşivi + zamanlayıcı; ilk geri yükleme tatbikatı.
 6. Smoke testi (`smoke.mjs`), izleme ve alarm.
 7. Canlıya açma: bölüm 6 engelleri kapandıktan sonra, kullanıcı onayıyla.
+
+## 8. Sağlayıcı karşılaştırması (A onaylandı 2026-12-06)
+
+Kaynak: sağlayıcı sayfaları ve 2026 tarihli karşılaştırma siteleri (2026-12-06'da arandı). Fiyatlar kampanyalı/kur
+bazlı ve birbiriyle tutarsız olabilir; **hepsi teklifle doğrulanacak**. Hedef paket: 4 vCPU, 8 GB RAM, ≥160 GB NVMe.
+
+| Sağlayıcı | Hedefe en yakın paket (bulunan) | Aylık fiyat (doğrulanmadı) | Veri merkezi | SLA | Destek | Not |
+|---|---|---|---|---|---|---|
+| Natro | VDS Pro 4 vCPU / 8 GB / 300 GB NVMe (DDR5) | ~1.525–2.290 TL (~37–45 USD), kampanyalı | Türkiye (konum teklifte sorulacak) | Bulunamadı | 7/24 (teyit) | En iyi fiyat/donanım; kampanya sonrası fiyat sorulmalı |
+| Turhost | VDS TR 4: 4 vCPU / 8 GB / 200 GB SSD | ~72,79 USD | İstanbul (Radore/TGN, üçüncü taraf bilgisi) | %99,99 (üçüncü taraf iddiası) | 7/24 (teyit) | Pahalı; SSD/NVMe teyit |
+| Radore | Cloud Server (üst paket) | 8,5–72 USD aralığı (tarihsiz sayfa) | İstanbul (kendi veri merkezi) | %99,99 (üçüncü taraf) | 7/24 NOC | Köklü veri merkezi işletmecisi; güncel fiyat yok |
+| Ownhost | İstanbul VPS (VMware) | Bulunamadı | Kuzey Veri Merkezi, İstanbul, Tier III | %99,95 hedef; %99,9–99,99 SLA ücretli ek | 7/24 telefon, bilet, e-posta (İstanbul) | Yazılı SLA belgesi var (`ownhost.net/sla`) |
+| sunucu.com.tr | Bulut Sunucu #2: 4 vCPU / 8 GB / 120 GB NVMe | ~1.831 TL KDV dahil | İstanbul | Bulunamadı | Bulunamadı | Disk hedefin altında |
+| Turkcell Bulut | Yeni nesil sanal sunucu (1–16 vCPU, 1–32 GB) | Liste fiyatı bulunamadı | Türkiye (Turkcell veri merkezleri) | Kurumsal SLA (teklif) | Kurumsal | Kurumsal güvence; teklif gerekli |
+
+**Ön değerlendirme:** Fiyat/donanımda Natro, yazılı SLA ve Tier III belgesinde Ownhost, kurumsal güvencede Turkcell Bulut
+öne çıkıyor. Kısa liste: **Natro, Ownhost, Turkcell Bulut** (yedek sunucu `backup-1` farklı sağlayıcıdan seçilebilir:
+ör. app Natro, yedek Ownhost — tek sağlayıcı arızasına karşı).
+
+Her sağlayıcıya sorulacaklar (yazılı): veri merkezi adresi ve Tier belgesi; SLA metni ve tazminat; KVKK veri işleyen
+sözleşmesi ve alt işleyenler; yurt dışına yedek/kopya gönderimi var mı; snapshot ve fiyatı; DDoS koruması; IPv4 + ters
+DNS; kampanya sonrası yenileme fiyatı (TL mi USD mi, KDV); çıkışta veri imha belgesi.
+
+## 9. Alan adı yapısı
+
+| Ad | Hizmet | Barındırma |
+|---|---|---|
+| `pazarvision.com.tr`, `www` | Kurumsal tanıtım sitesi (statik: ürün, fiyatlar, iletişim, aydınlatma metni, çerez politikası) | `app-1` üzerinde Caddy ile statik dosya (ek maliyet yok); `www` → apex 301 |
+| `app.pazarvision.com.tr` | Uygulama paneli (Next.js + BFF) | `app-1`, Caddy ters vekil → frontend |
+| (yok) | Backend API | Yalnız iç ağ (`BACKEND_URL`) |
+
+- Tanıtım sitesi ayrı depo/klasör (`site/`), uygulamadan bağımsız deploy; form toplamaz (kişisel veri yok) ya da
+  iletişim formu eklenirse aydınlatma ve saklama kuralı ayrıca yazılır.
+- Çerezler `app.` alanına bağlı (`Domain` verilmez); tanıtım sitesi oturum çerezini görmez.
+- Tanıtım sitesinden panele "Giriş yap" bağlantısı `https://app.pazarvision.com.tr/login`.
+- Aydınlatma metni hem `pazarvision.com.tr/aydinlatma-metni` hem panelde (`/aydinlatma-metni`) aynı sürümle yayınlanır.
+
+## 10. KVKK: dış hizmet sağlayıcılarının veri aktarım durumu
+
+Kod taraması (2026-12-06): backend/frontend çalışma zamanında yalnız Trendyol API'sine (`apigw.trendyol.com`) çağrı
+yapıyor; `next/font/google` yazı tipini **derleme anında** indirip kendisi sunar (kullanıcı tarayıcısı Google'a gitmez);
+analitik, hata izleme, yapay zekâ veya ödeme SDK'sı yok.
+
+| Sağlayıcı | İşlenen veri | Konum | Yurt dışı aktarım | Durum / gerekli işlem |
+|---|---|---|---|---|
+| VPS (seçilecek; Natro/Ownhost/Turkcell) | Tüm uygulama verisi | Türkiye | Hayır (sözleşmede teyit) | Veri işleyen sözleşmesi |
+| Yedek sunucu/depolama | Şifreli yedekler | Türkiye | Hayır | Veri işleyen sözleşmesi |
+| Trendyol API | Ürün, sipariş, müşteri (alıcı) bilgisi | Türkiye | Hayır | Mevcut; satıcı–Trendyol ilişkisi |
+| iyzico (SUB-02, planlı) | Ödeme | Türkiye | Hayır (teyit) | Entegrasyon başlamadı |
+| SMTP (seçilmedi) | Ad, e-posta, davet/şifre bağlantıları | Seçime bağlı | Seçime bağlı | **Türkiye'de sağlayıcı seçilirse aktarım yok** |
+| `pazarvision@gmail.com` (başvuru adresi) | Başvuru yazışmaları | ABD/AB (Google) | **Evet** | Türkiye'de barındırılan `@pazarvision.com.tr` adrese taşınması önerilir |
+| DNS / alan adı (`.com.tr` kayıt firması) | Alan adı kayıtları (kişisel veri yok) | Türkiye | Hayır | Cloudflare gibi yurt dışı vekil **kullanılmaz** (trafik ve IP'ler yurt dışından geçer) |
+| Let's Encrypt | Yalnız alan adları | ABD | Kişisel veri yok | İşlem gerekmez |
+| GitHub (kod, CI) | Kod ve sentetik test verisi | ABD | Gerçek kişisel veri yok | Prod verisi, dump ve `.env` CI'ya/repoya konmaz |
+| Docker Hub / npm (imaj ve paket indirme) | Kişisel veri yok | ABD | Hayır | İşlem gerekmez |
+| AWS KMS | — | — | — | A seçeneğinde kullanılmıyor |
+
+Sonuç: A seçeneğiyle tek açık aktarım Gmail başvuru adresi; SMTP Türkiye'den seçilirse uygulama yurt dışına kişisel veri
+aktarmaz. Aydınlatma metnindeki "yurt dışı aktarım" alanı bu iki karardan sonra doldurulur.
+
+## 11. INF-11 / INF-13 hazırlık (başladı 2026-12-06)
+
+### INF-11 deploy pipeline (CRITICAL)
+Bugün: CI (lint, typecheck, unit, e2e, Playwright) var; Dockerfile ve prod compose yok; dev deploy elle (`tm-backups/*.cmd`).
+Tasarım:
+1. `backend/Dockerfile`, `frontend/Dockerfile` (çok aşamalı, root olmayan kullanıcı, `next build` standalone).
+2. `docker/docker-compose.prod.yml` (bölüm 5) ve `docker/Caddyfile` (apex statik site + `app.` vekil).
+3. GitHub Actions `deploy.yml`: `main` CI yeşilse imajları SHA ile üretir ve kayıt deposuna gönderir (kayıt deposu
+   Türkiye'de değilse imajda kişisel veri olmadığı için sorun yok).
+4. Deploy adımı (elle tetiklenir, **environment onay kapısı**): yedek (`backup.sh`) → eski backend durdur →
+   `prisma migrate deploy` (tm_migrator) → yeni imajlar → `/health` → `smoke.mjs`; başarısızsa önceki SHA'ya dön.
+5. Staging: `app-1` üzerinde ayrı compose projesi (`staging.app.pazarvision.com.tr`, ayrı DB) ya da ilk aşamada
+   yerel dev ortamı; karar kullanıcıda.
+6. Geri dönüş tatbikatı kabul ölçütü: bir sürüm geri alınır, smoke yeşil.
+
+### INF-13 secret yönetimi ve yapılandırma doğrulaması (CRITICAL)
+Bugünkü doğrulama envanteri (kod taraması):
+
+| Değişken | Açılışta doğrulama |
+|---|---|
+| `JWT_ACCESS_SECRET` | Var (≥32 karakter) |
+| `SESSION_SECRET` | Var (frontend `env.ts`) |
+| `CHANNEL_KEKS` | Var (biçim) ; `CHANNEL_KEK_ACTIVE` ayrıca kontrol edilmeli |
+| `SMTP_*`, `ENFORCE_HTTPS`, `CORS_ORIGINS`, `APP_ORIGIN` | Var |
+| `DATABASE_URL`, `REDIS_URL`, `STORAGE_SECRET_KEY`, `TRUST_PROXY` | Eksik/kısmi |
+
+Plan:
+1. Tek `config/env.schema.ts` (backend) ve `server/env.ts` (frontend) ile tüm değişkenler açılışta doğrulanır;
+   `NODE_ENV=production`'da eksik, örnek değer (`change-me` vb.) veya kısa secret ile uygulama **açılmaz**.
+2. Prod secret'ları `/etc/pazarvision/*.env` (`root:root 600`) ve Docker `env_file`; repo ve imajda secret yok.
+   Secret manager (ör. HashiCorp Vault / Infisical, kendi sunucumuzda) ikinci aşama.
+3. `CHANNEL_KEKS` rotasyon prosedürü ve çevrimdışı yedeği (`docs/SECURITY.md`).
+4. Testler: her zorunlu değişken için "eksikse açılmaz" birim testi.
+
+Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm hazırlıktır, kod değişikliği içermez.
