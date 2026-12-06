@@ -3,7 +3,7 @@
 # Install root-owned: install -o root -g root -m 755 deploy/host/pv-deploy /usr/local/sbin/pv-deploy
 # authorized_keys: command="/usr/local/sbin/pv-deploy",restrict ssh-ed25519 AAAA... ci-deploy
 # Accepts exactly "deploy <40-hex sha>" or "rollback <40-hex sha>" and hands it to the root script.
-set -eu
+set -euf
 set -- ${SSH_ORIGINAL_COMMAND:-}
 [ "$#" = 2 ] || { echo "kullanım: deploy|rollback <sha>" >&2; exit 2; }
 case "$1" in deploy|rollback) ;; *) echo "geçersiz işlem" >&2; exit 2;; esac

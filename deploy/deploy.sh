@@ -41,9 +41,9 @@ checks() {
   fi
   if [ "${FULL_SMOKE:-}" = 1 ]; then
     # Git Bash (staging on Windows): no argument path rewriting; mounts as C:/... paths.
-    # The smoke container joins the backend's "edge" network (backend and the files. alias are there).
+    # The smoke container joins the "storage" network (backend and the files. alias are there).
     local net
-    net="$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | tr ' ' '\n' | grep '_edge$')"
+    net="$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | tr ' ' '\n' | grep '_storage$')"
     MSYS_NO_PATHCONV=1 docker run --rm --network "$net" \
       -e SMOKE_API=http://backend:4000/api/v1 -e SMOKE_FORWARDED_PROTO=https \
       -e SMOKE_PRIVACY_NOTICE_VERSION="$(sed -n "s/^export const PRIVACY_NOTICE_VERSION = '\(.*\)';/\1/p" ../backend/src/legal/privacy-notice.ts)" \

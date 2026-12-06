@@ -37,6 +37,7 @@ jobs:
           jq -e '.services.migrate.profiles == ["tools"]' "$d/c.json"
           jq -e '[.services | to_entries[] | select(.value.ports != null) | .key] == ["caddy"]' "$d/c.json"
           jq -e '.services.frontend.networks | keys == ["edge", "session"]' "$d/c.json"
+          jq -e '.services.caddy.networks.storage.aliases | length == 1' "$d/c.json"
           docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 
   build:

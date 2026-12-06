@@ -32,13 +32,13 @@ www.{$SITE_DOMAIN:pazarvision.com.tr} {
 }
 
 # Object storage. The internet gets object reads only (MinIO still checks the signature); writes,
-# listing and the admin API are accepted only from containers on the edge network (the backend).
+# listing and the admin API are accepted only from the "storage" network (backend only).
 # The network gateway is excluded: published-port traffic may arrive from it (userland proxy).
 {$FILES_DOMAIN:files.pazarvision.com.tr} {
 	import common
 	@internal {
-		remote_ip {$EDGE_SUBNET:172.30.0.0/24}
-		not remote_ip {$EDGE_GATEWAY:172.30.0.1}
+		remote_ip {$STORAGE_SUBNET:172.31.0.0/24}
+		not remote_ip {$STORAGE_GATEWAY:172.31.0.1}
 	}
 	@public_read {
 		method GET HEAD

@@ -9,8 +9,8 @@ Secret'lar: `docs/SECURITY.md` (INF-13). Yedek/geri yükleme ilkeleri: `docs/BAC
 |---|---|
 | `deploy/backend.Dockerfile` | `runtime` (API + kuyruk işçileri, `node dist/main`) ve `migrate` (`prisma migrate deploy`, `tm_migrator`) imajları |
 | `deploy/frontend.Dockerfile` | Next.js + BFF (`server.mjs`); yalnızca prod bağımlılıkları ve build çıktısı |
-| `deploy/docker-compose.prod.yml` | postgres, redis (şifreli, `noeviction`), minio, migrate (`tools` profili), backend, frontend, caddy. Yalnızca Caddy port açar. Ağlar: `edge` (caddy, frontend, backend; sabit alt ağ) ve `data` (internal: backend, postgres, redis, minio, caddy). Uygulama container'larında `cap_drop: ALL`, `no-new-privileges` |
-| `deploy/Caddyfile` | Ana alan adı = kurumsal site (`deploy/site/`), `app.` = panel, `files.` = nesne depolama: internete yalnızca bucket içi GET/HEAD (imza MinIO'da doğrulanır; `nosniff`, `CSP sandbox`), yazma/listeleme/yönetim yalnızca `edge` alt ağından (gateway hariç), diğer her şey 403. Backend dışa açık değil |
+| `deploy/docker-compose.prod.yml` | postgres, redis (şifreli, `noeviction`), minio, migrate (`tools` profili), backend, frontend, caddy. Yalnızca Caddy port açar. Ağlar: `edge` (caddy, frontend, backend), `data` (internal: backend, postgres, redis, minio, caddy), `session` (internal: frontend, redis) ve `storage` (backend, caddy; sabit alt ağ). Uygulama container'larında `cap_drop: ALL`, `no-new-privileges` |
+| `deploy/Caddyfile` | Ana alan adı = kurumsal site (`deploy/site/`), `app.` = panel, `files.` = nesne depolama: internete yalnızca bucket içi GET/HEAD (imza MinIO'da doğrulanır; `nosniff`, `CSP sandbox`), yazma/listeleme/yönetim yalnızca `storage` alt ağından (yalnız backend; gateway hariç), diğer her şey 403. Backend dışa açık değil |
 | `deploy/deploy.sh` | `init` / `deploy <sha>` / `rollback` |
 | `deploy/backup.sh` | Doğrulanmış yedek (aşağıda §4) |
 | `deploy/deploy-host.sh` | Prod sunucu giriş noktası (root, `/etc/pazarvision/deploy.env`, log `/var/log/pazarvision/`) |
