@@ -61,3 +61,17 @@ describe('deploy/generate-secrets.mjs (INF-13)', () => {
     expect(kek('a.env')).not.toBe(kek('b.env'));
   });
 });
+
+describe('weak-secret rule copies (INF-13)', () => {
+  it('backend, frontend and the generator use the same PLACEHOLDER regex', () => {
+    const root = join(import.meta.dirname, '../../..');
+    const regex = (file: string) =>
+      /const PLACEHOLDER =\s*(\/.+\/i);/.exec(
+        readFileSync(join(root, file), 'utf8'),
+      )?.[1];
+    const backend = regex('backend/src/config/env.validation.ts');
+    expect(backend).toBeDefined();
+    expect(regex('frontend/src/server/env.ts')).toBe(backend);
+    expect(regex('deploy/generate-secrets.mjs')).toBe(backend);
+  });
+});
