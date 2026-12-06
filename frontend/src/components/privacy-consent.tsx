@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useId } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 
 /**
@@ -16,18 +17,20 @@ export function PrivacyConsent({
   onChange: (checked: boolean) => void;
   error?: string;
 }) {
+  const id = useId();
+  const errorId = `${id}-error`;
   return (
     <div>
       <div className="flex items-start gap-3">
         <Checkbox
-          id="privacyAccepted"
+          id={id}
           className="mt-0.5"
           checked={checked}
           onCheckedChange={(v) => onChange(v === true)}
           aria-invalid={!!error}
-          aria-describedby={error ? 'privacyAccepted-error' : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
-        <label htmlFor="privacyAccepted" className="text-sm leading-5">
+        <label htmlFor={id} className="text-sm leading-5">
           <Link
             href="/aydinlatma-metni"
             target="_blank"
@@ -41,7 +44,7 @@ export function PrivacyConsent({
         </label>
       </div>
       {error && (
-        <p id="privacyAccepted-error" role="alert" className="mt-1.5 text-xs text-destructive">
+        <p id={errorId} role="alert" className="mt-1.5 text-xs text-destructive">
           {error}
         </p>
       )}

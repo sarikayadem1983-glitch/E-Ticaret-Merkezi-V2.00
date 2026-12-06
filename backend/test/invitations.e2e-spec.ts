@@ -795,7 +795,7 @@ describe('Invitations (e2e)', () => {
 
       await accept(token).expect(200);
       const proof = await sql<{ after: { version: string } }>(
-        `SELECT a.after FROM audit_logs a JOIN users u ON u.id = a.entity_id
+        `SELECT a.after FROM audit_logs a JOIN users u ON u.id::text = a.entity_id::text
          WHERE u.email = $1 AND a.entity_type = 'PrivacyNoticeAcceptance'
            AND a.tenant_id = $2`,
         [to, tenantA],
@@ -1059,7 +1059,12 @@ describe('Invitations rate limits (e2e)', () => {
         .set('X-Forwarded-For', ip)
         .send({
           token: 'x'.repeat(43),
-          ...(path === 'accept' ? { password: PASSWORD } : {}),
+          ...(path === 'accept'
+            ? {
+                password: PASSWORD,
+                privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+              }
+            : {}),
         });
     await call().expect(404);
     await call().expect(404);
