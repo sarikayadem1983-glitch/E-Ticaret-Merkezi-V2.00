@@ -185,8 +185,7 @@ Tasarım:
    Türkiye'de değilse imajda kişisel veri olmadığı için sorun yok).
 4. Deploy adımı (elle tetiklenir, **environment onay kapısı**): yedek (`backup.sh`) → eski backend durdur →
    `prisma migrate deploy` (tm_migrator) → yeni imajlar → `/health` → `smoke.mjs`; başarısızsa önceki SHA'ya dön.
-5. Staging: `app-1` üzerinde ayrı compose projesi (`staging.app.pazarvision.com.tr`, ayrı DB) ya da ilk aşamada
-   yerel dev ortamı; karar kullanıcıda.
+5. Staging: kullanıcı kararı 2026-12-06 — şimdilik yerel dev ortamı (bu makine, Docker); ayrı staging sunucusu sonra.
 6. Geri dönüş tatbikatı kabul ölçütü: bir sürüm geri alınır, smoke yeşil.
 
 ### INF-13 secret yönetimi ve yapılandırma doğrulaması (CRITICAL)
@@ -209,3 +208,54 @@ Plan:
 4. Testler: her zorunlu değişken için "eksikse açılmaz" birim testi.
 
 Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm hazırlıktır, kod değişikliği içermez.
+
+## 12. Natro teklif talebi (taslak; gönderilmedi)
+
+> **Konu:** Türkiye lokasyonlu VDS/VPS teklif talebi — 4 vCPU / 16 GB RAM / ≥200 GB NVMe
+>
+> Merhaba,
+>
+> PazarVision (AYA Eğitim Danışmanlık Hizmetleri San. ve Tic. Ltd. Şti., VKN 9041027621) olarak çok kiracılı bir e-ticaret yönetim yazılımını Türkiye'de
+> barındırmak için aşağıdaki sunucuya yönelik yazılı teklif rica ederiz.
+>
+> **Sunucu (`app-1`):** 4 vCPU (ayrılmış/dedike tercih), 16 GB RAM, en az 200 GB NVMe SSD, 1 adet IPv4 + ters DNS
+> (PTR), en az 100 Mbit (tercihen 1 Gbit) port, Ubuntu 24.04 LTS, root erişimi, aylık sınırsız ya da en az 5 TB trafik.
+> **İsteğe bağlı (`backup-1`):** 1 vCPU, 2 GB RAM, 200 GB disk, **farklı veri merkezinde** (varsa).
+>
+> Lütfen teklifte belirtiniz:
+> 1. Aylık ve yıllık fiyat; TL mi USD mi, KDV dahil mi; kampanya bitiminden sonraki yenileme fiyatı.
+> 2. Veri merkezinin adresi/il'i, sahibi ve Tier sertifikası.
+> 3. Yazılı SLA metni: erişilebilirlik oranı, ölçüm yöntemi, kesinti tazminatı.
+> 4. Destek: kanallar (telefon, bilet), 7/24 mü, yanıt süreleri.
+> 5. Snapshot/yedek hizmeti, saklama süresi ve ücreti; yedeklerin **yurt dışına kopyalanıp kopyalanmadığı**.
+> 6. DDoS koruması kapsamı.
+> 7. KVKK: veri işleyen sözleşmesi örneği, alt işleyenler ve konumları, veri ihlali bildirim süresi.
+> 8. Hizmet sonunda verinin imhası ve imha belgesi.
+> 9. Kurulum süresi ve sözleşme süresi/iptal koşulları.
+>
+> Teşekkürler, [ad soyad, telefon] — yanıt adresi: kvkk@pazarvision.com.tr hazır olana dek mevcut kurumsal adres.
+
+Gönderim ve satın alma kullanıcı onayıyla yapılır.
+
+## 13. Türkiye lokasyonlu SMTP sağlayıcıları (araştırma 2026-12-06; fiyatlar sağlayıcı beyanı)
+
+| Sağlayıcı | Hizmet | Türkiye'de altyapı | Fiyat (beyan) | Not |
+|---|---|---|---|---|
+| SenderTR | İşlemsel e-posta, SMTP relay (`smtp.sendertr.com:587` STARTTLS) + REST API | Evet (beyan) | 10.000 e-posta 999 TL; TL fatura | **Öneri**: işlemsel e-posta ve Türkiye altyapısı açıkça beyan |
+| Netlen MailGuard | Giden SMTP relay | Evet: sunucular ve gönderim IP'leri Türkiye'de (beyan) | ~1 USD/ay'dan | Düşük hacim için uygun; teslim edilebilirlik verisi yok |
+| sunucu.com.tr | SMTP + API gönderimi | İstanbul | 10.000/ay 732 TL (KDV dahil, 2026-12-02 listesi) | Sunucu sağlayıcısıyla aynı ise tek sözleşme |
+| Uzman Posta | İşlemsel e-posta servisi + kurumsal posta | Kurumsal posta Türkiye'de; işlemsel servisin konumu belirtilmemiş | Teklif | `kvkk@` posta kutusu için de aday |
+
+Beklenen hacim: davet, şifre sıfırlama, doğrulama — başlangıçta < 5.000 e-posta/ay. Seçim ölçütleri: Türkiye'de
+gönderim + yazılı KVKK sözleşmesi, SPF/DKIM desteği, STARTTLS/TLS (prod `SMTP_SECURE` ya da `SMTP_REQUIRE_TLS` zorunlu),
+bounce/şikâyet bildirimi, TL fatura. Uygulama değişikliği gerekmez: `MAIL_TRANSPORT=smtp`, `SMTP_*` değişkenleri.
+
+## 14. KVKK iletişim adresi: kvkk@pazarvision.com.tr (plan)
+
+1. Posta kutusu Türkiye'de barındırılan kurumsal e-postada açılır (ör. Uzman Posta, AkıllıPosta ya da Natro/Turhost
+   kurumsal posta); `MX`, `SPF`, `DKIM`, `DMARC` kayıtları DNS planına eklenir (DNS değişikliği onayla).
+2. Posta kutusu çalışınca aydınlatma metnindeki başvuru adresi `pazarvision@gmail.com` → `kvkk@pazarvision.com.tr`
+   (`frontend/src/lib/privacy-notice.ts` `DATA_CONTROLLER`, yeni sürüm kimliği); eski yazışmalar arşivlenir.
+3. Gmail adresi başvuru kanalı olmaktan çıkınca yurt dışı aktarım (bölüm 10) kapanır; aydınlatma metnindeki "yurt dışı
+   aktarım" alanı "yapılmamaktadır" olarak doldurulabilir (hukuki onayla).
+4. Uygulamanın gönderen adresi ayrı: `MAIL_FROM=bildirim@pazarvision.com.tr` (SMTP sağlayıcısı, bölüm 13).
