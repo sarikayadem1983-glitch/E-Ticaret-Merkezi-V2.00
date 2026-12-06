@@ -9,12 +9,23 @@ ARG STORAGE_ENDPOINT=""
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 STORAGE_ENDPOINT=${STORAGE_ENDPOINT}
 RUN npm run build
 
+FROM node:24-alpine AS deps
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# Runtime: production dependencies and the build output only. Files stay root-owned (read-only for
+# the app user); only .next/cache is writable.
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app/frontend
-COPY --from=build --chown=node:node /app/frontend ./
+COPY --from=deps /app/frontend/node_modules ./node_modules
+COPY --from=build /app/frontend/.next ./.next
+COPY --from=build /app/frontend/public ./public
+COPY frontend/package.json frontend/server.mjs frontend/next.config.ts ./
+RUN mkdir -p .next/cache && chown node:node .next/cache
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
   CMD wget -qO- http://127.0.0.1:3000/login >/dev/null || exit 1
 CMD ["node", "server.mjs"]

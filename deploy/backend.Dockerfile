@@ -30,6 +30,6 @@ COPY --from=prune --chown=node:node /app/backend/dist ./dist
 COPY --from=prune --chown=node:node /app/backend/package.json ./
 USER node
 EXPOSE 4000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
   CMD wget -qO- http://127.0.0.1:4000/api/v1/health >/dev/null || exit 1
 CMD ["node", "dist/main"]

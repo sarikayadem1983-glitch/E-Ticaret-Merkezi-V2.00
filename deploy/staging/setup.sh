@@ -45,7 +45,9 @@ HTTP_PORT="80"
 HTTPS_PORT="443"
 FILES_DOMAIN="files.$D"
 APP_URL="https://app.$D"
-CURL_CA="$C/ca.crt"
+CURL_CA="$N/certs/ca.crt"
+# Windows curl (schannel) cannot check revocation for the local CA.
+CURL_OPTS="--ssl-no-revoke"
 FULL_SMOKE="1"
 ENV
 echo "hazır: $DIR (kullanım: set -a; . $DIR/staging.env; set +a; deploy/deploy.sh ...)"

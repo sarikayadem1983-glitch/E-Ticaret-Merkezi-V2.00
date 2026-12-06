@@ -18,11 +18,20 @@ const vkn = (nine) => {
 };
 const uniqueVkn = () => vkn(String((Date.now() + seq++) % 1e9).padStart(9, '0'));
 
+// Behind the BFF the backend enforces HTTPS (ENFORCE_HTTPS); deploy.sh sets these when it calls the
+// backend directly on the private network, as the BFF does. The client address is per run (TEST-NET-2),
+// which keeps the per-IP register limit per run.
+const PROXY_HEADERS = {
+  ...(process.env.SMOKE_FORWARDED_PROTO ? { 'x-forwarded-proto': process.env.SMOKE_FORWARDED_PROTO } : {}),
+  ...(process.env.SMOKE_CLIENT_IP ? { 'x-forwarded-for': process.env.SMOKE_CLIENT_IP } : {}),
+};
+
 async function call(method, path, token, body) {
   const res = await fetch(API + path, {
     method,
     headers: {
       'content-type': 'application/json',
+      ...PROXY_HEADERS,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -41,8 +50,13 @@ function check(name, cond, info = '') {
 
 // Kayıt IP başına saatte 5 ile sınırlı: hesaplar bir kez açılır (smoke-accounts.json), sonra giriş yapılır.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-const ACCOUNTS = new URL('./smoke-accounts.json', import.meta.url);
-const saved = existsSync(ACCOUNTS) ? JSON.parse(readFileSync(ACCOUNTS, 'utf8')) : {};
+// SMOKE_ACCOUNTS: writable path (deploy.sh mounts the state directory); default next to this file.
+const ACCOUNTS = process.env.SMOKE_ACCOUNTS ?? new URL('./smoke-accounts.json', import.meta.url);
+// Registration requires the accepted KVKK notice version (backend/src/legal/privacy-notice.ts).
+const PRIVACY_NOTICE_VERSION = process.env.SMOKE_PRIVACY_NOTICE_VERSION;
+// SMOKE_FRESH=1 (deploy.sh): new accounts every run; nothing is read or written.
+const FRESH = process.env.SMOKE_FRESH === '1';
+const saved = !FRESH && existsSync(ACCOUNTS) ? JSON.parse(readFileSync(ACCOUNTS, 'utf8')) : {};
 
 async function register(slug) {
   const key = slug.slice(-1);
@@ -57,13 +71,23 @@ async function register(slug) {
     name: 'Sahip',
     email: `${slug}@smoke.local`,
     password: 'Correct-Horse-9',
+    privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
   });
-  check(`register_${key}`, r.status === 201, r.status);
-  if (r.status === 201) {
-    saved[key] = `${slug}@smoke.local`;
-    writeFileSync(ACCOUNTS, JSON.stringify(saved));
+  // INF-20: registration answers 202 without a session; the account is created after the response.
+  check(`register_${key}`, r.status === 202, r.status);
+  if (r.status !== 202) return undefined;
+  for (let i = 0; i < 20; i++) {
+    const l = await call('POST', '/auth/login', null, { email: `${slug}@smoke.local`, password: 'Correct-Horse-9' });
+    if (l.status === 200) {
+      saved[key] = `${slug}@smoke.local`;
+      if (!FRESH) writeFileSync(ACCOUNTS, JSON.stringify(saved));
+      check(`login_${key}`, true, l.status);
+      return l.json?.data?.accessToken;
+    }
+    await new Promise((res) => setTimeout(res, 500));
   }
-  return r.json?.data?.accessToken;
+  check(`login_${key}`, false, 'hesap oluşmadı');
+  return undefined;
 }
 
 async function company(token) {
@@ -75,6 +99,14 @@ async function company(token) {
     district: 'Kadıköy',
     city: 'İstanbul',
   });
+  // Reused accounts (smoke-accounts.json) on the free plan already hold their one company:
+  // the plan limit must answer, then the existing company is used.
+  if (r.status === 403 && r.json?.error?.code === 'PLAN_LIMIT_REACHED') {
+    const list = await call('GET', '/companies', token);
+    const id = list.json?.data?.[0]?.id;
+    check('company_plan_limit_reuse', Boolean(id), r.status);
+    return id;
+  }
   check('company_create', r.status === 201, r.status);
   return r.json?.data?.id;
 }
@@ -171,14 +203,33 @@ check(
   'sync_jobs_other_tenant_404',
   (await call('GET', `/companies/${cA}/channel-accounts/${accId}/sync-jobs`, tB)).status === 404,
 );
-// IMG-01 (yalnız yerel depolama)
+// IMG-01
 {
-  const { createRequire } = await import('node:module');
-  const sharp = createRequire('file:///C:/Users/xy_yx/tm-ops03/backend/package.json')('sharp');
-  const png = await sharp({ create: { width: 600, height: 600, channels: 3, background: '#c33' } }).png().toBuffer();
+  // Solid 600x600 PNG built with node:zlib (no image library needed inside the smoke container).
+  const { deflateSync, crc32 } = await import('node:zlib');
+  const chunk = (type, data) => {
+    const b = Buffer.alloc(12 + data.length);
+    b.writeUInt32BE(data.length, 0);
+    b.write(type, 4, 'ascii');
+    data.copy(b, 8);
+    b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
+    return b;
+  };
+  const W = 600;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(W, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, Buffer.from([0xcc, 0x33, 0x33]))]);
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(Buffer.concat(Array(W).fill(row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
   const imgs = `/products/${p1.json?.data?.id}/images`;
   const up = async (token, body) => {
-    const r = await fetch(API + imgs, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body });
+    const r = await fetch(API + imgs, { method: 'POST', headers: { ...PROXY_HEADERS, 'content-type': 'application/octet-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body });
     return { status: r.status, json: await r.json().catch(() => null) };
   };
   const u1 = await up(tA, png);

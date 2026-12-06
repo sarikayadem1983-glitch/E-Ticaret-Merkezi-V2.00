@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # INF-11: deploy and rollback on the host (docs/DEPLOY.md). Run from the repository checkout.
 #   deploy/deploy.sh deploy <sha>     backup → stop backend → migrate → start <sha> → health → smoke
-#   deploy/deploy.sh rollback         back to the previous image tag (schema is NOT reverted)
+#   deploy/deploy.sh rollback         back to the previous image tag (schema is NOT reverted; refuses after a migration)
+# Exit codes: 0 ok, 1 failed (previous version running again when possible), 2 refused, 3 stopped after a migration.
 #   deploy/deploy.sh init             first run only: roles (setup-roles.sql) on an empty database
 # Env: IMAGE_PREFIX (e.g. ghcr.io/<owner>/pazarvision), BACKUP_DIR, SECRETS_FILE, APP_ENV_FILE,
 #      APP_URL (health check through Caddy), FULL_SMOKE=1 (staging only: creates test accounts).
-# On failure after the switch the previous tag is started again automatically.
+# On failure the previous tag is started again automatically only if no migration was applied.
 set -euo pipefail
 cd "$(dirname "$0")"
 STATE="${STATE_DIR:-/var/lib/pazarvision}"; mkdir -p "$STATE"
 # COMPOSE_FILE (staging: prod + override) wins over the default file.
 DC=(docker compose); [ -n "${COMPOSE_FILE:-}" ] || DC+=(-f docker-compose.prod.yml)
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/pazarvision}"
+hostpath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 
 wait_healthy() {
@@ -30,20 +32,28 @@ checks() {
   "${DC[@]}" exec -T backend wget -qO- http://127.0.0.1:4000/api/v1/health | grep -q '"status":"ok"' \
     || { log "/health ok değil"; return 1; }
   if [ -n "${APP_URL:-}" ]; then
-    curl -fsS ${CURL_CA:+--cacert "$CURL_CA"} -o /dev/null "$APP_URL/login" || { log "$APP_URL/login erişilemiyor"; return 1; }
+    curl -fsS ${CURL_CA:+--cacert "$CURL_CA"} ${CURL_OPTS:-} -o /dev/null "$APP_URL/login" || { log "$APP_URL/login erişilemiyor"; return 1; }
   fi
   if [ "${FULL_SMOKE:-}" = 1 ]; then
-    docker run --rm --network "$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')" \
-      -e SMOKE_API=http://backend:4000/api/v1 -v "$PWD/smoke.mjs:/smoke.mjs:ro" node:24-alpine node /smoke.mjs \
+    # Git Bash (staging on Windows): no argument path rewriting; mounts as C:/... paths.
+    MSYS_NO_PATHCONV=1 docker run --rm --network "$("${DC[@]}" ps -q backend | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')" \
+      -e SMOKE_API=http://backend:4000/api/v1 -e SMOKE_FORWARDED_PROTO=https \
+      -e SMOKE_PRIVACY_NOTICE_VERSION="$(sed -n "s/^export const PRIVACY_NOTICE_VERSION = '\(.*\)';/\1/p" ../backend/src/legal/privacy-notice.ts)" \
+      -e SMOKE_FRESH=1 ${CERTS_DIR:+-e NODE_EXTRA_CA_CERTS=/certs/ca.crt -v "$CERTS_DIR:/certs:ro"} -e SMOKE_CLIENT_IP="198.51.100.$((RANDOM % 254 + 1))" -v "$(hostpath .)/smoke.mjs:/smoke.mjs:ro" node:24-alpine node /smoke.mjs \
       > "$STATE/smoke-$APP_TAG.log" 2>&1 || { tail -5 "$STATE/smoke-$APP_TAG.log"; log "smoke başarısız"; return 1; }
     log "smoke: $(grep -c '^ok' "$STATE/smoke-$APP_TAG.log") ok"
   fi
 }
 
+# Applied migrations (0 on an empty database).
+migrations() {
+  "${DC[@]}" exec -T postgres psql -U postgres -d ticaret_merkezi -tAc     "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null || echo 0
+}
+
 start() {
   export APP_TAG="$1"
-  "${DC[@]}" up -d --no-build postgres redis minio
-  "${DC[@]}" up -d --no-build backend frontend caddy
+  # Every service of the compose files (staging adds mailpit); migrate is in the "tools" profile.
+  "${DC[@]}" up -d --no-build --remove-orphans
 }
 
 case "${1:-}" in
@@ -51,9 +61,12 @@ case "${1:-}" in
     export APP_TAG="${2:-none}"
     "${DC[@]}" up -d --no-build postgres
     wait_healthy postgres
-    # Passwords from the secrets file, passed as psql variables over stdin (not argv).
-    "${DC[@]}" exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U postgres -d ticaret_merkezi \
-      -v app_password="$TM_APP_DB_PASSWORD" -v migrator_password="$TM_MIGRATOR_DB_PASSWORD" -f -' \
+    # Passwords come from the container's env (secrets file) and reach psql as \set lines on stdin,
+    # never as command-line arguments (visible in the process list). Generated values are base64url.
+    "${DC[@]}" exec -T postgres sh -c '
+      case "$TM_APP_DB_PASSWORD$TM_MIGRATOR_DB_PASSWORD" in *[!0-9A-Za-z_-]*) echo "parola beklenmeyen karakter içeriyor" >&2; exit 1;; esac
+      { printf "\\set app_password %s\n\\set migrator_password %s\n" "$TM_APP_DB_PASSWORD" "$TM_MIGRATOR_DB_PASSWORD"; cat; } |
+        psql -v ON_ERROR_STOP=1 -U postgres -d ticaret_merkezi -f -' \
       < ../database/roles/setup-roles.sql >/dev/null
     log "roller hazır"
     ;;
@@ -68,25 +81,37 @@ case "${1:-}" in
     if [ -n "$PREV" ]; then
       bash ./backup.sh "$BACKUP_DIR"
     fi
-    MIG_BEFORE="$("${DC[@]}" exec -T postgres psql -U postgres -d ticaret_merkezi -tAc \
-      "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null || echo 0)"
+    MIG_BEFORE="$(migrations)"
     # Old code must not run against the new schema: stop workers/API before migrating.
     "${DC[@]}" stop backend >/dev/null 2>&1 || true
-    "${DC[@]}" run --rm --no-deps migrate
-    MIG_AFTER="$("${DC[@]}" exec -T postgres psql -U postgres -d ticaret_merkezi -tAc \
-      "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL")"
+    MIG_OK=1
+    "${DC[@]}" run --rm --no-deps migrate || MIG_OK=0
+    MIG_AFTER="$(migrations)"
     echo "$NEW" > "$STATE/candidate"
-    start "$NEW"
-    if checks; then
+    # `start` fails when a container never gets healthy: that must roll back too, not exit (set -e).
+    if [ "$MIG_OK" = 1 ] && start "$NEW" && checks; then
       [ -n "$PREV" ] && echo "$PREV" > "$STATE/previous"
       echo "$NEW" > "$STATE/current"
       echo "$MIG_BEFORE $MIG_AFTER" > "$STATE/migrations-$NEW"
       log "deploy tamam: $NEW (migration $MIG_BEFORE → $MIG_AFTER)"
     else
-      log "kontroller başarısız; geri dönülüyor"
+      [ "$MIG_OK" = 1 ] || log "migration başarısız"
+      log "kontroller başarısız"
       if [ -z "$PREV" ]; then log "önceki sürüm yok; elle müdahale gerekli"; exit 1; fi
-      [ "$MIG_BEFORE" != "$MIG_AFTER" ] && log "UYARI: bu deploy migration uyguladı ($MIG_BEFORE → $MIG_AFTER); şema geri alınmadı (down.sql veya $BACKUP_DIR yedeği)"
-      start "$PREV"; checks && log "geri dönüldü: $PREV"; exit 1
+      if [ "$MIG_BEFORE" != "$MIG_AFTER" ]; then
+        # Schema moved forward: the previous code may not work on it (and may write data the
+        # new schema does not expect). Stop instead of guessing; restore from the backup taken above
+        # or run the migration's down.sql, then `rollback` with ALLOW_SCHEMA_AHEAD=1 if the change was additive.
+        "${DC[@]}" stop backend frontend >/dev/null 2>&1 || true
+        log "DURDU: bu deploy migration uyguladı ($MIG_BEFORE → $MIG_AFTER); uygulama durduruldu, otomatik geri dönüş yapılmadı."
+        log "Seçenekler: down.sql + 'deploy.sh rollback' veya $BACKUP_DIR yedeğinden geri yükleme (docs/DEPLOY.md §5)."
+        echo "$MIG_BEFORE $MIG_AFTER" > "$STATE/migrations-$NEW"
+        echo "$NEW" > "$STATE/current"; echo "$PREV" > "$STATE/previous"
+        exit 3
+      fi
+      log "şema değişmedi; $PREV sürümüne geri dönülüyor"
+      if start "$PREV" && checks; then log "geri dönüldü: $PREV"; else log "GERİ DÖNÜŞ DA BAŞARISIZ: elle müdahale"; fi
+      exit 1
     fi
     ;;
   rollback)
@@ -98,8 +123,7 @@ case "${1:-}" in
       exit 2
     fi
     log "rollback $CUR → $PREV"
-    start "$PREV"
-    checks
+    start "$PREV" && checks || { log "rollback kontrolleri başarısız: elle müdahale"; exit 1; }
     echo "$PREV" > "$STATE/current"; echo "$CUR" > "$STATE/previous"
     log "rollback tamam: $PREV"
     ;;

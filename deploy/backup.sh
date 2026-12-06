@@ -7,12 +7,19 @@
 # 5. WAL archive copied (rsync to backup-1 is the timer's job, docs/DEPLOY.md).
 # Exit 0 only if everything succeeded. Retention removes only this script's own older runs.
 set -euo pipefail
+# Git Bash (staging on Windows) must not rewrite container paths such as /data.
+export MSYS_NO_PATHCONV=1
 OUT="${1:?çıktı klasörü gerekli}"; KEEP="${2:-14}"
 DC=(docker compose); [ -n "${COMPOSE_FILE:-}" ] || DC+=(-f "$(dirname "$0")/docker-compose.prod.yml")
 TS="$(date -u +%Y%m%dT%H%M%SZ)"; DIR="$OUT/backup-$TS"; CHECK_DB="tm_backup_check_$$"
 mkdir -p "$DIR"; chmod 700 "$OUT" "$DIR"
 psql_c() { "${DC[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -tAq "$@"; }
-cleanup() { psql_c -d postgres -c "DROP DATABASE IF EXISTS $CHECK_DB" >/dev/null 2>&1 || true; }
+DONE=0
+cleanup() {
+  psql_c -d postgres -c "DROP DATABASE IF EXISTS $CHECK_DB" >/dev/null 2>&1 || true
+  # An incomplete backup must not look like a usable one (or count toward retention).
+  [ "$DONE" = 1 ] || rm -rf -- "$DIR"
+}
 trap cleanup EXIT
 
 "${DC[@]}" exec -T postgres pg_dump -U postgres -Fc ticaret_merkezi > "$DIR/db.dump.part"
@@ -30,5 +37,6 @@ TABLES="$(tr ',' '\n' <<< "$SRC" | grep -c .)"
 "${DC[@]}" exec -T postgres sh -c 'tar -C /wal-archive -cf - .' > "$DIR/wal.tar"
 (cd "$DIR" && sha256sum db.dump objects.tar wal.tar > SHA256SUMS)
 
+DONE=1
 ls -1d "$OUT"/backup-* 2>/dev/null | sort | head -n "-$KEEP" | while read -r old; do rm -rf -- "$old"; done
 echo "ok: $DIR; $TABLES tablo geri yüklemede eşit"
