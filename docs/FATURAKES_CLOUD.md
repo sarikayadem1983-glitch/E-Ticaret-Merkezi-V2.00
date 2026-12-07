@@ -78,3 +78,19 @@ Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulgul
 - Masaüstü müşterilerine geçiş teklifi ve masaüstü desteğinin bitiş tarihi.
 - İlk entegratör dışındaki entegratörler (sözleşme gerekir).
 - DNS ve prod açılış tarihi (Natro teklifi bekleniyor).
+
+## 6. FKC-01 uygulaması (2026-12-07)
+
+- Şema: `tenants.pazarvision_enabled BOOLEAN NOT NULL DEFAULT true`, `tenants.faturakes_plan TEXT NULL`.
+  Mevcut tenantlar değişmez (PazarVision açık, FaturaKes yok). `down.sql` ürün kullanımdayken durur.
+- Katalog: `backend/src/plans/products.catalog.ts` (`fk-trial`, `fk-starter`, `fk-pro`; limitler yer tutucu).
+  Bilinmeyen kayıtlı kod hiçbir ürün vermez.
+- Erişim: global `ProductGuard` (JwtAuthGuard ve PermissionsGuard'dan sonra). `@Products(...)` olmayan uç
+  `pazarvision` ister. FaturaKes'e açık ortak controller'lar `products.spec.ts` içinde sabitlenir: auth, users,
+  invitations, companies, plans, recovery, health, audit, channels, connection-test, sync, orders.
+- Değişiklik yalnızca operatör CLI ile, audit satırıyla:
+  `node dist/plans/set-product.cli.js <tenantId> faturakes <fk-trial|fk-starter|fk-pro|none> "<neden>"`,
+  `... pazarvision <on|off> "<neden>"`. Self-servis abonelik SUB-02/03 ile gelir.
+- `GET /api/v1/plan` yanıtına `products` eklendi (eklemeli, geriye uyumlu).
+- `einvoice:*` yetkileri ve e-invoice controller'ının `@Products('pazarvision', 'faturakes')` etiketi EFT-01/02
+  dalında eklenir.
