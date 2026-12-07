@@ -209,7 +209,7 @@ Plan:
 
 Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm hazırlıktır, kod değişikliği içermez.
 
-## 12. Natro teklif talebi (taslak; gönderilmedi)
+## 12. Natro teklif talebi (gönderime hazır; gönderilmedi)
 
 > **Konu:** Türkiye lokasyonlu VDS/VPS teklif talebi — 4 vCPU / 16 GB RAM / ≥200 GB NVMe
 >
@@ -232,6 +232,8 @@ Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm ha
 > 7. KVKK: veri işleyen sözleşmesi örneği, alt işleyenler ve konumları, veri ihlali bildirim süresi.
 > 8. Hizmet sonunda verinin imhası ve imha belgesi.
 > 9. Kurulum süresi ve sözleşme süresi/iptal koşulları.
+> 10. Kurumsal e-posta (2–3 posta kutusu, `pazarvision.com.tr`): fiyat, sunucuların Türkiye'de olup olmadığı,
+>     DKIM/SPF/DMARC desteği, veri işleyen sözleşmesi.
 >
 > Teşekkürler, [ad soyad, telefon] — yanıt adresi: kvkk@pazarvision.com.tr hazır olana dek mevcut kurumsal adres.
 
@@ -282,3 +284,54 @@ bounce/şikâyet bildirimi, TL fatura. Uygulama değişikliği gerekmez: `MAIL_T
 3. Gmail adresi başvuru kanalı olmaktan çıkınca yurt dışı aktarım (bölüm 10) kapanır; aydınlatma metnindeki "yurt dışı
    aktarım" alanı "yapılmamaktadır" olarak doldurulabilir (hukuki onayla).
 4. Uygulamanın gönderen adresi ayrı: `MAIL_FROM=bildirim@pazarvision.com.tr` (SMTP sağlayıcısı, bölüm 13).
+
+## 15. Kurumsal e-posta ve SenderTR kurulum planı (2026-12-07; uygulama kullanıcı onayıyla)
+
+İki ayrı hizmet, iki ayrı alt alan: **posta kutuları** (insan yazışması: `kvkk@`, `destek@`) apex `pazarvision.com.tr`
+üzerinde kurumsal posta sağlayıcısında; **uygulama e-postası** (davet, şifre sıfırlama) SenderTR üzerinden
+`bildirim@pazarvision.com.tr` göndereniyle. Böylece SenderTR'deki bir askıya alma (bounce/şikâyet eşiği) posta
+kutularını etkilemez.
+
+### 15.1 Kararlar (kullanıcı)
+
+| # | Karar | Öneri |
+|---|---|---|
+| K1 | Kurumsal posta sağlayıcısı (Türkiye'de barındırma, yazılı VİS) | Natro kurumsal posta (sunucu Natro ise tek sözleşme) ya da Uzman Posta; teklifte konum ve VİS sorulur |
+| K2 | Posta kutuları | `kvkk@` (zorunlu, KVKK başvuru), `destek@`; `bildirim@` posta kutusu değil, yalnızca gönderen (yanıtlar `destek@`'e: `Reply-To`) |
+| K3 | SenderTR paketi | Ücretsiz deneme (1.000 kredi, 90 gün) → canlıda 10.000 kredi (999 TL + KDV) |
+| K4 | DMARC politikası | Başlangıç `p=none` (rapor), 2 hafta temiz rapordan sonra `p=quarantine` |
+
+### 15.2 Sıra (DNS değişikliği ve satın alma her adımda onayla)
+
+1. **Kurumsal posta açılır** (K1). Sağlayıcı paneline alan adı eklenir; `kvkk@`, `destek@` oluşturulur; parolalar
+   parola yöneticisinde (repo'ya, sohbete yazılmaz).
+2. **DNS kayıtları** (aşağıdaki tablo) tek değişiklik penceresinde girilir; TTL önceden 300 sn'ye düşürülür.
+3. **SenderTR hesabı** açılır; alan adı `pazarvision.com.tr` eklenir; panelin verdiği DKIM ve doğrulama kayıtları
+   girilir; yapay zekâ özellikleri kapalı kalır; DPA ve alt işleyen listesi okunup arşivlenir.
+4. **Doğrulama:** `dig TXT/MX/CNAME` ile kayıtlar; Mailpit yerine SenderTR ile staging'den tek test e-postası
+   (kendi adrese); başlıklarda `spf=pass`, `dkim=pass`, `dmarc=pass`.
+5. **Uygulama yapılandırması** (secret'lar `secrets.env`'de, INF-13 doğrulaması zayıf parolayı reddeder):
+   `MAIL_TRANSPORT=smtp`, `SMTP_HOST=smtp.sendertr.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`,
+   `SMTP_REQUIRE_TLS=true`, `SMTP_USER`/`SMTP_PASSWORD` (SenderTR SMTP kimliği), `MAIL_FROM=bildirim@pazarvision.com.tr`.
+6. **Aydınlatma metni**: `kvkk@` posta alıp gönderebildikten sonra `DATA_CONTROLLER` başvuru adresi değişir (yeni
+   sürüm kimliği; §14 adım 2–3, hukuki onay).
+7. **İzleme:** SenderTR kredi bakiyesi aylık kontrol; bounce oranı > %2 ise davet gönderimi incelenir (eşik %5'te
+   askıya alma).
+
+### 15.3 DNS kayıtları (değerler sağlayıcı panelinden alınır; şimdi girilmez)
+
+| Ad | Tür | Değer | Amaç |
+|---|---|---|---|
+| `pazarvision.com.tr` | MX | Kurumsal posta sağlayıcısının MX'leri | Posta kutuları |
+| `pazarvision.com.tr` | TXT | `v=spf1 include:<posta-sağlayıcı> include:<sendertr-spf> -all` | SPF (tek SPF kaydı; iki sağlayıcı birlikte) |
+| `<seçici>._domainkey` | TXT/CNAME | Posta sağlayıcısının DKIM anahtarı | DKIM (posta kutuları) |
+| `<sendertr-seçici>._domainkey` | TXT/CNAME | SenderTR DKIM | DKIM (uygulama) |
+| `_dmarc` | TXT | `v=DMARC1; p=none; rua=mailto:kvkk@pazarvision.com.tr; adkim=r; aspf=r` | DMARC (K4) |
+| (SenderTR doğrulama) | TXT | Panelin verdiği değer | Alan adı doğrulama |
+| `app-1` IPv4 | PTR | `app.pazarvision.com.tr` | Sunucu sağlayıcısında (Natro teklif madde: ters DNS) |
+
+SPF 10 DNS sorgu sınırı aşılmamalı (`include` sayısı kontrol edilir).
+
+### 15.4 Bu planın dışında
+
+Sunucu satın alma, DNS değişikliği, posta/SenderTR satın alma ve prod deploy yapılmadı; her biri kullanıcı onayı bekler.

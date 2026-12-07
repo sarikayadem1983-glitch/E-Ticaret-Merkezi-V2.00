@@ -1,6 +1,6 @@
 # Eski Projelerden Yeniden Kullanım Planı (LEGACY_REUSE_PLAN)
 
-Tarih: 2026-12-06. Durum: **öneri (onay bekliyor)**. Görev ID'leri `TASK_REGISTER.md` ile aynıdır; yeni
+Tarih: 2026-12-06. Durum: **onaylandı (kullanıcı, 2026-12-07)**. Görev ID'leri `TASK_REGISTER.md` ile aynıdır; yeni
 öneriler "öneri" olarak işaretlidir ve onaylanmadan kayda eklenmez.
 
 ## 0. Kurallar (kullanıcı kararı)
@@ -122,7 +122,7 @@ migration provası, tenant izolasyonu, inceleme ve dış bekleme **düşülmez**
 | **Toplam (mevcut görevler)** | **30** | **22** | **8** | ≈ %27 |
 | PRC-01…03 (yeni öneri) | — | 9 | — | Kaynak mantık küçük; değer çoğunlukla kanal API'sinde |
 
-Not: `TASK_REGISTER.md`'deki tahminler bu plan onaylanınca güncellenir; şimdi değiştirilmedi.
+Not: `TASK_REGISTER.md` tahminleri 2026-12-07'de bu tabloya göre güncellendi. PRC-01…03 öneri olarak kalır (kayda ayrıca onayla eklenir).
 
 ## 6. Riskler
 
@@ -138,5 +138,5 @@ Not: `TASK_REGISTER.md`'deki tahminler bu plan onaylanınca güncellenir; şimdi
 ## 7. Sıradaki adımlar (onay sonrası)
 
 1. Bu planın onayı → `TASK_REGISTER.md` tahmin güncellemesi ve PRC-01…03 / INT-TKN-01 öneri satırları.
-2. EFT-01 başlangıcı: entegratör sözleşmesi ve test hesabı (dış bekleme) netleşince.
+2. Hazırlık başladı: `docs/E_INVOICE_ENGINE.md` (kaynak parmak izi, modül yapısı, aktarım sırası). EFT-01 başlangıcı: entegratör sözleşmesi ve test hesabı (dış bekleme) netleşince.
 3. PRF-01/02, dış bağımlılığı olmadığı için EFT'den önce başlayabilir.
