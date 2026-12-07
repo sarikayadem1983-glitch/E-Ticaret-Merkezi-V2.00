@@ -15,17 +15,20 @@ const ZERO = D(0);
 export type Amount = string | number | Decimal;
 
 /** Sayı olmayan değer için 0 (FaturaKes `Number(x) || 0` davranışı). */
+/** Sonlu olmayan (NaN/Infinity) ve sınır dışı değerler 0 sayılır. */
+const LIMIT = D('1e12');
 function toDecimal(value: unknown): Decimal {
-  if (value instanceof Prisma.Decimal) return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? D(value) : ZERO;
-  if (typeof value === 'string' && value.trim() !== '') {
+  let d: Decimal;
+  if (value instanceof Prisma.Decimal) d = value;
+  else if (typeof value === 'number') d = Number.isFinite(value) ? D(value) : ZERO;
+  else if (typeof value === 'string' && value.trim() !== '') {
     try {
-      return D(value.trim());
+      d = D(value.trim());
     } catch {
       return ZERO;
     }
-  }
-  return ZERO;
+  } else return ZERO;
+  return d.isFinite() && d.abs().lt(LIMIT) ? d : ZERO;
 }
 
 export const round2 = (v: unknown): Decimal => toDecimal(v).toDecimalPlaces(2, ROUND);
@@ -35,16 +38,20 @@ export const text = (v: unknown): string =>
   typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
 const max0 = (v: Decimal): Decimal => (v.isNegative() ? ZERO : v);
 
-/** KDV oranı yüzde olarak 0–100; 0 < x ≤ 1 kesir kabul edilip yüzdeye çevrilir. */
+/**
+ * KDV oranı yüzde olarak 0–100. 0 < x < 1 kesir kabul edilip yüzdeye çevrilir (0.2 → 20).
+ * FaturaKes'ten fark: 1 kesir sayılmaz (%1 KDV geçerli bir orandır). Boş/null/geçersiz oran
+ * `fallback`'e (firma varsayılan oranı) düşer; FaturaKes boş/null'u %0 sayıyordu (§5).
+ */
 export function normalizeVatRate(value: unknown, fallback: unknown = 20): Decimal {
   const parse = (v: unknown): Decimal | null => {
-    if (v instanceof Prisma.Decimal) return v;
+    if (v instanceof Prisma.Decimal) return v.isFinite() ? v : null;
     if (typeof v === 'number') return Number.isFinite(v) ? D(v) : null;
     if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return D(v.trim());
     return null;
   };
   let rate = parse(value) ?? parse(fallback) ?? D(20);
-  if (rate.gt(0) && rate.lte(1)) rate = rate.mul(100);
+  if (rate.gt(0) && rate.lt(1)) rate = rate.mul(100);
   return Prisma.Decimal.min(100, Prisma.Decimal.max(0, rate.toDecimalPlaces(2, ROUND)));
 }
 
@@ -141,16 +148,20 @@ export function computeInvoiceLines(input: ComputeInput): ComputeResult {
   const discount = Prisma.Decimal.min(max0(round2(discountGross)), productTotal);
 
   if (discount.gt(0) && productTotal.gt(0)) {
-    let allocated = ZERO;
+    // Oransal pay aşağı yuvarlanır (toplam indirimi aşamaz); kalan kuruşlar sondan başa,
+    // satır brütünü aşmadan dağıtılır. Böylece hiçbir pay negatif olmaz ve paylar toplamı = indirim.
+    const shares = products.map((l) =>
+      Prisma.Decimal.min(discount.mul(l.gross).div(productTotal).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN), l.gross),
+    );
+    let rest = discount.minus(shares.reduce((s, v) => s.plus(v), ZERO));
+    for (let i = products.length - 1; i >= 0 && rest.gt(0); i--) {
+      const add = Prisma.Decimal.min(rest, products[i].gross.minus(shares[i]));
+      shares[i] = shares[i].plus(add);
+      rest = rest.minus(add);
+    }
     products.forEach((l, i) => {
-      let share =
-        i === products.length - 1
-          ? discount.minus(allocated)
-          : discount.mul(l.gross).div(productTotal).toDecimalPlaces(2, ROUND);
-      share = Prisma.Decimal.min(share, l.gross);
-      l.discountGross = share;
-      l.gross = l.gross.minus(share);
-      allocated = allocated.plus(share);
+      l.discountGross = shares[i];
+      l.gross = l.gross.minus(shares[i]);
     });
   }
 

@@ -8,8 +8,10 @@
  *   entegratör portalında kontrol edip `resolve` ile kapatana kadar yeniden gönderilemez.
  * - Kesin ret (4xx veya hazırlık aşaması hatası) `failed` olur; düzeltilip yeniden denenebilir.
  *
- * Aktarılmayan: bellek içi kilit (`_locks`) ve `protectMany`. Çift gönderim EFT-02'de
- * DB tekil kısıtı + satır kilidiyle engellenir. Fonksiyonlar girdiyi değiştirmez, yeni durum döner.
+ * Aktarılmayan: bellek içi kilit (`_locks`) ve `protectMany`. Bu fonksiyonlar karşılıklı dışlama
+ * SAĞLAMAZ: EFT-02 servisi `beginIssue` sonucunu atomik koşullu UPDATE ile yazmalıdır
+ * (`WHERE issue_state NOT IN ('sending','unknown','sent')` + `(tenant_id, order_id)` tekil kısıtı);
+ * bu, EFT-02 için engelleyici gereksinimdir. Fonksiyonlar girdiyi değiştirmez, yeni durum döner.
  */
 
 export type IssueState = 'sending' | 'sent' | 'test' | 'failed' | 'unknown';
@@ -60,6 +62,7 @@ const nowIso = (now?: Date): string => (now ?? new Date()).toISOString();
 /** Gönderime başlamadan önce kontrol; `sending` durumunu döner. */
 export function beginIssue(invoice: IssuableInvoice, now?: Date): IssueInfo {
   if (invoice.status === 'sent') throw new IssuanceRuleError(409, 'Fatura zaten kesilmiş.');
+  if (invoice.cancelledAt) throw new IssuanceRuleError(409, 'İptal edilmiş fatura gönderilemez.');
   if (invoice.issue?.state === 'sending') {
     throw new IssuanceRuleError(409, 'Bu fatura şu anda gönderiliyor. Sonucu bekle.');
   }
@@ -76,14 +79,23 @@ export function beginIssue(invoice: IssuableInvoice, now?: Date): IssueInfo {
 export function isDefiniteRejection(err: ProviderError | null | undefined): boolean {
   if (err?.phase === 'prepare') return true;
   const h = Number(err?.httpStatus);
-  return h >= 400 && h < 500;
+  // 408 (zaman aşımı) ve 425 (çok erken) sonucu belirsizdir: belge oluşmuş olabilir.
+  return h >= 400 && h < 500 && h !== 408 && h !== 425;
+}
+
+function assertSending(issue: IssueInfo): void {
+  if (issue.state !== 'sending') {
+    throw new IssuanceRuleError(409, `Gönderim sonucu yalnız "sending" durumundaki faturaya yazılır (şu an: ${issue.state}).`);
+  }
 }
 
 export function succeedIssue(issue: IssueInfo, mode: 'live' | 'test' = 'live', now?: Date): IssueInfo {
+  assertSending(issue);
   return { ...issue, state: mode === 'test' ? 'test' : 'sent', finishedAt: nowIso(now), error: '' };
 }
 
 export function failIssue(issue: IssueInfo, err: ProviderError, now?: Date): IssueInfo {
+  assertSending(issue);
   return {
     ...issue,
     state: isDefiniteRejection(err) ? 'failed' : 'unknown',
@@ -130,9 +142,19 @@ export function resolveIssue(
   throw new IssuanceRuleError(400, 'Geçersiz sonuç. "sent" veya "not_sent" olmalı.');
 }
 
-/** Süreç yarıda kesildiyse (`sending` kaldıysa) sonuç belirsiz kabul edilir. */
-export function recoverInterrupted(issue: IssueInfo | null | undefined): IssueInfo | null {
+/**
+ * Süreç yarıda kesildiyse (`sending` kaldıysa) sonuç belirsiz kabul edilir. Birden çok örnek
+ * çalışabileceği için yalnız `startedAt` üzerinden `minAgeMs` geçmiş kayıtlar işaretlenir
+ * (başka örneğin süren gönderimine dokunulmaz).
+ */
+export function recoverInterrupted(
+  issue: IssueInfo | null | undefined,
+  now: Date = new Date(),
+  minAgeMs = 10 * 60_000,
+): IssueInfo | null {
   if (issue?.state !== 'sending') return null;
+  const started = issue.startedAt ? Date.parse(issue.startedAt) : NaN;
+  if (Number.isFinite(started) && now.getTime() - started < minAgeMs) return null;
   return { ...issue, state: 'unknown', error: 'Gönderim sırasında süreç kesildi; sonuç bilinmiyor.' };
 }
 
@@ -156,7 +178,8 @@ export function assertMutable(invoice: IssuableInvoice): void {
     invoice.gibSignedAt ||
     s === 'sending' ||
     s === 'unknown' ||
-    s === 'sent'
+    s === 'sent' ||
+    (s as string) === 'awaiting'
   ) {
     throw new IssuanceRuleError(409, 'Bu fatura koruma altında. Sağlayıcı portalındaki durumunu kontrol edin.');
   }

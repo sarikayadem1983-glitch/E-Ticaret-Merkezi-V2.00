@@ -23,7 +23,7 @@ FaturaKes `package.json` sürümü `1.0.0`; git deposu yok. SHA-256 ilk 12 karak
 | `lib/invoice.js` | `f207a6ab9d2e` | `engine/invoice-calc.ts` |
 | `lib/ubl.js` | `d4a31c9a06f5` | `engine/ubl-builder.ts` |
 | `lib/issuance.js` | `fdf965eb5f57` | `engine/issuance-state.ts` |
-| `lib/efaturam.js` | `5eceb3408e62` | `providers/trendyol-efaturam.provider.ts` |
+| `lib/efaturam.js` | `8fb8024b828b` (2026-12-07 öğleden sonra; ilk ölçüm `5eceb3408e62`, FaturaKes'te önek/ETTN düzeltmesi) | `providers/trendyol-efaturam.provider.ts` |
 | `lib/mpsend.js` | `b4aea1c61398` | EFT-04, kanal adaptörü (`sendInvoiceLink`) |
 
 FaturaKes'te bu dosyalardan birinde hata düzeltilirse yeni özet bu tabloya yazılır ve düzeltme V2'ye elle taşınır.
@@ -68,3 +68,27 @@ değiştirilmez.
 
 - İlk entegratör: Trendyol e-Faturam (FaturaKes'te kullanımda) — sözleşme/test hesabı durumu.
 - e-Faturam IP kısıtı: prod `app-1` çıkış IPv4'ü portala tanımlanacak (sunucu satın alındıktan sonra).
+
+## 7. Bağımsız inceleme sonrası kabul edilen farklar (2026-12-07, PR #161)
+
+FaturaKes davranışı değiştirilmedi; V2 bilinçli olarak şu noktalarda ayrılır:
+
+- **%1 KDV:** FaturaKes `0 < x ≤ 1` değerini kesir sayıp `1` → `%100` yapıyordu. V2'de yalnız `0 < x < 1` kesirdir.
+- **Boş/null oran:** FaturaKes %0 sayıyordu; V2 firma varsayılan oranına düşer.
+- **NaN/Infinity/≥1e12:** 0 sayılır; UBL'e `NaN` yazılmaz. Para birimi `^[A-Z]{3}$` dışında reddedilir.
+- **Yuvarlama:** Decimal half-up kesindir; FaturaKes float'ta `.xx5` sınırında ~%3 örnekte 1 kuruş aşağı yuvarlıyordu
+  (ör. 47.01 / 1.2 → V2 net 39.18, FaturaKes 39.17). Brüt her zaman aynı.
+- **İndirim dağıtımı:** pay aşağı yuvarlanır, kalan kuruş sondan başa satır brütünü aşmadan dağıtılır; pay negatif olmaz,
+  paylar toplamı = indirim (FaturaKes'te son satır negatif olabiliyordu).
+- **Durum makinesi:** 408/425 belirsiz (`unknown`); sonuç yalnız `sending` durumuna yazılır; iptal edilmiş fatura
+  gönderilemez; açılış kurtarması yalnız `startedAt` üzerinden 10 dk geçmiş `sending` kayıtlarını işaretler.
+- **EFT-02 engelleyici gereksinim:** motor karşılıklı dışlama sağlamaz. Gönderim başlangıcı atomik koşullu UPDATE
+  (`issue_state NOT IN ('sending','unknown','sent')`) ve `(tenant_id, order_id)` tekil kısıtıyla yazılmalı.
+
+## 8. EFT-01 adaptörü (2026-12-07, PR #161)
+
+`providers/e-invoice-provider.ts` (arayüz, `ProviderError`), `trendyol-efaturam.provider.ts` (FaturaKes `efaturam.js`
+uyarlaması), `fake.provider.ts`. Farklar: global oturum yok (örnek başına önbellek), `fetch` enjekte, kuruş çevrimi
+Decimal, **canlı ortam yalnız `allowLive: true` ile** (varsayılan kapalı; `EINVOICE_LIVE_CALLS` + kullanıcı onayı).
+Testler sahte `fetch` ile (ağ yok, gerçek fatura yok). Kalan EFT-01 işi: kimlik bilgisinin şifreli saklanması
+(CRITICAL), Nest modülüne bağlama, stage test hesabıyla bağlantı denemesi (sözleşme + IP tanımı gerekir).

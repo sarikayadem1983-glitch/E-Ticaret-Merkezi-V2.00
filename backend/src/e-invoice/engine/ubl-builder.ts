@@ -10,7 +10,8 @@ import type { InvoiceLine, InvoiceProfile, InvoiceTotals, Party } from './invoic
 const ROUND = Prisma.Decimal.ROUND_HALF_UP;
 const D = (v: unknown): Prisma.Decimal => {
   try {
-    return new Prisma.Decimal(v === undefined || v === null || v === '' ? 0 : (v as string | number | Prisma.Decimal));
+    const d = new Prisma.Decimal(v === undefined || v === null || v === '' ? 0 : (v as string | number | Prisma.Decimal));
+    return d.isFinite() ? d : new Prisma.Decimal(0);
   } catch {
     return new Prisma.Decimal(0);
   }
@@ -19,7 +20,8 @@ const D = (v: unknown): Prisma.Decimal => {
 export function xmlEscape(value: unknown): string {
   return text(value)
     // oxlint-disable-next-line no-control-regex -- XML 1.0'da geçersiz kontrol karakterleri atılır
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -157,7 +159,8 @@ export interface UblInvoice {
 
 /** Satıcı (firma) ve fatura verisinden UBL-TR 1.2 SATIS faturası üretir. */
 export function buildUbl(invoice: UblInvoice, company: Party, currency = 'TRY'): string {
-  const cur = xmlEscape(currency);
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Geçersiz para birimi: ${currency.slice(0, 10)}`);
+  const cur = currency;
   const groups = taxGroups(invoice.lines);
   const profile: InvoiceProfile = invoice.profile === 'TICARIFATURA' ? 'TICARIFATURA' : 'EARSIVFATURA';
   const totalTax = groups.reduce((s, g) => s.plus(g.tax), D(0));

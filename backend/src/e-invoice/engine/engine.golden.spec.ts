@@ -289,7 +289,7 @@ describe('e-invoice engine — issuance-state (FaturaKes issuance.test.js)', () 
   });
 
   it('yarıda kalan gönderim belirsiz olur; diğerleri değişmez', () => {
-    expect(recoverInterrupted({ state: 'sending', attempts: 1 })?.state).toBe('unknown');
+    expect(recoverInterrupted({ state: 'sending', attempts: 1 })?.state).toBe('unknown'); // startedAt yok → eski sayılır
     expect(recoverInterrupted({ state: 'failed', attempts: 1 })).toBeNull();
     expect(recoverInterrupted(undefined)).toBeNull();
   });
@@ -315,5 +315,71 @@ describe('e-invoice engine — issuance-state (FaturaKes issuance.test.js)', () 
     const before = JSON.stringify(inv);
     resolveIssue(inv, { result: 'not_sent' });
     expect(JSON.stringify(inv)).toBe(before);
+  });
+});
+
+describe('e-invoice engine — bağımsız inceleme bulguları (2026-12-07)', () => {
+  it('%1 KDV yüzde 1 kalır; 0.18 → 18', () => {
+    expect(normalizeVatRate(1).toString()).toBe('1');
+    expect(normalizeVatRate(0.18).toString()).toBe('18');
+    const r = computeInvoiceLines({ lines: [{ name: 'A', quantity: 1, unitPriceGross: '101.00', vatRate: 1 }] });
+    expect(r.totals).toMatchObject({ net: '100.00', vat: '1.00' });
+  });
+
+  it('boş/null oran firma varsayılanına düşer (bilinçli fark, §5)', () => {
+    expect(normalizeVatRate(null, 10).toString()).toBe('10');
+    expect(normalizeVatRate('', 10).toString()).toBe('10');
+  });
+
+  it('NaN/Infinity/aşırı büyük girdi 0 sayılır; UBL\'e NaN yazılmaz', () => {
+    for (const bad of ['NaN', 'Infinity', '1e30']) {
+      const r = computeInvoiceLines({ lines: [{ name: 'A', quantity: 1, unitPriceGross: bad }], allowEmpty: true });
+      expect(r.totals.gross).toBe('0.00');
+    }
+    const xml = buildUbl({ ...sampleInvoice(), totals: { net: 'NaN', vat: 'Infinity', gross: 'NaN', discount: '0' } }, company);
+    expect(xml).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('indirim payı negatif olmaz; paylar toplamı indirime eşit', () => {
+    const r = computeInvoiceLines({
+      lines: Array.from({ length: 10 }, (_, i) => ({ name: `L${i}`, quantity: 1, unitPriceGross: '0.05', vatRate: 0 })),
+      discountGross: '0.15',
+    });
+    const shares = r.lines.map((l) => Number(l.discountGross));
+    expect(shares.every((s) => s >= 0 && s <= 0.05)).toBe(true);
+    expect(Math.round(shares.reduce((a, b) => a + b, 0) * 100)).toBe(15);
+    expect(r.totals.gross).toBe('0.35');
+  });
+
+  it('.xx5 sınırında Decimal half-up (FaturaKes float 39.17 verir; kabul edilen fark §5)', () => {
+    const r = computeInvoiceLines({ lines: [{ name: 'A', quantity: 1, unitPriceGross: '47.01', vatRate: 20 }] });
+    expect(r.lines[0]).toMatchObject({ lineNet: '39.18', lineVat: '7.83', lineGross: '47.01' });
+  });
+
+  it('kesirli miktar ve küçük tutar', () => {
+    const r = computeInvoiceLines({ lines: [{ name: 'A', quantity: '0.333', unitPriceGross: '0.10', vatRate: 20 }] });
+    expect(r.lines[0]).toMatchObject({ quantity: '0.333', lineGross: '0.03', lineNet: '0.03', lineVat: '0.00' });
+  });
+
+  it('UBL: %0 oran "0", geçersiz para birimi reddedilir, taxGroups sıralı', () => {
+    const inv = sampleInvoice();
+    inv.lines = [{ ...inv.lines[0], vatRate: '0', lineVat: '0.00' }];
+    expect(buildUbl(inv, company)).toMatch(/<cbc:Percent>0<\/cbc:Percent>/);
+    expect(() => buildUbl(sampleInvoice(), company, 'TR"Y')).toThrow(/para birimi/);
+    expect(taxGroups([{ vatRate: '20', lineNet: '1', lineVat: '0' }, { vatRate: '1', lineNet: '1', lineVat: '0' }]).map((g) => g.rate)).toEqual(['1', '20']);
+    expect(xmlEscape('a\uFFFEb\uD800c')).toBe('abc');
+  });
+
+  it('durum makinesi: sıra dışı sonuç yazılamaz, 408 belirsiz, iptal edilen gönderilemez', () => {
+    expect(() => succeedIssue({ state: 'failed', attempts: 1 })).toThrow(IssuanceRuleError);
+    expect(() => failIssue({ state: 'sent', attempts: 1 }, { httpStatus: 400 })).toThrow(IssuanceRuleError);
+    expect(failIssue(beginIssue({ status: 'draft' }), { httpStatus: 408 }).state).toBe('unknown');
+    expect(() => beginIssue({ status: 'draft', cancelledAt: '2026-12-01' })).toThrow(/İptal/);
+  });
+
+  it('kurtarma yalnız eski "sending" kayıtlarını işaretler', () => {
+    const now = new Date('2026-12-07T12:00:00Z');
+    expect(recoverInterrupted({ state: 'sending', attempts: 1, startedAt: '2026-12-07T11:59:00Z' }, now)).toBeNull();
+    expect(recoverInterrupted({ state: 'sending', attempts: 1, startedAt: '2026-12-07T11:00:00Z' }, now)?.state).toBe('unknown');
   });
 });
