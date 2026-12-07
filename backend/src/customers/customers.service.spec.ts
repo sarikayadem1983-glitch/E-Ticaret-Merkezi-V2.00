@@ -194,7 +194,8 @@ describe('CustomersService (CRM-01)', () => {
       'Ayşe',
       'Yılmaz',
       'gmail',
-      '532',
+      // Full value: a 3-digit fragment like '532' can occur by chance in ids, timestamps or ciphertext.
+      '+90 532 123 45 67',
       'Atatürk',
       '34710',
     ]) {

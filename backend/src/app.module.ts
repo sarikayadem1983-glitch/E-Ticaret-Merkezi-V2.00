@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { EnvValidationCheck } from './config/env.validation.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -55,6 +56,8 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     TrendyolModule,
     UsersModule,
   ],
+  // INF-13: invalid or (in production) weak configuration stops the app at startup.
+  providers: [EnvValidationCheck],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

@@ -281,6 +281,39 @@ Kod: `backend/src/users/`.
 - **Tenant izolasyonu:** hedef üyelik kilit sorgusunda tenant ile süzülür; başka tenant'ın üyesi ve bilinmeyen kimlik aynı `404`'ü alır. Firma kimlikleri bu tenant'ın aktif firmalarıyla doğrulanır.
 - **Audit:** `ROLE_CHANGED`, `COMPANY_ACCESS_CHANGED`, `MEMBERSHIP_DEACTIVATED`/`ACTIVATED`; içerikte yalnızca rol anahtarları, firma kimlikleri ve durum vardır (token, hash, e-posta yok).
 
+## Secret yönetimi ve yapılandırma doğrulaması (INF-13)
+
+**Açılış doğrulaması.** Backend `src/config/env.validation.ts` (`main.ts` içinde `NestFactory.create`'ten önce; `EnvValidationCheck` ikinci koruma) ve frontend
+`src/server/env.ts` tüm sorunları tek seferde listeler; değerleri asla yazmaz.
+
+| Kural | Her ortam | Yalnız `NODE_ENV=production` |
+|---|---|---|
+| `JWT_ACCESS_SECRET` ≥ 32 karakter | ✔ | ek olarak zayıf/yer tutucu değer reddi |
+| `DATABASE_URL` geçerli `postgresql://` | ✔ | `tm_app` rolü (postgres/tm_migrator değil), şifre ≥ 16 ve güçlü |
+| `REDIS_URL` geçerli `redis(s)://` | tanımlıysa | zorunlu, şifre ≥ 16 ve güçlü (backend ve BFF) |
+| `SYNC_LIVE_CALLS`, `QUEUE_WORKERS`, `ENFORCE_HTTPS` true/false | ✔ | `SYNC_LIVE_CALLS` açıkça verilmeli |
+| `SESSION_SECRET` ≥ 32 | ✔ (BFF) | güçlü (BFF). JWT ile aynılık yalnız backend env'inde varsa denetlenir; farklılığı üretici garanti eder |
+| `STORAGE_SECRET_KEY` | — | `STORAGE_BUCKET` varsa ≥ 20 ve güçlü |
+| `SMTP_PASSWORD` | — | `SMTP_USER` varsa ≥ 12 ve güçlü |
+
+"Zayıf": kısa, `change-me`/`secret`/`password`/`example`/`<...>` gibi şablon değer, `test`/`dev`/`local` ile başlayan
+ya da 10'dan az farklı karakter. Bu kural **en iyi çaba** korumasıdır, güç garantisi değildir; prod secret'ları yalnız üreticiyle oluşturulur. Modül doğrulamaları (CORS/TLS/proxy, SMTP, depolama, `CHANNEL_KEKS`) ayrıca çalışır.
+
+**`NODE_ENV=production` şart.** Prod kontrollerinin tamamı (bu tablo, CORS/TLS, SMTP, depolama, DB rolü) yalnız bu değerle çalışır; üretici dosyaya yazar; prod compose (INF-11) da ayrıca vermelidir. Değer yoksa kontroller atlanır.
+
+**Üretme.** `node deploy/generate-secrets.mjs <repo-dışı-dosya>`: DB/Redis/MinIO şifreleri, JWT/oturum secret'ları,
+`CHANNEL_KEKS` + `CHANNEL_KEK_ACTIVE` ve bağlantı URL'leri; URL-güvenli rastgele değerler (256 bit), her çalıştırmada farklı KEK kimliği, POSIX'te mod 600 (Windows'ta izinler elle kısıtlanır), var olan dosyanın
+üzerine yazmaz, sembolik bağlantıları çözerek repo içine yazmayı reddeder, değer yazdırmaz.
+
+**Saklama (prod).** Sunucuda `/etc/pazarvision/secrets.env` (`root:root`, `600`), Docker `env_file` ile verilir; repo,
+imaj, CI ve log'larda secret yok. `CHANNEL_KEKS`'in çevrimdışı şifreli kopyası ayrı tutulur (kaybı = tüm pazaryeri
+kimlik bilgilerinin kaybı). Harici secret manager (Vault/Infisical, Türkiye'de kendi sunucumuzda) ikinci aşama.
+
+**Rotasyon.** `JWT_ACCESS_SECRET`: değiştirince tüm erişim token'ları geçersiz (kullanıcılar refresh ile döner).
+`SESSION_SECRET`: tüm BFF oturumları kapanır. DB/Redis şifreleri: önce rolde/sunucuda değiştir, sonra env ve yeniden
+başlat. `CHANNEL_KEKS`: yeni anahtar eklenir, `CHANNEL_KEK_ACTIVE` yeni kimliğe alınır, DEK'ler yeniden sarılır
+(INT-01), eski anahtar en son kaldırılır.
+
 ## Kanal kimlik bilgileri (INT-01)
 
 Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle** saklanır (`backend/src/channels/credential-cipher.ts`):
