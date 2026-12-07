@@ -116,8 +116,7 @@ describe('Product entitlements (e2e, FKC-01)', () => {
       [fkTenant],
     );
     expect(rows[0].after).toMatchObject({
-      product: 'faturakes',
-      value: 'fk-pro',
+      faturakes: 'fk-pro',
     });
     await expect(
       asTenant((p) => p.changeProduct('faturakes', 'gold', 'x')),

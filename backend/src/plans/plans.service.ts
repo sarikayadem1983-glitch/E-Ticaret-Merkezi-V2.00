@@ -166,8 +166,9 @@ export class PlansService {
             entityType: 'Tenant',
             entityId: tenantId,
             actorUserId: null,
-            before: { product, value: from },
-            after: { product, value: to, reason: why, source: 'operator-cli' },
+            // Keyed by product: the audit diff drops keys equal on both sides.
+            before: { [product]: from },
+            after: { [product]: to, reason: why, source: 'operator-cli' },
           },
           tx,
         );
