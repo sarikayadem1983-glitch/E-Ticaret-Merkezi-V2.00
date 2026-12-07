@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
+import type { TenantProducts } from '../plans/products.catalog.js';
 import { TenantsRepository } from './tenants.repository.js';
 
 /** Public API of the tenants module. Other modules never touch the tenants table directly. */
@@ -34,6 +35,31 @@ export class TenantsService {
    */
   async setPlan(tx: PrismaTx, id: string, from: string, plan: string): Promise<boolean> {
     return (await this.repository.setPlan(tx, id, from, plan)).count === 1;
+  }
+
+  /** FKC-01: stored product entitlements, or null when the tenant does not exist. */
+  products(tx: PrismaTx, id: string): Promise<TenantProducts | null> {
+    return this.repository.findProducts(tx, id);
+  }
+
+  /** FKC-01: only PlansService calls this (audited). False when it changed meanwhile. */
+  async setFaturakesPlan(
+    tx: PrismaTx,
+    id: string,
+    from: string | null,
+    plan: string | null,
+  ): Promise<boolean> {
+    return (await this.repository.setFaturakesPlan(tx, id, from, plan)).count === 1;
+  }
+
+  /** FKC-01: only PlansService calls this (audited). False when it changed meanwhile. */
+  async setPazarvisionEnabled(
+    tx: PrismaTx,
+    id: string,
+    from: boolean,
+    enabled: boolean,
+  ): Promise<boolean> {
+    return (await this.repository.setPazarvisionEnabled(tx, id, from, enabled)).count === 1;
   }
 
   /** Name and slug for display, e.g. the signed-in user's profile. */

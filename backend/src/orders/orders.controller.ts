@@ -13,6 +13,7 @@ import {
   type AuthUser,
   CurrentUser,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import { ReserveOrderDto } from '../inventory/inventory.dto.js';
 import {
@@ -24,6 +25,8 @@ import { OrdersService, READ, WRITE } from './orders.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}

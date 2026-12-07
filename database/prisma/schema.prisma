@@ -13,6 +13,9 @@ model Tenant {
   name      String
   slug      String    @unique
   plan      String    @default("free")
+  /// FKC-01: product entitlements. PazarVision stays on for existing tenants; null faturakesPlan = no FaturaKes Cloud.
+  pazarvisionEnabled Boolean @default(true) @map("pazarvision_enabled")
+  faturakesPlan      String? @map("faturakes_plan")
   isActive  Boolean   @default(true) @map("is_active")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz

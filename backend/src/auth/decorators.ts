@@ -4,6 +4,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import type { ProductCode } from '../plans/products.catalog.js';
 import type { AccessTokenPayload } from './token.service.js';
 
 export const IS_PUBLIC = 'isPublic';
@@ -15,6 +16,14 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Requires every listed permission. `*` grants all. */
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(PERMISSIONS, permissions);
+
+export const PRODUCTS_KEY = 'products';
+
+/**
+ * FKC-01: the products whose subscription grants this endpoint (any one is
+ * enough). Untagged authenticated endpoints require `pazarvision` (fail-closed).
+ */
+export const Products = (...products: ProductCode[]) => SetMetadata(PRODUCTS_KEY, products);
 
 export type AuthUser = AccessTokenPayload;
 

@@ -34,6 +34,29 @@ export class TenantsRepository {
     return tx.tenant.updateMany({ where: { id, plan: from }, data: { plan } });
   }
 
+  findProducts(tx: PrismaTx, id: string) {
+    return tx.tenant.findFirst({
+      where: { id, deletedAt: null },
+      select: { pazarvisionEnabled: true, faturakesPlan: true },
+    });
+  }
+
+  /** Changes FaturaKes plan only if it is still `from` (null = not subscribed). */
+  setFaturakesPlan(tx: PrismaTx, id: string, from: string | null, plan: string | null) {
+    return tx.tenant.updateMany({
+      where: { id, faturakesPlan: from },
+      data: { faturakesPlan: plan },
+    });
+  }
+
+  /** Changes PazarVision access only if it is still `from`. */
+  setPazarvisionEnabled(tx: PrismaTx, id: string, from: boolean, enabled: boolean) {
+    return tx.tenant.updateMany({
+      where: { id, pazarvisionEnabled: from },
+      data: { pazarvisionEnabled: enabled },
+    });
+  }
+
   findProfile(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },

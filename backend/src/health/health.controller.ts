@@ -1,9 +1,11 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
-import { Public } from '../auth/decorators.js';
+import { Public, Products } from '../auth/decorators.js';
 import { QueueService } from '../queue/queue.service.js';
 import { HealthService } from './health.service.js';
 
 @Public()
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('health')
 export class HealthController {
   constructor(

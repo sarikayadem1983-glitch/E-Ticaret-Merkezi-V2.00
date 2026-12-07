@@ -24,6 +24,14 @@ import {
   PLANS,
 } from './plans.catalog.js';
 
+import {
+  FATURAKES_PLANS,
+  faturakesPlanFor,
+  isFaturakesPlanCode,
+  isProductCode,
+  PRODUCTS,
+} from './products.catalog.js';
+
 export type PlanUsage = PlanLimits;
 
 /**
@@ -60,7 +68,84 @@ export class PlansService {
       this.memberships.countActive(),
     ]);
     const usage: PlanUsage = { companies, channelAccounts, products, users };
-    return { plan: plan.code, name: plan.name, limits: plan.limits, usage };
+    const entitled = await this.tenants.products(this.prisma, tenantId);
+    const fk = faturakesPlanFor(entitled?.faturakesPlan);
+    return {
+      plan: plan.code,
+      name: plan.name,
+      limits: plan.limits,
+      usage,
+      products: {
+        pazarvision: entitled?.pazarvisionEnabled ?? false,
+        faturakes: fk ? { plan: fk.code, name: fk.name, limits: fk.limits } : null,
+      },
+    };
+  }
+
+  /**
+   * FKC-01 operator-only product change (no API until SUB-02/03). `faturakes`
+   * takes a FaturaKes plan code or `none`; `pazarvision` takes `on` or `off`.
+   * Same transaction and audit rules as changePlan.
+   */
+  async changeProduct(
+    product: string,
+    value: string,
+    reason: string,
+  ): Promise<{ from: string; to: string }> {
+    if (!isProductCode(product)) {
+      throw new BadRequestException(`Bilinmeyen ürün: geçerli kodlar ${PRODUCTS.join(', ')}`);
+    }
+    const why = reason.trim();
+    if (why.length === 0 || why.length > 200) {
+      throw new BadRequestException('Neden 1–200 karakter olmalı');
+    }
+    const tenantId = TenantContext.requireTenantId();
+    return this.prisma.$transaction(async (tx) => {
+      const current = await this.tenants.products(tx, tenantId);
+      if (current === null) throw new NotFoundException('Hesap bulunamadı');
+      let from: string;
+      let to: string;
+      let changed: boolean;
+      if (product === 'faturakes') {
+        if (value !== 'none' && !isFaturakesPlanCode(value)) {
+          throw new BadRequestException(
+            `Bilinmeyen FaturaKes planı: geçerli kodlar none, ${FATURAKES_PLANS.map((p) => p.code).join(', ')}`,
+          );
+        }
+        const next = value === 'none' ? null : value;
+        from = current.faturakesPlan ?? 'none';
+        to = next ?? 'none';
+        changed =
+          current.faturakesPlan === next ||
+          (await this.tenants.setFaturakesPlan(tx, tenantId, current.faturakesPlan, next));
+      } else {
+        if (value !== 'on' && value !== 'off') {
+          throw new BadRequestException('PazarVision için değer on veya off olmalı');
+        }
+        const next = value === 'on';
+        from = current.pazarvisionEnabled ? 'on' : 'off';
+        to = value;
+        changed =
+          current.pazarvisionEnabled === next ||
+          (await this.tenants.setPazarvisionEnabled(tx, tenantId, current.pazarvisionEnabled, next));
+      }
+      if (!changed) throw new ConflictException('Ürün aynı anda değişti; yeniden deneyin');
+      if (from !== to) {
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: 'plans',
+            entityType: 'Tenant',
+            entityId: tenantId,
+            actorUserId: null,
+            before: { product, value: from },
+            after: { product, value: to, reason: why, source: 'operator-cli' },
+          },
+          tx,
+        );
+      }
+      return { from, to };
+    });
   }
 
   /**
