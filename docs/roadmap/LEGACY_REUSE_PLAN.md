@@ -19,7 +19,7 @@ Tarih: 2026-12-06. Durum: **onaylandı (kullanıcı, 2026-12-07)**. Görev ID'le
 | Kaynak | Konum | Teknoloji | Büyüklük | Test |
 |---|---|---|---|---|
 | FaturaKes | `~/Documents/Varsayılan Proje/FaturaKes` | Node 18+ CommonJS, bağımlılıksız, JSON dosya deposu, tek kullanıcı/yerel | `lib/` 19 dosya, 4.084 satır | `node --test`: **69/69 geçti** (2026-12-06) |
-| Kâr/Zarar Hesabı | `~/Yeni Nesil E-Ticaret/kar-zarar-hesabi` | Tek dosya `index.html` (~7.200 satır JS) + PowerShell sunucu, `localStorage` | `hesapla()` ~60 satır, gider profilleri, kargo baremi | PowerShell testleri (`testler/calistir.ps1`, sahte Trendyol) |
+| Kâr/Zarar Hesabı | `~/Yeni klasör/kar-zarar-hesabi` (2026-12-07 düzeltildi; aktarım planı `docs/PROFIT_ENGINE.md`) | Tek dosya `index.html` (~7.200 satır JS) + PowerShell sunucu, `localStorage` | `hesapla()` ~60 satır, gider profilleri, kargo baremi | PowerShell testleri (`testler/calistir.ps1`, sahte Trendyol) |
 | Buybox Takip | `~/Yeni Nesil E-Ticaret/buybox-takip` | Tek `index.html` (17 KB) + `sunucu.ps1` (58 satır, Amazon proxy) | `onerilen()`, `sahipBenMi()`, `amzIlkTeklif()` | Yok |
 | Diğer (Ürün Listeleme, Toplu Ürün, Soru-Cevap…) | `~/Yeni Nesil E-Ticaret`, `~/Urun-Listeleme` | PowerShell + HTML | — | Bu planın kapsamı dışı |
 
