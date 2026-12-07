@@ -1,6 +1,6 @@
 # e-Fatura ortak motoru (EFT-01…05) — hazırlık
 
-Tarih: 2026-12-07. Durum: **hazırlık** (kod yok). Plan onayı: `docs/roadmap/LEGACY_REUSE_PLAN.md` (kullanıcı onayı
+Tarih: 2026-12-07. Durum: **çekirdek aktarıldı** (`backend/src/e-invoice/engine/`, §4 adım 2; servis/şema yok). Plan onayı: `docs/roadmap/LEGACY_REUSE_PLAN.md` (kullanıcı onayı
 2026-12-07). Görevler: `TASK_REGISTER.md` EFT-01…05.
 
 ## 1. Sınırlar
@@ -49,8 +49,11 @@ satır kilidiyle engellenir (EFT-02 migration'ı, CRITICAL prova).
 ## 4. Aktarım sırası
 
 1. **EFT-00 (hazırlık, bu belge):** spec, parmak izi, altın test listesi. Kod yok.
-2. `engine/` saf fonksiyonlar + FaturaKes `test/invoice`, `test/ubl`, `test/issuance` testlerinin sahte verili
-   Jest karşılıkları (altın örnek). Dış bağımlılık yok → entegratör sözleşmesi beklenmeden yapılabilir. Mod: STANDARD
+2. **Yapıldı (2026-12-07, `feature/eft-engine-core`):** `engine/invoice-calc.ts`, `ubl-builder.ts`,
+   `issuance-state.ts` + `engine.golden.spec.ts` (FaturaKes `test/invoice`, `test/ubl`, `test/issuance` örnekleri,
+   sahte veri; 29 test). Taban: §2 özetleri (yeniden ölçüldü, değişmedi). Bellek kilidi ve `protectMany`
+   aktarılmadı; durum fonksiyonları girdiyi değiştirmez, yeni durum döner. `createFromOrder`/numara/UUID üretimi
+   EFT-02 servisine kalır. Dış bağımlılık yok → entegratör sözleşmesi beklenmeden yapılabilir. Mod: STANDARD
    (şema/kimlik bilgisi yok).
 3. EFT-01 adaptör + kimlik bilgisi şifreleme (CRITICAL) — entegratör sözleşmesi ve test hesabı gerekir.
 4. EFT-02 şema + migration + kuyruk (CRITICAL, prova + dev DB onayı).
@@ -58,7 +61,7 @@ satır kilidiyle engellenir (EFT-02 migration'ı, CRITICAL prova).
 ## 5. Float → Decimal kuralı
 
 FaturaKes `round2(n)` JS `Number` ile yuvarlar. V2'de tüm tutarlar `Prisma.Decimal`; yuvarlama `ROUND_HALF_UP`,
-satır bazında, sonra toplam. Altın testte fark çıkarsa örnek ve kural bu bölüme yazılır; FaturaKes davranışı
+satır bazında, sonra toplam. Altın testlerde FaturaKes ile fark çıkmadı (2026-12-07). Fark çıkarsa örnek ve kural bu bölüme yazılır; FaturaKes davranışı
 değiştirilmez.
 
 ## 6. Açık kararlar (kullanıcı)
