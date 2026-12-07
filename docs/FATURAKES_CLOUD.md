@@ -88,6 +88,11 @@ Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulgul
 - Erişim: global `ProductGuard` (JwtAuthGuard ve PermissionsGuard'dan sonra). `@Products(...)` olmayan uç
   `pazarvision` ister. FaturaKes'e açık ortak controller'lar `products.spec.ts` içinde sabitlenir: auth, users,
   invitations, companies, plans, recovery, health, audit, channels, connection-test, sync, orders.
+  Siparişlerde yalnızca `GET` uçları paylaşılır; oluşturma, rezervasyon, durum değişikliği PazarVision'a kalır.
+  Pazaryeri hesabı ekleme, bağlantı testi ve senkron yeniden deneme bilerek paylaşılır: FaturaKes siparişi
+  pazaryerinden çekmek için hesap bağlantısına ihtiyaç duyar (masaüstü sürümde de böyledir).
+- Bir tenant'ta en az bir ürün açık kalır; ikisini birden kapatan operatör değişikliği reddedilir.
+- Kabul edilen risk: guard her istekte `tenants` satırını okur (anında geçerlilik için; gerekirse kısa önbellek).
 - Değişiklik yalnızca operatör CLI ile, audit satırıyla:
   `node dist/plans/set-product.cli.js <tenantId> faturakes <fk-trial|fk-starter|fk-pro|none> "<neden>"`,
   `... pazarvision <on|off> "<neden>"`. Self-servis abonelik SUB-02/03 ile gelir.

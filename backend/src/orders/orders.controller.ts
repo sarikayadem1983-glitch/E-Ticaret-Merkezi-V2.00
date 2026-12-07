@@ -25,19 +25,23 @@ import { OrdersService, READ, WRITE } from './orders.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
-/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
-@Products('pazarvision', 'faturakes')
+/**
+ * FKC-01: only the reads are shared with FaturaKes Cloud (orders to invoice).
+ * Create, reserve and status changes stay PazarVision-only (class default).
+ */
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
   @Get()
+  @Products('pazarvision', 'faturakes')
   @RequirePermissions(READ)
   list(@CurrentUser() user: AuthUser, @Query() q: ListOrdersQuery) {
     return this.orders.list(user, q);
   }
 
   @Get(':id')
+  @Products('pazarvision', 'faturakes')
   @RequirePermissions(READ)
   get(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
     return this.orders.get(user, id);

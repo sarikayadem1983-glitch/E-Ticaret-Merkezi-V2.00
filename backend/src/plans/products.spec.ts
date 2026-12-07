@@ -86,6 +86,13 @@ describe('product writes and scope (FKC-01)', () => {
     ]);
   });
 
+  it('shares only order reads, never order writes', () => {
+    const src = readFileSync(join(root, 'orders/orders.controller.ts'), 'utf8');
+    expect(src).not.toMatch(/@Products\([^)]*\)\s*@Controller/);
+    const tagged = [...src.matchAll(/@(Get|Post|Patch|Put|Delete)\([^)]*\)\s*@Products\(/g)];
+    expect(tagged.map((m) => m[1])).toEqual(['Get', 'Get']);
+  });
+
   it('registers ProductGuard after authentication and permissions', () => {
     const mod = readFileSync(join(root, 'auth/auth.module.ts'), 'utf8');
     const order = ['JwtAuthGuard', 'PermissionsGuard', 'ProductGuard'].map((g) =>

@@ -68,6 +68,9 @@ describe('Product entitlements (e2e, FKC-01)', () => {
 
     const denied = await http().get('/api/v1/categories').set(bearer(fkToken)).expect(403);
     expect(JSON.stringify(denied.body)).toContain('PRODUCT_NOT_SUBSCRIBED');
+    // Order writes stay PazarVision-only even though order reads are shared.
+    const write = await http().post('/api/v1/orders').set(bearer(fkToken)).send({}).expect(403);
+    expect(JSON.stringify(write.body)).toContain('PRODUCT_NOT_SUBSCRIBED');
   });
 
   it('takes effect on the next request and fails closed on an unknown stored plan', async () => {
@@ -87,6 +90,10 @@ describe('Product entitlements (e2e, FKC-01)', () => {
     await expect(asTenant((p) => p.changeProduct('faturakes', 'gold', 'x'))).rejects.toThrow();
     await expect(asTenant((p) => p.changeProduct('other', 'on', 'x'))).rejects.toThrow();
     await expect(asTenant((p) => p.changeProduct('pazarvision', 'on', ' '))).rejects.toThrow();
+    // PazarVision is off here: removing FaturaKes would leave no product at all.
+    await expect(asTenant((p) => p.changeProduct('faturakes', 'none', 'x'))).rejects.toThrow(
+      'en az bir ürün',
+    );
   });
 
   it('changes only the tenant in context', async () => {

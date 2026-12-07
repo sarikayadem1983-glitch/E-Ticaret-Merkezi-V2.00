@@ -34,6 +34,12 @@ import {
 
 export type PlanUsage = PlanLimits;
 
+/** A tenant with no product could not even sign out (every route needs one). */
+const noProductLeft = () =>
+  new BadRequestException(
+  'Hesapta en az bir ürün açık kalmalı; hesabı kapatmak için ayrı işlem kullanın',
+);
+
 /**
  * SUB-01: the tenant's plan, its limits and current usage. Counts come from
  * the owning modules' services; this module reads no other table itself.
@@ -113,6 +119,7 @@ export class PlansService {
           );
         }
         const next = value === 'none' ? null : value;
+        if (next === null && !current.pazarvisionEnabled) throw noProductLeft();
         from = current.faturakesPlan ?? 'none';
         to = next ?? 'none';
         changed =
@@ -123,6 +130,7 @@ export class PlansService {
           throw new BadRequestException('PazarVision için değer on veya off olmalı');
         }
         const next = value === 'on';
+        if (!next && faturakesPlanFor(current.faturakesPlan) === null) throw noProductLeft();
         from = current.pazarvisionEnabled ? 'on' : 'off';
         to = value;
         changed =
