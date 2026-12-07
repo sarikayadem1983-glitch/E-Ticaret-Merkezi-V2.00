@@ -147,6 +147,20 @@ describe('TrendyolEfaturamProvider (mock fetch)', () => {
     expect(m.calls.filter((c) => c.url.includes('signin'))).toHaveLength(1);
   });
 
+  it('farklı parola önbellekteki oturumu kullanamaz (yeniden giriş)', async () => {
+    const m = mockFetch({ '/api/auth/signin': signin, '/permanent-url': () => new Response('"https://x.example/a.pdf"') });
+    const p = new TrendyolEfaturamProvider({ fetch: m.fn });
+    await p.permanentUrl(creds, 'earsiv', 'u');
+    await p.permanentUrl({ ...creds, password: 'baska' }, 'earsiv', 'u');
+    expect(m.calls.filter((c) => c.url.includes('signin'))).toHaveLength(2);
+  });
+
+  it('hata listesinde null öğe 4xx sınıfını bozmaz', async () => {
+    const m = mockFetch({ '/api/auth/signin': signin, '/api/invoice/documents/earchive': () => json({ errors: [null, { message: 'x' }] }, 422) });
+    const err = await new TrendyolEfaturamProvider({ fetch: m.fn }).issue(creds, request()).catch((e) => e);
+    expect(err.httpStatus).toBe(422);
+  });
+
   it('giriş 401 → hazırlık hatası (kesin başarısız, belge gönderilmedi)', async () => {
     const m = mockFetch({ '/api/auth/signin': () => json({ title: 'x' }, 401) });
     const err = await new TrendyolEfaturamProvider({ fetch: m.fn }).issue(creds, request()).catch((e) => e);

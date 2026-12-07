@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   ProviderError,
@@ -269,7 +270,8 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
     const d = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
     const pick = (k: string) => (typeof d[k] === 'string' ? d[k] : '');
     let msg = pick('detail') || pick('title') || pick('message') || text.slice(0, 300);
-    const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Record<string, unknown>[]) : []);
+    const list = (k: string) =>
+      Array.isArray(d[k]) ? (d[k] as unknown[]).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [];
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     const errs = list('errors').map((e) => str(e.message) || str(e.detail) || JSON.stringify(e));
     const viol = list('violations').map((v) => `${str(v.field)}: ${str(v.message)}`);
@@ -280,7 +282,9 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
 
   private async login(creds: ProviderCredentials): Promise<Session> {
     this.assertCreds(creds);
-    const key = `${creds.mode}:${creds.email.trim()}`;
+    // Anahtar: mod + e-posta + parola özeti → farklı/yanlış parola önbellekteki oturumu kullanamaz.
+    const key = this.sessionKey(creds);
+    for (const [k, v] of this.sessions) if (v.exp <= this.now()) this.sessions.delete(k);
     const cached = this.sessions.get(key);
     if (cached && cached.exp > this.now() + 60_000) return cached;
 
@@ -316,8 +320,14 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
     return session;
   }
 
+  private sessionKey(creds: ProviderCredentials): string {
+    const pw = createHash('sha256').update(creds.password).digest('hex');
+    return `${creds.mode}:${creds.email.trim().toLowerCase()}:${pw}`;
+  }
+
   async checkConnection(creds: ProviderCredentials): Promise<{ ok: true; mode: ProviderMode }> {
-    this.sessions.delete(`${creds.mode}:${creds.email?.trim()}`);
+    this.assertCreds(creds);
+    this.sessions.delete(this.sessionKey(creds));
     await this.login(creds);
     return { ok: true, mode: creds.mode };
   }
