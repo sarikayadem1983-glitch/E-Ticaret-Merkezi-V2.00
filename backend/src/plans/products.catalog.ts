@@ -8,7 +8,9 @@ export const PRODUCTS = ['pazarvision', 'faturakes'] as const;
 export type ProductCode = (typeof PRODUCTS)[number];
 
 export function isProductCode(code: unknown): code is ProductCode {
-  return typeof code === 'string' && (PRODUCTS as readonly string[]).includes(code);
+  return (
+    typeof code === 'string' && (PRODUCTS as readonly string[]).includes(code)
+  );
 }
 
 export interface FaturakesLimits {
@@ -46,11 +48,15 @@ export const FATURAKES_PLANS = [
 export type FaturakesPlanCode = (typeof FATURAKES_PLANS)[number]['code'];
 
 export function isFaturakesPlanCode(code: unknown): code is FaturakesPlanCode {
-  return typeof code === 'string' && FATURAKES_PLANS.some((p) => p.code === code);
+  return (
+    typeof code === 'string' && FATURAKES_PLANS.some((p) => p.code === code)
+  );
 }
 
 /** The plan for a stored code, or null: an unknown code grants nothing (fail-closed). */
-export function faturakesPlanFor(code: string | null | undefined): FaturakesPlan | null {
+export function faturakesPlanFor(
+  code: string | null | undefined,
+): FaturakesPlan | null {
   return FATURAKES_PLANS.find((p) => p.code === code) ?? null;
 }
 

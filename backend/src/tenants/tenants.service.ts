@@ -33,7 +33,12 @@ export class TenantsService {
    * SUB-01: only PlansService calls this, with a catalog-checked code and an
    * audit row (pinned by plans.guard.spec.ts). False when the plan changed meanwhile.
    */
-  async setPlan(tx: PrismaTx, id: string, from: string, plan: string): Promise<boolean> {
+  async setPlan(
+    tx: PrismaTx,
+    id: string,
+    from: string,
+    plan: string,
+  ): Promise<boolean> {
     return (await this.repository.setPlan(tx, id, from, plan)).count === 1;
   }
 
@@ -49,7 +54,9 @@ export class TenantsService {
     from: string | null,
     plan: string | null,
   ): Promise<boolean> {
-    return (await this.repository.setFaturakesPlan(tx, id, from, plan)).count === 1;
+    return (
+      (await this.repository.setFaturakesPlan(tx, id, from, plan)).count === 1
+    );
   }
 
   /** FKC-01: only PlansService calls this (audited). False when it changed meanwhile. */
@@ -59,7 +66,10 @@ export class TenantsService {
     from: boolean,
     enabled: boolean,
   ): Promise<boolean> {
-    return (await this.repository.setPazarvisionEnabled(tx, id, from, enabled)).count === 1;
+    return (
+      (await this.repository.setPazarvisionEnabled(tx, id, from, enabled))
+        .count === 1
+    );
   }
 
   /** Name and slug for display, e.g. the signed-in user's profile. */

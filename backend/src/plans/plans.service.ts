@@ -37,8 +37,8 @@ export type PlanUsage = PlanLimits;
 /** A tenant with no product could not even sign out (every route needs one). */
 const noProductLeft = () =>
   new BadRequestException(
-  'Hesapta en az bir ürün açık kalmalı; hesabı kapatmak için ayrı işlem kullanın',
-);
+    'Hesapta en az bir ürün açık kalmalı; hesabı kapatmak için ayrı işlem kullanın',
+  );
 
 /**
  * SUB-01: the tenant's plan, its limits and current usage. Counts come from
@@ -64,7 +64,9 @@ export class PlansService {
     const stored = await this.tenants.plan(this.prisma, tenantId);
     if (stored === null) throw new NotFoundException('Hesap bulunamadı');
     if (!isPlanCode(stored)) {
-      this.log.debug(`Unknown plan code on tenant ${tenantId}; default limits apply`);
+      this.log.debug(
+        `Unknown plan code on tenant ${tenantId}; default limits apply`,
+      );
     }
     const plan = planFor(stored);
     const [companies, channelAccounts, products, users] = await Promise.all([
@@ -83,7 +85,9 @@ export class PlansService {
       usage,
       products: {
         pazarvision: entitled?.pazarvisionEnabled ?? false,
-        faturakes: fk ? { plan: fk.code, name: fk.name, limits: fk.limits } : null,
+        faturakes: fk
+          ? { plan: fk.code, name: fk.name, limits: fk.limits }
+          : null,
       },
     };
   }
@@ -99,7 +103,9 @@ export class PlansService {
     reason: string,
   ): Promise<{ from: string; to: string }> {
     if (!isProductCode(product)) {
-      throw new BadRequestException(`Bilinmeyen ürün: geçerli kodlar ${PRODUCTS.join(', ')}`);
+      throw new BadRequestException(
+        `Bilinmeyen ürün: geçerli kodlar ${PRODUCTS.join(', ')}`,
+      );
     }
     const why = reason.trim();
     if (why.length === 0 || why.length > 200) {
@@ -124,20 +130,34 @@ export class PlansService {
         to = next ?? 'none';
         changed =
           current.faturakesPlan === next ||
-          (await this.tenants.setFaturakesPlan(tx, tenantId, current.faturakesPlan, next));
+          (await this.tenants.setFaturakesPlan(
+            tx,
+            tenantId,
+            current.faturakesPlan,
+            next,
+          ));
       } else {
         if (value !== 'on' && value !== 'off') {
-          throw new BadRequestException('PazarVision için değer on veya off olmalı');
+          throw new BadRequestException(
+            'PazarVision için değer on veya off olmalı',
+          );
         }
         const next = value === 'on';
-        if (!next && faturakesPlanFor(current.faturakesPlan) === null) throw noProductLeft();
+        if (!next && faturakesPlanFor(current.faturakesPlan) === null)
+          throw noProductLeft();
         from = current.pazarvisionEnabled ? 'on' : 'off';
         to = value;
         changed =
           current.pazarvisionEnabled === next ||
-          (await this.tenants.setPazarvisionEnabled(tx, tenantId, current.pazarvisionEnabled, next));
+          (await this.tenants.setPazarvisionEnabled(
+            tx,
+            tenantId,
+            current.pazarvisionEnabled,
+            next,
+          ));
       }
-      if (!changed) throw new ConflictException('Ürün aynı anda değişti; yeniden deneyin');
+      if (!changed)
+        throw new ConflictException('Ürün aynı anda değişti; yeniden deneyin');
       if (from !== to) {
         await this.audit.record(
           {
@@ -160,7 +180,10 @@ export class PlansService {
    * Operator-only plan change (no API until SUB-02). Runs in the target
    * tenant's context; the change and its audit row commit together.
    */
-  async changePlan(code: string, reason: string): Promise<{ from: string; to: PlanCode }> {
+  async changePlan(
+    code: string,
+    reason: string,
+  ): Promise<{ from: string; to: PlanCode }> {
     if (!isPlanCode(code)) {
       throw new BadRequestException(
         `Bilinmeyen plan: geçerli kodlar ${PLANS.map((p) => p.code).join(', ')}`,
@@ -176,7 +199,9 @@ export class PlansService {
       if (from === null) throw new NotFoundException('Hesap bulunamadı');
       if (from !== code) {
         if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
-          throw new ConflictException('Plan aynı anda değişti; yeniden deneyin');
+          throw new ConflictException(
+            'Plan aynı anda değişti; yeniden deneyin',
+          );
         }
         await this.audit.record(
           {

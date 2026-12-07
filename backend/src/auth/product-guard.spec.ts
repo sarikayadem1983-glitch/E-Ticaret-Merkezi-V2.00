@@ -48,10 +48,12 @@ describe('ProductGuard (FKC-01)', () => {
   });
 
   it('requires pazarvision on untagged endpoints', async () => {
-    await expect(setup({ user: { tid: TID }, products: pvOnly }).run()).resolves.toBe(true);
-    await expect(setup({ user: { tid: TID }, products: fkOnly }).run()).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      setup({ user: { tid: TID }, products: pvOnly }).run(),
+    ).resolves.toBe(true);
+    await expect(
+      setup({ user: { tid: TID }, products: fkOnly }).run(),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('allows any listed product on tagged endpoints', async () => {
@@ -81,8 +83,8 @@ describe('ProductGuard (FKC-01)', () => {
   });
 
   it('denies when the lookup fails', async () => {
-    await expect(setup({ user: { tid: TID }, products: new Error('db down') }).run()).rejects.toThrow(
-      'db down',
-    );
+    await expect(
+      setup({ user: { tid: TID }, products: new Error('db down') }).run(),
+    ).rejects.toThrow('db down');
   });
 });

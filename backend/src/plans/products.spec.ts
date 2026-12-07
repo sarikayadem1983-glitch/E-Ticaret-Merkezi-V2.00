@@ -29,7 +29,9 @@ const rel = (f: string) => relative(root, f).split(sep).join('/');
 
 describe('product catalog (FKC-01)', () => {
   it('has unique FaturaKes plan codes', () => {
-    expect(new Set(FATURAKES_PLANS.map((p) => p.code)).size).toBe(FATURAKES_PLANS.length);
+    expect(new Set(FATURAKES_PLANS.map((p) => p.code)).size).toBe(
+      FATURAKES_PLANS.length,
+    );
   });
 
   it('grants nothing for unknown or missing FaturaKes plans (fail-closed)', () => {
@@ -57,17 +59,26 @@ describe('product catalog (FKC-01)', () => {
 describe('product writes and scope (FKC-01)', () => {
   it('only PlansService changes product entitlements', () => {
     const callers = sources()
-      .filter((f) => /\.(setFaturakesPlan|setPazarvisionEnabled)\(/.test(readFileSync(f, 'utf8')))
+      .filter((f) =>
+        /\.(setFaturakesPlan|setPazarvisionEnabled)\(/.test(
+          readFileSync(f, 'utf8'),
+        ),
+      )
       .map(rel)
       .sort();
-    expect(callers).toEqual(['plans/plans.service.ts', 'tenants/tenants.service.ts']);
+    expect(callers).toEqual([
+      'plans/plans.service.ts',
+      'tenants/tenants.service.ts',
+    ]);
   });
 
   // Any change here widens what a FaturaKes-only tenant can reach: review it.
   it('opens exactly these controllers to FaturaKes Cloud', () => {
     const shared = sources()
       .filter((f) => f.endsWith('.controller.ts'))
-      .filter((f) => /@Products\([^)]*'faturakes'/.test(readFileSync(f, 'utf8')))
+      .filter((f) =>
+        /@Products\([^)]*'faturakes'/.test(readFileSync(f, 'utf8')),
+      )
       .map(rel)
       .sort();
     expect(shared).toEqual([
@@ -89,14 +100,16 @@ describe('product writes and scope (FKC-01)', () => {
   it('shares only order reads, never order writes', () => {
     const src = readFileSync(join(root, 'orders/orders.controller.ts'), 'utf8');
     expect(src).not.toMatch(/@Products\([^)]*\)\s*@Controller/);
-    const tagged = [...src.matchAll(/@(Get|Post|Patch|Put|Delete)\([^)]*\)\s*@Products\(/g)];
+    const tagged = [
+      ...src.matchAll(/@(Get|Post|Patch|Put|Delete)\([^)]*\)\s*@Products\(/g),
+    ];
     expect(tagged.map((m) => m[1])).toEqual(['Get', 'Get']);
   });
 
   it('registers ProductGuard after authentication and permissions', () => {
     const mod = readFileSync(join(root, 'auth/auth.module.ts'), 'utf8');
-    const order = ['JwtAuthGuard', 'PermissionsGuard', 'ProductGuard'].map((g) =>
-      mod.indexOf(`useClass: ${g}`),
+    const order = ['JwtAuthGuard', 'PermissionsGuard', 'ProductGuard'].map(
+      (g) => mod.indexOf(`useClass: ${g}`),
     );
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);

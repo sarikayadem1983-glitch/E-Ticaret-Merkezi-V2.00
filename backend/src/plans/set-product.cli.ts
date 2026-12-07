@@ -16,11 +16,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 async function main(): Promise<number> {
   const [tenantId, product, value, reason] = process.argv.slice(2);
   if (!tenantId || !UUID.test(tenantId) || !product || !value || !reason) {
-    console.error('Kullanım: set-product.cli.js <tenantId> <ürün> <değer> "<neden>"');
+    console.error(
+      'Kullanım: set-product.cli.js <tenantId> <ürün> <değer> "<neden>"',
+    );
     return 2;
   }
   process.env.QUEUE_WORKERS = 'false';
-  let app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>> | undefined;
+  let app:
+    | Awaited<ReturnType<typeof NestFactory.createApplicationContext>>
+    | undefined;
   try {
     app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error', 'warn'],
@@ -30,12 +34,16 @@ async function main(): Promise<number> {
       plans.changeProduct(product, value, reason),
     );
     console.log(
-      r.from === r.to ? `${product} zaten ${r.to}` : `${product} değişti: ${r.from} -> ${r.to}`,
+      r.from === r.to
+        ? `${product} zaten ${r.to}`
+        : `${product} değişti: ${r.from} -> ${r.to}`,
     );
     return 0;
   } catch (e) {
     // Only our own (HTTP) errors are shown; anything else may carry query text.
-    console.error(e instanceof HttpException ? e.message : 'Hata: ürün değiştirilemedi');
+    console.error(
+      e instanceof HttpException ? e.message : 'Hata: ürün değiştirilemedi',
+    );
     return 1;
   } finally {
     await app?.close();

@@ -14,7 +14,10 @@ import {
   PERMISSIONS,
   PRODUCTS_KEY,
 } from './decorators.js';
-import { InjectPrisma, type TenantPrismaClient } from '../database/prisma.service.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
 import { hasProduct, type ProductCode } from '../plans/products.catalog.js';
 import { TenantsService } from '../tenants/tenants.service.js';
@@ -124,10 +127,12 @@ export class ProductGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
-    const allowed = this.reflector.getAllAndOverride<ProductCode[]>(PRODUCTS_KEY, targets) ?? [
-      'pazarvision',
-    ];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
+      return true;
+    const allowed = this.reflector.getAllAndOverride<ProductCode[]>(
+      PRODUCTS_KEY,
+      targets,
+    ) ?? ['pazarvision'];
     const tid = ctx.switchToHttp().getRequest<AuthenticatedRequest>().user?.tid;
     if (!tid) throw new ForbiddenException('Yetki yok');
     const products = await this.tenants.products(this.prisma, tid);

@@ -42,7 +42,12 @@ export class TenantsRepository {
   }
 
   /** Changes FaturaKes plan only if it is still `from` (null = not subscribed). */
-  setFaturakesPlan(tx: PrismaTx, id: string, from: string | null, plan: string | null) {
+  setFaturakesPlan(
+    tx: PrismaTx,
+    id: string,
+    from: string | null,
+    plan: string | null,
+  ) {
     return tx.tenant.updateMany({
       where: { id, faturakesPlan: from },
       data: { faturakesPlan: plan },
@@ -50,7 +55,12 @@ export class TenantsRepository {
   }
 
   /** Changes PazarVision access only if it is still `from`. */
-  setPazarvisionEnabled(tx: PrismaTx, id: string, from: boolean, enabled: boolean) {
+  setPazarvisionEnabled(
+    tx: PrismaTx,
+    id: string,
+    from: boolean,
+    enabled: boolean,
+  ) {
     return tx.tenant.updateMany({
       where: { id, pazarvisionEnabled: from },
       data: { pazarvisionEnabled: enabled },
