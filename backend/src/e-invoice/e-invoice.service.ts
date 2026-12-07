@@ -44,6 +44,7 @@ import {
   beginIssue,
   failIssue,
   IssuanceRuleError,
+  recoverInterrupted,
   type IssuableInvoice,
   type IssueInfo,
   type IssueState,
@@ -61,6 +62,8 @@ export const E_INVOICE_PROVIDERS = Symbol('E_INVOICE_PROVIDERS');
 export type ProviderRegistry = ReadonlyMap<string, EInvoiceProvider>;
 
 const MODULE = 'e-invoice';
+/** A `sending` row older than this is treated as interrupted (outcome unknown). */
+const STUCK_AFTER_MS = 10 * 60_000;
 const D = (v: string) => new Prisma.Decimal(v);
 
 const notFound = (what = 'Fatura') =>
@@ -327,6 +330,7 @@ export class EInvoiceService {
       select: ACCOUNT_FIELDS,
     });
     if (!current) throw notFound('Entegratör hesabı');
+    if (dto.isActive === false && current.isActive) await this.assertAccountIdle(id);
     if ((dto.email === undefined) !== (dto.password === undefined)) {
       throw invalid('VALIDATION_ERROR', 'E-posta ve parola birlikte değiştirilir');
     }
@@ -365,6 +369,7 @@ export class EInvoiceService {
 
   async removeAccount(user: AuthUser, companyId: string, id: string) {
     await this.assertCompany(user, companyId);
+    await this.assertAccountIdle(id);
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoiceAccount.updateMany({
         where: { id, companyId, deletedAt: null },
@@ -497,7 +502,7 @@ export class EInvoiceService {
    */
   async issue(user: AuthUser, id: string) {
     await this.assertManager(user);
-    const row = await this.load(id);
+    const row = await this.recoverIfStuck(await this.load(id));
 
     // Buyer and seller data and validation before anything is locked or sent.
     const { data: order } = await this.orders.get(user, row.orderId);
@@ -507,7 +512,13 @@ export class EInvoiceService {
     if (!pii) throw invalid('EINVOICE_NO_CUSTOMER', 'Alıcı bilgisi silinmiş veya okunamıyor');
     const buyer = buyerParty(pii);
     const taxIdAssumed = !buyer.taxId?.replace(/\D/g, '');
-    if (taxIdAssumed) buyer.taxId = '11111111111';
+    if (taxIdAssumed) {
+      // The placeholder TCKN is only valid for an individual buyer on an e-Arşiv invoice.
+      if (pii.invoice?.company || row.profile !== 'EARSIVFATURA') {
+        throw invalid('EINVOICE_INVALID', 'Alıcının vergi/TC kimlik numarası eksik');
+      }
+      buyer.taxId = '11111111111';
+    }
     const { data: company } = await this.companies.get(user, row.companyId);
     const seller: Party = {
       name: company.legalName,
@@ -595,6 +606,48 @@ export class EInvoiceService {
     }
   }
 
+  /**
+   * A `sending` row older than 10 minutes (crash or lost write) becomes `unknown`, so the
+   * user can resolve it after checking the integrator portal. Never resent automatically.
+   */
+  private async recoverIfStuck(row: InvoiceRow): Promise<InvoiceRow> {
+    const recovered = recoverInterrupted(issueInfo(row), new Date(), STUCK_AFTER_MS);
+    if (!recovered) return row;
+    const { count } = await this.prisma.eInvoice.updateMany({
+      where: {
+        id: row.id,
+        issueState: 'sending',
+        // Threshold, not equality: DB timestamps carry microseconds, JS Dates do not.
+        OR: [{ issueStartedAt: null }, { issueStartedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) } }],
+      },
+      data: { issueState: 'unknown', issueError: recovered.error ?? null, issueFinishedAt: new Date() },
+    });
+    if (count === 1) {
+      await this.audit.record({
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: 'EInvoice',
+        entityId: row.id,
+        before: { issueState: 'sending' },
+        after: { issueState: 'unknown', recoveredBy: 'system' },
+      });
+    }
+    return this.prisma.eInvoice.findFirstOrThrow({ where: { id: row.id } });
+  }
+
+  /** Blocks removing/deactivating an account while it has unfinished invoices. */
+  private async assertAccountIdle(accountId: string) {
+    const open = await this.prisma.eInvoice.count({
+      where: { accountId, status: 'draft', cancelledAt: null },
+    });
+    if (open > 0) {
+      throw new ConflictException({
+        code: 'EINVOICE_ACCOUNT_IN_USE',
+        message: 'Bu hesapta kesilmemiş faturalar var; önce onları tamamlayın',
+      });
+    }
+  }
+
   /** Writes the outcome only while the row is still `sending` (no late overwrite). */
   private async finish(id: string, issue: IssueInfo, extra: Prisma.EInvoiceUpdateManyMutationInput = {}) {
     await this.prisma.$transaction(async (tx) => {
@@ -626,7 +679,17 @@ export class EInvoiceService {
   /** Closes an unknown outcome after the user checked the integrator portal. */
   async resolve(user: AuthUser, id: string, dto: ResolveEInvoiceDto) {
     await this.assertManager(user);
-    const row = await this.load(id);
+    const row = await this.recoverIfStuck(await this.load(id));
+    if (dto.result === 'sent') {
+      // Only a live attempt can be a legal invoice; the number proves the portal check.
+      const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
+      if (account?.mode !== 'live') {
+        throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Test modundaki gönderim kesilmiş fatura sayılamaz' });
+      }
+      if (!dto.providerInvoiceNo?.trim()) {
+        throw invalid('VALIDATION_ERROR', 'Portaldaki fatura numarası gerekli');
+      }
+    }
     let r: ReturnType<typeof resolveIssue>;
     try {
       r = resolveIssue(issuable(row), dto);
@@ -641,7 +704,7 @@ export class EInvoiceService {
           issueState: r.issue.state,
           issueError: r.issue.error ?? null,
           ...(r.markSent
-            ? { status: 'sent', sentAt: new Date(), providerInvoiceId: r.providerInvoiceNo || row.providerInvoiceId }
+            ? { status: 'sent', sentAt: new Date(), issueMode: 'live', providerInvoiceId: r.providerInvoiceNo || row.providerInvoiceId }
             : {}),
         },
       });

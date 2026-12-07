@@ -47,6 +47,7 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
   let variant: string;
   let customerId: string;
   let accountId: string;
+  let channelAccount: string;
   const saved: Record<string, string | undefined> = {};
 
   const http = () => request(app.getHttpServer());
@@ -85,6 +86,14 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     }
     return id;
   };
+  const sql = async (text: string, params: unknown[]) => {
+    const pool = ownerPool();
+    try {
+      await pool.query(text, params);
+    } finally {
+      await pool.end();
+    }
+  };
   const draft = (orderId: string, token = tokenA) =>
     http().post('/api/v1/e-invoices').set(bearer(token)).send({ orderId });
 
@@ -117,7 +126,7 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
         .send({ companyId: companyA, name: `Kulaklık ${run}`, variants: [{ sku: `E1-${run}` }] })
         .expect(201)
     ).body.data.variants[0].id;
-    const channelAccount = (
+    channelAccount = (
       await http()
         .post(`/api/v1/companies/${companyA}/channel-accounts`)
         .set(bearer(tokenA))
@@ -266,13 +275,86 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     expect(r.body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
     await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
 
+    // A test-mode attempt can never be marked as a legal sent invoice.
+    await http()
+      .post(`/api/v1/e-invoices/${id}/resolve`)
+      .set(bearer(tokenA))
+      .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
+      .expect(409);
+    await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+    await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'sent' }).expect(422);
+
     const resolved = await http()
       .post(`/api/v1/e-invoices/${id}/resolve`)
       .set(bearer(tokenA))
       .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
       .expect(200);
-    expect(resolved.body.data).toMatchObject({ status: 'sent', issueState: 'sent', providerInvoiceId: 'ARS2026000000009' });
+    expect(resolved.body.data).toMatchObject({
+      status: 'sent',
+      issueState: 'sent',
+      issueMode: 'live',
+      providerInvoiceId: 'ARS2026000000009',
+    });
     await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
+    await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
+  });
+
+  it('stuck in sending (crash) → unknown after 10 min; never resent automatically', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    await sql(
+      "UPDATE e_invoices SET issue_state = 'sending', issue_attempts = 1, issue_started_at = now() - interval '11 minutes' WHERE id = $1",
+      [id],
+    );
+    const before = fake.issued.length;
+    await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
+    expect(fake.issued.length).toBe(before);
+    expect((await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA))).body.data.issueState).toBe('unknown');
+    await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+  });
+
+  it('account with unfinished invoices cannot be removed or deactivated', async () => {
+    const base = `/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`;
+    await http().delete(base).set(bearer(tokenA)).expect(409);
+    await http().patch(base).set(bearer(tokenA)).send({ isActive: false }).expect(409);
+  });
+
+  it('placeholder TCKN refused for a company buyer', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    const prisma = app.get<TenantPrismaClient>(PRISMA);
+    const customers = app.get(CustomersService);
+    const corp = await TenantContext.run(tenantA, () =>
+      prisma.$transaction((tx) =>
+        customers.upsertFromChannel(tx, {
+          companyId: companyA,
+          channel: 'trendyol',
+          channelAccountId: channelAccount,
+          externalCustomerId: `corp-${run}`,
+          city: 'Ankara',
+          district: 'Çankaya',
+          pii: {
+            firstName: null,
+            lastName: null,
+            email: null,
+            phone: null,
+            shipping: null,
+            invoice: {
+              fullName: null,
+              address: 'Örnek Mah. No: 3',
+              city: 'Ankara',
+              district: 'Çankaya',
+              postalCode: null,
+              phone: null,
+              company: 'Örnek Ltd.',
+              taxNumber: null,
+              taxOffice: null,
+            },
+          },
+        }),
+      ),
+    );
+    await sql('UPDATE orders SET customer_id = $1 WHERE id = (SELECT order_id FROM e_invoices WHERE id = $2)', [corp, id]);
+    const r = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(r.body.error.code).toBe('EINVOICE_INVALID');
   });
 
   it('definite rejection → failed and retryable; missing buyer refused before any lock', async () => {
