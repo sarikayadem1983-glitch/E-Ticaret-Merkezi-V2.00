@@ -267,6 +267,43 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     expect(fake.issued.at(-1)?.customer).toMatchObject({ name: 'Ayşe Örnek', taxId: '12345678901', city: 'Ankara' });
   });
 
+  it('burst: 10 parallel drafts and 10 parallel issues for one order → one invoice, one send', async () => {
+    const orderId = await newOrder();
+    const drafts = await Promise.all(Array.from({ length: 10 }, () => draft(orderId)));
+    const created = drafts.filter((r) => r.status === 201);
+    expect(created).toHaveLength(1);
+    expect(drafts.filter((r) => r.status === 409)).toHaveLength(9);
+    const id = created[0].body.data.id as string;
+
+    // Live account (fake provider: no network). A live success is final ('sent'), so of
+    // 10 parallel requests exactly one sends; the rest get 409 now or after it finished.
+    // (In test mode a finished 'test' result is deliberately re-issuable: not a legal invoice.)
+    await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+    try {
+      const before = fake.issued.length;
+      const issues = await Promise.all(
+        Array.from({ length: 10 }, () => http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA))),
+      );
+      expect(issues.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(issues.filter((r) => r.status === 409)).toHaveLength(9);
+      expect(fake.issued.length - before).toBe(1);
+      expect(issues.find((r) => r.status === 200)?.body.data).toMatchObject({ status: 'sent', issueMode: 'live' });
+
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query(
+          "SELECT count(*)::int AS n, max(issue_attempts) AS attempts FROM e_invoices WHERE order_id = $1 AND status <> 'cancelled'",
+          [orderId],
+        );
+        expect(rows[0]).toEqual({ n: 1, attempts: 1 });
+      } finally {
+        await pool.end();
+      }
+    } finally {
+      await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
+    }
+  });
+
   it('ambiguous outcome → unknown: resend blocked until the user resolves it', async () => {
     const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
     fake.failNext = new ProviderError('timeout', 503);
