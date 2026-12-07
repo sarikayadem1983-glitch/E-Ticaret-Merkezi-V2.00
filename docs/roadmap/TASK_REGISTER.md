@@ -299,6 +299,15 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 1 | STANDARD | B | PLANNED | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
 | EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 3 | STANDARD | C | PLANNED | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
 
+### FKC-E1 FaturaKes Cloud (bağımsız ürün, ortak motor; plan: `docs/FATURAKES_CLOUD.md`)
+
+| ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`), ürün guard'ı, `einvoice:*` yetkileri | P0 | SUB-01, SUB-04, EFT-02 | 3 | CRITICAL | B | PLANNED | Aboneliği olmayan tenant ürün API'sine erişemez; roller ürün bazında uygulanır | U, E | Yüksek (yetki) | Kullanıcı kararı (2026-12-07) |
+| FKC-02 | FaturaKes ekranlarının web'e uyarlanması (faturasız siparişler, taslak/onay, kesilen faturalar, entegratör ayarları) | P0 | EFT-02, FKC-01 | 5 | STANDARD | B | PLANNED | Masaüstü akışlarının karşılığı var; kesilen fatura tüm kullanıcılarda görünür; sahte sağlayıcıyla E2E | U, E, P | Orta | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | STANDARD | B | PLANNED | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
+| FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
+
 ## M13 — Müşteriler ve tedarikçiler (`CRM`)
 
 ### CRM-E1 Müşteri ve tedarikçi
@@ -526,6 +535,10 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | DONE-MERGED (PR #148, #150) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-02 | FaturaKes ekranlarının web'e uyarlanması | PLANNED | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | PLANNED | 1,5 | STANDARD | Kullanıcı kararı (2026-12-07) |
+| FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 
 ### Sürüm C — Gelişmiş SaaS (21 görev: 0 tamamlandı + 21 kalan; kalan tahmin 87 iş günü; 9 EPIC)
 
@@ -560,18 +573,18 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | Ölçü | Değer |
 |---|---|
 | Modül | 20 |
-| EPIC | 33 |
-| Görev | 142 (141 + USR-19b; kanonik görev satırları tekilleştirilerek sayıldı) |
+| EPIC | 34 (FKC-E1 2026-12-07) |
+| Görev | 146 (141 + USR-19b + FKC-01…04; kanonik görev satırları tekilleştirilerek sayıldı) |
 | DONE-MERGED | 61 |
 | DONE-PR | 0 |
 | DONE-NOT-DEPLOYED | 1 (INF-12) |
 | IN-PROGRESS | 2 (USR-T13, USR-T15) |
 | BLOCKED | 1 (USR-18) |
-| PLANNED | 77 |
+| PLANNED | 81 |
 | Sürüm A | 59 görev (52 tamamlandı + 7 kalan), kalan tahmini efor 25 iş günü |
-| Sürüm B | 62 görev (9 tamamlandı + 53 kalan), kalan tahmini efor 176,5 iş günü |
+| Sürüm B | 66 görev (9 tamamlandı + 57 kalan), kalan tahmini efor 189 iş günü |
 | Sürüm C | 21 görev (0 tamamlandı + 21 kalan), kalan tahmini efor 87 iş günü |
-| Mod: CRITICAL / STANDARD / FAST | 55 / 80 / 7 |
-| Kaynak: Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 2 / 105 / 1 |
+| Mod: CRITICAL / STANDARD / FAST | 57 / 82 / 7 |
+| Kaynak: Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 6 / 105 / 1 |
 
 2026-11-22 sayımı yalnızca kanonik modül tablolarını kullanır; sürüm özetlerinde yinelenen satırlar tekrar sayılmaz. Eforlar kalan görevlerin tahmin toplamıdır; paralel çalışma ve dış beklemeler dahil takvim süresi değildir. Sürüm tarihleri bu değişiklikte yeniden hesaplanmadı.
