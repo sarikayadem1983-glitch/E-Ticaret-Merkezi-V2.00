@@ -1,0 +1,75 @@
+name: Images
+
+# INF-11: production images. Pull requests build them (no push) so a broken Dockerfile fails
+# before merge; main pushes them to GHCR tagged with the commit SHA. Deploy is a separate,
+# manually approved workflow (deploy.yml).
+on:
+  pull_request:
+    paths: [backend/**, frontend/**, database/prisma/**, deploy/**, .dockerignore, .github/workflows/images.yml]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    # The rendered production config must be what we think it is: a stray quote once turned
+    # NODE_ENV into 'production"' and silently disabled the BFF's production checks.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render and check deploy/docker-compose.prod.yml
+        run: |
+          d=$(mktemp -d); touch "$d/secrets.env" "$d/app.env"
+          export APP_TAG=ci SECRETS_FILE="$d/secrets.env" APP_ENV_FILE="$d/app.env" CERTS_DIR="$d"
+          docker compose -f deploy/docker-compose.prod.yml --profile tools config --format json > "$d/c.json"
+          jq -e '[.services[] | (.environment // {}) | to_entries[] | .value | strings | select(test("\""))] | length == 0' "$d/c.json"
+          jq -e '[.services.backend, .services.frontend, .services.migrate] | all(.environment.NODE_ENV == "production")' "$d/c.json"
+          jq -e '.services.migrate.profiles == ["tools"]' "$d/c.json"
+          jq -e '[.services | to_entries[] | select(.value.ports != null) | .key] == ["caddy"]' "$d/c.json"
+          jq -e '.services.frontend.networks | keys == ["edge", "session"]' "$d/c.json"
+          jq -e '.services.caddy.networks.storage.aliases | length == 1' "$d/c.json"
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: backend, file: deploy/backend.Dockerfile, target: runtime }
+          - { name: migrate, file: deploy/backend.Dockerfile, target: migrate }
+          - { name: frontend, file: deploy/frontend.Dockerfile, target: runtime }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: img
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: STORAGE_ENDPOINT=https://files.pazarvision.com.tr
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

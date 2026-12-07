@@ -56,7 +56,7 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | INF-09 | Kuyruk altyapısı (BullMQ/Redis): tenant context taşıyan job, retry/backoff, ölü kuyruk, idempotency anahtarı | P0 | PR #6 merge | 3 | CRITICAL | A | DONE-MERGED (PR #14, merge `6fef239`; dev `f010233`, 2026-10-30) | Job tenant context'i olmadan çalışamaz; başarısız iş ölü kuyrukta görünür | U, E, S | Yüksek (job'da tenant sızıntısı) | Öneri (onay bekliyor) |
 | INF-10 | CI pipeline (GitHub Actions): lint, typecheck, unit, e2e (servis konteynerli PG/Redis), frontend test; PR'da zorunlu kontrol | P0 | — | 2 | STANDARD | A | DONE-MERGED (PR #11, merge `9c405bd`; dev `f010233`, 2026-10-30) | PR'da tüm kontroller otomatik koşar; kırmızı PR merge edilemez | CI | Orta (CI'da secret) | Öneri (onay bekliyor) |
-| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | P1 | INF-10 | 4 | CRITICAL | B | IN-PROGRESS (hazırlık 2026-12-06: tasarım `docs/PROD_KURULUM_PLANI.md` §11; kod yok) | Tek komut/iş akışıyla staging deploy; rollback denenmiş | Smoke | Yüksek | Öneri (onay bekliyor) |
+| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | P1 | INF-10 | 4 | CRITICAL | B | DONE-PR (PR #159; Docker imajları, prod compose, Caddy, Images/Deploy iş akışları, doğrulanmış yedek, deploy/rollback, yerel staging; bağımsız inceleme CLEAN; `docs/DEPLOY.md`) | Tek komut/iş akışıyla staging deploy; rollback denenmiş | Smoke | Yüksek | Öneri (onay bekliyor) |
 | INF-12 | Nesne depolama (S3 uyumlu; dev'de MinIO): tenant önekli anahtar, imzalı URL | P0 | — | 2 | STANDARD | A | DONE-MERGED (PR #77, canlı testler PR #86; dev'de MinIO ile doğrulandı, 2026-11-22) | Bir tenant başka tenant'ın nesnesine imzalı URL üretemez | U, E, S | Orta | Öneri (onay bekliyor) |
 | INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | P1 | INF-11 | 2 | CRITICAL | B | DONE-PR (PR #157; açılış doğrulaması `main.ts` + modül, prod zayıf secret reddi, `deploy/generate-secrets.mjs`; bağımsız inceleme CLEAN) | Eksik/zayıf secret ile uygulama açılmaz | U | Yüksek | Öneri (onay bekliyor) |
 
@@ -464,7 +464,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Durum | Tahmin | Mod | Kaynak |
 |---|---|---|---|---|---|
-| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | IN-PROGRESS (hazırlık) | 4 | CRITICAL | Öneri (onay bekliyor) |
+| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | DONE-PR (PR #159) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | DONE-PR (PR #157) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |

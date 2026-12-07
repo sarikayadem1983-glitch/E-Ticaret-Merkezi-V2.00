@@ -250,6 +250,29 @@ Beklenen hacim: davet, şifre sıfırlama, doğrulama — başlangıçta < 5.000
 gönderim + yazılı KVKK sözleşmesi, SPF/DKIM desteği, STARTTLS/TLS (prod `SMTP_SECURE` ya da `SMTP_REQUIRE_TLS` zorunlu),
 bounce/şikâyet bildirimi, TL fatura. Uygulama değişikliği gerekmez: `MAIL_TRANSPORT=smtp`, `SMTP_*` değişkenleri.
 
+### 13.1 SenderTR fiyat ve hizmet koşulları (doğrulama 2026-12-06; kaynak: sendertr.com/fiyatlandirma, /islemsel-e-posta, /uyelik-sozlesmesi sürüm 2.6, 2 Aralık 2026)
+
+- **Fiyat (KDV hariç, kredi paketi; abonelik yok):** 5.000 kredi 549 TL, 10.000 kredi 999 TL, 25.000 kredi 2.199 TL,
+  50.000 kredi 3.699 TL, 100.000 kredi 6.999 TL, 250.000 kredi 15.999 TL, 500.000 kredi 27.999 TL. 1 kredi = 1 e-posta.
+  KDV dahil 10.000 kredi: 1.198,80 TL.
+- **Kredi süresi:** satın alımdan itibaren 12 ay; süresi dolan kredi silinir, iade edilmez. Kredi biterse API/SMTP
+  402 ile reddeder (aşım ücreti yok) → kredi bakiyesi izlenmeli (e-posta hatırlatması 30 ve 7 gün önce gelir).
+- **Limitler (hesap seviyesi):** Başlangıç (5–25 bin paketleri) günlük 1.000 / aylık 30.000 işlemsel; yeni alan adı
+  ilk 30 gün günde 200 işlemsel. Ücretsiz deneme: alan adı doğrulanınca 1.000 kredi, 90 gün, kart istenmez
+  (günlük 100 işlemsel).
+- **Teknik:** `smtp.sendertr.com:587` STARTTLS (465 kapalı) → `SMTP_PORT=587`, `SMTP_SECURE=false`,
+  `SMTP_REQUIRE_TLS=true`. Gönderen yalnız doğrulanmış alan adından (SPF/DKIM DNS kaydı gerekir).
+- **KVKK:** sunucular ve yedekler Türkiye'de (sözleşme 11.2); SenderTR veri işleyen, Veri İşleme Sözleşmesi
+  sözleşmenin parçası. İsteğe bağlı yapay zekâ özellikleri (ABD'ye aktarım) varsayılan kapalı → **kapalı tutulacak**.
+  DPA ve alt işleyen listesi (/veri-isleme-sozlesmesi, /alt-isleyenler) imzadan önce okunmalı.
+- **İade/fesih:** 14 gün içinde hiç kullanılmamış paket tam iade; kısmen kullanılan iade edilmez. Haklı nedenle
+  fesihte kullanılmamış kredi iade edilmez. İşlemsel gönderimde son 24 saatte kalıcı bounce %5 veya şikâyet %0,3
+  aşılırsa gönderim kimliği askıya alınır → geçersiz adreslere davet gönderimi engellenmeli.
+- **SLA/destek:** aylık %99,8 hedef (tek çare hizmet kredisi); destek hafta içi 09–18, kritik ilk yanıt 1 saat.
+  Yargı yeri İzmir.
+- **Öneri:** ücretsiz deneme ile başla (staging dışı test alan adı değil, `pazarvision.com.tr` doğrulaması DNS
+  gerektirir → DNS değişikliği onayından sonra); canlıda 10.000 kredi (999 TL + KDV) ~2 aylık başlangıç hacmine yeter.
+
 ## 14. KVKK iletişim adresi: kvkk@pazarvision.com.tr (plan)
 
 1. Posta kutusu Türkiye'de barındırılan kurumsal e-postada açılır (ör. Uzman Posta, AkıllıPosta ya da Natro/Turhost

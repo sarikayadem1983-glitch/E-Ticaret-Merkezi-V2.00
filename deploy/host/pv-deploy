@@ -1,0 +1,11 @@
+#!/bin/sh
+# INF-11: SSH forced command for the CI deploy key (runs as the unprivileged "deploy" user).
+# Install root-owned: install -o root -g root -m 755 deploy/host/pv-deploy /usr/local/sbin/pv-deploy
+# authorized_keys: command="/usr/local/sbin/pv-deploy",restrict ssh-ed25519 AAAA... ci-deploy
+# Accepts exactly "deploy <40-hex sha>" or "rollback <40-hex sha>" and hands it to the root script.
+set -euf
+set -- ${SSH_ORIGINAL_COMMAND:-}
+[ "$#" = 2 ] || { echo "kullanım: deploy|rollback <sha>" >&2; exit 2; }
+case "$1" in deploy|rollback) ;; *) echo "geçersiz işlem" >&2; exit 2;; esac
+printf '%s' "$2" | grep -Eqx '[0-9a-f]{40}' || { echo "geçersiz sha" >&2; exit 2; }
+exec sudo -n /usr/local/sbin/pv-deploy-root "$1" "$2"
