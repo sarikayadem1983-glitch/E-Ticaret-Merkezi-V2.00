@@ -34,19 +34,24 @@ const NAV = [
 /** Shown only to members who manage users; the backend checks again. */
 const USERS_ITEM = { href: '/users', label: 'Kullanıcılar', icon: Users };
 const PLAN_ITEM = { href: '/plan', label: 'Paket', icon: BadgeCheck };
+/** FKC-02: e-invoice screens for members with einvoice:manage; the backend checks again. */
+const EINVOICE_ITEM = { href: '/e-invoices', label: 'e-Fatura', icon: FileText };
 
 /** Planned modules, shown so the menu reflects the roadmap; not clickable yet. */
 const SOON = [
   { label: 'Pazaryerleri', icon: Store },
-  { label: 'e-Fatura', icon: FileText },
 ] as const;
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
-  const items = session.data?.user.canManageUsers
-    ? [...NAV.slice(0, 2), USERS_ITEM, ...NAV.slice(2), PLAN_ITEM]
-    : NAV;
+  const user = session.data?.user;
+  const perms = user?.permissions ?? [];
+  const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
+  const base = canInvoice ? [...NAV.slice(0, 4), EINVOICE_ITEM, ...NAV.slice(4)] : NAV;
+  const items = user?.canManageUsers
+    ? [...base.slice(0, 2), USERS_ITEM, ...base.slice(2), PLAN_ITEM]
+    : base;
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">

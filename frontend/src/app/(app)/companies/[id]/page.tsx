@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Pencil, Plug, Power, PowerOff } from 'lucide-react';
+import { ArrowLeft, FileText, Pencil, Plug, Power, PowerOff } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
@@ -53,6 +53,7 @@ export default function CompanyDetailPage() {
   const session = useSession();
   const perms = session.data?.user.permissions ?? [];
   const canManageChannels = perms.includes('*') || perms.includes('channels:manage');
+  const canManageInvoices = perms.includes('*') || perms.includes('einvoice:manage');
 
   if (company.isError) {
     return (
@@ -118,6 +119,14 @@ export default function CompanyDetailPage() {
                 <Link href={`/companies/${c.id}/integrations`}>
                   <Plug className="size-4" aria-hidden />
                   Entegrasyonlar
+                </Link>
+              </Button>
+            )}
+            {canManageInvoices && (
+              <Button asChild variant="outline">
+                <Link href={`/companies/${c.id}/e-invoice`}>
+                  <FileText className="size-4" aria-hidden />
+                  e-Fatura
                 </Link>
               </Button>
             )}

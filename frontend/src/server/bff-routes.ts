@@ -192,6 +192,35 @@ const ROUTES: readonly BffRoute[] = [
   },
   // RPT-02: stock value/turnover/out-of-stock (costs only where products:write).
   { method: 'GET', path: /^reports\/stock$/, query: ['days', 'company_id'] },
+  // EFT-01/FKC-02: integrator accounts (einvoice:manage, checked by the backend).
+  // Credentials are write-only; the backend masks them in every response.
+  { method: 'GET', path: new RegExp(`^companies/${UUID}/e-invoice-accounts$`) },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/e-invoice-accounts$`), body: true },
+  {
+    method: 'PATCH',
+    path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}$`),
+    body: true,
+  },
+  { method: 'DELETE', path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}/test-connection$`),
+  },
+  // EFT-02/FKC-02: invoices. Double invoices are refused by the database.
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/e-invoices$`),
+    query: ['page', 'per_page', 'status', 'issue_state', 'mode', 'from', 'to'],
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/e-invoices/pending-orders$`),
+    query: [...LIST_QUERY, 'status', 'channel'],
+  },
+  { method: 'POST', path: /^e-invoices$/, body: true },
+  { method: 'GET', path: new RegExp(`^e-invoices/${UUID}$`) },
+  { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/(issue|cancel-draft)$`) },
+  { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/resolve$`), body: true },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;
