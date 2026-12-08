@@ -1,0 +1,80 @@
+# FaturaKes Cloud — mimari plan
+
+Tarih: 2026-12-07. Durum: **plan** (kod yok). Kullanıcı kararı 2026-12-07: FaturaKes masaüstü programı olarak
+çoğaltılmaz; bulutta, E-Ticaret Merkezi V2 (PazarVision) altyapısında bağımsız abonelik ürünü olarak sunulur.
+Görevler: `docs/roadmap/TASK_REGISTER.md` EFT-01…05, FKC-01…04. Motor: `docs/E_INVOICE_ENGINE.md`.
+
+## 1. Neden bulut
+
+Masaüstü kopyalar fatura kaydını paylaşmaz: iki bilgisayarda aynı sipariş iki kez faturalanabilir. Bulutta tek
+veritabanı vardır; kesilen fatura firmanın her kullanıcısına, her cihazdan görünür ve çift kesim veritabanı
+düzeyinde engellenir (EFT-02).
+
+## 2. Sınırlar
+
+- **Masaüstü FaturaKes korunur.** `~/Documents/Varsayılan Proje/FaturaKes` dosyalarına yazılmaz; mevcut
+  müşteriler kullanmaya devam eder. Yeni satış bulut ürünüyle yapılır. Masaüstüne yalnızca hata düzeltmesi gelir.
+- **Gerçek fatura kesilmez.** Geliştirme ve testlerde sahte sağlayıcı (`fake.provider.ts`) ya da entegratör test
+  hesabı kullanılır. `EINVOICE_LIVE_CALLS=false` varsayılandır; canlı çağrı kullanıcı onayıyla açılır.
+- **Prod ve DNS değişikliği yapılmaz.** `faturakes.pazarvision.com.tr` bu belgede yalnızca planlanır.
+- Müşteri verisi ve kimlik bilgisi masaüstünden otomatik taşınmaz (bkz. FKC-04).
+
+## 3. Mimari
+
+```
+                 pazarvision.com.tr            faturakes.pazarvision.com.tr
+                 (PazarVision paneli)          (FaturaKes Cloud paneli)
+                         │                               │
+                         └──────────── Next.js ──────────┘
+                                 (aynı frontend, ürün kapsamı host'tan)
+                                          │
+                                   NestJS backend (tek)
+                ┌──────────────┬──────────┴───────┬────────────────┐
+             access/        entitlement        e-invoice/       orders / integrations
+         (tenant, kullanıcı,  (ürün aboneliği,   (ortak motor +     (pazaryeri siparişleri,
+          rol, RBAC)           FKC-01)           sağlayıcılar,      servis arayüzüyle)
+                                                 EFT-01/02)
+                                          │
+                            PostgreSQL (tenant_id her tabloda) + Redis
+```
+
+1. **Ortak e-Fatura motoru.** `backend/src/e-invoice/` tek kod tabanıdır. FaturaKes Cloud ve PazarVision E-Fatura
+   modülü aynı servisi çağırır; ayrı kopya yoktur. Hesap, UBL ve durum makinesi `engine/` altında saftır.
+2. **Bağımsız ürün.** FaturaKes Cloud aynı tenant/kullanıcı altyapısını kullanır, ama ayrı satılır. Bir firma
+   yalnızca FaturaKes'e, yalnızca PazarVision'a ya da ikisine abone olabilir.
+3. **Alan adı.** `faturakes.pazarvision.com.tr` aynı frontend'e yönlenir. Frontend host adına göre ürün
+   kapsamını seçer: menü, marka ve açılış sayfası yalnızca FaturaKes ekranlarını gösterir. Backend kapsamı
+   host'tan değil abonelikten (FKC-01) belirler; host yalnızca görünümdür. Oturum çerezi alt alan adına özeldir.
+4. **Çoklu firma, kullanıcı, rol.** Mevcut `access` modülü (tenant, firma, RBAC) kullanılır. Yeni yetkiler:
+   `einvoice:read`, `einvoice:issue`, `einvoice:settings`. Entegratör bilgisini yalnızca yönetici rolü değiştirir.
+5. **Şifreli entegratör bilgileri (EFT-01).** Her firma kendi entegratör hesabını girer. Parola/anahtar AES-256-GCM
+   ile, INT-01'deki kimlik bilgisi saklama düzeniyle şifrelenir; API yanıtında ve loglarda hiç dönmez.
+6. **Çift fatura engeli (EFT-02).** `e_invoices` tablosunda `(tenant_id, order_id)` tekil kısıtı (iptal/iade için
+   ayrı belge türü). Gönderim, durum `sending`'e koşullu güncelleme ile alınır; `unknown` durumundaki belge yeniden
+   gönderilmeden önce entegratörden sorgulanır. Bellek kilidi kullanılmaz.
+7. **Ekranlar (FKC-02).** Masaüstü ekranları web'e uyarlanır: sipariş listesi (faturası kesilmemiş), toplu/tekil
+   fatura taslağı ve onay, kesilen faturalar ve durumları, firma/entegratör ayarları, kullanıcılar.
+8. **Abonelik ve erişim (FKC-01).** SUB-01 plan modeline ürün boyutu eklenir (`product: pazarvision | faturakes`).
+   Her istek, tenant'ın ilgili ürüne aktif aboneliği var mı diye guard ile kontrol edilir. Limitler (aylık fatura
+   sayısı, kullanıcı, firma) SUB-04 feature gating ile uygulanır. Ödeme SUB-02 (iyzico) üzerinden.
+
+## 4. Sıra
+
+| Adım | Görev | Mod | Not |
+|---|---|---|---|
+| 1 | EFT-01 kalan: şifreli entegratör bilgileri, modül bağlama | CRITICAL | Bağımsız inceleme |
+| 2 | EFT-02 şema + migration + çift kesim engeli + servis | CRITICAL | Prova (`backup-and-rehearse.sh`), dev DB için kullanıcı onayı |
+| 3 | FKC-01 ürün bazlı abonelik ve erişim | CRITICAL | Yetki; bağımsız inceleme |
+| 4 | FKC-02 FaturaKes web ekranları | STANDARD | Sahte sağlayıcıyla E2E |
+| 5 | FKC-03 alan adı/host kapsamı | STANDARD | Yalnızca kod ve staging; DNS kullanıcı kararı |
+| 6 | EFT-03, EFT-04 | CRITICAL / STANDARD | İptal/iade, pazaryerine iletim |
+| 7 | FKC-04 masaüstünden taşıma aracı (isteğe bağlı) | CRITICAL | Müşteri onayıyla, veri migration'ı |
+
+Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulguları kapanmadan `DONE-PR` yazılmaz.
+
+## 5. Açık kararlar
+
+- FaturaKes Cloud fiyatı ve plan limitleri (aylık fatura adedi, kullanıcı sayısı).
+- Masaüstü müşterilerine geçiş teklifi ve masaüstü desteğinin bitiş tarihi.
+- İlk entegratör dışındaki entegratörler (sözleşme gerekir).
+- DNS ve prod açılış tarihi (Natro teklifi bekleniyor).
