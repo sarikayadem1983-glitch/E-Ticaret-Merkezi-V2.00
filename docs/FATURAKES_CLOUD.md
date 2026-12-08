@@ -100,3 +100,22 @@ Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulgul
 - `einvoice:manage` yetkisi EFT-01/02 (#164) ile geldi. İki e-invoice controller'ı (hesaplar, faturalar)
   `@Products('pazarvision', 'faturakes')` ile iki ürüne açılır; hiçbir ürünü olmayan tenant 403
   `PRODUCT_NOT_SUBSCRIBED` alır (`products.e2e-spec.ts`).
+
+## 7. FKC-05 plan limitleri (karar 2026-12-08)
+
+Kurallar (kullanıcı kararı):
+
+| Konu | Kural |
+|---|---|
+| Sayısal limitler | Katalogdaki değerler (`fk-trial` 50/1/2 vb.) yalnızca test verisidir. Ticari limitler paket ve fiyat çalışmasında belirlenir (açık). |
+| İki ürünlü tenant | Şirket ve kullanıcı limiti: iki paketin yüksek olanı (`null` = sınırsız en yüksektir). Fatura kotası yalnız FaturaKes paketine bağlı. |
+| Fatura kotası | Test gönderimi sayılmaz. Canlı gönderim başlarken (`draft` → `sending`) kota rezerve edilir. Başarı: kullanılmış kalır. Kesin ret: iade. Belirsiz (`unknown`): portal teyidine (`resolve`) kadar rezerve kalır. |
+| Dönem | Takvim ayı, `Europe/Istanbul`. Sonuç ay sonunu aşsa da rezervin yapıldığı aya işlenir. |
+| Plan küçültme | Mevcut şirket ve kullanıcılar korunur; sayı yeni limitin altına düşene kadar yeni ekleme reddedilir. |
+
+Uygulama:
+
+- Şirket/kullanıcı: mevcut `PlanLimitsService.assertCanAdd` (companies, users, invitations) tenant'ın ürünlerine göre etkin limiti (yukarıdaki kural) hesaplar. Yalnız FaturaKes tenant'ı FaturaKes limitlerine, yalnız PazarVision tenant'ı `tenants.plan` limitlerine bağlıdır.
+- Fatura: yeni tablo `e_invoice_usage(tenant_id, period, reserved, used)`. `issue` içinde, `sending` geçişiyle aynı transaction'da koşullu artış (`reserved + used < limit`); 0 satır → 403 `PLAN_LIMIT_REACHED`, fatura `draft` kalır. Sonuç yazımı (`finish`, `resolve`, takılı `sending` kurtarma) rezervi aynı transaction'da `used`'a taşır veya iade eder. Dönem rezerv anında belirlenir ve faturada saklanır.
+- Eşzamanlılık: SUB-04 limitleri bugün yumuşak (eşzamanlı iki ekleme birlikte geçebilir). Şirket/kullanıcı için kilit sağlayan işlem varsayılmaz, doğrulanır: aday, tenant başına sayaç satırında koşullu `updateMany` (CAS); ham SQL tenant bağlamında yasak. Kabul: iki eşzamanlı isteğin son boş hakkı birlikte kullanamadığı entegrasyon testi (şirket, kullanıcı/davet, fatura).
+- Migration (yeni tablo) CRITICAL değilse bile izole prova ve dev için kullanıcı onayı gerekir.
