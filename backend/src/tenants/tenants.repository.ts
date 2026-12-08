@@ -75,6 +75,26 @@ export class TenantsRepository {
     });
   }
 
+  /** FKC-05: everything a limit check needs, in one read. */
+  findLimitInputs(tx: PrismaTx, id: string) {
+    return tx.tenant.findFirst({
+      where: { id, deletedAt: null },
+      select: { plan: true, pazarvisionEnabled: true, faturakesPlan: true },
+    });
+  }
+
+  /**
+   * FKC-05: a real write on the tenant row. Its row lock is held until the
+   * transaction ends, so a concurrent limit check in another transaction waits
+   * here and then counts the committed rows (proved by plan-limits e2e).
+   */
+  lockForLimits(tx: PrismaTx, id: string) {
+    return tx.tenant.updateMany({
+      where: { id },
+      data: { limitsLock: { increment: 1 } },
+    });
+  }
+
   findProfile(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },

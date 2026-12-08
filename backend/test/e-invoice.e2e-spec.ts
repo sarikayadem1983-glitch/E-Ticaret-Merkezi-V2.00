@@ -5,7 +5,7 @@ import type { App } from 'supertest/types.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import { CustomersService } from './../src/customers/customers.service.js';
 import { PRISMA, type TenantPrismaClient } from './../src/database/prisma.service.js';
-import { E_INVOICE_PROVIDERS } from './../src/e-invoice/e-invoice.service.js';
+import { E_INVOICE_PROVIDERS, quotaPeriod } from './../src/e-invoice/e-invoice.service.js';
 import { ProviderError } from './../src/e-invoice/providers/e-invoice-provider.js';
 import { FakeEInvoiceProvider } from './../src/e-invoice/providers/fake.provider.js';
 import { TenantContext } from './../src/tenancy/tenant-context.js';
@@ -347,6 +347,73 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     expect(fake.issued.length).toBe(before);
     expect((await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA))).body.data.issueState).toBe('unknown');
     await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+  });
+
+  it('FKC-05: monthly live quota: last unit taken once; rejection returns it; unknown holds it; test sends are free', async () => {
+    const period = quotaPeriod(new Date());
+    const usage = async () => {
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query(
+          'SELECT consumed, used FROM e_invoice_usage WHERE tenant_id = $1 AND period = $2',
+          [tenantA, period],
+        );
+        return rows[0] as { consumed: number; used: number } | undefined;
+      } finally {
+        await pool.end();
+      }
+    };
+    const issue = (id: string) => http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    await sql("UPDATE tenants SET faturakes_plan = 'fk-trial' WHERE id = $1", [tenantA]); // 50 / month
+    await sql(
+      `INSERT INTO e_invoice_usage (tenant_id, period, consumed, used, updated_at) VALUES ($1, $2, 49, 0, now())
+       ON CONFLICT (tenant_id, period) DO UPDATE SET consumed = 49, used = 0`,
+      [tenantA, period],
+    );
+    try {
+      // Test mode: not counted.
+      const t = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      expect((await issue(t).expect(200)).body.data.issueState).toBe('test');
+      expect(await usage()).toEqual({ consumed: 49, used: 0 });
+
+      await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+      const a = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      const b = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      const rs = await Promise.all([issue(a), issue(b)]);
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 403]);
+      const refused = rs.find((r) => r.status === 403)!;
+      expect(refused.body.error.code).toBe('PLAN_LIMIT_REACHED');
+      expect(refused.body.error.details[0]).toMatchObject({ resource: 'monthlyInvoices', limit: 50 });
+      expect(await usage()).toEqual({ consumed: 50, used: 1 });
+      const loser = rs[0].status === 403 ? a : b;
+      expect((await http().get(`/api/v1/e-invoices/${loser}`).set(bearer(tokenA))).body.data).toMatchObject({
+        status: 'draft',
+        issueState: null,
+      });
+
+      // Definite rejection returns the unit.
+      await sql('UPDATE e_invoice_usage SET consumed = 49 WHERE tenant_id = $1 AND period = $2', [tenantA, period]);
+      fake.failNext = new ProviderError('prefix kullanımda', 400);
+      expect((await issue(loser)).body.error.code).toBe('EINVOICE_REJECTED');
+      expect(await usage()).toEqual({ consumed: 49, used: 1 });
+
+      // Unknown outcome holds the unit until the portal check.
+      fake.failNext = new ProviderError('timeout', 503);
+      expect((await issue(loser)).body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
+      expect(await usage()).toEqual({ consumed: 50, used: 1 });
+      await http().post(`/api/v1/e-invoices/${loser}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+      expect(await usage()).toEqual({ consumed: 49, used: 1 });
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query('SELECT quota_period FROM e_invoices WHERE id = ANY($1)', [[a, b]]);
+        expect(rows.map((r) => r.quota_period).sort()).toEqual([period, null].sort());
+      } finally {
+        await pool.end();
+      }
+    } finally {
+      await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
+      await sql('UPDATE tenants SET faturakes_plan = NULL WHERE id = $1', [tenantA]);
+    }
   });
 
   it('account with unfinished invoices cannot be removed or deactivated', async () => {

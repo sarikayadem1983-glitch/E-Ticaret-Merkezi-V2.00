@@ -187,7 +187,7 @@ export class InvitationsService {
     let id: string;
     try {
       id = await this.repository.prisma.$transaction(async (tx) => {
-        await this.limits.assertCanAdd(tx, 'users', await this.seatsInUse(tx));
+        await this.limits.assertCanAdd(tx, 'users', () => this.seatsInUse(tx));
         const created = await this.repository.create(tx, {
           email: dto.email,
           tenantRoleId: tenantRole,
@@ -271,7 +271,7 @@ export class InvitationsService {
     await this.repository.prisma.$transaction(async (tx) => {
       // An expired invitation holds no seat; renewing it takes one again.
       if (invitation.expiresAt <= new Date()) {
-        await this.limits.assertCanAdd(tx, 'users', await this.seatsInUse(tx));
+        await this.limits.assertCanAdd(tx, 'users', () => this.seatsInUse(tx));
       }
       if (!(await this.repository.rotateToken(tx, id, hash, expiresAt))) {
         throw notPending();

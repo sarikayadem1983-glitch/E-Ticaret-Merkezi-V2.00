@@ -26,7 +26,9 @@ import {
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { PrismaTx } from '../database/prisma.types.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { limitReached, PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import type {
   CreateEInvoiceAccountDto,
@@ -65,6 +67,11 @@ const MODULE = 'e-invoice';
 /** A `sending` row older than this is treated as interrupted (outcome unknown). */
 const STUCK_AFTER_MS = 10 * 60_000;
 const D = (v: string) => new Prisma.Decimal(v);
+
+/** FKC-05: quota month of a live attempt: calendar month in Europe/Istanbul (YYYY-MM). */
+export function quotaPeriod(at: Date): string {
+  return at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7);
+}
 
 const notFound = (what = 'Fatura') =>
   new NotFoundException({ code: 'NOT_FOUND', message: `${what} bulunamadı` });
@@ -182,6 +189,7 @@ export class EInvoiceService {
     private readonly companies: CompaniesService,
     private readonly orders: OrdersService,
     private readonly customers: CustomersService,
+    private readonly limits: PlanLimitsService,
     @Inject(CREDENTIAL_CIPHER) private readonly cipher: CredentialCipher | null,
     @Inject(E_INVOICE_PROVIDERS) private readonly providers: ProviderRegistry,
   ) {}
@@ -544,18 +552,31 @@ export class EInvoiceService {
       throw err;
     }
     const startedAt = new Date();
-    const { count } = await this.prisma.eInvoice.updateMany({
-      where: {
-        id,
-        status: 'draft',
-        cancelledAt: null,
-        OR: [{ issueState: null }, { issueState: { in: ['failed', 'test'] } }],
-      },
-      data: { issueState: 'sending', issueAttempts: { increment: 1 }, issueStartedAt: startedAt, issueError: null },
+    // FKC-05: a live attempt holds one unit of the month's quota from here on; test sends hold none.
+    const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
+    const period = account?.mode === 'live' ? quotaPeriod(startedAt) : null;
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: {
+          id,
+          status: 'draft',
+          cancelledAt: null,
+          OR: [{ issueState: null }, { issueState: { in: ['failed', 'test'] } }],
+        },
+        data: {
+          issueState: 'sending',
+          issueAttempts: { increment: 1 },
+          issueStartedAt: startedAt,
+          issueError: null,
+          quotaPeriod: period,
+        },
+      });
+      if (count !== 1) {
+        throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Bu fatura şu anda gönderiliyor veya zaten kesilmiş' });
+      }
+      // Refused → the whole transaction rolls back and the invoice stays a draft.
+      if (period) await this.reserveQuota(tx, period);
     });
-    if (count !== 1) {
-      throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Bu fatura şu anda gönderiliyor veya zaten kesilmiş' });
-    }
     const sending: IssueInfo = { state: 'sending', attempts: row.issueAttempts + 1, startedAt: startedAt.toISOString() };
 
     let creds: ProviderCredentials;
@@ -565,7 +586,7 @@ export class EInvoiceService {
       creds = c.creds;
       provider = this.provider(c.provider);
     } catch (err) {
-      await this.finish(id, failIssue(sending, { message: 'Entegratör hesabı kullanılamıyor', phase: 'prepare' }));
+      await this.finish(id, failIssue(sending, { message: 'Entegratör hesabı kullanılamıyor', phase: 'prepare' }), period);
       throw err;
     }
 
@@ -583,7 +604,7 @@ export class EInvoiceService {
         marketplaceName: order.channel,
       });
       const done = succeedIssue(sending, result.mode);
-      const saved = await this.finish(id, done, {
+      const saved = await this.finish(id, done, period, {
         kind: result.kind,
         providerInvoiceId: result.providerInvoiceId || null,
         issueMode: result.mode,
@@ -594,7 +615,7 @@ export class EInvoiceService {
       const pe: ProviderError =
         err instanceof ProviderError ? err : new ProviderError(err instanceof Error ? err.message : 'Bilinmeyen hata');
       const failed = failIssue(sending, pe);
-      await this.finish(id, failed);
+      await this.finish(id, failed, period);
       this.logger.warn(`e-fatura gönderimi ${failed.state}: ${id}`);
       throw new UnprocessableEntityException({
         code: failed.state === 'unknown' ? 'EINVOICE_OUTCOME_UNKNOWN' : 'EINVOICE_REJECTED',
@@ -648,8 +669,56 @@ export class EInvoiceService {
     }
   }
 
+  /**
+   * FKC-05: takes one unit of the month's live invoice quota. One conditional UPDATE
+   * on the tenant's month row; a concurrent request waits for its row lock and then
+   * re-checks the condition, so two requests cannot both take the last unit.
+   */
+  private async reserveQuota(tx: PrismaTx, period: string) {
+    const { limit, planName } = await this.limits.invoiceQuota(tx);
+    await tx.eInvoiceUsage.createMany({
+      data: [{ tenantId: TenantContext.requireTenantId(), period }],
+      skipDuplicates: true,
+    });
+    const { count } = await tx.eInvoiceUsage.updateMany({
+      where: { period, ...(limit === null ? {} : { consumed: { lt: limit } }) },
+      data: { consumed: { increment: 1 } },
+    });
+    if (count === 1) return;
+    const usage = await tx.eInvoiceUsage.findFirst({ where: { period }, select: { consumed: true } });
+    throw limitReached(planName ?? 'FaturaKes', 'aylık fatura', {
+      resource: 'monthlyInvoices',
+      limit: limit ?? 0,
+      current: usage?.consumed ?? limit ?? 0,
+      adding: 1,
+      period,
+    });
+  }
+
+  /**
+   * FKC-05: settles a held quota unit with the outcome, in the outcome's transaction:
+   * sent → used; test or definite rejection → returned; unknown → stays held.
+   */
+  private async settleQuota(tx: PrismaTx, period: string, state: IssueState) {
+    if (state === 'sent') {
+      await tx.eInvoiceUsage.updateMany({ where: { period }, data: { used: { increment: 1 } } });
+    } else if (state === 'test' || state === 'failed') {
+      await tx.eInvoiceUsage.updateMany({ where: { period }, data: { consumed: { decrement: 1 } } });
+    }
+  }
+
+  /** The invoice stops holding quota when its unit was returned. */
+  private static releasesQuota(state: IssueState): boolean {
+    return state === 'test' || state === 'failed';
+  }
+
   /** Writes the outcome only while the row is still `sending` (no late overwrite). */
-  private async finish(id: string, issue: IssueInfo, extra: Prisma.EInvoiceUpdateManyMutationInput = {}) {
+  private async finish(
+    id: string,
+    issue: IssueInfo,
+    period: string | null,
+    extra: Prisma.EInvoiceUpdateManyMutationInput = {},
+  ) {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
         where: { id, issueState: 'sending' },
@@ -657,10 +726,12 @@ export class EInvoiceService {
           issueState: issue.state,
           issueFinishedAt: new Date(),
           issueError: issue.error ? issue.error : null,
+          ...(period && EInvoiceService.releasesQuota(issue.state) ? { quotaPeriod: null } : {}),
           ...extra,
         },
       });
       if (count !== 1) this.logger.error(`e-fatura sonucu yazılamadı (durum değişmiş): ${id}`);
+      else if (period) await this.settleQuota(tx, period, issue.state);
       await this.audit.record(
         {
           action: 'UPDATE',
@@ -703,12 +774,14 @@ export class EInvoiceService {
         data: {
           issueState: r.issue.state,
           issueError: r.issue.error ?? null,
+          ...(row.quotaPeriod && EInvoiceService.releasesQuota(r.issue.state) ? { quotaPeriod: null } : {}),
           ...(r.markSent
             ? { status: 'sent', sentAt: new Date(), issueMode: 'live', providerInvoiceId: r.providerInvoiceNo || row.providerInvoiceId }
             : {}),
         },
       });
       if (count !== 1) throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Fatura durumu değişmiş' });
+      if (row.quotaPeriod) await this.settleQuota(tx, row.quotaPeriod, r.issue.state);
       await this.audit.record(
         {
           action: 'UPDATE',

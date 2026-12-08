@@ -212,7 +212,7 @@ export class ChannelsService {
       values,
     );
     const row = await this.write(async (tx) => {
-      await this.limits.assertCanAdd(tx, 'channelAccounts', await activeAccounts(tx));
+      await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
       const created = await this.repository.create(tx, {
         id,
         companyId,
@@ -268,7 +268,7 @@ export class ChannelsService {
       const before = await this.repository.find(companyId, id, tx);
       if (!before) throw notFound();
       if (dto.isActive === true && !before.isActive) {
-        await this.limits.assertCanAdd(tx, 'channelAccounts', await activeAccounts(tx));
+        await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
       }
       const updated = await this.repository.update(tx, companyId, id, {
         name: dto.name,
