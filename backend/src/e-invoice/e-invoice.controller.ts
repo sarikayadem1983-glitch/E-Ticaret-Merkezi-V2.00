@@ -10,7 +10,12 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { type AuthUser, CurrentUser, RequirePermissions } from '../auth/decorators.js';
+import {
+  type AuthUser,
+  CurrentUser,
+  Products,
+  RequirePermissions,
+} from '../auth/decorators.js';
 import {
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
@@ -22,6 +27,7 @@ import { EInvoiceService, MANAGE } from './e-invoice.service.js';
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** EFT-01: integrator accounts of a company. Credentials are write-only; responses masked. */
+@Products('pazarvision', 'faturakes')
 @Controller('companies/:companyId/e-invoice-accounts')
 export class EInvoiceAccountsController {
   constructor(private readonly service: EInvoiceService) {}
@@ -77,6 +83,7 @@ export class EInvoiceAccountsController {
 }
 
 /** EFT-02: e-invoices. */
+@Products('pazarvision', 'faturakes')
 @Controller()
 export class EInvoicesController {
   constructor(private readonly service: EInvoiceService) {}

@@ -15,6 +15,7 @@ import {
   CurrentUser,
   Public,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import { InvitationsRateLimitService } from './invitations-rate-limit.service.js';
 import {
@@ -26,6 +27,8 @@ import {
 } from './invitations.dto.js';
 import { InvitationsService } from './invitations.service.js';
 
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('invitations')
 export class InvitationsController {
   constructor(

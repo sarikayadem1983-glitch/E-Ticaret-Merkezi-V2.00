@@ -15,7 +15,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { type AuthUser, CurrentUser, Public } from '../auth/decorators.js';
+import { type AuthUser, CurrentUser, Public, Products } from '../auth/decorators.js';
 import { accountKey, ipBucket } from '../rate-limit/client-key.js';
 import {
   AUTH_RATE_LIMITS,
@@ -60,6 +60,8 @@ const ACCEPTED = {
 };
 
 /** USR-19 endpoints under /auth. Public ones are rate limited per IP (and per account). */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('auth')
 export class RecoveryController {
   constructor(

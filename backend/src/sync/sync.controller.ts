@@ -14,6 +14,7 @@ import {
   type AuthUser,
   CurrentUser,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import { MANAGE } from '../channels/channels.service.js';
 import { SyncService } from './sync.service.js';
@@ -39,6 +40,8 @@ export class ListSyncJobsQuery {
 }
 
 /** INT-02 sync log of a channel account. Same permission as the account itself. */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('companies/:companyId/channel-accounts/:accountId/sync-jobs')
 export class SyncController {
   constructor(private readonly sync: SyncService) {}

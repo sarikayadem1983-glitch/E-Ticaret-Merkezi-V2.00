@@ -12,6 +12,7 @@ import {
   type AuthUser,
   CurrentUser,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import {
   type ChannelAdapter,
@@ -53,6 +54,8 @@ const result = (code: string) => ({
 });
 
 /** INT-03: channel definitions for the UI and a read-only connection test. */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller()
 export class ConnectionTestController {
   constructor(
