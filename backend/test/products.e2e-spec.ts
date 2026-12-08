@@ -95,12 +95,31 @@ describe('Product entitlements (e2e, FKC-01)', () => {
     expect(JSON.stringify(write.body)).toContain('PRODUCT_NOT_SUBSCRIBED');
   });
 
+  it('opens e-invoice endpoints to FaturaKes-only and PazarVision-only tenants', async () => {
+    // Unknown company: the product guard passes, the handler answers 404.
+    const company = randomUUID();
+    for (const token of [fkToken, pvToken]) {
+      for (const path of [
+        `/api/v1/companies/${company}/e-invoices`,
+        `/api/v1/companies/${company}/e-invoice-accounts`,
+      ]) {
+        const res = await http().get(path).set(bearer(token));
+        expect(JSON.stringify(res.body)).not.toContain('PRODUCT_NOT_SUBSCRIBED');
+        expect(res.status).toBe(404);
+      }
+    }
+  });
+
   it('takes effect on the next request and fails closed on an unknown stored plan', async () => {
     await sql('UPDATE tenants SET faturakes_plan = $2 WHERE slug = $1', [
       slugs[1],
       'retired',
     ]);
     await http().get('/api/v1/orders').set(bearer(fkToken)).expect(403);
+    await http()
+      .get(`/api/v1/companies/${randomUUID()}/e-invoices`)
+      .set(bearer(fkToken))
+      .expect(403);
     await sql('UPDATE tenants SET faturakes_plan = NULL WHERE slug = $1', [
       slugs[1],
     ]);

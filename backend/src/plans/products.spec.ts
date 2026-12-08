@@ -86,6 +86,7 @@ describe('product writes and scope (FKC-01)', () => {
       'auth/auth.controller.ts',
       'channels/channels.controller.ts',
       'companies/companies.controller.ts',
+      'e-invoice/e-invoice.controller.ts',
       'health/health.controller.ts',
       'invitations/invitations.controller.ts',
       'orders/orders.controller.ts',
