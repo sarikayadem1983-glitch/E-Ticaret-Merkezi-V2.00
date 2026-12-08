@@ -16,6 +16,8 @@ model Tenant {
   /// FKC-01: product entitlements. PazarVision stays on for existing tenants; null faturakesPlan = no FaturaKes Cloud.
   pazarvisionEnabled Boolean @default(true) @map("pazarvision_enabled")
   faturakesPlan      String? @map("faturakes_plan")
+  /// FKC-05: bumped inside a transaction before a company/user limit check; the row lock serialises concurrent additions.
+  limitsLock         Int     @default(0) @map("limits_lock")
   isActive  Boolean   @default(true) @map("is_active")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -48,6 +50,7 @@ model Tenant {
   orderReturns              OrderReturn[]
   eInvoiceAccounts          EInvoiceAccount[]
   eInvoices                 EInvoice[]
+  eInvoiceUsage             EInvoiceUsage[]
   orderReturnItems          OrderReturnItem[]
   channelExternalRefs       ChannelExternalRef[]
   orders                    Order[]
@@ -1238,6 +1241,8 @@ model EInvoice {
   issueError        String?   @map("issue_error") @db.VarChar(500)
   issueMode         String?   @map("issue_mode") @db.VarChar(10)
   providerInvoiceId String?   @map("provider_invoice_id") @db.VarChar(100)
+  /// FKC-05: month (YYYY-MM, Europe/Istanbul) whose quota this live attempt holds; null = holds none.
+  quotaPeriod       String?   @map("quota_period") @db.Char(7)
   currency          String    @default("TRY") @db.Char(3)
   netTotal          Decimal   @map("net_total") @db.Decimal(12, 2)
   vatTotal          Decimal   @map("vat_total") @db.Decimal(12, 2)
@@ -1263,4 +1268,19 @@ model EInvoice {
   @@index([tenantId, companyId, createdAt(sort: Desc)])
   @@index([tenantId, issueState])
   @@map("e_invoices")
+}
+
+/// FKC-05: monthly live e-invoice quota per tenant. `consumed` = reserved + used; reserved = consumed - used.
+model EInvoiceUsage {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  /// YYYY-MM, Europe/Istanbul
+  period    String   @db.Char(7)
+  consumed  Int      @default(0)
+  used      Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, period])
+  @@map("e_invoice_usage")
 }

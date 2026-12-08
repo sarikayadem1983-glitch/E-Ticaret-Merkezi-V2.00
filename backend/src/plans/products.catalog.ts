@@ -14,7 +14,7 @@ export function isProductCode(code: unknown): code is ProductCode {
 }
 
 export interface FaturakesLimits {
-  /** Issued invoices per calendar month. Not enforced yet (FKC-05). */
+  /** Live invoices per calendar month (Europe/Istanbul); enforced in FKC-05. */
   monthlyInvoices: number | null;
   companies: number | null;
   users: number | null;
@@ -70,4 +70,38 @@ export function hasProduct(t: TenantProducts, product: ProductCode): boolean {
   return product === 'pazarvision'
     ? t.pazarvisionEnabled
     : faturakesPlanFor(t.faturakesPlan) !== null;
+}
+
+/** FKC-05: the larger of two limits; null (unlimited) is the largest. */
+function higher(a: number | null, b: number | null): number | null {
+  return a === null || b === null ? null : Math.max(a, b);
+}
+
+/** Company and user limits that apply to the tenant's products. */
+export interface SeatLimits {
+  companies: number | null;
+  users: number | null;
+}
+
+/**
+ * FKC-05 (docs/FATURAKES_CLOUD.md §7): with both products the higher of the two
+ * packages applies; with one product only that package. `pazarvision` is the
+ * already resolved PazarVision plan limits (plans.catalog.ts).
+ */
+export function seatLimits(
+  t: TenantProducts,
+  pazarvision: SeatLimits,
+): SeatLimits {
+  const fk = faturakesPlanFor(t.faturakesPlan)?.limits ?? null;
+  if (!fk) return pazarvision;
+  if (!t.pazarvisionEnabled) return { companies: fk.companies, users: fk.users };
+  return {
+    companies: higher(pazarvision.companies, fk.companies),
+    users: higher(pazarvision.users, fk.users),
+  };
+}
+
+/** Monthly live invoice quota: only the FaturaKes package sets one (null = no quota). */
+export function monthlyInvoiceQuota(t: TenantProducts): number | null {
+  return faturakesPlanFor(t.faturakesPlan)?.limits.monthlyInvoices ?? null;
 }

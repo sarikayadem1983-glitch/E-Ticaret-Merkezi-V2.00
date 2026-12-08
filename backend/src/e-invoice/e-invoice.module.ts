@@ -4,6 +4,7 @@ import { ChannelsModule } from '../channels/channels.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
+import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 import { EInvoiceAccountsController, EInvoicesController } from './e-invoice.controller.js';
 import { E_INVOICE_PROVIDERS, EInvoiceService, type ProviderRegistry } from './e-invoice.service.js';
 import { TrendyolEfaturamProvider } from './providers/trendyol-efaturam.provider.js';
@@ -13,7 +14,7 @@ import { TrendyolEfaturamProvider } from './providers/trendyol-efaturam.provider
  * Live integrator calls need EINVOICE_LIVE_CALLS=true (default false; user approval).
  */
 @Module({
-  imports: [AccessModule, ChannelsModule, CompaniesModule, CustomersModule, OrdersModule],
+  imports: [AccessModule, ChannelsModule, CompaniesModule, CustomersModule, OrdersModule, PlanLimitsModule],
   controllers: [EInvoiceAccountsController, EInvoicesController],
   providers: [
     EInvoiceService,

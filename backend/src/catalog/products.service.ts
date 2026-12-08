@@ -104,7 +104,7 @@ export class ProductsService {
     await this.limits.assertCanAdd(
       tx,
       'products',
-      await tx.product.count({ where: { deletedAt: null } }),
+      () => tx.product.count({ where: { deletedAt: null } }),
     );
   }
 

@@ -105,7 +105,7 @@ export class CompaniesService {
       await this.limits.assertCanAdd(
         tx,
         'companies',
-        await tx.company.count({ where: { isActive: true } }),
+        () => tx.company.count({ where: { isActive: true } }),
       );
       const created = await this.repository.create(tx, dto);
       await this.audit.record(
@@ -146,7 +146,7 @@ export class CompaniesService {
         await this.limits.assertCanAdd(
           tx,
           'companies',
-          await tx.company.count({ where: { isActive: true } }),
+          () => tx.company.count({ where: { isActive: true } }),
         );
       }
       const after = await this.repository.update(tx, id, data);

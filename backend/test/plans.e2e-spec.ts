@@ -25,6 +25,18 @@ function uniqueVkn(): string {
   return prefix + d;
 }
 
+async function ownerPoolCount(tid: string) {
+  const pool = ownerPool();
+  try {
+    return await pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM companies WHERE tenant_id = $1 AND is_active',
+      [tid],
+    );
+  } finally {
+    await pool.end();
+  }
+}
+
 describe('Plans (e2e, SUB-01)', () => {
   let app: INestApplication<App>;
   const run = randomUUID().slice(0, 8);
@@ -250,6 +262,76 @@ describe('Plans (e2e, SUB-01)', () => {
       refused(await add('Fazla'), 'products');
       expect((await plan(token)).usage.products).toBe(100);
     });
+  });
+
+  describe('FKC-05: product-aware, race-proof company and user limits', () => {
+    const company = (t: string) =>
+      http()
+        .post('/api/v1/companies')
+        .set(bearer(t))
+        .send({
+          legalName: `Yarış ${seq}`,
+          taxNumber: uniqueVkn(),
+          taxOffice: 'Kadıköy',
+          addressLine: 'Moda Cad. No: 1',
+          district: 'Kadıköy',
+          city: 'İstanbul',
+        });
+    const statuses = (rs: request.Response[]) => rs.map((r) => r.status).sort();
+    const fresh = async (name: string, planCode: string) => {
+      const slug = `plan-${name}-${run}`;
+      slugs.push(slug);
+      const token = await register(slug);
+      await setTenantPlan(slug, planCode);
+      return { slug, token, tid: claims(token).tid as string };
+    };
+
+    it('two or more concurrent company additions cannot both take the last slot', async () => {
+      const { token } = await fresh('rc', 'free'); // companies: 1, none yet
+      const rs = await Promise.all(Array.from({ length: 6 }, () => company(token)));
+      expect(statuses(rs)).toEqual([201, 403, 403, 403, 403, 403]);
+      expect(rs.find((r) => r.status === 403)?.body.error.code).toBe('PLAN_LIMIT_REACHED');
+    });
+
+    it('two or more concurrent invitations cannot both take the last user seat', async () => {
+      const { token } = await fresh('ru', 'free'); // users: 2, the owner holds one
+      const rs = await Promise.all(
+        Array.from({ length: 6 }, (_, i) =>
+          http()
+            .post('/api/v1/invitations')
+            .set(bearer(token))
+            .send({ email: `race-${i}-${run}@test.local`, tenantRole: 'admin' }),
+        ),
+      );
+      expect(statuses(rs)).toEqual([201, 403, 403, 403, 403, 403]);
+    });
+
+    it('FaturaKes-only tenant uses the FaturaKes package; both products use the higher limit', async () => {
+      const fk = await fresh('fk', 'business');
+      await sql(
+        `UPDATE tenants SET pazarvision_enabled = false, faturakes_plan = 'fk-trial' WHERE id = $1`,
+        [fk.tid],
+      );
+      await company(fk.token).expect(201);
+      const res = await company(fk.token);
+      expect(res.status).toBe(403);
+      expect(res.body.error.details[0]).toMatchObject({ resource: 'companies', limit: 1 });
+      expect(res.body.error.message).toContain('FaturaKes Deneme');
+
+      // free (1 company) + fk-pro (3 companies) → 3.
+      const both = await fresh('fkpv', 'free');
+      await sql(`UPDATE tenants SET faturakes_plan = 'fk-pro' WHERE id = $1`, [both.tid]);
+      for (let i = 0; i < 3; i++) await company(both.token).expect(201);
+      const over = await company(both.token);
+      expect(over.status).toBe(403);
+      expect(over.body.error.details[0]).toMatchObject({ resource: 'companies', limit: 3, current: 3 });
+
+      // Downgrade keeps what exists and refuses new additions.
+      await sql(`UPDATE tenants SET faturakes_plan = 'fk-trial' WHERE id = $1`, [both.tid]);
+      expect((await company(both.token)).status).toBe(403);
+      const { rows } = await ownerPoolCount(both.tid);
+      expect(rows[0].n).toBe(3);
+    }, 30_000);
   });
 
   it('falls back to the default limits for an unknown stored plan', async () => {

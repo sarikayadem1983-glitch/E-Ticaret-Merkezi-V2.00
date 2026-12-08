@@ -171,7 +171,7 @@ export class UsersService {
       const current = locked.get(userId)!;
       if (current === status) return;
       if (status === 'active') {
-        await this.limits.assertCanAdd(tx, 'users', await this.invitations.seatsInUse(tx));
+        await this.limits.assertCanAdd(tx, 'users', () => this.invitations.seatsInUse(tx));
       }
       if (status === 'inactive') {
         // Defence in depth: an active owner other than the target always acts here, so

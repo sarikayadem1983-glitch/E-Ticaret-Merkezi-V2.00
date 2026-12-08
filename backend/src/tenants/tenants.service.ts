@@ -72,6 +72,16 @@ export class TenantsService {
     );
   }
 
+  /** FKC-05: plan and products for a limit check (null when the tenant is gone). */
+  limitInputs(tx: PrismaTx, id: string) {
+    return this.repository.findLimitInputs(tx, id);
+  }
+
+  /** FKC-05: serialises limit checks of this tenant until the transaction ends. */
+  async lockForLimits(tx: PrismaTx, id: string): Promise<void> {
+    await this.repository.lockForLimits(tx, id);
+  }
+
   /** Name and slug for display, e.g. the signed-in user's profile. */
   profile(tx: PrismaTx, id: string) {
     return this.repository.findProfile(tx, id);
