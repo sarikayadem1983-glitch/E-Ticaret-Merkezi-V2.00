@@ -30,9 +30,11 @@ import type { PrismaTx } from '../database/prisma.types.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { limitReached, PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
+import type { ListOrdersQuery } from '../orders/orders.dto.js';
 import type {
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
+  ListEInvoicesQuery,
   ResolveEInvoiceDto,
   UpdateEInvoiceAccountDto,
 } from './e-invoice.dto.js';
@@ -406,14 +408,83 @@ export class EInvoiceService {
 
   // ---- invoices (EFT-02) -------------------------------------------------------------
 
-  async list(user: AuthUser, companyId: string) {
+  async list(user: AuthUser, companyId: string, q: ListEInvoicesQuery) {
     await this.assertCompany(user, companyId);
-    const rows = await this.prisma.eInvoice.findMany({
-      where: { companyId },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
+    const where: Prisma.EInvoiceWhereInput = {
+      companyId,
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.issue_state ? { issueState: q.issue_state === 'none' ? null : q.issue_state } : {}),
+      ...(q.mode ? { issueMode: q.mode } : {}),
+      ...(q.from || q.to
+        ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lt: new Date(q.to) } : {}) } }
+        : {}),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.eInvoice.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (q.page - 1) * q.per_page,
+        take: q.per_page,
+      }),
+      this.prisma.eInvoice.count({ where }),
+    ]);
+    return { data: rows.map(invoiceView), meta: { page: q.page, per_page: q.per_page, total } };
+  }
+
+  /**
+   * FKC-02: the company's orders without a not-cancelled invoice. Orders stay behind
+   * OrdersService (module boundary); this module only supplies the invoiced order ids.
+   */
+  async pendingOrders(user: AuthUser, companyId: string, q: ListOrdersQuery) {
+    await this.assertCompany(user, companyId);
+    const invoiced = await this.prisma.eInvoice.findMany({
+      where: { companyId, status: { not: 'cancelled' } },
+      select: { orderId: true },
     });
-    return { data: rows.map(invoiceView) };
+    return this.orders.list(
+      user,
+      { ...q, company_id: companyId, customer_id: undefined },
+      { ids: invoiced.map((r) => r.orderId), statuses: ['cancelled', 'unsupplied'] },
+    );
+  }
+
+  /**
+   * FKC-02: cancels a draft that holds no send in progress or unresolved (frees the order
+   * for a new draft). One conditional UPDATE; sending/unknown/sent → 409.
+   */
+  async cancelDraft(user: AuthUser, id: string) {
+    await this.assertManager(user);
+    const row = await this.recoverIfStuck(await this.load(id));
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: {
+          id,
+          status: 'draft',
+          cancelledAt: null,
+          OR: [{ issueState: null }, { issueState: { in: ['failed', 'test'] } }],
+        },
+        data: { status: 'cancelled', cancelledAt: new Date() },
+      });
+      if (count !== 1) {
+        throw new ConflictException({
+          code: 'EINVOICE_STATE',
+          message: 'Yalnızca gönderilmemiş taslak iptal edilebilir',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { status: row.status, issueState: row.issueState },
+          after: { status: 'cancelled' },
+        },
+        tx,
+      );
+      return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    });
+    return { data: invoiceView(saved) };
   }
 
   private async load(id: string): Promise<InvoiceRow> {
