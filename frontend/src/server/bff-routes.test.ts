@@ -334,4 +334,29 @@ describe('matchBffRoute', () => {
     expect(match('PATCH', `customers/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'customers/not-a-uuid/anonymize')).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows the e-invoice routes and nothing around them (FKC-02)', () => {
+    const acc = `companies/${ID}/e-invoice-accounts`;
+    expect(match('GET', acc).ok).toBe(true);
+    expect(match('POST', acc)).toMatchObject({ ok: true, body: true });
+    expect(match('PATCH', `${acc}/${ID}`)).toMatchObject({ ok: true, body: true });
+    expect(match('DELETE', `${acc}/${ID}`).ok).toBe(true);
+    expect(match('POST', `${acc}/${ID}/test-connection`)).toMatchObject({ ok: true, body: false });
+    expect(
+      match('GET', `companies/${ID}/e-invoices`, 'page=1&status=sent&issue_state=unknown&from=x'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', `companies/${ID}/e-invoices/pending-orders`, 'search=1').ok).toBe(true);
+    expect(match('POST', 'e-invoices')).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `e-invoices/${ID}`).ok).toBe(true);
+    expect(match('POST', `e-invoices/${ID}/issue`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `e-invoices/${ID}/cancel-draft`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `e-invoices/${ID}/resolve`)).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `companies/${ID}/e-invoices`, 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+    expect(match('GET', `${acc}/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('DELETE', `e-invoices/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `e-invoices/${ID}/send`)).toEqual({ ok: false, status: 404 });
+  });
 });

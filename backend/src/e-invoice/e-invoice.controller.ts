@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   type AuthUser,
@@ -19,9 +20,11 @@ import {
 import {
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
+  ListEInvoicesQuery,
   ResolveEInvoiceDto,
   UpdateEInvoiceAccountDto,
 } from './e-invoice.dto.js';
+import { ListOrdersQuery } from '../orders/orders.dto.js';
 import { EInvoiceService, MANAGE } from './e-invoice.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
@@ -90,8 +93,30 @@ export class EInvoicesController {
 
   @Get('companies/:companyId/e-invoices')
   @RequirePermissions(MANAGE)
-  list(@CurrentUser() user: AuthUser, @Param('companyId', uuid) companyId: string) {
-    return this.service.list(user, companyId);
+  list(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Query() q: ListEInvoicesQuery,
+  ) {
+    return this.service.list(user, companyId, q);
+  }
+
+  /** FKC-02: orders of the company that have no not-cancelled invoice. */
+  @Get('companies/:companyId/e-invoices/pending-orders')
+  @RequirePermissions(MANAGE)
+  pendingOrders(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Query() q: ListOrdersQuery,
+  ) {
+    return this.service.pendingOrders(user, companyId, q);
+  }
+
+  @Post('e-invoices/:id/cancel-draft')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  cancelDraft(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    return this.service.cancelDraft(user, id);
   }
 
   @Post('e-invoices')
