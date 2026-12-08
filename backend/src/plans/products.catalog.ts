@@ -14,7 +14,7 @@ export function isProductCode(code: unknown): code is ProductCode {
 }
 
 export interface FaturakesLimits {
-  /** Issued invoices per calendar month; enforced by the e-invoice service. */
+  /** Issued invoices per calendar month. Not enforced yet (FKC-05). */
   monthlyInvoices: number | null;
   companies: number | null;
   users: number | null;

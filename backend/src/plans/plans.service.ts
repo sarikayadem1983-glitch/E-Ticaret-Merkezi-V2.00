@@ -113,6 +113,9 @@ export class PlansService {
     }
     const tenantId = TenantContext.requireTenantId();
     return this.prisma.$transaction(async (tx) => {
+      // Row lock: two concurrent changes must not both pass the
+      // "at least one product stays on" check below.
+      await tx.$queryRaw`SELECT 1 FROM tenants WHERE id = ${tenantId}::uuid FOR UPDATE`;
       const current = await this.tenants.products(tx, tenantId);
       if (current === null) throw new NotFoundException('Hesap bulunamadı');
       let from: string;

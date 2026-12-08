@@ -116,10 +116,13 @@ describe('Product entitlements (e2e, FKC-01)', () => {
       'retired',
     ]);
     await http().get('/api/v1/orders').set(bearer(fkToken)).expect(403);
-    await http()
-      .get(`/api/v1/companies/${randomUUID()}/e-invoices`)
-      .set(bearer(fkToken))
-      .expect(403);
+    for (const path of ['e-invoices', 'e-invoice-accounts']) {
+      const res = await http()
+        .get(`/api/v1/companies/${randomUUID()}/${path}`)
+        .set(bearer(fkToken))
+        .expect(403);
+      expect(JSON.stringify(res.body)).toContain('PRODUCT_NOT_SUBSCRIBED');
+    }
     await sql('UPDATE tenants SET faturakes_plan = NULL WHERE slug = $1', [
       slugs[1],
     ]);
