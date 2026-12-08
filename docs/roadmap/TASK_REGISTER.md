@@ -303,7 +303,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`), ürün guard'ı, `einvoice:*` yetkileri | P0 | SUB-01, SUB-04, EFT-02 | 3 | CRITICAL | B | IN-PROGRESS (`tenants.pazarvision_enabled`/`faturakes_plan`, global ProductGuard, operatör CLI; migration provası 13/13; `einvoice:*` yetkileri EFT-01/02 dalında) | Aboneliği olmayan tenant ürün API'sine erişemez; roller ürün bazında uygulanır | U, E | Yüksek (yetki) | Kullanıcı kararı (2026-12-07) |
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`), ürün guard'ı, `einvoice:*` yetkileri | P0 | SUB-01, SUB-04, EFT-02 | 3 | CRITICAL | B | DONE-PR (PR #163: `tenants.pazarvision_enabled`/`faturakes_plan`, global ProductGuard, operatör CLI, e-invoice controller'ları iki ürüne açık; migration provası 13/13; bağımsız inceleme CLEAN) | Aboneliği olmayan tenant ürün API'sine erişemez; roller ürün bazında uygulanır | U, E | Yüksek (yetki) | Kullanıcı kararı (2026-12-07) |
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması (faturasız siparişler, taslak/onay, kesilen faturalar, entegratör ayarları) | P0 | EFT-02, FKC-01 | 5 | STANDARD | B | PLANNED | Masaüstü akışlarının karşılığı var; kesilen fatura tüm kullanıcılarda görünür; sahte sağlayıcıyla E2E | U, E, P | Orta | Kullanıcı kararı (2026-12-07) |
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | STANDARD | B | PLANNED | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
@@ -536,7 +536,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | DONE-MERGED (PR #148, #150) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
-| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | IN-PROGRESS | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | DONE-PR (PR #163) | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması | PLANNED | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | PLANNED | 1,5 | STANDARD | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
@@ -578,11 +578,11 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EPIC | 34 (FKC-E1 2026-12-07) |
 | Görev | 146 (141 + USR-19b + FKC-01…04; kanonik görev satırları tekilleştirilerek sayıldı) |
 | DONE-MERGED | 61 |
-| DONE-PR | 0 |
+| DONE-PR | 1 (FKC-01) |
 | DONE-NOT-DEPLOYED | 1 (INF-12) |
-| IN-PROGRESS | 3 (USR-T13, USR-T15, FKC-01) |
+| IN-PROGRESS | 2 (USR-T13, USR-T15) |
 | BLOCKED | 1 (USR-18) |
-| PLANNED | 80 |
+| PLANNED | 81 |
 | Sürüm A | 59 görev (52 tamamlandı + 7 kalan), kalan tahmini efor 25 iş günü |
 | Sürüm B | 66 görev (9 tamamlandı + 57 kalan), kalan tahmini efor 189 iş günü |
 | Sürüm C | 21 görev (0 tamamlandı + 21 kalan), kalan tahmini efor 87 iş günü |
