@@ -14,7 +14,7 @@ import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
-import { JwtAuthGuard, PermissionsGuard } from './guards.js';
+import { JwtAuthGuard, PermissionsGuard, ProductGuard } from './guards.js';
 import { TokenService } from './token.service.js';
 
 @Module({
@@ -54,6 +54,7 @@ import { TokenService } from './token.service.js';
     // Order matters: authenticate (and bind tenant) before checking permissions.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: ProductGuard },
   ],
   exports: [AccountsService, AuthRateLimitService],
 })

@@ -100,6 +100,7 @@ describe('Plans (e2e, SUB-01)', () => {
       name: 'Deneme',
       limits: { companies: 1, channelAccounts: 1, products: 100, users: 2 },
       usage: { companies: 1, channelAccounts: 0, products: 1, users: 1 },
+      products: { pazarvision: true, faturakes: null },
     });
     // Tenant B sees only its own counts.
     expect((await plan(tokenB)).usage).toEqual({

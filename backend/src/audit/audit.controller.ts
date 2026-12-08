@@ -6,11 +6,13 @@ import {
   ParseUUIDPipe,
   Query,
 } from '@nestjs/common';
-import { RequirePermissions } from '../auth/decorators.js';
+import { RequirePermissions, Products } from '../auth/decorators.js';
 import { ListAuditLogsQuery } from './audit.dto.js';
 import { AuditService } from './audit.service.js';
 
 /** Read-only by design: no endpoint creates, changes or deletes audit logs. */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('audit-logs')
 @RequirePermissions('audit:read')
 export class AuditController {

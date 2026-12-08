@@ -14,6 +14,7 @@ import {
   type AuthUser,
   CurrentUser,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import {
   CreateChannelAccountDto,
@@ -24,6 +25,8 @@ import { ChannelsService, MANAGE } from './channels.service.js';
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** Marketplace accounts of a company. Credentials are write-only; responses are masked. */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('companies/:companyId/channel-accounts')
 export class ChannelsController {
   constructor(private readonly channels: ChannelsService) {}

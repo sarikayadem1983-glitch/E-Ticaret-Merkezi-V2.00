@@ -12,8 +12,15 @@ import {
   type AuthenticatedRequest,
   IS_PUBLIC,
   PERMISSIONS,
+  PRODUCTS_KEY,
 } from './decorators.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
+import { hasProduct, type ProductCode } from '../plans/products.catalog.js';
+import { TenantsService } from '../tenants/tenants.service.js';
 import { type AccessTokenPayload, TokenService } from './token.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -102,5 +109,38 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Yetki yok');
     }
     return true;
+  }
+}
+
+/**
+ * FKC-01, global, after authentication. The tenant must hold a subscription to
+ * one of the endpoint's @Products; untagged endpoints require `pazarvision`.
+ * Re-read on every request, so a cancelled product stops working immediately.
+ */
+@Injectable()
+export class ProductGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly tenants: TenantsService,
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const targets = [ctx.getHandler(), ctx.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
+      return true;
+    const allowed = this.reflector.getAllAndOverride<ProductCode[]>(
+      PRODUCTS_KEY,
+      targets,
+    ) ?? ['pazarvision'];
+    const tid = ctx.switchToHttp().getRequest<AuthenticatedRequest>().user?.tid;
+    if (!tid) throw new ForbiddenException('Yetki yok');
+    const products = await this.tenants.products(this.prisma, tid);
+    if (products && allowed.some((p) => hasProduct(products, p))) return true;
+    throw new ForbiddenException({
+      code: 'PRODUCT_NOT_SUBSCRIBED',
+      message: 'Bu özellik hesabınızın aboneliğinde yok',
+      details: [{ products: allowed }],
+    });
   }
 }

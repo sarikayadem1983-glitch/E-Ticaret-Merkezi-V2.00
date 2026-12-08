@@ -1,0 +1,122 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  type AuthUser,
+  CurrentUser,
+  Products,
+  RequirePermissions,
+} from '../auth/decorators.js';
+import {
+  CreateEInvoiceAccountDto,
+  CreateEInvoiceDto,
+  ResolveEInvoiceDto,
+  UpdateEInvoiceAccountDto,
+} from './e-invoice.dto.js';
+import { EInvoiceService, MANAGE } from './e-invoice.service.js';
+
+const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
+
+/** EFT-01: integrator accounts of a company. Credentials are write-only; responses masked. */
+@Products('pazarvision', 'faturakes')
+@Controller('companies/:companyId/e-invoice-accounts')
+export class EInvoiceAccountsController {
+  constructor(private readonly service: EInvoiceService) {}
+
+  @Get()
+  @RequirePermissions(MANAGE)
+  list(@CurrentUser() user: AuthUser, @Param('companyId', uuid) companyId: string) {
+    return this.service.listAccounts(user, companyId);
+  }
+
+  @Post()
+  @RequirePermissions(MANAGE)
+  create(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: CreateEInvoiceAccountDto,
+  ) {
+    return this.service.createAccount(user, companyId, dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(MANAGE)
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('id', uuid) id: string,
+    @Body() dto: UpdateEInvoiceAccountDto,
+  ) {
+    return this.service.updateAccount(user, companyId, id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(MANAGE)
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.service.removeAccount(user, companyId, id);
+  }
+
+  @Post(':id/test-connection')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  testConnection(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.service.testConnection(user, companyId, id);
+  }
+}
+
+/** EFT-02: e-invoices. */
+@Products('pazarvision', 'faturakes')
+@Controller()
+export class EInvoicesController {
+  constructor(private readonly service: EInvoiceService) {}
+
+  @Get('companies/:companyId/e-invoices')
+  @RequirePermissions(MANAGE)
+  list(@CurrentUser() user: AuthUser, @Param('companyId', uuid) companyId: string) {
+    return this.service.list(user, companyId);
+  }
+
+  @Post('e-invoices')
+  @RequirePermissions(MANAGE)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateEInvoiceDto) {
+    return this.service.createDraft(user, dto);
+  }
+
+  @Get('e-invoices/:id')
+  @RequirePermissions(MANAGE)
+  get(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    return this.service.get(user, id);
+  }
+
+  @Post('e-invoices/:id/issue')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  issue(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    return this.service.issue(user, id);
+  }
+
+  @Post('e-invoices/:id/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  resolve(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: ResolveEInvoiceDto) {
+    return this.service.resolve(user, id, dto);
+  }
+}

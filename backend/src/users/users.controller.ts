@@ -13,10 +13,13 @@ import {
   type AuthUser,
   CurrentUser,
   RequirePermissions,
+  Products,
 } from '../auth/decorators.js';
 import { UpdateAccessDto } from './users.dto.js';
 import { UsersService } from './users.service.js';
 
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}

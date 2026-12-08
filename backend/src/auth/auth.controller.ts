@@ -18,8 +18,10 @@ import {
   SwitchTenantDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
-import { type AuthUser, CurrentUser, Public } from './decorators.js';
+import { type AuthUser, CurrentUser, Public, Products } from './decorators.js';
 
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('auth')
 export class AuthController {
   constructor(
