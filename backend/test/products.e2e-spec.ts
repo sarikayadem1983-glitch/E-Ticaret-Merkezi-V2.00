@@ -104,7 +104,9 @@ describe('Product entitlements (e2e, FKC-01)', () => {
         `/api/v1/companies/${company}/e-invoice-accounts`,
       ]) {
         const res = await http().get(path).set(bearer(token));
-        expect(JSON.stringify(res.body)).not.toContain('PRODUCT_NOT_SUBSCRIBED');
+        expect(JSON.stringify(res.body)).not.toContain(
+          'PRODUCT_NOT_SUBSCRIBED',
+        );
         expect(res.status).toBe(404);
       }
     }

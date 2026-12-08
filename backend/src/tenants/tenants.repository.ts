@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
 
+
+export interface ProductState {
+  pazarvisionEnabled: boolean;
+  faturakesPlan: string | null;
+}
 @Injectable()
 export class TenantsRepository {
   create(tx: PrismaTx, data: { name: string; slug: string }) {
@@ -41,28 +46,31 @@ export class TenantsRepository {
     });
   }
 
-  /** Changes FaturaKes plan only if it is still `from` (null = not subscribed). */
+  /**
+   * Changes FaturaKes plan only if both products are still `from`, so two
+   * concurrent changes cannot both pass the "one product stays on" check.
+   */
   setFaturakesPlan(
     tx: PrismaTx,
     id: string,
-    from: string | null,
+    from: ProductState,
     plan: string | null,
   ) {
     return tx.tenant.updateMany({
-      where: { id, faturakesPlan: from },
+      where: { id, ...from },
       data: { faturakesPlan: plan },
     });
   }
 
-  /** Changes PazarVision access only if it is still `from`. */
+  /** Changes PazarVision access only if both products are still `from`. */
   setPazarvisionEnabled(
     tx: PrismaTx,
     id: string,
-    from: boolean,
+    from: ProductState,
     enabled: boolean,
   ) {
     return tx.tenant.updateMany({
-      where: { id, pazarvisionEnabled: from },
+      where: { id, ...from },
       data: { pazarvisionEnabled: enabled },
     });
   }

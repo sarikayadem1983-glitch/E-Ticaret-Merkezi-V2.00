@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
 import type { TenantProducts } from '../plans/products.catalog.js';
-import { TenantsRepository } from './tenants.repository.js';
+import { type ProductState, TenantsRepository } from './tenants.repository.js';
 
 /** Public API of the tenants module. Other modules never touch the tenants table directly. */
 @Injectable()
@@ -51,7 +51,7 @@ export class TenantsService {
   async setFaturakesPlan(
     tx: PrismaTx,
     id: string,
-    from: string | null,
+    from: ProductState,
     plan: string | null,
   ): Promise<boolean> {
     return (
@@ -63,7 +63,7 @@ export class TenantsService {
   async setPazarvisionEnabled(
     tx: PrismaTx,
     id: string,
-    from: boolean,
+    from: ProductState,
     enabled: boolean,
   ): Promise<boolean> {
     return (
