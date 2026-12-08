@@ -97,5 +97,6 @@ Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulgul
   `node dist/plans/set-product.cli.js <tenantId> faturakes <fk-trial|fk-starter|fk-pro|none> "<neden>"`,
   `... pazarvision <on|off> "<neden>"`. Self-servis abonelik SUB-02/03 ile gelir.
 - `GET /api/v1/plan` yanıtına `products` eklendi (eklemeli, geriye uyumlu).
-- `einvoice:*` yetkileri ve e-invoice controller'ının `@Products('pazarvision', 'faturakes')` etiketi EFT-01/02
-  dalında eklenir.
+- `einvoice:manage` yetkisi EFT-01/02 (#164) ile geldi. İki e-invoice controller'ı (hesaplar, faturalar)
+  `@Products('pazarvision', 'faturakes')` ile iki ürüne açılır; hiçbir ürünü olmayan tenant 403
+  `PRODUCT_NOT_SUBSCRIBED` alır (`products.e2e-spec.ts`).
