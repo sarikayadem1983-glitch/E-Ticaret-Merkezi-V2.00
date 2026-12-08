@@ -34,7 +34,7 @@ export function weakSecretReason(
   return undefined;
 }
 
-const BOOLEAN_FLAGS = ['SYNC_LIVE_CALLS', 'QUEUE_WORKERS', 'ENFORCE_HTTPS'];
+const BOOLEAN_FLAGS = ['SYNC_LIVE_CALLS', 'EINVOICE_LIVE_CALLS', 'QUEUE_WORKERS', 'ENFORCE_HTTPS'];
 
 /** Decoded URL password; a malformed %-sequence counts as no password. */
 function urlPassword(url: URL): string {
