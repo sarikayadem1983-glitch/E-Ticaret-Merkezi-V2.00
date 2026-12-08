@@ -1,0 +1,96 @@
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+export const PROVIDER_CODES = ['trendyol-efaturam'] as const;
+export type ProviderCode = (typeof PROVIDER_CODES)[number];
+
+/** EFT-01: integrator account. Credentials are write-only; responses are masked. */
+export class CreateEInvoiceAccountDto {
+  @IsIn(PROVIDER_CODES, { message: 'Desteklenmeyen entegratör' })
+  provider!: ProviderCode;
+
+  @IsIn(['test', 'live'])
+  mode!: 'test' | 'live';
+
+  @IsEmail({}, { message: 'Geçerli bir e-posta girin' })
+  @MaxLength(254)
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  password!: string;
+
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{3}$/, { message: 'Seri 3 büyük harf/rakam olmalı' })
+  prefixEarsiv?: string;
+
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{3}$/, { message: 'Seri 3 büyük harf/rakam olmalı' })
+  prefixEfatura?: string;
+}
+
+export class UpdateEInvoiceAccountDto {
+  @IsOptional()
+  @IsIn(['test', 'live'])
+  mode?: 'test' | 'live';
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  /** Credentials change only together (e-posta + parola). */
+  @IsOptional()
+  @IsEmail({}, { message: 'Geçerli bir e-posta girin' })
+  @MaxLength(254)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  password?: string;
+
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{3}$/, { message: 'Seri 3 büyük harf/rakam olmalı' })
+  prefixEarsiv?: string;
+
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{3}$/, { message: 'Seri 3 büyük harf/rakam olmalı' })
+  prefixEfatura?: string;
+}
+
+/** EFT-02: draft from an order. */
+export class CreateEInvoiceDto {
+  @IsUUID()
+  orderId!: string;
+
+  @IsOptional()
+  @IsIn(['EARSIVFATURA', 'TICARIFATURA'])
+  profile?: 'EARSIVFATURA' | 'TICARIFATURA';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** User's answer after checking the integrator portal for an unknown outcome. */
+export class ResolveEInvoiceDto {
+  @IsIn(['sent', 'not_sent'])
+  result!: 'sent' | 'not_sent';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  providerInvoiceNo?: string;
+}

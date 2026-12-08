@@ -1,0 +1,420 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { isValidVkn } from './../src/companies/tax-number.js';
+import { CustomersService } from './../src/customers/customers.service.js';
+import { PRISMA, type TenantPrismaClient } from './../src/database/prisma.service.js';
+import { E_INVOICE_PROVIDERS } from './../src/e-invoice/e-invoice.service.js';
+import { ProviderError } from './../src/e-invoice/providers/e-invoice-provider.js';
+import { FakeEInvoiceProvider } from './../src/e-invoice/providers/fake.provider.js';
+import { TenantContext } from './../src/tenancy/tenant-context.js';
+import { claims, createTestApp, ownerPool, purgeTenants, registerOwner } from './helpers.js';
+
+/**
+ * EFT-01/02 (e2e, fake integrator: no network, no real invoice).
+ * Credentials encrypted at rest; one live invoice per order (DB partial unique);
+ * concurrent issue → exactly one send (conditional UPDATE); unknown outcome blocks resend.
+ */
+const PASSWORD = 'Correct-Horse-9';
+const SECRET = 'efaturam-Parola-77';
+function vkn(prefix: string): string {
+  const d = '0123456789'.split('').find((c) => isValidVkn(prefix + c));
+  if (!d) throw new Error('no check digit');
+  return prefix + d;
+}
+let seq = 0;
+const uniqueVkn = () => vkn(String((Date.now() + seq++) % 1e9).padStart(9, '0'));
+
+/** Fake provider whose issue() waits until released, to hold two requests in flight. */
+class SlowFake extends FakeEInvoiceProvider {
+  gate: Promise<void> = Promise.resolve();
+  override async issue(...args: Parameters<FakeEInvoiceProvider['issue']>) {
+    await this.gate;
+    return super.issue(...args);
+  }
+}
+
+describe('e-invoice (e2e, EFT-01/02)', () => {
+  let app: INestApplication<App>;
+  const run = randomUUID().slice(0, 8);
+  const slugs = [`ein-a-${run}`, `ein-b-${run}`];
+  const fake = new SlowFake();
+  let tokenA: string;
+  let tokenB: string;
+  let tenantA: string;
+  let companyA: string;
+  let variant: string;
+  let customerId: string;
+  let accountId: string;
+  let channelAccount: string;
+  const saved: Record<string, string | undefined> = {};
+
+  const http = () => request(app.getHttpServer());
+  const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const register = async (slug: string) =>
+    (
+      await registerOwner(app, {
+        tenantName: `Mağaza ${slug}`,
+        tenantSlug: slug,
+        name: 'Sahip',
+        email: `${slug}@test.local`,
+        password: PASSWORD,
+      })
+    ).body.data.accessToken as string;
+
+  const newOrder = async (withCustomer = true) => {
+    const id = (
+      await http()
+        .post('/api/v1/orders')
+        .set(bearer(tokenA))
+        .send({
+          companyId: companyA,
+          currency: 'TRY',
+          shippingTotal: '30.00',
+          items: [{ variantId: variant, quantity: 2, unitPrice: '60.00' }],
+        })
+        .expect(201)
+    ).body.data.id as string;
+    if (withCustomer) {
+      const pool = ownerPool();
+      try {
+        await pool.query('UPDATE orders SET customer_id = $1 WHERE id = $2', [customerId, id]);
+      } finally {
+        await pool.end();
+      }
+    }
+    return id;
+  };
+  const sql = async (text: string, params: unknown[]) => {
+    const pool = ownerPool();
+    try {
+      await pool.query(text, params);
+    } finally {
+      await pool.end();
+    }
+  };
+  const draft = (orderId: string, token = tokenA) =>
+    http().post('/api/v1/e-invoices').set(bearer(token)).send({ orderId });
+
+  beforeAll(async () => {
+    for (const key of ['CHANNEL_KEKS', 'CHANNEL_KEK_ACTIVE']) saved[key] = process.env[key];
+    process.env.CHANNEL_KEKS = `e2e1:${randomBytes(32).toString('base64')}`;
+    process.env.CHANNEL_KEK_ACTIVE = 'e2e1';
+    app = await createTestApp({}, { providers: [{ provide: E_INVOICE_PROVIDERS, useValue: new Map([['trendyol-efaturam', fake]]) }] });
+    tokenA = await register(slugs[0]);
+    tokenB = await register(slugs[1]);
+    tenantA = claims(tokenA).tid as string;
+    companyA = (
+      await http()
+        .post('/api/v1/companies')
+        .set(bearer(tokenA))
+        .send({
+          legalName: `Firma ${run}`,
+          taxNumber: uniqueVkn(),
+          taxOffice: 'Kadıköy',
+          addressLine: 'Moda Cad. No: 1',
+          district: 'Kadıköy',
+          city: 'İstanbul',
+        })
+        .expect(201)
+    ).body.data.id;
+    variant = (
+      await http()
+        .post('/api/v1/products')
+        .set(bearer(tokenA))
+        .send({ companyId: companyA, name: `Kulaklık ${run}`, variants: [{ sku: `E1-${run}` }] })
+        .expect(201)
+    ).body.data.variants[0].id;
+    channelAccount = (
+      await http()
+        .post(`/api/v1/companies/${companyA}/channel-accounts`)
+        .set(bearer(tokenA))
+        .send({
+          channel: 'trendyol',
+          name: 'Ana',
+          credentials: { supplierId: '987654', apiKey: 'ak-live-abcdefgh-1111', apiSecret: 'as-live-zyxwvuts-2222' },
+        })
+        .expect(201)
+    ).body.data.id as string;
+    // Synthetic buyer (fake data) through the real customer service: PII stays encrypted.
+    const prisma = app.get<TenantPrismaClient>(PRISMA);
+    const customers = app.get(CustomersService);
+    customerId = await TenantContext.run(tenantA, () =>
+      prisma.$transaction((tx) =>
+        customers.upsertFromChannel(tx, {
+          companyId: companyA,
+          channel: 'trendyol',
+          channelAccountId: channelAccount,
+          externalCustomerId: `c-${run}`,
+          city: 'Ankara',
+          district: 'Çankaya',
+          pii: {
+            firstName: 'Ayşe',
+            lastName: 'Örnek',
+            email: null,
+            phone: null,
+            shipping: null,
+            invoice: {
+              fullName: 'Ayşe Örnek',
+              address: 'Örnek Mah. No: 2',
+              city: 'Ankara',
+              district: 'Çankaya',
+              postalCode: null,
+              phone: null,
+              company: null,
+              taxNumber: '12345678901',
+              taxOffice: null,
+            },
+          },
+        }),
+      ),
+    );
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    await purgeTenants(slugs);
+  });
+
+  it('account: credentials encrypted at rest, response masked, one per provider', async () => {
+    const res = await http()
+      .post(`/api/v1/companies/${companyA}/e-invoice-accounts`)
+      .set(bearer(tokenA))
+      .send({ provider: 'trendyol-efaturam', mode: 'test', email: 'fatura@example.com', password: SECRET, prefixEarsiv: 'ARS' })
+      .expect(201);
+    accountId = res.body.data.id;
+    expect(JSON.stringify(res.body)).not.toContain(SECRET);
+    expect(res.body.data.credentials).toEqual({ email: '••••.com', password: '••••' });
+
+    const pool = ownerPool();
+    try {
+      const { rows } = await pool.query(
+        'SELECT credentials_ciphertext, credentials_hint FROM e_invoice_accounts WHERE id = $1',
+        [accountId],
+      );
+      const raw = Buffer.from(rows[0].credentials_ciphertext).toString('latin1');
+      expect(raw).not.toContain(SECRET);
+      expect(raw).not.toContain('fatura@example.com');
+      expect(JSON.stringify(rows[0].credentials_hint)).not.toContain(SECRET);
+      const audit = await pool.query('SELECT after FROM audit_logs WHERE entity_id = $1', [accountId]);
+      expect(JSON.stringify(audit.rows)).not.toContain(SECRET);
+    } finally {
+      await pool.end();
+    }
+
+    await http()
+      .post(`/api/v1/companies/${companyA}/e-invoice-accounts`)
+      .set(bearer(tokenA))
+      .send({ provider: 'trendyol-efaturam', mode: 'test', email: 'x@example.com', password: 'y' })
+      .expect(409);
+    // Another tenant cannot see or use it.
+    await http().get(`/api/v1/companies/${companyA}/e-invoice-accounts`).set(bearer(tokenB)).expect(404);
+  });
+
+  it('draft: amounts from the engine; a second draft for the same order is refused (DB unique)', async () => {
+    const orderId = await newOrder();
+    const res = await draft(orderId).expect(201);
+    expect(res.body.data).toMatchObject({
+      orderId,
+      status: 'draft',
+      issueState: null,
+      totals: { gross: '150.00', net: '125.00', vat: '25.00', discount: '0.00' },
+    });
+    expect((await draft(orderId)).status).toBe(409);
+    await draft(orderId, tokenB).expect(404);
+
+    // The DB itself refuses a second live invoice even past the service.
+    const pool = ownerPool();
+    try {
+      await expect(
+        pool.query(
+          `INSERT INTO e_invoices (id, tenant_id, company_id, account_id, order_id, ettn, profile, net_total, vat_total, gross_total, lines, created_by, updated_at)
+           SELECT gen_random_uuid(), tenant_id, company_id, account_id, order_id, gen_random_uuid(), profile, 0, 0, 0, '[]', created_by, now()
+           FROM e_invoices WHERE id = $1`,
+          [res.body.data.id],
+        ),
+      ).rejects.toThrow(/e_invoices_order_live_key/);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('concurrent issue: exactly one request sends; result written once', async () => {
+    const orderId = await newOrder();
+    const id = (await draft(orderId).expect(201)).body.data.id as string;
+    let release!: () => void;
+    fake.gate = new Promise((r) => (release = r));
+    const before = fake.issued.length;
+    const first = http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).then((r) => r);
+    // Wait until the first request holds the 'sending' state.
+    for (let i = 0; i < 50; i++) {
+      const s = (await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA))).body.data.issueState;
+      if (s === 'sending') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const second = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(second.status).toBe(409);
+    release();
+    const r1 = await first;
+    expect(r1.status).toBe(200);
+    expect(r1.body.data).toMatchObject({ issueState: 'test', status: 'draft', issueMode: 'test', kind: 'earsiv' });
+    expect(fake.issued.length - before).toBe(1);
+    expect(fake.issued.at(-1)?.customer).toMatchObject({ name: 'Ayşe Örnek', taxId: '12345678901', city: 'Ankara' });
+  });
+
+  it('burst: 10 parallel drafts and 10 parallel issues for one order → one invoice, one send', async () => {
+    const orderId = await newOrder();
+    const drafts = await Promise.all(Array.from({ length: 10 }, () => draft(orderId)));
+    const created = drafts.filter((r) => r.status === 201);
+    expect(created).toHaveLength(1);
+    expect(drafts.filter((r) => r.status === 409)).toHaveLength(9);
+    const id = created[0].body.data.id as string;
+
+    // Live account (fake provider: no network). A live success is final ('sent'), so of
+    // 10 parallel requests exactly one sends; the rest get 409 now or after it finished.
+    // (In test mode a finished 'test' result is deliberately re-issuable: not a legal invoice.)
+    await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+    try {
+      const before = fake.issued.length;
+      const issues = await Promise.all(
+        Array.from({ length: 10 }, () => http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA))),
+      );
+      expect(issues.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(issues.filter((r) => r.status === 409)).toHaveLength(9);
+      expect(fake.issued.length - before).toBe(1);
+      expect(issues.find((r) => r.status === 200)?.body.data).toMatchObject({ status: 'sent', issueMode: 'live' });
+
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query(
+          "SELECT count(*)::int AS n, max(issue_attempts) AS attempts FROM e_invoices WHERE order_id = $1 AND status <> 'cancelled'",
+          [orderId],
+        );
+        expect(rows[0]).toEqual({ n: 1, attempts: 1 });
+      } finally {
+        await pool.end();
+      }
+    } finally {
+      await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
+    }
+  });
+
+  it('ambiguous outcome → unknown: resend blocked until the user resolves it', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    fake.failNext = new ProviderError('timeout', 503);
+    const r = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(r.status).toBe(422);
+    expect(r.body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
+    await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
+
+    // A test-mode attempt can never be marked as a legal sent invoice.
+    await http()
+      .post(`/api/v1/e-invoices/${id}/resolve`)
+      .set(bearer(tokenA))
+      .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
+      .expect(409);
+    await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+    await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'sent' }).expect(422);
+
+    const resolved = await http()
+      .post(`/api/v1/e-invoices/${id}/resolve`)
+      .set(bearer(tokenA))
+      .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
+      .expect(200);
+    expect(resolved.body.data).toMatchObject({
+      status: 'sent',
+      issueState: 'sent',
+      issueMode: 'live',
+      providerInvoiceId: 'ARS2026000000009',
+    });
+    await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
+    await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
+  });
+
+  it('stuck in sending (crash) → unknown after 10 min; never resent automatically', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    await sql(
+      "UPDATE e_invoices SET issue_state = 'sending', issue_attempts = 1, issue_started_at = now() - interval '11 minutes' WHERE id = $1",
+      [id],
+    );
+    const before = fake.issued.length;
+    await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(409);
+    expect(fake.issued.length).toBe(before);
+    expect((await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA))).body.data.issueState).toBe('unknown');
+    await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+  });
+
+  it('account with unfinished invoices cannot be removed or deactivated', async () => {
+    const base = `/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`;
+    await http().delete(base).set(bearer(tokenA)).expect(409);
+    await http().patch(base).set(bearer(tokenA)).send({ isActive: false }).expect(409);
+  });
+
+  it('placeholder TCKN refused for a company buyer', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    const prisma = app.get<TenantPrismaClient>(PRISMA);
+    const customers = app.get(CustomersService);
+    const corp = await TenantContext.run(tenantA, () =>
+      prisma.$transaction((tx) =>
+        customers.upsertFromChannel(tx, {
+          companyId: companyA,
+          channel: 'trendyol',
+          channelAccountId: channelAccount,
+          externalCustomerId: `corp-${run}`,
+          city: 'Ankara',
+          district: 'Çankaya',
+          pii: {
+            firstName: null,
+            lastName: null,
+            email: null,
+            phone: null,
+            shipping: null,
+            invoice: {
+              fullName: null,
+              address: 'Örnek Mah. No: 3',
+              city: 'Ankara',
+              district: 'Çankaya',
+              postalCode: null,
+              phone: null,
+              company: 'Örnek Ltd.',
+              taxNumber: null,
+              taxOffice: null,
+            },
+          },
+        }),
+      ),
+    );
+    await sql('UPDATE orders SET customer_id = $1 WHERE id = (SELECT order_id FROM e_invoices WHERE id = $2)', [corp, id]);
+    const r = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(r.body.error.code).toBe('EINVOICE_INVALID');
+  });
+
+  it('definite rejection → failed and retryable; missing buyer refused before any lock', async () => {
+    const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+    fake.failNext = new ProviderError('prefix kullanımda', 400);
+    const r = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(r.body.error.code).toBe('EINVOICE_REJECTED');
+    const again = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(200);
+    expect(again.body.data.issueAttempts).toBe(2);
+
+    const noBuyer = (await draft(await newOrder(false)).expect(201)).body.data.id as string;
+    const nb = await http().post(`/api/v1/e-invoices/${noBuyer}/issue`).set(bearer(tokenA));
+    expect(nb.body.error.code).toBe('EINVOICE_NO_CUSTOMER');
+    expect((await http().get(`/api/v1/e-invoices/${noBuyer}`).set(bearer(tokenA))).body.data.issueState).toBeNull();
+  });
+
+  it('app role cannot delete invoices (legal record)', async () => {
+    const pool = ownerPool();
+    try {
+      const { rows } = await pool.query("SELECT has_table_privilege('tm_app', 'e_invoices', 'DELETE') AS d");
+      expect(rows[0].d).toBe(false);
+    } finally {
+      await pool.end();
+    }
+  });
+});

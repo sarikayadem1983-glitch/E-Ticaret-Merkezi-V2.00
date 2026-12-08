@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 62 / 21 görev. B: 22 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
-| Açık PR | Yok (bu doküman PR'ı hariç). #157 INF-13 `de3f6e1` ve #159 INF-11 `daf5ef9` 2026-12-07 kullanıcı onayıyla merge edildi |
+| Açık PR | #164 EFT-01/02 (DONE-PR, merge onayı bekliyor), #162 FaturaKes Cloud planı (doküman), #163 FKC-01 (draft), #165 FKC-02 ekran planı (doküman), #135 R-32 |
 | `origin/main` | `daf5ef9` (2026-12-07; #157, #159 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -34,7 +34,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
 | M11 — Kargo, iptal ve iade (SHP) | 2 / 3 | 67 | SHP-01, SHP-02 dev'de |
-| M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Hazırlık: `docs/E_INVOICE_ENGINE.md` (LEGACY_REUSE_PLAN onaylı 2026-12-07) |
+| M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Motor #161 merge; EFT-02 DONE-PR (#164), EFT-01 IN-PROGRESS (stage denemesi kaldı) |
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
 | M14 — Kampanya ve reklam (CMP) | 0 / 3 | 0 | Başlanmadı |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 0 / 3 | 0 | Başlanmadı |
@@ -318,7 +318,7 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 | 3 | OPS-03 | Dev dilimi ve temiz ortam tatbikatı merge edildi (#85, #90) | Kalan: prod altyapı kararı (WAL/PITR, uzak şifreli kopya), zamanlayıcı (kullanıcı kararıyla şimdilik kurulmadı) |
 | 4 | IMP-02, RPT-02, CRM-01, SHP-01 | Sürüm B: asenkron içe aktarma, stok raporu, müşteri (KVKK), iade akışı | Sürüm A sonrası |
 | 4b | OPS-03 | INF-11/INF-13 dev'de. Prod kurulumu: Natro teklifi (Gmail taslağı hazır, gönderilmedi), sunucu, DNS, kurumsal posta + SenderTR (`PROD_KURULUM_PLANI.md` §15) | Satın alma, DNS, gönderim kullanıcı kararı |
-| 4c | EFT (motor aktarımı), PRF-01/02 | LEGACY_REUSE_PLAN onaylı (2026-12-07); tahminler güncellendi; ilk adım `engine/` saf fonksiyonlar + altın testler (`docs/E_INVOICE_ENGINE.md` §4) | EFT-01 için entegratör sözleşmesi + test hesabı (dış) |
+| 4c | EFT-01/02 → FKC-01 → FKC-02, PRF-01/02 | #164 merge onayı bekliyor (migration dev DB'ye uygulanmış durumda, izole prova 11/11); sonra FKC-01 (#163) ile `@Products` birleşmesi, FKC-02 planı `docs/FATURAKES_CLOUD_SCREENS.md` (#165) | EFT-01 stage denemesi için entegratör sözleşmesi + test hesabı (dış) |
 | 5 | USR-18 | Takip: `_mig_snapshot_*` temizliği (`password_md5` içerir; KVKK) — ayrı onaylı iş | DONE-MERGED; snapshot silme kararı bekliyor |
 
 **Dış iş (kullanıcı, hemen):** Trendyol satıcı hesabı, API anahtarı ve stage erişimi / IP whitelist başvurusu — MVP'nin ana dış kapısı, en geç ≈ 2026-12-14 (INT-TY-01 başlangıcı).
@@ -363,7 +363,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-12 | Orta | (Kapandı: 2026-10-30 dev `f010233`'e geçti) Dev ortamı `main`'in gerisinde | Kapandı | — |
 | R-13 | Orta | CAPTCHA ve sızmış şifre kontrolü yok | Açık | INF-15 |
 | R-14 | Düşük | `origin/HEAD` `feature/backend-setup`'a işaret ediyor, PR'lar `main`'e gidiyor; yerel `main` dalı `origin/main`'in gerisinde — yanlış hedef dal riski | Açık | Depo ayarı: varsayılan dalı `main` yap (kullanıcı) |
-| R-15 | Kritik (gelecek) | Pazaryeri / entegratör / ödeme kimlik bilgilerinin sızması | Henüz kod yok | INT-01, EFT-01, SUB-02 |
+| R-15 | Kritik (gelecek) | Pazaryeri / entegratör / ödeme kimlik bilgilerinin sızması | Entegratör bilgileri zarf şifreli, yanıtta maskeli (#164); ödeme henüz yok | INT-01, EFT-01, SUB-02 |
 | R-16 | Kritik (gelecek) | Ödeme: çift tahsilat, kart verisinin sisteme girmesi | Henüz kod yok | SUB-02, SUB-03 |
 | R-17 | Yüksek (gelecek) | KVKK: pazaryeri müşteri kişisel verileri (ad, adres, telefon) | Henüz kod yok | CRM-01, INT-AMZ-03, OPS-05 |
 | R-18 | Yüksek (gelecek) | URL içe aktarmada SSRF | Henüz kod yok | IMP-03 |
@@ -405,6 +405,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-08 | EFT-02 → DONE-PR, EFT-01 kalan iş (şifreli entegratör hesabı, modül bağlama) PR'da; EFT-01 stage denemesi nedeniyle IN-PROGRESS. Sipariş başına tek canlı fatura (partial unique) + koşullu UPDATE; belirsiz sonuç kullanıcı çözene kadar engelli; takılan `sending` 10 dk sonra `unknown`; `tm_app` DELETE yok. Bağımsız inceleme: 3 orta + 1 düşük düzeltildi → CLEAN; 3 düşük risk takipte. Migration izole provası 11/11 (deploy, verify 6/6, eski tablolar, tekrar deploy, down şeması birebir, satır varken down durur). Yerel e2e zaman aşımları kök neden: 4 çekirdekte paralel worker'lar DB işlem beklemesini aşıyor (`--maxWorkers=2` ile 560/566). Gerçek fatura yok; dev migration bu PR'da uygulanmadı (önceki oturumda uygulanmıştı) | [#164](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/164) | CI `73b54fe`: unit 915/915, e2e 559 + 7 atlandı (566), frontend 264/264, integration 17/17, Playwright 23/23, imaj build 3/3, compose | Deploy yok |
 | 2026-12-07 | EFT motor çekirdeği (EFT-01/02 ön işi, STANDARD): FaturaKes `invoice.js`/`ubl.js`/`issuance.js`/`efaturam.js` TypeScript + Decimal'e aktarıldı (`backend/src/e-invoice/engine/`, `providers/`), EFT-01 → IN-PROGRESS (arayüz, e-Faturam adaptörü — canlı varsayılan kapalı, sahte sağlayıcı). Bağımsız inceleme: 12 + 4 bulgu kapatıldı → CLEAN (kabul edilen farklar `E_INVOICE_ENGINE.md` §7). PRF-01/02 aktarım planı `docs/PROFIT_ENGINE.md`. Şema/migration yok, gerçek fatura yok; FaturaKes ve Kâr/Zarar değiştirilmedi | [#161](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/161) | e-invoice 55/55; tam sonuçlar PR #161 açıklamasında (CI) | Deploy yok (kod hiçbir modüle bağlı değil) |
 | 2026-12-07 | INF-13 + INF-11 → DONE-MERGED: #157 (main ile çakışma: yalnız PROJECT_STATUS, iki satır korundu) ve #159 kullanıcı onayıyla merge; dev deploy `daf5ef9`. LEGACY_REUSE_PLAN onaylandı, EFT hazırlığı (`docs/E_INVOICE_ENGINE.md`), §15 posta/SenderTR planı, Natro talebi gönderime hazır | [#157](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/157), [#159](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/159) | #157 CI `39ba9b0` 3/3: unit 860/860, e2e 549+7 atlandı, frontend 262/262, integration 17/17, Playwright 23/23; #159 CI `ec92445` 7/7 (imaj derleme 3, compose dahil); kod incelenen commit'lerden beri değişmedi (yalnız doküman) → inceleme CLEAN geçerli; dev smoke 46/46; yerel staging `daf5ef9` deploy (`deploy.sh`, migration 25 → 25, smoke 48 ok), Caddy HTTPS yerel CA ile doğrulandı (panel `/login` 200, site 200, `files.` listeleme 403) | Dev `daf5ef9` |
 | 2026-12-07 | INF-11 → DONE-PR: backend/migrate/frontend imajları, prod compose (edge/data/session/storage ağları, sertleştirme), Caddy (kurumsal site, panel, `files.` yalnız okuma), Images (PR'da derleme + compose kontrolü) ve onaylı Deploy iş akışı (SSH zorunlu komut, yalnız `main`), doğrulanmış yedek, deploy/rollback (migration uygulanmışsa otomatik geri dönüş yok), yerel staging. BFF prod'da `X-Forwarded-Proto` gönderiyor (önceden prod'da tüm API 426 olurdu). Staging: deploy 48/48 smoke, bozuk sürüm → otomatik geri dönüş, migration sonrası durma (çıkış 3) + rollback reddi (çıkış 2) + `down` sonrası rollback, temiz kümeye geri yükleme 41 tablo. Bağımsız inceleme 3 tur → CLEAN. Ayrıca: INF-13 dev'e worktree'den alındı (dev smoke 46/46); `LEGACY_REUSE_PLAN.md` (öneri) | [#159](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/159) | CI `9a079f5`: unit 860/860, e2e 549+7 atlandı, frontend 264/264, integration 17/17, Playwright 23/23, imaj build 3/3, compose kontrolü | staging (yerel) |

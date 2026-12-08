@@ -29,6 +29,7 @@ export const ROLE_CATALOG: Record<RoleKey, CatalogRole> = {
       'products:read',
       'products:write',
       'channels:manage',
+      'einvoice:manage',
       'orders:read',
       'orders:write',
       'inventory:read',
