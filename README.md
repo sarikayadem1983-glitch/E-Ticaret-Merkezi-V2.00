@@ -60,6 +60,6 @@ Testler (Docker'daki PostgreSQL çalışıyor olmalı):
 
 ```bash
 npm test             # unit
-npm run test:e2e     # e2e, gerçek veritabanı kullanır
+npm run test:e2e     # e2e, izole tm_e2e veritabanı (dev DB'ye bağlanmaz; ilk kez: bash database/scripts/prepare-e2e-db.sh)
 npm run lint
 ```
