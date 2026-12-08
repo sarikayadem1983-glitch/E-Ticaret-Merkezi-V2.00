@@ -416,6 +416,60 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     }
   });
 
+  it('FKC-02: pending orders exclude invoiced and cancelled orders; cancelling a draft frees the order', async () => {
+    const pending = async (q = '') =>
+      (
+        await http()
+          .get(`/api/v1/companies/${companyA}/e-invoices/pending-orders?per_page=100${q}`)
+          .set(bearer(tokenA))
+          .expect(200)
+      ).body;
+    const free = await newOrder();
+    const drafted = await newOrder();
+    const dropped = await newOrder();
+    await sql("UPDATE orders SET status = 'cancelled' WHERE id = $1", [dropped]);
+    const inv = (await draft(drafted).expect(201)).body.data.id as string;
+
+    const ids = (await pending()).data.map((o: { id: string }) => o.id);
+    expect(ids).toContain(free);
+    expect(ids).not.toContain(drafted);
+    expect(ids).not.toContain(dropped);
+    expect((await pending('&status=cancelled')).data).toEqual([]);
+
+    // Another tenant: the company is not visible.
+    await http().get(`/api/v1/companies/${companyA}/e-invoices/pending-orders`).set(bearer(tokenB)).expect(404);
+
+    const cancelled = await http().post(`/api/v1/e-invoices/${inv}/cancel-draft`).set(bearer(tokenA)).expect(200);
+    expect(cancelled.body.data).toMatchObject({ status: 'cancelled' });
+    expect((await pending()).data.map((o: { id: string }) => o.id)).toContain(drafted);
+    await http().post(`/api/v1/e-invoices/${inv}/cancel-draft`).set(bearer(tokenA)).expect(409);
+    await http().post(`/api/v1/e-invoices/${inv}/cancel-draft`).set(bearer(tokenB)).expect(404);
+    // A new draft for the same order is allowed again.
+    await draft(drafted).expect(201);
+
+    // Unresolved outcome cannot be cancelled.
+    const held = (await draft(free).expect(201)).body.data.id as string;
+    await sql("UPDATE e_invoices SET issue_state = 'unknown', issue_attempts = 1 WHERE id = $1", [held]);
+    await http().post(`/api/v1/e-invoices/${held}/cancel-draft`).set(bearer(tokenA)).expect(409);
+    await http().post(`/api/v1/e-invoices/${held}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+    await http().post(`/api/v1/e-invoices/${held}/cancel-draft`).set(bearer(tokenA)).expect(200);
+  });
+
+  it('FKC-02: invoice list filters and pages', async () => {
+    const list = async (q: string) =>
+      (await http().get(`/api/v1/companies/${companyA}/e-invoices?${q}`).set(bearer(tokenA)).expect(200)).body;
+    const all = await list('per_page=1');
+    expect(all.data).toHaveLength(1);
+    expect(all.meta.total).toBeGreaterThan(1);
+    const cancelled = await list('status=cancelled&per_page=100');
+    expect(cancelled.data.length).toBeGreaterThan(0);
+    expect(cancelled.data.every((r: { status: string }) => r.status === 'cancelled')).toBe(true);
+    const tests = await list('issue_state=test&per_page=100');
+    expect(tests.data.every((r: { issueState: string }) => r.issueState === 'test')).toBe(true);
+    expect((await list('from=2999-01-01')).data).toEqual([]);
+    await http().get(`/api/v1/companies/${companyA}/e-invoices?status=bogus`).set(bearer(tokenA)).expect(422);
+  });
+
   it('account with unfinished invoices cannot be removed or deactivated', async () => {
     const base = `/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`;
     await http().delete(base).set(bearer(tokenA)).expect(409);

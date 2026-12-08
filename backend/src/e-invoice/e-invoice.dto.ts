@@ -1,5 +1,10 @@
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDateString,
+  IsInt,
+  Max,
+  Min,
   IsEmail,
   IsIn,
   IsOptional,
@@ -93,4 +98,42 @@ export class ResolveEInvoiceDto {
   @IsString()
   @MaxLength(100)
   providerInvoiceNo?: string;
+}
+
+/** FKC-02: invoice list filters; page/per_page like the other lists (snake_case). */
+export class ListEInvoicesQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  per_page: number = 50;
+
+  @IsOptional()
+  @IsIn(['draft', 'sent', 'cancelled'])
+  status?: 'draft' | 'sent' | 'cancelled';
+
+  @IsOptional()
+  @IsIn(['none', 'sending', 'sent', 'test', 'failed', 'unknown'])
+  issue_state?: 'none' | 'sending' | 'sent' | 'test' | 'failed' | 'unknown';
+
+  @IsOptional()
+  @IsIn(['test', 'live'])
+  mode?: 'test' | 'live';
+
+  /** Created on or after (ISO date/time). */
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  /** Created before (ISO date/time). */
+  @IsOptional()
+  @IsDateString()
+  to?: string;
 }

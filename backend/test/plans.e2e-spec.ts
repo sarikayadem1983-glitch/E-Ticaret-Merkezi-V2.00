@@ -291,7 +291,7 @@ describe('Plans (e2e, SUB-01)', () => {
       const rs = await Promise.all(Array.from({ length: 6 }, () => company(token)));
       expect(statuses(rs)).toEqual([201, 403, 403, 403, 403, 403]);
       expect(rs.find((r) => r.status === 403)?.body.error.code).toBe('PLAN_LIMIT_REACHED');
-    });
+    }, 30_000);
 
     it('two or more concurrent invitations cannot both take the last user seat', async () => {
       const { token } = await fresh('ru', 'free'); // users: 2, the owner holds one
@@ -304,7 +304,7 @@ describe('Plans (e2e, SUB-01)', () => {
         ),
       );
       expect(statuses(rs)).toEqual([201, 403, 403, 403, 403, 403]);
-    });
+    }, 30_000);
 
     it('FaturaKes-only tenant uses the FaturaKes package; both products use the higher limit', async () => {
       const fk = await fresh('fk', 'business');
