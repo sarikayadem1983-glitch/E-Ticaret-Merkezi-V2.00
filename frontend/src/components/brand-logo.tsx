@@ -1,3 +1,7 @@
+'use client';
+
+import { useProductScope } from '@/components/product-scope-provider';
+import { BRANDS } from '@/lib/product-scope';
 import { cn } from '@/lib/utils';
 
 export function BrandLogo({
@@ -8,13 +12,14 @@ export function BrandLogo({
   /** White text for the navy sidebar. */
   inverted?: boolean;
 }) {
+  const brand = BRANDS[useProductScope()];
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <span
         aria-hidden
         className="grid size-9 place-items-center rounded-lg bg-brand-orange text-base font-bold text-brand-navy"
       >
-        EM
+        {brand.mark}
       </span>
       <span className="leading-tight">
         <span
@@ -23,7 +28,7 @@ export function BrandLogo({
             inverted ? 'text-white' : 'text-brand-navy',
           )}
         >
-          E-Ticaret Merkezi V2.00
+          {brand.name}
         </span>
         <span
           className={cn(
@@ -31,7 +36,7 @@ export function BrandLogo({
             inverted ? 'text-sidebar-foreground/70' : 'text-muted-foreground',
           )}
         >
-          Yönetim Paneli
+          {brand.tagline}
         </span>
       </span>
     </div>

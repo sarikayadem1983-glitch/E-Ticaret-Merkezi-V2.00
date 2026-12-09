@@ -60,3 +60,29 @@ describe("serverEnv (INF-13)", () => {
     expect(weakSecretReason(STRONG)).toBeUndefined();
   });
 });
+
+describe("APP_EXTRA_ORIGINS (FKC-03)", () => {
+  const FK = "https://faturakes.pazarvision.com.tr";
+
+  it("adds exact extra origins to the accepted list", () => {
+    withEnv({ ...prodEnv, APP_EXTRA_ORIGINS: ` ${FK}/ , ${FK}` });
+    expect(serverEnv().appOrigins).toEqual(["https://app.pazarvision.com.tr", FK]);
+  });
+
+  it("accepts only APP_ORIGIN when unset", () => {
+    withEnv({ ...prodEnv, APP_EXTRA_ORIGINS: undefined });
+    expect(serverEnv().appOrigins).toEqual(["https://app.pazarvision.com.tr"]);
+  });
+
+  it.each([
+    "http://faturakes.pazarvision.com.tr",
+    `${FK}/login`,
+    `${FK}?x=1`,
+    "https://user:pw@faturakes.pazarvision.com.tr",
+    "faturakes.pazarvision.com.tr",
+    "*",
+  ])("production refuses %s", (value) => {
+    withEnv({ ...prodEnv, APP_EXTRA_ORIGINS: value });
+    expect(() => serverEnv()).toThrow();
+  });
+});

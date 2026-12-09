@@ -31,18 +31,23 @@ export const CSRF_HEADER = 'x-tm-csrf';
 
 /**
  * CSRF defence for cookie-authenticated requests, on top of SameSite=Lax:
- * 1. Origin must be exactly the app's origin (browsers always send it on POST/PATCH/DELETE).
+ * 1. Origin must be exactly one of the app's origins (browsers always send it on POST/PATCH/DELETE).
  * 2. Sec-Fetch-Site, when sent, must be same-origin.
  * 3. A custom header must be present; cross-site forms cannot set one and
  *    cross-origin fetch would need a CORS preflight the BFF never grants.
  * Returns an error response, or null when the request may proceed.
  */
-export function checkCsrf(req: Request, appOrigin = serverEnv().appOrigin) {
+export function checkCsrf(
+  req: Request,
+  appOrigins: string | readonly string[] = serverEnv().appOrigins,
+) {
+  const allowed = typeof appOrigins === 'string' ? [appOrigins] : appOrigins;
   if (SAFE_METHODS.has(req.method)) return null;
   const origin = req.headers.get('origin');
   const site = req.headers.get('sec-fetch-site');
   if (
-    origin !== appOrigin ||
+    origin === null ||
+    !allowed.includes(origin) ||
     (site !== null && site !== 'same-origin') ||
     req.headers.get(CSRF_HEADER) !== '1'
   ) {

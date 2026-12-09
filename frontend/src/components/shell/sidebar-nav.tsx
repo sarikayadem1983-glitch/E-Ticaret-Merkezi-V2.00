@@ -17,7 +17,9 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandLogo } from '@/components/brand-logo';
-import { useSession } from '@/hooks/queries';
+import { useProductScope } from '@/components/product-scope-provider';
+import { usePlan, useSession } from '@/hooks/queries';
+import { BRANDS, menuScope } from '@/lib/product-scope';
 import { cn } from '@/lib/utils';
 
 const NAV = [
@@ -31,16 +33,21 @@ const NAV = [
   { href: '/profile', label: 'Profil', icon: UserRound },
 ];
 
+const COMPANIES_ITEM = NAV[1];
+const PROFILE_ITEM = NAV[NAV.length - 1];
+
 /** Shown only to members who manage users; the backend checks again. */
 const USERS_ITEM = { href: '/users', label: 'Kullanıcılar', icon: Users };
 const PLAN_ITEM = { href: '/plan', label: 'Paket', icon: BadgeCheck };
 /** FKC-02: e-invoice screens for members with einvoice:manage; the backend checks again. */
-const EINVOICE_ITEM = { href: '/e-invoices', label: 'e-Fatura', icon: FileText };
+const EINVOICE_ITEM = {
+  href: '/e-invoices',
+  label: 'e-Fatura',
+  icon: FileText,
+};
 
 /** Planned modules, shown so the menu reflects the roadmap; not clickable yet. */
-const SOON = [
-  { label: 'Pazaryerleri', icon: Store },
-] as const;
+const SOON = [{ label: 'Pazaryerleri', icon: Store }] as const;
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -48,10 +55,23 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const user = session.data?.user;
   const perms = user?.permissions ?? [];
   const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
-  const base = canInvoice ? [...NAV.slice(0, 4), EINVOICE_ITEM, ...NAV.slice(4)] : NAV;
-  const items = user?.canManageUsers
-    ? [...base.slice(0, 2), USERS_ITEM, ...base.slice(2), PLAN_ITEM]
-    : base;
+  const hostScope = useProductScope();
+  const plan = usePlan(!!user);
+  // FKC-03: host view, narrowed by the subscription; the backend checks every request.
+  const faturakes = menuScope(hostScope, plan.data?.products) === 'faturakes';
+  const manage = !!user?.canManageUsers;
+  let items;
+  if (faturakes) {
+    items = [
+      ...(canInvoice ? [EINVOICE_ITEM] : []),
+      COMPANIES_ITEM,
+      ...(manage ? [USERS_ITEM, PLAN_ITEM] : []),
+      PROFILE_ITEM,
+    ];
+  } else {
+    const base = canInvoice ? [...NAV.slice(0, 4), EINVOICE_ITEM, ...NAV.slice(4)] : NAV;
+    items = manage ? [...base.slice(0, 2), USERS_ITEM, ...base.slice(2), PLAN_ITEM] : base;
+  }
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
@@ -81,25 +101,27 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             );
           })}
         </ul>
-        <div>
-          <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
-            Yakında
-          </p>
-          <ul className="space-y-1">
-            {SOON.map(({ label, icon: Icon }) => (
-              <li
-                key={label}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/55"
-              >
-                <Icon className="size-4.5" aria-hidden />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {!faturakes && (
+          <div>
+            <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
+              Yakında
+            </p>
+            <ul className="space-y-1">
+              {SOON.map(({ label, icon: Icon }) => (
+                <li
+                  key={label}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/55"
+                >
+                  <Icon className="size-4.5" aria-hidden />
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </nav>
       <p className="px-5 py-4 text-xs text-sidebar-foreground/50">
-        © {new Date().getFullYear()} E-Ticaret Merkezi V2.00
+        © {new Date().getFullYear()} {BRANDS[hostScope].name}
       </p>
     </div>
   );

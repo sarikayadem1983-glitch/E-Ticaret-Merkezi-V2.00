@@ -155,7 +155,8 @@ export function useSwitchTenant() {
   return useMutation({
     mutationFn: (tenantId: string) =>
       request('/api/session/tenant', { method: 'POST', body: { tenantId } }),
-    onSuccess: () => hardNavigate('/dashboard'),
+    // '/' opens the host's home page (FKC-03).
+    onSuccess: () => hardNavigate('/'),
   });
 }
 
@@ -164,6 +165,8 @@ export interface PlanInfo {
   name: string;
   limits: PlanCounts;
   usage: PlanCounts;
+  /** FKC-01: subscribed products; FaturaKes carries its own plan. */
+  products?: { pazarvision: boolean; faturakes: { plan: string; name: string } | null };
 }
 export interface PlanCounts {
   companies: number | null;
