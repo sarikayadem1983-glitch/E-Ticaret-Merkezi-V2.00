@@ -48,6 +48,15 @@ function check(name, cond, info = '') {
   console.log(`${cond ? 'ok  ' : 'FAIL'} ${name} ${info}`);
 }
 
+// A prerequisite failed: its dependent checks are not run (no requests to "/undefined" routes).
+let skipped = 0;
+function skip(names, reason) {
+  for (const name of names) {
+    skipped++;
+    console.log(`skip ${name} (${reason})`);
+  }
+}
+
 // Kayıt IP başına saatte 5 ile sınırlı: hesaplar bir kez açılır (smoke-accounts.json), sonra giriş yapılır.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 // SMOKE_ACCOUNTS: writable path (deploy.sh mounts the state directory); default next to this file.
@@ -188,21 +197,34 @@ const acc = await call('POST', `/companies/${cA}/channel-accounts`, tA, {
 check('channel_account_create', acc.status === 201, `${acc.status} ${acc.json?.error?.code ?? ''}`);
 check('channel_account_masked', !JSON.stringify(acc.json).includes(`sahte-${run}-gizli`));
 const accId = acc.json?.data?.id;
-const testUrl = `/companies/${cA}/channel-accounts/${accId}/test-connection`;
-const tc = await call('POST', testUrl, tA);
-check(
-  'test_connection_live_disabled',
-  tc.status === 200 && tc.json?.data?.code === 'SYNC_LIVE_CALLS_DISABLED',
-  `${tc.status} ${tc.json?.data?.code}`,
-);
-check('test_connection_other_tenant_404', (await call('POST', testUrl, tB)).status === 404);
-check('test_connection_no_token_401', (await call('POST', testUrl, null)).status === 401);
-const sj = await call('GET', `/companies/${cA}/channel-accounts/${accId}/sync-jobs`, tA);
-check('sync_jobs_list', sj.status === 200, sj.status);
-check(
-  'sync_jobs_other_tenant_404',
-  (await call('GET', `/companies/${cA}/channel-accounts/${accId}/sync-jobs`, tB)).status === 404,
-);
+if (!accId) {
+  skip(
+    [
+      'test_connection_live_disabled',
+      'test_connection_other_tenant_404',
+      'test_connection_no_token_401',
+      'sync_jobs_list',
+      'sync_jobs_other_tenant_404',
+    ],
+    'channel_account_create başarısız',
+  );
+} else {
+  const testUrl = `/companies/${cA}/channel-accounts/${accId}/test-connection`;
+  const tc = await call('POST', testUrl, tA);
+  check(
+    'test_connection_live_disabled',
+    tc.status === 200 && tc.json?.data?.code === 'SYNC_LIVE_CALLS_DISABLED',
+    `${tc.status} ${tc.json?.data?.code}`,
+  );
+  check('test_connection_other_tenant_404', (await call('POST', testUrl, tB)).status === 404);
+  check('test_connection_no_token_401', (await call('POST', testUrl, null)).status === 401);
+  const sj = await call('GET', `/companies/${cA}/channel-accounts/${accId}/sync-jobs`, tA);
+  check('sync_jobs_list', sj.status === 200, sj.status);
+  check(
+    'sync_jobs_other_tenant_404',
+    (await call('GET', `/companies/${cA}/channel-accounts/${accId}/sync-jobs`, tB)).status === 404,
+  );
+}
 // IMG-01
 {
   // Solid 600x600 PNG built with node:zlib (no image library needed inside the smoke container).
@@ -256,5 +278,5 @@ check('users_list', (await call('GET', '/users', tA)).status === 200);
 check('invitations_list', (await call('GET', '/invitations', tA)).status === 200);
 check('cB_exists', !!cB);
 
-console.log(`\nSONUÇ: ${fail === 0 ? 'TÜMÜ GEÇTİ' : `${fail} BAŞARISIZ`}`);
+console.log(`\nSONUÇ: ${fail === 0 ? 'TÜMÜ GEÇTİ' : `${fail} BAŞARISIZ`}${skipped ? ` (${skipped} atlandı)` : ''}`);
 process.exit(fail ? 1 : 0);
