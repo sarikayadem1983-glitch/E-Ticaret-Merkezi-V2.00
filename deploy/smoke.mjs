@@ -249,29 +249,62 @@ if (!accId) {
     chunk('IDAT', deflateSync(Buffer.concat(Array(W).fill(row)))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
-  const imgs = `/products/${p1.json?.data?.id}/images`;
+  const IMG_CHECKS = [
+    'image_upload',
+    'image_listed',
+    'image_signed_url_200',
+    'image_unsigned_403',
+    'image_list_other_tenant_404',
+    'image_upload_other_tenant_404',
+    'image_delete_other_tenant_404',
+    'image_upload_no_token_401',
+    'image_invalid_4xx',
+    'image_delete',
+    'image_list_empty',
+    'image_object_gone_404',
+  ];
+  const productId = p1.json?.data?.id;
+  const imgs = `/products/${productId}/images`;
   const up = async (token, body) => {
     const r = await fetch(API + imgs, { method: 'POST', headers: { ...PROXY_HEADERS, 'content-type': 'application/octet-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body });
     return { status: r.status, json: await r.json().catch(() => null) };
   };
-  const u1 = await up(tA, png);
-  const im = u1.json?.data;
-  check('image_upload', u1.status === 201 && !!im?.id, `${u1.status} ${u1.json?.error?.code ?? ''}`);
-  const l = (await call('GET', imgs, tA)).json?.data ?? [];
-  const url = l[0]?.url ?? '';
-  check('image_listed', l.length === 1 && l[0].id === im?.id);
-  const g = await fetch(url);
-  check('image_signed_url_200', g.status === 200 && (g.headers.get('content-type') ?? '').startsWith('image/'), g.status);
-  check('image_unsigned_403', (await fetch(url.split('?')[0])).status === 403);
-  check('image_list_other_tenant_404', (await call('GET', imgs, tB)).status === 404);
-  check('image_upload_other_tenant_404', (await up(tB, png)).status === 404);
-  check('image_delete_other_tenant_404', (await call('DELETE', `${imgs}/${im?.id}`, tB)).status === 404);
-  check('image_upload_no_token_401', (await up(null, png)).status === 401);
-  const bad2 = await up(tA, Buffer.from('not an image'));
-  check('image_invalid_4xx', bad2.status >= 400 && bad2.status < 500, `${bad2.status} ${bad2.json?.error?.code ?? ''}`);
-  check('image_delete', (await call('DELETE', `${imgs}/${im?.id}`, tA)).status === 204);
-  check('image_list_empty', ((await call('GET', imgs, tA)).json?.data ?? [1]).length === 0);
-  check('image_object_gone_404', (await fetch(url)).status === 404);
+  const missing = [!tA && 'tenant A oturumu yok', !tB && 'tenant B oturumu yok', !productId && 'product_create başarısız'].filter(Boolean);
+  if (missing.length) {
+    // Prerequisites missing: no requests to "/products/undefined/images".
+    skip(IMG_CHECKS, `görsel önkoşulu eksik: ${missing.join(', ')}`);
+  } else {
+    const u1 = await up(tA, png);
+    const im = u1.json?.data;
+    check('image_upload', u1.status === 201 && !!im?.id, `${u1.status} ${u1.json?.error?.code ?? ''}`);
+    check('image_upload_other_tenant_404', (await up(tB, png)).status === 404);
+    check('image_upload_no_token_401', (await up(null, png)).status === 401);
+    const bad2 = await up(tA, Buffer.from('not an image'));
+    check('image_invalid_4xx', bad2.status >= 400 && bad2.status < 500, `${bad2.status} ${bad2.json?.error?.code ?? ''}`);
+    check('image_list_other_tenant_404', (await call('GET', imgs, tB)).status === 404);
+    if (!im?.id) {
+      // A real upload failure is already counted as FAIL above; only checks that need the uploaded image are skipped.
+      skip(
+        ['image_listed', 'image_signed_url_200', 'image_unsigned_403', 'image_delete_other_tenant_404', 'image_delete', 'image_list_empty', 'image_object_gone_404'],
+        'image_upload başarısız',
+      );
+    } else {
+      const l = (await call('GET', imgs, tA)).json?.data ?? [];
+      const url = l[0]?.url ?? '';
+      check('image_listed', l.length === 1 && l[0].id === im.id);
+      if (!url) {
+        skip(['image_signed_url_200', 'image_unsigned_403', 'image_object_gone_404'], 'liste imza URL\'si dönmedi (image_listed)');
+      } else {
+        const g = await fetch(url);
+        check('image_signed_url_200', g.status === 200 && (g.headers.get('content-type') ?? '').startsWith('image/'), g.status);
+        check('image_unsigned_403', (await fetch(url.split('?')[0])).status === 403);
+      }
+      check('image_delete_other_tenant_404', (await call('DELETE', `${imgs}/${im.id}`, tB)).status === 404);
+      check('image_delete', (await call('DELETE', `${imgs}/${im.id}`, tA)).status === 204);
+      check('image_list_empty', ((await call('GET', imgs, tA)).json?.data ?? [1]).length === 0);
+      if (url) check('image_object_gone_404', (await fetch(url)).status === 404);
+    }
+  }
 }
 // Kullanıcı/davet
 check('users_list', (await call('GET', '/users', tA)).status === 200);
