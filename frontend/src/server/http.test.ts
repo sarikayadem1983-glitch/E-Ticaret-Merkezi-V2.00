@@ -1,4 +1,5 @@
-import { checkCsrf, readJsonBody, readRawBody, relayFile } from './http';
+import { afterEach, vi } from 'vitest';
+import { checkCsrf, clientContext, readJsonBody, readRawBody, relayFile } from './http';
 
 const APP = 'http://localhost:3000';
 
@@ -133,5 +134,17 @@ describe('relayFile (SHP-02)', () => {
     );
     expect(err.status).toBe(409);
     expect(err.headers.get('content-type')).toBe('application/json');
+  });
+});
+
+describe('clientContext product (FKC-06)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const at = (host: string) => new Request(`http://${host}/api/auth/password/forgot`, { headers: { host } });
+
+  it('takes the product from the host against FATURAKES_HOSTS', () => {
+    vi.stubEnv('FATURAKES_HOSTS', 'faturakes.localhost');
+    expect(clientContext(at('faturakes.localhost:3000')).product).toBe('faturakes');
+    expect(clientContext(at('localhost:3000')).product).toBe('pazarvision');
+    expect(clientContext(at('evil.example')).product).toBe('pazarvision');
   });
 });

@@ -31,6 +31,8 @@ import { hashInvitationToken, newInvitationToken } from './invitation-token.js';
 import {
   INVITATIONS_CONFIG,
   type InvitationsConfig,
+  type LinkProduct,
+  linkOrigin,
 } from './invitations.config.js';
 import type {
   AcceptInvitationDto,
@@ -131,7 +133,11 @@ export class InvitationsService {
 
   // ---- Tenant side (authenticated, tenant context) ----------------------
 
-  async create(actor: AuthUser, dto: CreateInvitationDto) {
+  async create(
+    actor: AuthUser,
+    dto: CreateInvitationDto,
+    product: LinkProduct = 'pazarvision',
+  ) {
     const requested = this.requestedKeys(dto);
     await this.assertGrantable(
       actor.sub,
@@ -229,6 +235,7 @@ export class InvitationsService {
       actor.tid,
       { id, email: dto.email, invitedByUserId: actor.sub, expiresAt },
       token,
+      product,
     );
     return {
       id,
@@ -264,7 +271,11 @@ export class InvitationsService {
   }
 
   /** New token (the old link stops working) and a fresh expiry. */
-  async resend(actor: AuthUser, id: string) {
+  async resend(
+    actor: AuthUser,
+    id: string,
+    product: LinkProduct = 'pazarvision',
+  ) {
     const invitation = await this.pendingForActor(actor, id);
     const { token, hash } = newInvitationToken();
     const expiresAt = new Date(Date.now() + this.config.ttlMs);
@@ -291,6 +302,7 @@ export class InvitationsService {
       actor.tid,
       { ...invitation, expiresAt },
       token,
+      product,
     );
     return { id, status: 'pending' as const, delivery };
   }
@@ -793,6 +805,7 @@ export class InvitationsService {
       'id' | 'email' | 'invitedByUserId' | 'expiresAt'
     >,
     token: string,
+    product: LinkProduct,
   ): Promise<Delivery> {
     let error: string | null = null;
     try {
@@ -808,7 +821,7 @@ export class InvitationsService {
           tenantName: tenant?.name ?? '',
           inviterName: inviter?.user.name ?? '',
           roleSummary: summary ?? '',
-          url: `${this.config.appOrigin}/invite/${token}`,
+          url: `${linkOrigin(this.config, product)}/invite/${token}`,
           expiresAt: invitation.expiresAt,
         }),
       });

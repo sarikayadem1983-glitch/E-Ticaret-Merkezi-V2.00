@@ -14,6 +14,8 @@ import {
 import {
   INVITATIONS_CONFIG,
   type InvitationsConfig,
+  type LinkProduct,
+  linkOrigin,
 } from '../invitations/invitations.config.js';
 import { MailService } from '../mail/mail.service.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
@@ -101,8 +103,11 @@ export class RecoveryService {
   }
 
   /** Fire-and-forget: same response and timing whether the account exists or not. */
-  requestPasswordReset(email: string): void {
-    void this.sendPasswordReset(email).catch((error: unknown) => {
+  requestPasswordReset(
+    email: string,
+    product: LinkProduct = 'pazarvision',
+  ): void {
+    void this.sendPasswordReset(email, product).catch((error: unknown) => {
       this.logger.error(
         // Error name only: messages may carry the recipient address.
         `Şifre sıfırlama e-postası gönderilemedi: ${(error as Error).name}`,
@@ -110,7 +115,7 @@ export class RecoveryService {
     });
   }
 
-  private async sendPasswordReset(email: string) {
+  private async sendPasswordReset(email: string, product: LinkProduct) {
     const user = await this.sys(() =>
       this.prisma.user.findFirst({
         where: { email, isActive: true, deletedAt: null },
@@ -123,7 +128,7 @@ export class RecoveryService {
       'password_reset',
     );
     const msg = passwordResetMail(
-      `${this.config.appOrigin}/reset-password/${token}`,
+      `${linkOrigin(this.config, product)}/reset-password/${token}`,
       expiresAt,
     );
     await this.mail.send({ to: user.email, ...msg });

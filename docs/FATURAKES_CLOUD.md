@@ -112,13 +112,17 @@ etkilenmez. Staging sertifikası `*.$D` içerir; staging'de ek sertifika gerekme
 **4. Origin ve ortam** (`app.env`, frontend servisi):
 
 - `FATURAKES_HOSTS=faturakes.pazarvision.com.tr` (varsayılanla aynı; açık yazılır).
+- `FATURAKES_ORIGIN=https://faturakes.pazarvision.com.tr` (backend, FKC-06 e-posta bağlantıları).
 - `APP_EXTRA_ORIGINS=https://faturakes.pazarvision.com.tr` — tam origin, `https`, port yok, sonda `/` yok. Prod'da `https`
   olmayan değer açılışı durdurur.
 - `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` değişmez: tarayıcı backend'e değil BFF'e (aynı origin) gider.
 - Bilinen sınır: CSRF izin listesi host'lar arası ortaktır; `app.` host'una FaturaKes origin'inden gelen istek de kabul
   edilir. İki origin de bizim; düşük risk (dev'de doğrulandı).
-- Bilinen sınır: davet/parola sıfırlama e-postaları `APP_ORIGIN`'e (`app.`) bağlantı verir; FaturaKes kullanıcısı
-  `app.` üzerinden girer, abonelik menüyü daraltır. Host'a göre bağlantı ayrı görev (açık karar).
+- FKC-06: davet ve parola sıfırlama bağlantıları işlemin başladığı ürünün adresine döner. BFF, isteğin host'unu
+  `FATURAKES_HOSTS` ile eşleştirip backend'e `X-TM-Product: faturakes` gönderir; backend yalnız bu tam değeri tanır ve
+  adresi kendi sabit listesinden seçer: `FATURAKES_ORIGIN` (backend ortamı) yoksa `APP_ORIGIN`. Adres hiçbir zaman
+  istekten alınmaz; sahte başlık yalnız iki bizim adresimiz arasında seçim yaptırır. Prod'da `FATURAKES_ORIGIN=https://faturakes.pazarvision.com.tr`.
+  E-posta doğrulama ve "hesap zaten var" e-postaları `APP_ORIGIN`'de kalır.
 
 **5. Açılış sırası** (her adım onaylı):
 
@@ -139,7 +143,7 @@ etkilenmez. Staging sertifikası `*.$D` içerir; staging'de ek sertifika gerekme
 **7. Geri alma.** DNS kaydı silinir veya Caddy bloğu kaldırılıp `deploy.sh deploy <önceki sha>`; env değişkenleri
 kalsa da zararsızdır (blok yokken etkisiz). Migration yoktur. HSTS uzun süreye çıkmadan önce geri alma serbesttir.
 
-**Açık kararlar (kullanıcı):** DNS kaydının zamanı; davet/sıfırlama e-postalarının host'a göre bağlantısı; IPv6.
+**Açık kararlar (kullanıcı):** DNS kaydının zamanı; IPv6.
 
 ## 4. Sıra
 

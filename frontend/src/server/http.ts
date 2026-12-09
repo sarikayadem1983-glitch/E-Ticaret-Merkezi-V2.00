@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ClientContext } from './backend-client';
+import { scopeForRequestHost } from '@/lib/product-scope';
 import { serverEnv } from './env';
 
 /** Same shape as the backend: `{ error: { code, message, details } }`. */
@@ -23,6 +24,7 @@ export function clientContext(req: Request): ClientContext {
   return {
     ip: req.headers.get('x-tm-client-ip') ?? 'unknown',
     userAgent: req.headers.get('user-agent') ?? '',
+    product: scopeForRequestHost(req.headers.get('host')),
   };
 }
 

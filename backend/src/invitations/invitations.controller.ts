@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Headers,
 } from '@nestjs/common';
 import {
   type AuthUser,
@@ -25,6 +26,7 @@ import {
   InvitationTokenDto,
   ListInvitationsQueryDto,
 } from './invitations.dto.js';
+import { parseLinkProduct } from './invitations.config.js';
 import { InvitationsService } from './invitations.service.js';
 
 /** FKC-01: shared by PazarVision and FaturaKes Cloud. */
@@ -41,9 +43,12 @@ export class InvitationsController {
   async create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateInvitationDto,
+    @Headers('x-tm-product') product?: string,
   ) {
     await this.limits.beforeSend(user.tid);
-    return { data: await this.invitations.create(user, dto) };
+    return {
+      data: await this.invitations.create(user, dto, parseLinkProduct(product)),
+    };
   }
 
   @Get()
@@ -58,9 +63,12 @@ export class InvitationsController {
   async resend(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Headers('x-tm-product') product?: string,
   ) {
     await this.limits.beforeResend(user.tid, id);
-    return { data: await this.invitations.resend(user, id) };
+    return {
+      data: await this.invitations.resend(user, id, parseLinkProduct(product)),
+    };
   }
 
   @Post(':id/revoke')

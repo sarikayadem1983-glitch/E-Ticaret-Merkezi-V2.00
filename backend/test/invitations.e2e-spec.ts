@@ -21,10 +21,16 @@ import {
   seedMember,
   registerOwner,
 } from './helpers.js';
+import {
+  INVITATIONS_CONFIG,
+  loadInvitationsConfig,
+} from './../src/invitations/invitations.config.js';
 
 const PASSWORD = 'Correct-Horse-9';
 
 /** Captures mail instead of sending it; `failNext` simulates an SMTP outage. */
+const FK_ORIGIN = 'http://faturakes.test.local:3000';
+
 class FakeTransport implements MailTransport {
   sent: OutgoingMail[] = [];
   failNext = false;
@@ -165,7 +171,18 @@ describe('Invitations (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp(
       {},
-      { providers: [{ provide: MAIL_TRANSPORT, useValue: mail }] },
+      {
+        providers: [
+          { provide: MAIL_TRANSPORT, useValue: mail },
+          {
+            provide: INVITATIONS_CONFIG,
+            useValue: loadInvitationsConfig({
+              ...process.env,
+              FATURAKES_ORIGIN: FK_ORIGIN,
+            }),
+          },
+        ],
+      },
     );
     ownerA = await register(slugs[0]);
     ownerB = await register(slugs[1]);
@@ -215,6 +232,36 @@ describe('Invitations (e2e)', () => {
         replacesInactiveMembership: false,
       });
       expect(mail.tokenFor(to)).toBeTruthy();
+    });
+
+    it('FKC-06: link origin follows the product; forged values fall back to APP_ORIGIN', async () => {
+      const origin = (to: string) =>
+        mail.sent
+          .filter((m) => m.to === to)
+          .at(-1)
+          ?.text.match(/(https?:\/\/[^/\s]+)\/invite\//)?.[1];
+      const fk = email('fk');
+      await inviteCompany(ownerA, fk)
+        .set({ 'x-tm-product': 'faturakes' })
+        .expect(201);
+      expect(origin(fk)).toBe(FK_ORIGIN);
+      const pv = email('pv');
+      await inviteCompany(ownerA, pv).expect(201);
+      expect(origin(pv)).not.toBe(FK_ORIGIN);
+      const forged = email('forged');
+      await inviteCompany(ownerA, forged)
+        .set({ 'x-tm-product': 'https://evil.example' })
+        .expect(201);
+      expect(origin(forged)).toBe(origin(pv));
+      const { id } = (
+        await http().get('/api/v1/invitations').set(bearer(ownerA)).expect(200)
+      ).body.data.find((i: { email: string }) => i.email === pv);
+      await http()
+        .post(`/api/v1/invitations/${id}/resend`)
+        .set(bearer(ownerA))
+        .set({ 'x-tm-product': 'faturakes' })
+        .expect(200);
+      expect(origin(pv)).toBe(FK_ORIGIN);
     });
 
     it('stores only the token hash', async () => {

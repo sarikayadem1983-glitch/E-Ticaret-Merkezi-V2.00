@@ -13,6 +13,10 @@ import {
   purgeTenants,
   registerOwner,
 } from './helpers.js';
+import {
+  INVITATIONS_CONFIG,
+  loadInvitationsConfig,
+} from './../src/invitations/invitations.config.js';
 
 const PASSWORD = 'Correct-Horse-9';
 const NEW_PASSWORD = 'Battery-Staple-7';
@@ -213,5 +217,77 @@ describe('Password reset and e-mail verification (e2e, USR-19)', () => {
     );
     expect(user.email_verified_at).not.toBeNull();
     expect(await verified()).toBe(true);
+  });
+});
+
+describe('FKC-06: reset link origin follows the product (e2e)', () => {
+  let app: INestApplication<App>;
+  const mail = new FakeTransport();
+  const run = randomUUID().slice(0, 8);
+  const slug = `rec6-${run}`;
+  const email = `${slug}@test.local`;
+  const APP = 'http://app.test.local:3000';
+  const FK = 'http://faturakes.test.local:3000';
+
+  const forgot = (headers: Record<string, string>) =>
+    request(app.getHttpServer())
+      .post('/api/v1/auth/password/forgot')
+      .set(headers)
+      .send({ email });
+  /** Origin of the newest reset link, once the fire-and-forget mail arrives. */
+  const linkAfter = async (before: number) => {
+    for (let i = 0; i < 50 && mail.count(email) === before; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const text = mail.sent.filter((m) => m.to === email).at(-1)?.text ?? '';
+    return text.match(/(https?:\/\/[^/\s]+)\/reset-password\//)?.[1];
+  };
+
+  beforeAll(async () => {
+    app = await createTestApp(
+      {},
+      {
+        providers: [
+          { provide: MAIL_TRANSPORT, useValue: mail },
+          {
+            provide: INVITATIONS_CONFIG,
+            useValue: loadInvitationsConfig({
+              APP_ORIGIN: APP,
+              FATURAKES_ORIGIN: FK,
+            }),
+          },
+        ],
+      },
+    );
+    await registerOwner(app, {
+      tenantName: `Mağaza ${slug}`,
+      tenantSlug: slug,
+      name: 'Sahip',
+      email,
+      password: PASSWORD,
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await sql(
+      'DELETE FROM user_tokens WHERE user_id IN (SELECT id FROM users WHERE email = $1)',
+      [email],
+    );
+    await purgeTenants([slug]);
+  });
+
+  it('FaturaKes flow → FATURAKES_ORIGIN; PazarVision and forged values → APP_ORIGIN', async () => {
+    let before = mail.count(email);
+    await forgot({ 'x-tm-product': 'faturakes' }).expect(202);
+    expect(await linkAfter(before)).toBe(FK);
+
+    before = mail.count(email);
+    await forgot({}).expect(202);
+    expect(await linkAfter(before)).toBe(APP);
+
+    before = mail.count(email);
+    await forgot({ 'x-tm-product': 'https://evil.example' }).expect(202);
+    expect(await linkAfter(before)).toBe(APP);
   });
 });
