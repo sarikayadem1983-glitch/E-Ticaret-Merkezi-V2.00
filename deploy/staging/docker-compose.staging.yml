@@ -14,3 +14,8 @@ services:
     ports: ["127.0.0.1:${MAILPIT_UI_PORT:-18025}:8025"]
   backend:
     environment: { NODE_EXTRA_CA_CERTS: /certs/ca.crt }
+  caddy:
+    # FaturaKes host on staging only; the production Caddyfile is imported unchanged.
+    volumes:
+      - ./staging/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile.base:ro

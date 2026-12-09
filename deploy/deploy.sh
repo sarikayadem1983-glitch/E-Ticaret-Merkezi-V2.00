@@ -16,6 +16,26 @@ BACKUP_DIR="${BACKUP_DIR:-/var/backups/pazarvision}"
 hostpath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 
+# FKC-06: a FaturaKes host (FATURAKES_DOMAIN / FATURAKES_HOSTS / APP_EXTRA_ORIGINS) needs FATURAKES_ORIGIN,
+# otherwise invitation and password-reset mails started there could not be sent. Values are never printed.
+check_app_env() {
+  local f="${APP_ENV_FILE:-/etc/pazarvision/app.env}" v
+  if [ ! -f "$f" ]; then
+    # An explicitly given file that does not exist must not skip the check.
+    [ -z "${APP_ENV_FILE:-}" ] && return 0
+    log "HATA: APP_ENV_FILE bulunamadı ($f)"; return 1
+  fi
+  val() { sed -n "s/^$1=//p" "$f" | tail -1 | tr -d '\r"'"'"; }
+  if [ -n "$(val FATURAKES_DOMAIN)$(val FATURAKES_HOSTS)$(val APP_EXTRA_ORIGINS)" ]; then
+    v="$(val FATURAKES_ORIGIN)"
+    [ -n "$v" ] || { log "HATA: FaturaKes etkin ama FATURAKES_ORIGIN yok ($f)"; return 1; }
+    [[ "$v" =~ ^https://[^/[:space:]]+$ ]] || { log "HATA: FATURAKES_ORIGIN https origin olmalı (yol yok)"; return 1; }
+    [[ ",$(val APP_EXTRA_ORIGINS)," == *",$v,"* ]] \
+      || { log "HATA: FATURAKES_ORIGIN APP_EXTRA_ORIGINS listesinde yok"; return 1; }
+  fi
+  return 0
+}
+
 wait_healthy() {
   local svc="$1" id
   for _ in $(seq 1 60); do
@@ -82,6 +102,7 @@ case "${1:-}" in
     NEW="${2:?sha gerekli}"
     # Image tag and state file name: a commit SHA in production, a short label in staging.
     [[ "$NEW" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]] || { log "geçersiz etiket: $NEW"; exit 2; }
+    check_app_env || exit 2
     PREV="$(cat "$STATE/current" 2>/dev/null || true)"
     log "deploy $NEW (önceki: ${PREV:-yok})"
     export APP_TAG="$NEW"

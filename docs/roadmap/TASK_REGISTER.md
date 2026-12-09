@@ -71,6 +71,7 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 | INF-18 | Mağaza değiştirmede Redis hatası: sahte "token hırsızlığı" audit'i ve tüm cihazlardan çıkışın önlenmesi | P0 | PR #6 merge | 2 | CRITICAL | A | DONE-MERGED (PR #10, merge `113b522`; dev `f010233`, 2026-10-30) | Switch sırasında Redis hatası → istek 503, refresh zinciri bozulmaz, `REFRESH_REUSE` audit'i yazılmaz | U, E (Redis hata enjeksiyonu) | Yüksek | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | P1 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | Eşzamanlı iki istek tek refresh yapar, oturum açık kalır | F, P | Orta | Öneri (onay bekliyor) |
 | INF-20 | Kayıtta `409` ile hesap varlığının sızması (kullanıcı numaralandırma) | P1 | USR-T9 | 1 | CRITICAL | B | DONE-MERGED (PR #81; dev `804886c`, 2026-11-22; kullanıcı onayı 2026-11-16: kayıt oturum açmaz, dolu slug sessizce `-2…` eki alır) | Var olan e-postayla kayıt aynı yanıtı döner, sahibine e-posta gider | E, S | Orta | Öneri (onay bekliyor) |
+| INF-21 | Smoke: önceki adım başarısızken (ör. Redis kapalı, kayıt 503) `deploy/smoke.mjs` görsel yükleme (IMG-01) bölümü boş yükleme URL'siyle `TypeError: Failed to parse URL` atıp çöküyor; bağımlı testler `skip` olmalı, betik `SONUÇ` satırını yazmalı | P2 | — | 0,5 | FAST | B | PLANNED | Önkoşul yoksa IMG-01 testleri atlanır; çökme yok; yalıtılmış koşu (`deploy/smoke-isolated.sh`) Redis kapalı ve açıkken | E | Düşük | Kullanıcı kararı (2026-12-09) |
 
 ## M02 — Kullanıcılar, firmalar, roller (`USR`)
 
@@ -308,6 +309,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | CRITICAL | B | DONE-MERGED (PR #176) | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması (aylık fatura, şirket, kullanıcı) | P0 | FKC-01, EFT-02 | 1,5 | STANDARD | B | DONE-MERGED (PR #171) | Kurallar 2026-12-08 kullanıcı kararıyla `docs/FATURAKES_CLOUD.md` §7; ticari limit değerleri açık; eşzamanlı son hakkı iki istek kullanamaz (entegrasyon testi) | U, E | Orta | FKC-01 bağımsız inceleme (2026-12-08) |
+| FKC-06 | Davet ve şifre sıfırlama bağlantıları işlemin başladığı ürünün adresine döner (FaturaKes → `FATURAKES_ORIGIN`, diğer → `APP_ORIGIN`; adres sunucudaki sabit listeden, istekten alınmaz) | P1 | FKC-03 | 1 | CRITICAL | B | DONE-PR (PR #182) | BFF host kapsamından `X-TM-Product`; backend yalnız tam `faturakes` değerini tanır; staging Mailpit ile doğrulanır | U, E | Orta | Kullanıcı kararı (2026-12-09) |
 
 ## M13 — Müşteriler ve tedarikçiler (`CRM`)
 
@@ -482,6 +484,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-20 | Kayıtta `409` ile hesap varlığının sızması (kullanıcı numaralandırma) | DONE-MERGED (PR #81) | 1 | CRITICAL | Öneri (onaylandı) |
+| INF-21 | Smoke görsel yükleme bölümünün önkoşul başarısızken çökmesi | PLANNED | 0,5 | FAST | Kullanıcı kararı (2026-12-09) |
 | USR-T9 | Mail modülü ve Mailpit | DONE-MERGED (PR #74; dev `804886c`, 2026-11-22) | 0,5 | STANDARD | Onaylı plan |
 | USR-T10 | Davet servisi (oluştur, yeniden gönder, iptal, lookup, kabul) | DONE-MERGED (PR #79; dev `804886c`, 2026-11-22) | 1 | CRITICAL | Onaylı plan |
 | USR-T11 | Users modülü (liste, erişim düzenleme, pasife alma) | DONE-MERGED (PR #80; dev `804886c`, 2026-11-22) | 0,5 | CRITICAL | Onaylı plan |
@@ -540,6 +543,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması | DONE-MERGED (PR #173) | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-MERGED (PR #176) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-06 | Davet/şifre sıfırlama bağlantısının ürün adresi | DONE-PR (PR #182) | 1 | CRITICAL | Kullanıcı kararı (2026-12-09) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması | DONE-MERGED (PR #171) | 1,5 | STANDARD | FKC-01 bağımsız inceleme (2026-12-08) |
 
 ### Sürüm C — Gelişmiş SaaS (21 görev: 0 tamamlandı + 21 kalan; kalan tahmin 87 iş günü; 9 EPIC)

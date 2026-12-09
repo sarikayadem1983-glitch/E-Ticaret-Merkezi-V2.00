@@ -36,4 +36,20 @@ describe('backendFetch forwarding headers', () => {
     await backendFetch('health', { client });
     expect(headers()['X-Forwarded-Proto']).toBeUndefined();
   });
+
+  it('FKC-06: sends X-TM-Product only for the FaturaKes view', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    resetServerEnvForTests();
+    let headers = captureHeaders();
+    await backendFetch('health', { client: { ...client, product: 'faturakes' } });
+    expect(headers()['X-TM-Product']).toBe('faturakes');
+    vi.unstubAllGlobals();
+    headers = captureHeaders();
+    await backendFetch('health', { client: { ...client, product: 'pazarvision' } });
+    expect(headers()['X-TM-Product']).toBeUndefined();
+    vi.unstubAllGlobals();
+    headers = captureHeaders();
+    await backendFetch('health', { client });
+    expect(headers()['X-TM-Product']).toBeUndefined();
+  });
 });

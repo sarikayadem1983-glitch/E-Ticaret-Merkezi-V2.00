@@ -1,4 +1,9 @@
-import { loadInvitationsConfig } from './invitations.config.js';
+import {
+  LinkOriginMissingError,
+  linkOrigin,
+  loadInvitationsConfig,
+  parseLinkProduct,
+} from './invitations.config.js';
 
 describe('loadInvitationsConfig', () => {
   it('defaults to 7 days', () => {
@@ -33,5 +38,62 @@ describe('loadInvitationsConfig', () => {
     expect(() =>
       loadInvitationsConfig({ APP_ORIGIN: 'http://localhost:3000/x' }),
     ).toThrow();
+  });
+
+  describe('FKC-06 mail link origin', () => {
+    const both = loadInvitationsConfig({
+      APP_ORIGIN: 'https://app.example.com',
+      FATURAKES_ORIGIN: 'https://faturakes.example.com',
+      NODE_ENV: 'production',
+    });
+
+    it('FaturaKes flow links to FATURAKES_ORIGIN, PazarVision flow to APP_ORIGIN', () => {
+      expect(linkOrigin(both, 'faturakes')).toBe(
+        'https://faturakes.example.com',
+      );
+      expect(linkOrigin(both, 'pazarvision')).toBe('https://app.example.com');
+    });
+
+    it('fails closed when FATURAKES_ORIGIN is unset (never a PazarVision link)', () => {
+      const only = loadInvitationsConfig({
+        APP_ORIGIN: 'https://app.example.com',
+      });
+      expect(only.faturakesOrigin).toBeNull();
+      expect(() => linkOrigin(only, 'faturakes')).toThrow(
+        LinkOriginMissingError,
+      );
+      expect(linkOrigin(only, 'pazarvision')).toBe('https://app.example.com');
+    });
+
+    it.each([
+      undefined,
+      '',
+      'FATURAKES',
+      'faturakes ',
+      'https://evil.example',
+      ['faturakes'],
+    ])('header %p is not trusted as a product', (h) => {
+      expect(parseLinkProduct(h as string | string[] | undefined)).toBe(
+        'pazarvision',
+      );
+    });
+
+    it('only the exact header value selects FaturaKes', () => {
+      expect(parseLinkProduct('faturakes')).toBe('faturakes');
+    });
+
+    it.each([
+      'http://faturakes.example.com',
+      'https://faturakes.example.com/x',
+      'not a url',
+    ])('rejects FATURAKES_ORIGIN=%s in production', (v) => {
+      expect(() =>
+        loadInvitationsConfig({
+          NODE_ENV: 'production',
+          APP_ORIGIN: 'https://app.example.com',
+          FATURAKES_ORIGIN: v,
+        }),
+      ).toThrow();
+    });
   });
 });
