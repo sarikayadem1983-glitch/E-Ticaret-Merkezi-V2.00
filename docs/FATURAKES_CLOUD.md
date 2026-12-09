@@ -120,7 +120,11 @@ etkilenmez. Staging sertifikası `*.$D` içerir; staging'de ek sertifika gerekme
   edilir. İki origin de bizim; düşük risk (dev'de doğrulandı).
 - FKC-06: davet ve parola sıfırlama bağlantıları işlemin başladığı ürünün adresine döner. BFF, isteğin host'unu
   `FATURAKES_HOSTS` ile eşleştirip backend'e `X-TM-Product: faturakes` gönderir; backend yalnız bu tam değeri tanır ve
-  adresi kendi sabit listesinden seçer: `FATURAKES_ORIGIN` (backend ortamı) yoksa `APP_ORIGIN`. Adres hiçbir zaman
+  adresi kendi sabit listesinden seçer: FaturaKes akışı için `FATURAKES_ORIGIN`, diğerleri için `APP_ORIGIN`.
+  `FATURAKES_ORIGIN` yoksa FaturaKes akışı kapalı başarısız olur (e-posta gönderilmez, davet `delivery: failed`,
+  log `LinkOriginMissingError`); PazarVision bağlantısı hiç verilmez. `deploy.sh` ön kontrolü: `FATURAKES_DOMAIN`,
+  `FATURAKES_HOSTS` veya `APP_EXTRA_ORIGINS` tanımlıyken `FATURAKES_ORIGIN` yoksa, https origin değilse veya
+  `APP_EXTRA_ORIGINS` içinde değilse deploy çıkış 2 ile durur. Adres hiçbir zaman
   istekten alınmaz; sahte başlık yalnız iki bizim adresimiz arasında seçim yaptırır. Prod'da `FATURAKES_ORIGIN=https://faturakes.pazarvision.com.tr`.
   E-posta doğrulama ve "hesap zaten var" e-postaları `APP_ORIGIN`'de kalır.
 

@@ -1,4 +1,5 @@
 import {
+  LinkOriginMissingError,
   linkOrigin,
   loadInvitationsConfig,
   parseLinkProduct,
@@ -53,12 +54,15 @@ describe('loadInvitationsConfig', () => {
       expect(linkOrigin(both, 'pazarvision')).toBe('https://app.example.com');
     });
 
-    it('falls back to APP_ORIGIN when FATURAKES_ORIGIN is unset', () => {
+    it('fails closed when FATURAKES_ORIGIN is unset (never a PazarVision link)', () => {
       const only = loadInvitationsConfig({
         APP_ORIGIN: 'https://app.example.com',
       });
       expect(only.faturakesOrigin).toBeNull();
-      expect(linkOrigin(only, 'faturakes')).toBe('https://app.example.com');
+      expect(() => linkOrigin(only, 'faturakes')).toThrow(
+        LinkOriginMissingError,
+      );
+      expect(linkOrigin(only, 'pazarvision')).toBe('https://app.example.com');
     });
 
     it.each([

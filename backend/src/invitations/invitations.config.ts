@@ -19,14 +19,24 @@ export function parseLinkProduct(
   return header === 'faturakes' ? 'faturakes' : 'pazarvision';
 }
 
-/** Picks the mail link origin from the fixed server-side list; falls back to APP_ORIGIN. */
+/** A FaturaKes flow but no FATURAKES_ORIGIN: the mail is not sent (never a PazarVision link). */
+export class LinkOriginMissingError extends Error {
+  override name = 'LinkOriginMissingError';
+}
+
+/**
+ * Picks the mail link origin from the fixed server-side list. FaturaKes flows need
+ * FATURAKES_ORIGIN; without it they fail closed instead of linking to APP_ORIGIN.
+ */
 export function linkOrigin(
   config: InvitationsConfig,
   product: LinkProduct,
 ): string {
-  return product === 'faturakes' && config.faturakesOrigin
-    ? config.faturakesOrigin
-    : config.appOrigin;
+  if (product === 'pazarvision') return config.appOrigin;
+  if (!config.faturakesOrigin) {
+    throw new LinkOriginMissingError('FATURAKES_ORIGIN tanımlı değil');
+  }
+  return config.faturakesOrigin;
 }
 
 function parseOrigin(

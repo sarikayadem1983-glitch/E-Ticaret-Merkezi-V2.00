@@ -291,3 +291,59 @@ describe('FKC-06: reset link origin follows the product (e2e)', () => {
     expect(await linkAfter(before)).toBe(APP);
   });
 });
+
+describe('FKC-06: FaturaKes flow without FATURAKES_ORIGIN fails closed (e2e)', () => {
+  let app: INestApplication<App>;
+  const mail = new FakeTransport();
+  const run = randomUUID().slice(0, 8);
+  const slug = `rec6b-${run}`;
+  const email = `${slug}@test.local`;
+  const APP = 'http://app.test.local:3000';
+  const forgot = (headers: Record<string, string>) =>
+    request(app.getHttpServer())
+      .post('/api/v1/auth/password/forgot')
+      .set(headers)
+      .send({ email });
+
+  beforeAll(async () => {
+    app = await createTestApp(
+      {},
+      {
+        providers: [
+          { provide: MAIL_TRANSPORT, useValue: mail },
+          {
+            provide: INVITATIONS_CONFIG,
+            useValue: loadInvitationsConfig({ APP_ORIGIN: APP }),
+          },
+        ],
+      },
+    );
+    await registerOwner(app, {
+      tenantName: `Mağaza ${slug}`,
+      tenantSlug: slug,
+      name: 'Sahip',
+      email,
+      password: PASSWORD,
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await sql(
+      'DELETE FROM user_tokens WHERE user_id IN (SELECT id FROM users WHERE email = $1)',
+      [email],
+    );
+    await purgeTenants([slug]);
+  });
+
+  it('sends no PazarVision link for a FaturaKes flow; PazarVision flow still mails', async () => {
+    const before = mail.count(email);
+    await forgot({ 'x-tm-product': 'faturakes' }).expect(202);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(mail.count(email)).toBe(before);
+    await forgot({}).expect(202);
+    const token = await mail.tokenFor(email, 'reset-password');
+    expect(token).toBeTruthy();
+    expect(mail.sent.at(-1)?.text).toContain(`${APP}/reset-password/`);
+  });
+});
