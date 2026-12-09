@@ -31,6 +31,7 @@ import { hashInvitationToken, newInvitationToken } from './invitation-token.js';
 import {
   INVITATIONS_CONFIG,
   type InvitationsConfig,
+  LinkOriginMissingError,
   type LinkProduct,
   linkOrigin,
 } from './invitations.config.js';
@@ -826,7 +827,12 @@ export class InvitationsService {
         }),
       });
     } catch (e) {
-      error = e instanceof MailDeliveryError ? e.code : 'SMTP_UNAVAILABLE';
+      error =
+        e instanceof MailDeliveryError
+          ? e.code
+          : e instanceof LinkOriginMissingError
+            ? 'LINK_ORIGIN_MISSING'
+            : 'SMTP_UNAVAILABLE';
       if (!(e instanceof MailDeliveryError)) {
         this.logger.error(
           `Davet e-postası hazırlanamadı (${invitation.id}): ${(e as Error).name}`,

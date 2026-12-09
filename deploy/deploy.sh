@@ -20,12 +20,16 @@ log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 # otherwise invitation and password-reset mails started there could not be sent. Values are never printed.
 check_app_env() {
   local f="${APP_ENV_FILE:-/etc/pazarvision/app.env}" v
-  [ -f "$f" ] || return 0
+  if [ ! -f "$f" ]; then
+    # An explicitly given file that does not exist must not skip the check.
+    [ -z "${APP_ENV_FILE:-}" ] && return 0
+    log "HATA: APP_ENV_FILE bulunamadı ($f)"; return 1
+  fi
   val() { sed -n "s/^$1=//p" "$f" | tail -1 | tr -d '\r"'"'"; }
   if [ -n "$(val FATURAKES_DOMAIN)$(val FATURAKES_HOSTS)$(val APP_EXTRA_ORIGINS)" ]; then
     v="$(val FATURAKES_ORIGIN)"
     [ -n "$v" ] || { log "HATA: FaturaKes etkin ama FATURAKES_ORIGIN yok ($f)"; return 1; }
-    [[ "$v" =~ ^https://[^/]+$ ]] || { log "HATA: FATURAKES_ORIGIN https origin olmalı (yol yok)"; return 1; }
+    [[ "$v" =~ ^https://[^/[:space:]]+$ ]] || { log "HATA: FATURAKES_ORIGIN https origin olmalı (yol yok)"; return 1; }
     [[ ",$(val APP_EXTRA_ORIGINS)," == *",$v,"* ]] \
       || { log "HATA: FATURAKES_ORIGIN APP_EXTRA_ORIGINS listesinde yok"; return 1; }
   fi
