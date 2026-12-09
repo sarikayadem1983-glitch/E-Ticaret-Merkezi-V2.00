@@ -305,7 +305,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`), ürün guard'ı, `einvoice:*` yetkileri | P0 | SUB-01, SUB-04, EFT-02 | 3 | CRITICAL | B | DONE-MERGED (PR #167 merge 9e97775, dev `fef8c16`, dev erişim senaryoları 17/17; #163 yanlış hedefe `604baec`: `tenants.pazarvision_enabled`/`faturakes_plan`, global ProductGuard, operatör CLI, e-invoice controller'ları iki ürüne açık; migration provası 13/13; bağımsız inceleme CLEAN) | Aboneliği olmayan tenant ürün API'sine erişemez; roller ürün bazında uygulanır | U, E | Yüksek (yetki) | Kullanıcı kararı (2026-12-07) |
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması (faturasız siparişler, taslak/onay, kesilen faturalar, entegratör ayarları) | P0 | EFT-02, FKC-01 | 5 | STANDARD | B | DONE-MERGED (PR #173) | Masaüstü akışlarının karşılığı var; kesilen fatura tüm kullanıcılarda görünür; sahte sağlayıcıyla E2E | U, E, P | Orta | Kullanıcı kararı (2026-12-07) |
-| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | CRITICAL | B | DONE-NOT-DEPLOYED (PR #176, merge 64bbfc2) | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | CRITICAL | B | DONE-MERGED (PR #176) | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması (aylık fatura, şirket, kullanıcı) | P0 | FKC-01, EFT-02 | 1,5 | STANDARD | B | DONE-MERGED (PR #171) | Kurallar 2026-12-08 kullanıcı kararıyla `docs/FATURAKES_CLOUD.md` §7; ticari limit değerleri açık; eşzamanlı son hakkı iki istek kullanamaz (entegrasyon testi) | U, E | Orta | FKC-01 bağımsız inceleme (2026-12-08) |
 
@@ -538,7 +538,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | DONE-MERGED (PR #167) | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması | DONE-MERGED (PR #173) | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
-| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-NOT-DEPLOYED (PR #176, merge 64bbfc2) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-MERGED (PR #176) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması | DONE-MERGED (PR #171) | 1,5 | STANDARD | FKC-01 bağımsız inceleme (2026-12-08) |
 
