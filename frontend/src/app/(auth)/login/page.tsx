@@ -20,9 +20,9 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-/** Only same-app paths, so ?next= cannot send the user to another site. */
+/** Only same-app paths, so ?next= cannot send the user to another site. '/' opens the host's home (FKC-03). */
 function safeNext(value: string | null): string {
-  return value && /^\/(?!\/)[\w\-/]*$/.test(value) ? value : '/dashboard';
+  return value && /^\/(?!\/)[\w\-/]*$/.test(value) ? value : '/';
 }
 
 function LoginForm() {

@@ -5,6 +5,11 @@ export interface ServerEnv {
   backendUrl: URL;
   /** The app's own origin; the only Origin accepted on state-changing requests. */
   appOrigin: string;
+  /**
+   * Every Origin accepted on state-changing requests: APP_ORIGIN plus APP_EXTRA_ORIGINS
+   * (FKC-03: the FaturaKes host serves the same app). Exact origins only.
+   */
+  appOrigins: string[];
   redisUrl: string;
   sessionSecret: string;
 }
@@ -69,11 +74,26 @@ export function serverEnv(): ServerEnv {
   if (production && !appOrigin.startsWith('https://')) {
     throw new Error("Production'da APP_ORIGIN https olmalı");
   }
+  const appOrigins = [appOrigin];
+  for (const raw of (process.env.APP_EXTRA_ORIGINS ?? '').split(',')) {
+    const value = raw.trim();
+    if (value === '') continue;
+    const url = parseUrl('APP_EXTRA_ORIGINS', value, ['http:', 'https:']);
+    // Origins only: a path, query or credentials would mean a mistyped value.
+    if (url.origin !== value.replace(/\/$/, '')) {
+      throw new Error('APP_EXTRA_ORIGINS yalnızca origin içermeli (şema://host[:port])');
+    }
+    if (production && url.protocol !== 'https:') {
+      throw new Error("Production'da APP_EXTRA_ORIGINS https olmalı");
+    }
+    if (!appOrigins.includes(url.origin)) appOrigins.push(url.origin);
+  }
 
   cached = {
     production,
     backendUrl,
     appOrigin,
+    appOrigins,
     redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
     sessionSecret,
   };

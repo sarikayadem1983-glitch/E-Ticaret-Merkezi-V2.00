@@ -58,6 +58,25 @@ düzeyinde engellenir (EFT-02).
    Her istek, tenant'ın ilgili ürüne aktif aboneliği var mı diye guard ile kontrol edilir. Limitler (aylık fatura
    sayısı, kullanıcı, firma) SUB-04 feature gating ile uygulanır. Ödeme SUB-02 (iyzico) üzerinden.
 
+### 3.1 Host kapsamı (FKC-03)
+
+- `FATURAKES_HOSTS` (frontend sunucu ortamı, virgülle ayrılmış; varsayılan `faturakes.pazarvision.com.tr`)
+  listesindeki host'lar **FaturaKes görünümünü**, diğer tüm host'lar PazarVision görünümünü açar. Port ve büyük/küçük
+  harf yok sayılır. Staging ve yerel deneme için listeye ek host yazılır (örn. `faturakes.localhost`).
+- FaturaKes görünümünde: marka "FaturaKes Cloud", sekme başlığı FaturaKes, açılış sayfası `/e-invoices`; menüde
+  yalnızca e-Fatura, Firmalar, Kullanıcılar, Paket, Profil. Bu sayfaların dışındaki adresler (`/dashboard`,
+  `/products`, `/orders` …) `/e-invoices`'a yönlendirilir.
+- Abonelik menüyü daraltır: PazarVision host'unda yalnızca FaturaKes aboneliği olan hesap da FaturaKes menüsünü görür
+  (aksi hâlde her sayfa 403 döner).
+- Host yalnızca görünümdür; yetkiyi her istekte backend `ProductGuard` abonelikten belirler. Host başlığı sahte
+  olabilir, bu bir güvenlik sınırı değildir.
+- Oturum çerezi `__Host-tm_sid` (prod) `Domain` taşımaz; her alt alan adının oturumu ayrıdır.
+- Ters vekil `Host` başlığını korumalıdır (Caddy `Host {host}`); `X-Forwarded-Host` okunmaz. Vekil Host'u
+  `localhost:3000` yaparsa görünüm sessizce PazarVision'a düşer. Önüne önbellek konursa yönlendirmeler `Vary: Host`
+  veya `Cache-Control: no-store` taşımalıdır.
+- FaturaKes host'u için `deploy/Caddyfile` site bloğu henüz yok; DNS ve prod açılışı bu görevin dışındadır
+  (kullanıcı kararı). Blok eklenene kadar `FATURAKES_HOSTS` ve `APP_EXTRA_ORIGINS` prod'da etkisizdir.
+
 ## 4. Sıra
 
 | Adım | Görev | Mod | Not |

@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { headers } from 'next/headers';
+import { ProductScopeProvider } from '@/components/product-scope-provider';
+import { BRANDS, scopeForRequestHost } from '@/lib/product-scope';
 import './globals.css';
 import { Providers } from './providers';
 
@@ -8,16 +11,27 @@ const inter = Inter({
   subsets: ['latin', 'latin-ext'],
 });
 
-export const metadata: Metadata = {
-  title: { default: 'E-Ticaret Merkezi V2.00', template: '%s · E-Ticaret Merkezi V2.00' },
-  description: 'E-ticaret yönetim platformu',
-};
+/** FKC-03: the host picks the product view (branding, menu, home page). */
+async function requestScope() {
+  return scopeForRequestHost((await headers()).get('host'));
+}
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = BRANDS[await requestScope()];
+  return {
+    title: { default: brand.name, template: `%s · ${brand.name}` },
+    description: brand.description,
+  };
+}
+
+export default async function RootLayout({ children }: LayoutProps<'/'>) {
+  const scope = await requestScope();
   return (
     <html lang="tr" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <Providers>{children}</Providers>
+        <ProductScopeProvider scope={scope}>
+          <Providers>{children}</Providers>
+        </ProductScopeProvider>
       </body>
     </html>
   );
