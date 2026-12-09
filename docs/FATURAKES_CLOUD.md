@@ -77,6 +77,70 @@ düzeyinde engellenir (EFT-02).
 - FaturaKes host'u için `deploy/Caddyfile` site bloğu henüz yok; DNS ve prod açılışı bu görevin dışındadır
   (kullanıcı kararı). Blok eklenene kadar `FATURAKES_HOSTS` ve `APP_EXTRA_ORIGINS` prod'da etkisizdir.
 
+### 3.2 Prod açılış planı (Caddy, DNS, TLS, origin) — uygulanmadı
+
+Durum (2026-12-09): yalnız plan. Prod ayarı, DNS kaydı ve `deploy/Caddyfile` değişikliği **yapılmadı**; her adım
+kullanıcı onayıyla ayrı uygulanır. Dev doğrulaması `f48d585` (origin 11/11), bkz. `docs/roadmap/PROJECT_STATUS.md`.
+
+**1. Caddy.** `deploy/Caddyfile`'a yeni site bloğu; aynı `frontend:3000`'e gider, backend yine yayınlanmaz:
+
+```caddyfile
+{$FATURAKES_DOMAIN:faturakes.pazarvision.com.tr} {
+	import common
+	reverse_proxy frontend:3000
+}
+```
+
+- Caddy `reverse_proxy` gelen `Host`'u değiştirmeden iletir; `header_up Host` yazılmaz (yazılırsa görünüm PazarVision'a
+  düşer). `X-Forwarded-Host` okunmadığı için ek başlık gerekmez.
+- `FATURAKES_DOMAIN` `app.env`'e yazılır (Caddy servisi `app.env`'i `env_file` ile okur; compose değişmez), örneği
+  `deploy/app.env.example`'a eklenir.
+- `(common)` bloğu sayesinde HSTS, sıkıştırma ve `-Server` aynıdır. HSTS ilk hafta `HSTS_MAX_AGE=300` kalır.
+
+**2. DNS** (`docs/PROD_KURULUM_PLANI.md` §4 tablosuna eklenecek):
+
+| Kayıt | Değer | Not |
+|---|---|---|
+| `A` `faturakes.pazarvision.com.tr` | `app-1` IPv4 (`app.` ile aynı) | TTL 300 sn; doğrulamadan sonra 3600 |
+| `AAAA` | yalnız `app.` için AAAA varsa aynısı | IPv6 yoksa eklenmez (yanlış AAAA sertifika almayı bozar) |
+| `CAA` | mevcut `0 issue "letsencrypt.org"` alt alanı da kapsar | Yeni kayıt gerekmez |
+
+**3. TLS.** Let's Encrypt, Caddy otomatik (HTTP-01/TLS-ALPN-01; 80 ve 443 açık olmalı). Sertifika DNS yayıldıktan
+sonra ilk istekte alınır; DNS'ten önce Caddy yeniden yüklenirse yalnız bu blok için ACME hatası loglanır, diğer siteler
+etkilenmez. Staging sertifikası `*.$D` içerir; staging'de ek sertifika gerekmez.
+
+**4. Origin ve ortam** (`app.env`, frontend servisi):
+
+- `FATURAKES_HOSTS=faturakes.pazarvision.com.tr` (varsayılanla aynı; açık yazılır).
+- `APP_EXTRA_ORIGINS=https://faturakes.pazarvision.com.tr` — tam origin, `https`, port yok, sonda `/` yok. Prod'da `https`
+  olmayan değer açılışı durdurur.
+- `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` değişmez: tarayıcı backend'e değil BFF'e (aynı origin) gider.
+- Bilinen sınır: CSRF izin listesi host'lar arası ortaktır; `app.` host'una FaturaKes origin'inden gelen istek de kabul
+  edilir. İki origin de bizim; düşük risk (dev'de doğrulandı).
+- Bilinen sınır: davet/parola sıfırlama e-postaları `APP_ORIGIN`'e (`app.`) bağlantı verir; FaturaKes kullanıcısı
+  `app.` üzerinden girer, abonelik menüyü daraltır. Host'a göre bağlantı ayrı görev (açık karar).
+
+**5. Açılış sırası** (her adım onaylı):
+
+1. Staging: `FATURAKES_DOMAIN=faturakes.$D`, aynı env; `deploy.sh deploy <sha>`; aşağıdaki doğrulama.
+2. Prod `app.env`'e iki değişken + Caddy bloğu (PR, CI yeşil, kullanıcı onayı); `deploy.sh deploy <sha>`.
+   Bu aşamada DNS yok: `app.` etkilenmemeli (`deploy.sh` kontrolleri + smoke).
+3. DNS `A` kaydı (kullanıcı, TTL 300). Yayılınca sertifika alınır.
+4. Doğrulama; bir hafta sorunsuzsa TTL 3600, ardından HSTS planı (`app.` ile birlikte).
+
+**6. Doğrulama** (gerçek fatura kesilmez, canlı entegratör çağrısı yapılmaz; `EINVOICE_LIVE_CALLS` kapalı kalır):
+
+- `curl -sI https://faturakes.pazarvision.com.tr/login` → 200, geçerli Let's Encrypt sertifikası, HSTS başlığı.
+- Sayfada "FaturaKes Cloud"; oturumsuz `/dashboard` → `/login?next=…`.
+- Test hesabıyla giriş (FaturaKes origin) 200; `/`, `/dashboard`, `/orders` → `/e-invoices`; `/e-invoices` 200.
+- İzinsiz origin ile `/api/auth/login` → 403.
+- `https://app.pazarvision.com.tr` davranışı değişmedi: giriş 200, `/dashboard` 200; `deploy.sh` smoke yeşil.
+
+**7. Geri alma.** DNS kaydı silinir veya Caddy bloğu kaldırılıp `deploy.sh deploy <önceki sha>`; env değişkenleri
+kalsa da zararsızdır (blok yokken etkisiz). Migration yoktur. HSTS uzun süreye çıkmadan önce geri alma serbesttir.
+
+**Açık kararlar (kullanıcı):** DNS kaydının zamanı; davet/sıfırlama e-postalarının host'a göre bağlantısı; IPv6.
+
 ## 4. Sıra
 
 | Adım | Görev | Mod | Not |
