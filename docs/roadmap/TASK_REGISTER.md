@@ -309,7 +309,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | CRITICAL | B | DONE-MERGED (PR #176) | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması (aylık fatura, şirket, kullanıcı) | P0 | FKC-01, EFT-02 | 1,5 | STANDARD | B | DONE-MERGED (PR #171) | Kurallar 2026-12-08 kullanıcı kararıyla `docs/FATURAKES_CLOUD.md` §7; ticari limit değerleri açık; eşzamanlı son hakkı iki istek kullanamaz (entegrasyon testi) | U, E | Orta | FKC-01 bağımsız inceleme (2026-12-08) |
-| FKC-06 | Davet ve şifre sıfırlama bağlantıları işlemin başladığı ürünün adresine döner (FaturaKes → `FATURAKES_ORIGIN`, diğer → `APP_ORIGIN`; adres sunucudaki sabit listeden, istekten alınmaz) | P1 | FKC-03 | 1 | CRITICAL | B | DONE-NOT-DEPLOYED (PR #182, merge 54f047b) | BFF host kapsamından `X-TM-Product`; backend yalnız tam `faturakes` değerini tanır; staging Mailpit ile doğrulanır | U, E | Orta | Kullanıcı kararı (2026-12-09) |
+| FKC-06 | Davet ve şifre sıfırlama bağlantıları işlemin başladığı ürünün adresine döner (FaturaKes → `FATURAKES_ORIGIN`, diğer → `APP_ORIGIN`; adres sunucudaki sabit listeden, istekten alınmaz) | P1 | FKC-03 | 1 | CRITICAL | B | DONE-MERGED (PR #182) | BFF host kapsamından `X-TM-Product`; backend yalnız tam `faturakes` değerini tanır; staging Mailpit ile doğrulanır | U, E | Orta | Kullanıcı kararı (2026-12-09) |
 
 ## M13 — Müşteriler ve tedarikçiler (`CRM`)
 
@@ -543,7 +543,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması | DONE-MERGED (PR #173) | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-MERGED (PR #176) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
-| FKC-06 | Davet/şifre sıfırlama bağlantısının ürün adresi | DONE-NOT-DEPLOYED (PR #182, merge 54f047b) | 1 | CRITICAL | Kullanıcı kararı (2026-12-09) |
+| FKC-06 | Davet/şifre sıfırlama bağlantısının ürün adresi | DONE-MERGED (PR #182) | 1 | CRITICAL | Kullanıcı kararı (2026-12-09) |
 | FKC-05 | FaturaKes plan limitlerinin uygulanması | DONE-MERGED (PR #171) | 1,5 | STANDARD | FKC-01 bağımsız inceleme (2026-12-08) |
 
 ### Sürüm C — Gelişmiş SaaS (21 görev: 0 tamamlandı + 21 kalan; kalan tahmin 87 iş günü; 9 EPIC)
