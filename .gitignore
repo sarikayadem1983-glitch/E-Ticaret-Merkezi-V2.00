@@ -40,3 +40,5 @@ docker/data/
 Thumbs.db
 desktop.ini
 deploy/.smoke-isolated/
+# Yerel smoke test hesapları (kimlik bilgisi; commit edilmez)
+deploy/smoke-accounts.json
