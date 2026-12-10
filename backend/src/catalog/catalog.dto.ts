@@ -3,6 +3,7 @@ import {
   AMOUNT_PATTERN,
   CHANNEL_PATTERN,
   CURRENCIES,
+  DESI_PATTERN,
   VAT_RATES,
 } from './pricing.js';
 import {
@@ -120,6 +121,8 @@ export class VariantAttributeDto {
 
 const AMOUNT_MESSAGE =
   'Tutar en çok 2 ondalık basamaklı ve noktalı olmalı (ör. 199.90)';
+const DESI_MESSAGE =
+  'Desi 0 ile 999999.99 arasında, en çok 2 ondalık basamaklı olmalı (ör. 2.50)';
 
 /** A price to set: amount as a decimal string, never a JSON number (CAT-05). */
 export class SetPriceDto {
@@ -150,6 +153,13 @@ export class CreateVariantDto {
   @MaxLength(50)
   barcode?: string | null;
 
+  /** Volumetric shipping weight in desi (NUMERIC(8,2)); null = 0 desi (PRF-01). */
+  @IsOptional()
+  @Transform(trimOrNull)
+  @IsString()
+  @Matches(DESI_PATTERN, { message: DESI_MESSAGE })
+  desi?: string | null;
+
   /** At most one value per attribute (checked by the service: ATTRIBUTE_DUPLICATE). */
   @IsOptional()
   @IsArray()
@@ -179,6 +189,13 @@ export class UpdateVariantDto {
   @IsString()
   @MaxLength(50)
   barcode?: string | null;
+
+  /** Volumetric shipping weight in desi (NUMERIC(8,2)); null = 0 desi (PRF-01). */
+  @IsOptional()
+  @Transform(trimOrNull)
+  @IsString()
+  @Matches(DESI_PATTERN, { message: DESI_MESSAGE })
+  desi?: string | null;
 
   /** At most one value per attribute (checked by the service: ATTRIBUTE_DUPLICATE). */
   @IsOptional()

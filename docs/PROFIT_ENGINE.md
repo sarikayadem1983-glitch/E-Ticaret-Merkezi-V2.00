@@ -1,6 +1,6 @@
 # Kâr motoru (PRF-01 / PRF-02) — aktarım planı
 
-Tarih: 2026-12-07. Durum: adım 1 kodlandı (2026-12-10, §6); adım 2–3 plan. Üst plan: `docs/roadmap/LEGACY_REUSE_PLAN.md` §2.2, §4.1 (onaylı).
+Tarih: 2026-12-07. Durum: adım 1 merge edildi (`4fc6be4`, PR #189); adım 2 kodlandı (2026-12-10, migration `20261210150000_profit_cost_profiles`, izole prova 15/15); adım 3 (PRF-02) plan. Üst plan: `docs/roadmap/LEGACY_REUSE_PLAN.md` §2.2, §4.1 (onaylı).
 
 ## 1. Kaynak (salt okunur)
 

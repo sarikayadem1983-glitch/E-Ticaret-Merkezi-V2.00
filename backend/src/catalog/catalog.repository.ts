@@ -29,6 +29,7 @@ export const VARIANT_FIELDS = {
   productId: true,
   sku: true,
   barcode: true,
+  desi: true,
   createdAt: true,
   updatedAt: true,
   attributeValues: {
@@ -54,11 +55,12 @@ export type VariantRow = Prisma.ProductVariantGetPayload<{
  * from the product's VAT rate (null when the product has none).
  */
 export function toVariant(
-  { attributeValues, prices, ...row }: VariantRow,
+  { attributeValues, prices, desi, ...row }: VariantRow,
   vatRate: Prisma.Decimal | null = null,
 ) {
   return {
     ...row,
+    desi: desi === null ? null : money(desi),
     prices: prices
       .map((p) => {
         const split = splitVat(p.amount, vatRate);
@@ -131,6 +133,7 @@ export interface ProductFilter {
 export interface VariantInput {
   sku: string;
   barcode?: string | null;
+  desi?: string | null;
   attributes?: { attributeId: string; valueId: string }[];
   prices?: PriceInput[];
 }
@@ -386,6 +389,7 @@ export class CatalogRepository {
         productId: product.id,
         sku: v.sku,
         barcode: v.barcode ?? null,
+        desi: v.desi ?? null,
       },
       select: { id: true },
     });

@@ -682,3 +682,20 @@ Hepsi üyenin firma rollerine göre süzülür.
 - `PATCH /:imageId` `{ variantId | null }`; varyant aynı ürünün olmalı (404).
 - `DELETE /:imageId` → 204; satır soft delete, nesne silinir (silinemezse sahipsiz kalır, loglanır).
 - Depolama kapalıysa 503 `STORAGE_DISABLED`. Frontend CSP `img-src` yalnızca `STORAGE_ENDPOINT` origin'ini ekler (`next build` sırasında ayarlı olmalı).
+
+### Kârlılık maliyet profilleri, kategori komisyonları ve listeleme özelleştirmeleri (PRF-01)
+
+Yetki: okuma `products:read`, yazma `products:write`; firma bazlı uçlar üyenin firma rolüne göre süzülür (erişim yoksa 404, yazma yetkisi yoksa 403, pasif firmada yazma 409 `COMPANY_INACTIVE`). Tutarlar ve oranlar ondalık metindir (`"15.50"`). Varyantlarda `desi` alanı (`NUMERIC(8,2)`, nullable) `POST /products`, `POST /products/:id/variants` ve `PATCH /products/:id/variants/:variantId` üzerinden yönetilir.
+
+- `GET /api/v1/profit/cost-profiles?company_id&channel` → `{ data: [profile] }` (kargo baremleri artan `maxDesi` sırasıyla).
+- `GET /api/v1/profit/cost-profiles/effective?company_id&channel&as_of?` → `{ data: { source: "profile" | "default", profile } }`; `as_of` tarihindeki geçerli profil yoksa `defaultCostProfile()` döner.
+- `POST /api/v1/profit/cost-profiles` → 201 `{ data: profile }`. Hatalar: 409 `COST_PROFILE_CONFLICT`, 422 `SHIPPING_BRACKET_DUPLICATE`.
+- `PATCH /api/v1/profit/cost-profiles/:id` → 200 `{ data: profile }` (`shippingBrackets` gönderilirse atomik olarak yenilenir).
+- `DELETE /api/v1/profit/cost-profiles/:id` → 204 (soft delete).
+- `GET /api/v1/profit/category-commissions?channel&category_id` → `{ data: [commission] }`.
+- `POST /api/v1/profit/category-commissions` → 201 `{ data: commission }`. Hatalar: 404 (kategori yok), 409 `CATEGORY_COMMISSION_CONFLICT`, 422 `INVALID_DATE_RANGE`.
+- `PATCH /api/v1/profit/category-commissions/:id` → 200 `{ data: commission }`.
+- `DELETE /api/v1/profit/category-commissions/:id` → 204 (soft delete).
+- `GET /api/v1/profit/listing-overrides?company_id&variant_id&channel` → `{ data: [override] }`.
+- `PUT /api/v1/profit/listing-overrides` → 200 `{ data: override }` (`variantId` + `channel` için etkin özelleştirmeyi oluşturur veya günceller; `null` devralır, `"0"` sıfır olarak saklanır).
+- `DELETE /api/v1/profit/listing-overrides/:id` → 204 (soft delete).

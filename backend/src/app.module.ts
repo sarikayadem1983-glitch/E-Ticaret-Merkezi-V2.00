@@ -12,6 +12,7 @@ import { CustomersModule } from './customers/customers.module.js';
 import { EInvoiceModule } from './e-invoice/e-invoice.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PlansModule } from './plans/plans.module.js';
+import { ProfitModule } from './profit/profit.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
 import { RecoveryModule } from './recovery/recovery.module.js';
@@ -41,6 +42,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     EInvoiceModule,
     PaymentsModule,
     PlansModule,
+    ProfitModule,
     InventoryModule,
     ReportsModule,
     ImportsModule,

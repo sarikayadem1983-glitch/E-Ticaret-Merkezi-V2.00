@@ -337,7 +337,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 2,5 | STANDARD | B | IN-PROGRESS (2026-12-10: adım 1 saf motor + altın testler; şema adımı bekliyor) | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E | Orta | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 2,5 | CRITICAL (STANDARD'dan yükseltildi: migration) | B | DONE-PR (adım 1 #189 merge `4fc6be4`; adım 2 şema/migration `20261210150000_profit_cost_profiles` + `product_variants.desi` + `/api/v1/profit/*` CRUD API; izole prova 15/15; bağımsız CRITICAL inceleme APPROVE; dev DB migration kullanıcı onayı bekler) | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E, M, S | Orta | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | P1 | PRF-01, SHP-01 | 2,5 | STANDARD | B | PLANNED | Örnek veri setinde elle hesapla birebir | U | Orta (finansal doğruluk) | Öneri (onay bekliyor) |
 | PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | P1 | PRF-02 | 2,5 | STANDARD | B | PLANNED | — | F, P | Düşük | Öneri (onay bekliyor) |
 
