@@ -386,3 +386,45 @@ export class UpsertListingOverrideDto {
   @Matches(AMOUNT_PATTERN, { message: AMOUNT_MSG })
   adShare?: string | null;
 }
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export class ProductProfitQuery {
+  @Transform(trim)
+  @IsString()
+  @MaxLength(50)
+  @Matches(CHANNEL_PATTERN, { message: CHANNEL_MSG })
+  channel: string;
+
+  @IsOptional()
+  @IsDateString()
+  as_of?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT_PATTERN, { message: AMOUNT_MSG })
+  sale_price?: string;
+}
+
+export class ProfitReportQuery {
+  @Matches(DAY_PATTERN, { message: 'Tarih YYYY-AA-GG biçiminde olmalı' })
+  from: string;
+
+  @Matches(DAY_PATTERN, { message: 'Tarih YYYY-AA-GG biçiminde olmalı' })
+  to: string;
+
+  @IsOptional()
+  @IsIn(['day', 'channel', 'product'])
+  group_by: 'day' | 'channel' | 'product' = 'product';
+
+  @IsOptional()
+  @IsUUID()
+  company_id?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(50)
+  @Matches(CHANNEL_PATTERN, { message: CHANNEL_MSG })
+  channel?: string;
+}

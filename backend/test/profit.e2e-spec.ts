@@ -550,4 +550,104 @@ describe('profit cost profiles, commissions, overrides & variant desi (e2e, PRF-
       .expect(409);
     expect(inactiveRes.body.error.code).toBe('COMPANY_INACTIVE');
   });
+
+  it('computes product forecast, order profit (with approved return) and grouped profit report (PRF-02)', async () => {
+    // Set variant desi = 1.50, purchaseCost = 100.00 TRY, list price = 250.00 TRY
+    await http()
+      .patch(`/api/v1/products/${productA}/variants/${variantA}`)
+      .set(bearer(tokenA))
+      .send({ desi: '1.50' })
+      .expect(200);
+
+    await http()
+      .put(`/api/v1/products/${productA}/variants/${variantA}/cost`)
+      .set(bearer(tokenA))
+      .send({ amount: '100.00', currency: 'TRY' })
+      .expect(200);
+
+    await http()
+      .put(`/api/v1/products/${productA}/variants/${variantA}/prices/list`)
+      .set(bearer(tokenA))
+      .send({ amount: '250.00', currency: 'TRY' })
+      .expect(200);
+
+    // Create manual channel cost profile: 10% comm, 5 txn, 30 shipping (<=2 desi), 25 return ship, 3 pack
+    await http()
+      .post('/api/v1/profit/cost-profiles')
+      .set(bearer(tokenA))
+      .send({
+        companyId: companyA,
+        channel: 'manual',
+        validFrom: '2026-01-01T00:00:00.000Z',
+        commissionPct: '10.00',
+        transactionFee: '5.00',
+        returnRatePct: '5.00',
+        returnShippingFee: '25.00',
+        packagingFee: '3.00',
+        shippingBrackets: [{ maxDesi: '2.00', amount: '30.00' }],
+      })
+      .expect(201);
+
+    // 1. Product forecast profit
+    const forecast = await http()
+      .get(`/api/v1/profit/products/${variantA}?channel=manual`)
+      .set(bearer(tokenA))
+      .expect(200);
+    expect(forecast.body.data.salePrice).toBe('250.00');
+    expect(forecast.body.data.purchaseCost).toBe('100.00');
+    expect(forecast.body.data.missingCost).toBe(false);
+    // 250 - (comm 25 + txn 5 + ship 30 + expRet 1.25 + pack 3 + cost 100) = 85.75
+    expect(forecast.body.data.result.netProfit).toBe('85.75');
+
+    // 2. Manual order: 2 units @ 250.00 = 500.00
+    const orderId = (
+      await http()
+        .post('/api/v1/orders')
+        .set(bearer(tokenA))
+        .send({
+          companyId: companyA,
+          currency: 'TRY',
+          orderedAt: '2026-12-10T10:00:00.000Z',
+          items: [{ variantId: variantA, quantity: 2, unitPrice: '250.00' }],
+        })
+        .expect(201)
+    ).body.data.id as string;
+
+    // 500 - (comm 50 + txn 10 + ship 60 + pack 6 + cost 200) = 174.00
+    const orderProfit = await http()
+      .get(`/api/v1/profit/orders/${orderId}`)
+      .set(bearer(tokenA))
+      .expect(200);
+    expect(orderProfit.body.data.excluded).toBe(false);
+    expect(orderProfit.body.data.netRevenue).toBe('500.00');
+    expect(orderProfit.body.data.netProfit).toBe('174.00');
+    expect(orderProfit.body.data.commissionEstimated).toBe(true);
+
+    // Tenant B cannot read Tenant A's order or product profit
+    await http()
+      .get(`/api/v1/profit/orders/${orderId}`)
+      .set(bearer(tokenB))
+      .expect(404);
+    await http()
+      .get(`/api/v1/profit/products/${variantA}?channel=manual`)
+      .set(bearer(tokenB))
+      .expect(404);
+
+    // 3. Profitability report grouped by product & channel
+    const report = await http()
+      .get('/api/v1/profit/report?from=2026-12-10&to=2026-12-10&group_by=product')
+      .set(bearer(tokenA))
+      .expect(200);
+    expect(report.body.data).toHaveLength(1);
+    expect(report.body.data[0].netRevenue).toBe('500.00');
+    expect(report.body.data[0].netProfit).toBe('174.00');
+    expect(report.body.meta.totals[0].netProfit).toBe('174.00');
+
+    // Tenant B report is empty
+    const reportB = await http()
+      .get('/api/v1/profit/report?from=2026-12-10&to=2026-12-10&group_by=channel')
+      .set(bearer(tokenB))
+      .expect(200);
+    expect(reportB.body.data).toEqual([]);
+  });
 });

@@ -132,6 +132,85 @@ export class ProductsService {
     return row !== null;
   }
 
+  /** PRF-02: read-only variant cost/desi/price snapshot for product profit forecast. */
+  async profitVariantData(variantId: string) {
+    const row = await this.repository.prisma.productVariant.findFirst({
+      where: { id: variantId, deletedAt: null, product: { deletedAt: null } },
+      select: {
+        id: true,
+        companyId: true,
+        productId: true,
+        sku: true,
+        desi: true,
+        purchaseCost: true,
+        costCurrency: true,
+        product: { select: { name: true, categoryId: true } },
+        prices: {
+          where: { deletedAt: null },
+          select: { channel: true, amount: true, currency: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      productId: row.productId,
+      sku: row.sku,
+      productName: row.product.name,
+      categoryId: row.product.categoryId,
+      desi: row.desi === null ? null : money(row.desi),
+      purchaseCost: row.purchaseCost === null ? null : money(row.purchaseCost),
+      costCurrency: row.costCurrency,
+      prices: row.prices.map((p) => ({
+        channel: p.channel,
+        amount: money(p.amount),
+        currency: p.currency,
+      })),
+    };
+  }
+
+  /** PRF-02: batch read-only variant cost/desi/category snapshots for order profit calculation. */
+  async profitVariantsByIds(variantIds: string[]) {
+    if (variantIds.length === 0) {
+      return new Map<
+        string,
+        {
+          sku: string;
+          productName: string;
+          categoryId: string | null;
+          desi: string | null;
+          purchaseCost: string | null;
+          costCurrency: string | null;
+        }
+      >();
+    }
+    const rows = await this.repository.prisma.productVariant.findMany({
+      where: { id: { in: variantIds } },
+      select: {
+        id: true,
+        sku: true,
+        desi: true,
+        purchaseCost: true,
+        costCurrency: true,
+        product: { select: { name: true, categoryId: true } },
+      },
+    });
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          sku: r.sku,
+          productName: r.product.name,
+          categoryId: r.product.categoryId,
+          desi: r.desi === null ? null : money(r.desi),
+          purchaseCost: r.purchaseCost === null ? null : money(r.purchaseCost),
+          costCurrency: r.costCurrency,
+        },
+      ]),
+    );
+  }
+
   async list(user: AuthUser, q: ListProductsQuery) {
     const scope = await this.access.companyScope(user, 'products:read');
     let companyIds: string[] | undefined;

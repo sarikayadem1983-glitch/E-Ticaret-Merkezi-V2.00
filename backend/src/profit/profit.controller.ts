@@ -24,6 +24,8 @@ import {
   ListCategoryCommissionsQuery,
   ListCostProfilesQuery,
   ListListingOverridesQuery,
+  ProductProfitQuery,
+  ProfitReportQuery,
   UpdateCategoryCommissionDto,
   UpdateCostProfileDto,
   UpsertListingOverrideDto,
@@ -144,5 +146,35 @@ export class ProfitController {
   @RequirePermissions('products:write')
   deleteOverride(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
     return this.profit.deleteOverride(user, id);
+  }
+
+  // ---- PRF-02: Profit Calculations & Report ----
+
+  @Get('products/:variantId')
+  @RequirePermissions('products:write')
+  productProfit(
+    @CurrentUser() user: AuthUser,
+    @Param('variantId', uuid) variantId: string,
+    @Query() query: ProductProfitQuery,
+  ) {
+    return this.profit.calculateProductProfit(user, variantId, query);
+  }
+
+  @Get('orders/:orderId')
+  @RequirePermissions('orders:read', 'products:write')
+  orderProfit(
+    @CurrentUser() user: AuthUser,
+    @Param('orderId', uuid) orderId: string,
+  ) {
+    return this.profit.calculateOrderProfitById(user, orderId);
+  }
+
+  @Get('report')
+  @RequirePermissions('orders:read', 'products:write')
+  profitReport(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ProfitReportQuery,
+  ) {
+    return this.profit.getProfitReport(user, query);
   }
 }

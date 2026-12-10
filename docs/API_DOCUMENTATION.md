@@ -699,3 +699,11 @@ Yetki: okuma `products:read`, yazma `products:write`; firma bazlı uçlar üyeni
 - `GET /api/v1/profit/listing-overrides?company_id&variant_id&channel` → `{ data: [override] }`.
 - `PUT /api/v1/profit/listing-overrides` → 200 `{ data: override }` (`variantId` + `channel` için etkin özelleştirmeyi oluşturur veya günceller; `null` devralır, `"0"` sıfır olarak saklanır).
 - `DELETE /api/v1/profit/listing-overrides/:id` → 204 (soft delete).
+
+### Kâr hesaplama ve kârlılık raporu (PRF-02)
+
+Yetki: `products:write` (alış maliyeti gizliliği) ve sipariş/rapor uçlarında ayrıca `orders:read`. İptal (`cancelled`) ve tedarik edilemeyen (`unsupplied`) siparişler hariç tutulur; onaylı iadeler net adetten düşülür ve gerçekleşen iade kargo bedeli yansıtılır. Komisyon hakediş gelene kadar tahmini (`commissionEstimated: true`), alış maliyeti güncel `purchase_cost` (`costBasis: "current_purchase_cost"`) olarak etiketlenir.
+
+- `GET /api/v1/profit/products/:variantId?channel=&as_of?&sale_price?` → `{ data: { variantId, sku, productName, companyId, channel, currency, salePrice, priceSource, purchaseCost, missingCost, desi, profileSource, commissionEstimated, costBasis, result } }`.
+- `GET /api/v1/profit/orders/:orderId` → `{ data: { orderId, companyId, channel, status, currency, orderedAt, excluded, units, returnedUnits, grossRevenue, returnedRevenue, orderDiscount, netRevenue, productCost, commissionCost, shippingCost, returnCost, otherCost, totalCost, netProfit, marginPct, missingCostItems, items } }`.
+- `GET /api/v1/profit/report?from=&to=&group_by=day|channel|product&company_id?&channel?` → `{ data: [row], meta: { from, to, groupBy, excludedStatuses, commissionEstimated, costBasis, totals } }`. Tarihler İstanbul takvim günüdür (`YYYY-AA-GG`, en çok 366 gün, en çok 20 000 sipariş). Para birimleri asla toplanmaz.
