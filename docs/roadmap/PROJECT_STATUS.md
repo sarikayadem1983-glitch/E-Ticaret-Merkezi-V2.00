@@ -11,7 +11,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 62 / 21 görev. B: 22 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
-| Açık PR | #135 R-32, #186 INF-21 (smoke düzeltmesi, merge onayı bekliyor). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
+| Açık PR | #135 R-32. 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `9e97775` (2026-12-08; #164, #162, #165, #166, #167 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -312,7 +312,7 @@ Tamamlananlar (INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG
 
 | # | ID | Başlık | Bağımlılık / dış onay |
 |---|---|---|---|
-| 1 | INF-21 | Smoke görsel yükleme önkoşul düzeltmesi | PR #186 merge onayı (kullanıcı) |
+| 1 | R-32 (#135) | Trendyol ürün okumaları V2 `filterProducts` | Güncel main ile birleştirme + test; merge kullanıcı onayıyla; canlı doğrulama onaylı ilk ürün çekmede |
 | 2 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma (CRITICAL, veri migration) | FKC-02 tamam. Migration: izole prova + dev DB için kullanıcı onayı; çift fatura önleme |
 | 3 | EFT-01 | e-Faturam stage bağlantı denemesi | Dış: Trendyol e-Faturam test hesabı (e-posta, şifre, VKN/TCKN, seri önekleri, mükellef durumu) + IP kısıtlaması durumu; sonra staging'den kimlik doğrulama, ardından e-Arşiv/e-Fatura senaryoları. Canlı çağrı ve gerçek fatura kesimi kullanıcı onayıyla |
 | 4 | PRF-01 → PRF-02 | Performans işleri | PRF-01: CAT-05, ORD-01; PRF-02: PRF-01, SHP-01 |
@@ -411,6 +411,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-10 | INF-21 → DONE-NOT-DEPLOYED: kullanıcı onayıyla merge. Yalnız `deploy/smoke.mjs`; uygulama kodu değişmedi. `.gitignore`'a yerel `deploy/smoke-accounts.json` eklendi (smoke hesapları, commit edilmez) | [#186](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/186) `62b8556` | PR CI 7/7 yeşil (`b862c8d`) | Deploy yok; sonraki dev deploy ile DONE-MERGED |
 | 2026-12-09 | FKC-03 → DONE-NOT-DEPLOYED: kullanıcı onayıyla merge | [#176](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/176) `64bbfc2` | CI 7/7 yeşil | Deploy yok |
 | 2026-12-09 | Dev deploy `f865d00` (kullanıcı onayıyla): #176 FKC-03 → DONE-MERGED. Migration yok; backend kök `.env` açıkça yüklendi; `/health` ok; `/login` 200; FKC-03: FaturaKes host markası ve `/e-invoices` yönlendirmesi doğrulandı; FaturaKes origin ile BFF girişi 403 (dev `APP_EXTRA_ORIGINS` tanımsız, fail-closed beklenen). Not: `deploy/smoke.mjs` (repo sürümü) mevcut dev verisinde 37/46 (depo/stok/plan limiti çakışmaları: dolu veri, kod değil); dev betiği `tm-backups/smoke.mjs` 46/46 | #176, #177, (bu PR) | smoke 46/46, FKC-03 host 17/17 | dev `f865d00` |
 | 2026-12-09 | FKC-03 dev doğrulaması `f48d585`: FaturaKes origin `http://faturakes.localhost:3000` `APP_EXTRA_ORIGINS`'e eklendi (yalnız dev başlatma betiği); FK origin girişi 200, izinsiz ve listede olmayan origin 403, FK oturumlu sayfalar `/e-invoices`'a, varsayılan host `/dashboard`. Repo `deploy/smoke.mjs` dev'de 37/46 idi: nedeni eski `deploy/smoke-accounts.json` hesapları (dolu depo, plan limiti); 404'ler kanal hesabı oluşturulamadığı için `accId` boş (rotalar API ile aynı). Yalıtılmış DB'de 48/48. Not: izin listesi hostlar arası ortak; varsayılan host FK origin'den girişe izin verir | #178, (bu PR) | origin 11/11, yalıtılmış smoke 48/48 | dev `f48d585` |
