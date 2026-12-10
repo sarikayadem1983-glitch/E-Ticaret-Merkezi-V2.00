@@ -119,6 +119,13 @@ const accountView = (r: AccountRow) => ({
 type InvoiceRow = Prisma.EInvoiceGetPayload<object>;
 
 const money = (v: Prisma.Decimal) => v.toFixed(2);
+/** Per-feature live switches (default off). `EINVOICE_LIVE_CALLS` alone does not enable them. */
+const liveFlag = (name: 'EINVOICE_LIVE_CANCEL' | 'EINVOICE_LIVE_CREDIT_NOTE') => process.env[name] === 'true';
+/** Longer than an in-flight /cancel can last (integrator login + cancel, 30 s timeout each). */
+const CANCEL_CLAIM_GRACE_MS = 120_000;
+/** Internal: rolls back cancelSent's final transaction when local state changed meanwhile. */
+class CancelStateChanged extends Error {}
+
 const invoiceView = (r: InvoiceRow) => ({
   id: r.id,
   companyId: r.companyId,
@@ -593,6 +600,16 @@ export class EInvoiceService {
   async issue(user: AuthUser, id: string) {
     await this.assertManager(user);
     const row = await this.recoverIfStuck(await this.load(id));
+    if (row.invoiceType === 'IADE' && !liveFlag('EINVOICE_LIVE_CREDIT_NOTE')) {
+      const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
+      if (account?.mode === 'live') {
+        // No reference to the original invoice in the payload yet, and the accounting rule is unconfirmed.
+        throw invalid(
+          'EINVOICE_CREDIT_NOTE_LIVE_DISABLED',
+          'İade faturası canlı hesapta henüz kesilemez (orijinal fatura referansı ve muhasebe teyidi bekleniyor)',
+        );
+      }
+    }
 
     // Buyer and seller data and validation before anything is locked or sent.
     const { data: order } = await this.orders.get(user, row.orderId);
@@ -884,7 +901,8 @@ export class EInvoiceService {
   /**
    * EFT-03: cancels a sent e-invoice within its Turkish legal window (e-Fatura 8d, e-Arşiv 7d).
    * Atomically claims `cancelReason` on the row before the external provider call so concurrent
-   * `/cancel` and `/credit-note` requests serialize safely; rolls back the claim on provider failure.
+   * `/cancel` and `/credit-note` requests serialize safely. A definite provider rejection releases
+   * the claim; an uncertain outcome keeps it for `/cancel/resolve`. Live calls need EINVOICE_LIVE_CANCEL.
    */
   async cancelSent(user: AuthUser, id: string, dto: CancelEInvoiceDto) {
     await this.assertManager(user);
@@ -929,6 +947,17 @@ export class EInvoiceService {
       });
     }
 
+    // Resolve credentials and adapter before claiming: a failure here means nothing was sent.
+    const c = await this.credentialsFor(row.accountId);
+    const provider = this.provider(c.provider);
+    if (c.creds.mode === 'live' && !liveFlag('EINVOICE_LIVE_CANCEL')) {
+      // The e-Arşiv cancel endpoint is not verified yet (EFT-01 stage trial).
+      throw invalid(
+        'EINVOICE_CANCEL_LIVE_DISABLED',
+        'Canlı e-Arşiv iptali henüz açık değil; iptali entegratör portalından yapın, sonra sonucu iptal sonucu işleme adımıyla kaydedin',
+      );
+    }
+
     // Atomic pre-claim: locks the invoice row, verifies no live credit note exists, and prevents
     // concurrent /cancel or /credit-note calls from racing during the external provider call.
     await this.prisma.$transaction(async (tx) => {
@@ -955,8 +984,6 @@ export class EInvoiceService {
     });
 
     try {
-      const c = await this.credentialsFor(row.accountId);
-      const provider = this.provider(c.provider);
       await provider.cancel(c.creds, {
         kind,
         uuid: row.ettn,
@@ -999,18 +1026,23 @@ export class EInvoiceService {
     const cancelledAt = new Date();
     const saved = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
-        where: { id, status: 'sent', cancelledAt: null },
+        where: { id, status: 'sent', cancelledAt: null, cancelReason: dto.reason },
         data: {
           status: 'cancelled',
           cancelledAt,
           cancelReason: dto.reason,
         },
       });
-      if (count !== 1) {
-        throw new ConflictException({
-          code: 'EINVOICE_STATE',
-          message: 'Fatura durumu değişmiş',
-        });
+      const creditNote =
+        count === 1
+          ? await tx.eInvoice.findFirst({
+              where: { creditNoteOfId: id, status: { not: 'cancelled' } },
+              select: { id: true },
+            })
+          : null;
+      if (count !== 1 || creditNote) {
+        // Throwing rolls the update back; the row keeps its local state for the user to reconcile.
+        throw new CancelStateChanged();
       }
       await this.audit.record(
         {
@@ -1024,7 +1056,25 @@ export class EInvoiceService {
         tx,
       );
       return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    }).catch((err: unknown) => {
+      if (err instanceof CancelStateChanged) return null;
+      throw err;
     });
+    if (!saved) {
+      await this.audit.record({
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: 'EInvoice',
+        entityId: id,
+        before: { status: 'sent' },
+        after: { cancelState: 'provider_cancelled_local_changed', reason: dto.reason },
+      });
+      throw new ConflictException({
+        code: 'EINVOICE_CANCEL_STATE_CHANGED',
+        message:
+          'Entegratör iptali kabul etti ama fatura bu sırada değişti (iptal sonucu işlendi veya iade faturası açıldı); portal ve iade faturasını kontrol edin',
+      });
+    }
     return { data: invoiceView(saved) };
   }
 
@@ -1041,9 +1091,17 @@ export class EInvoiceService {
       throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Yalnızca kesilmiş ve iptal edilmemiş fatura için iptal sonucu işlenebilir' });
     }
     const pending = row.cancelReason !== null;
-    const manualEfatura = !pending && row.kind === 'efatura' && dto.result === 'cancelled' && !!dto.reason;
-    if (!pending && !manualEfatura) {
+    // Manual record of a portal cancellation (e-Fatura always; e-Arşiv while live cancel is off).
+    const manual = !pending && dto.result === 'cancelled' && !!dto.reason;
+    if (!pending && !manual) {
       throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Faturada sonucu bekleyen bir iptal yok' });
+    }
+    if (pending && Date.now() - row.updatedAt.getTime() < CANCEL_CLAIM_GRACE_MS) {
+      // A /cancel request may still be waiting for the integrator (login + cancel, 30 s each).
+      throw new ConflictException({
+        code: 'EINVOICE_CANCEL_IN_PROGRESS',
+        message: 'İptal isteği hâlâ sürüyor olabilir; birkaç dakika sonra tekrar deneyin',
+      });
     }
 
     const saved = await this.prisma.$transaction(async (tx) => {
@@ -1091,7 +1149,7 @@ export class EInvoiceService {
           entityType: 'EInvoice',
           entityId: id,
           before: { status: 'sent' },
-          after: { status: 'cancelled', reason, resolvedBy: 'user', manual: manualEfatura },
+          after: { status: 'cancelled', reason, resolvedBy: 'user', manual },
         },
         tx,
       );
