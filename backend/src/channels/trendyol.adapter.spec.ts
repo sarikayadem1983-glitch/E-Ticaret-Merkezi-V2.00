@@ -76,6 +76,30 @@ describe('TrendyolAdapter writes (INT-TY-02b)', () => {
     );
   });
 
+  it('looks up unapproved products after approved, taking a rate token per request', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json({ totalElements: 0, totalPages: 0, content: null }),
+      )
+      .mockResolvedValueOnce(
+        json({
+          totalPages: 1,
+          content: [{ barcode: 'U1', approved: false, salePrice: 10 }],
+        }),
+      );
+    const takeRate = vi.fn(() => Promise.resolve());
+    const a = new TrendyolAdapter('https://x.test', fetchImpl as never);
+    expect(await a.findByBarcode(creds, 'U1', takeRate)).toMatchObject({
+      barcode: 'U1',
+      approved: false,
+    });
+    const urls = fetchImpl.mock.calls.map((c) => (c as unknown as [string])[0]);
+    expect(urls[0]).toContain('/products/approved?');
+    expect(urls[1]).toContain('/products/unapproved?');
+    expect(takeRate).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses an unsafe batch id before calling Trendyol', async () => {
     const fetchImpl = vi.fn();
     const a = new TrendyolAdapter('https://x.test', fetchImpl as never);
@@ -126,7 +150,9 @@ describe('TrendyolAdapter common label (SHP-02)', () => {
 
   it('parseLabel keeps ZPL text and rejects anything else', () => {
     expect(
-      parseLabel({ data: [{ label: '^XA^XZ', format: 'zpl' }] }).content.toString(),
+      parseLabel({
+        data: [{ label: '^XA^XZ', format: 'zpl' }],
+      }).content.toString(),
     ).toBe('^XA^XZ');
     for (const bad of [
       null,
@@ -134,7 +160,11 @@ describe('TrendyolAdapter common label (SHP-02)', () => {
       { data: [] },
       { data: [{ label: '', format: 'PDF' }] },
       { data: [{ label: pdf, format: 'PNG' }] },
-      { data: [{ label: Buffer.from('<html>').toString('base64'), format: 'PDF' }] },
+      {
+        data: [
+          { label: Buffer.from('<html>').toString('base64'), format: 'PDF' },
+        ],
+      },
     ]) {
       expect(() => parseLabel(bad)).toThrow('CHANNEL_BAD_RESPONSE');
     }

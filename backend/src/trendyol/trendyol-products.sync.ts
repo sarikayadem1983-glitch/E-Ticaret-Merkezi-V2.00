@@ -4,6 +4,9 @@ import { ProductsService } from '../catalog/products.service.js';
 import {
   TrendyolAdapter,
   type TrendyolProduct,
+  PRODUCT_SOURCES,
+  PRODUCT_MAX_PAGES,
+  PRODUCT_PAGE_MAX,
 } from '../channels/trendyol.adapter.js';
 import { SyncError } from '../sync/sync-errors.js';
 import { SyncService } from '../sync/sync.service.js';
@@ -88,10 +91,10 @@ export function planNewProducts(
 }
 export const TRENDYOL_ADAPTER = Symbol('TRENDYOL_ADAPTER');
 
-/** Trendyol's documented maximum page size for the product list. */
-export const PAGE_SIZE = 200;
-/** Safety bound: 500 pages × 200 = 100k products per run. */
-export const MAX_PAGES = 500;
+/** V2 filterProducts maximum page size (R-32). */
+export const PAGE_SIZE = PRODUCT_PAGE_MAX;
+/** V2 limit page × size ≤ 10000: 100 pages × 100 = 10k products per source and run. */
+export const MAX_PAGES = PRODUCT_MAX_PAGES;
 
 export type PullPayload = Record<string, never>;
 
@@ -184,21 +187,24 @@ export class TrendyolProductsSync implements OnModuleInit {
     if (!ctx.liveCallsAllowed) {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
-    let page = 0;
-    let totalPages = 1;
-    while (page < totalPages && page < MAX_PAGES) {
-      await ctx.takeRate();
-      const res = await this.adapter.listProducts(
-        ctx.credentials,
-        page,
-        PAGE_SIZE,
-      );
-      totalPages = res.totalPages;
-      const unmatched = await this.processPage(res.items, ctx);
-      if (createFor !== undefined && unmatched.length > 0) {
-        await this.createMissing(unmatched, ctx, createFor);
+    for (const source of PRODUCT_SOURCES) {
+      let page = 0;
+      let totalPages = 1;
+      while (page < totalPages && page < MAX_PAGES) {
+        await ctx.takeRate();
+        const res = await this.adapter.listProducts(
+          ctx.credentials,
+          page,
+          PAGE_SIZE,
+          source,
+        );
+        totalPages = res.totalPages;
+        const unmatched = await this.processPage(res.items, ctx);
+        if (createFor !== undefined && unmatched.length > 0) {
+          await this.createMissing(unmatched, ctx, createFor);
+        }
+        page += 1;
       }
-      page += 1;
     }
   }
 
