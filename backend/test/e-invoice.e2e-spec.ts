@@ -636,4 +636,81 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
         .expect(200);
     }
   });
+
+  it('EFT-03: e-Fatura iptali manuel; belirsiz e-Arşiv iptali kilitli kalır ve sonucu işlenir', async () => {
+    await http()
+      .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+      .set(bearer(tokenA))
+      .send({ mode: 'live' })
+      .expect(200);
+    const sentInvoice = async () => {
+      const inv = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      await http().post(`/api/v1/e-invoices/${inv}/issue`).set(bearer(tokenA)).expect(200);
+      return inv;
+    };
+    const cancel = (id: string, reason = 'Müşteri vazgeçti', token = tokenA) =>
+      http().post(`/api/v1/e-invoices/${id}/cancel`).set(bearer(token)).send({ reason });
+    const resolve = (id: string, body: object, token = tokenA) =>
+      http().post(`/api/v1/e-invoices/${id}/cancel/resolve`).set(bearer(token)).send(body);
+    const creditNote = (id: string) =>
+      http().post(`/api/v1/e-invoices/${id}/credit-note`).set(bearer(tokenA)).send({});
+
+    try {
+      // 1. e-Fatura: /cancel never calls the provider.
+      const ef = await sentInvoice();
+      await sql("UPDATE e_invoices SET kind = 'efatura' WHERE id = $1", [ef]);
+      const calls = fake.cancelled.length;
+      const manual = await cancel(ef).expect(422);
+      expect(manual.body.error.code).toBe('EINVOICE_CANCEL_MANUAL_REQUIRED');
+      expect(fake.cancelled.length).toBe(calls);
+      // 5. Portal cancellation recorded; reason required.
+      await resolve(ef, { result: 'cancelled' }).expect(409);
+      await resolve(ef, { result: 'active' }).expect(409);
+      const efDone = await resolve(ef, { result: 'cancelled', reason: 'Portalda alıcı onayıyla iptal' }).expect(200);
+      expect(efDone.body.data).toMatchObject({ status: 'cancelled', cancelReason: 'Portalda alıcı onayıyla iptal' });
+
+      // 2. e-Arşiv definite rejection (4xx): claim released, retry works.
+      const rej = await sentInvoice();
+      fake.failNext = new ProviderError('ret', 400);
+      expect((await cancel(rej).expect(422)).body.error.code).toBe('EINVOICE_CANCEL_REJECTED');
+      await resolve(rej, { result: 'cancelled' }).expect(409);
+      expect((await cancel(rej).expect(200)).body.data.status).toBe('cancelled');
+
+      // 3. e-Arşiv uncertain (5xx): claim kept, credit note blocked, resolved as cancelled.
+      const unk = await sentInvoice();
+      fake.failNext = new ProviderError('zaman aşımı', 503);
+      expect((await cancel(unk).expect(409)).body.error.code).toBe('EINVOICE_CANCEL_UNCERTAIN');
+      expect((await creditNote(unk).expect(409)).body.error.code).toBe('EINVOICE_CREDIT_NOTE_NOT_ALLOWED');
+      await cancel(unk).expect(409);
+      await resolve(unk, {}, tokenA).expect(422);
+      await resolve(unk, { result: 'cancelled' }, tokenB).expect(404); // 7. tenant isolation
+      const unkDone = await resolve(unk, { result: 'cancelled' }).expect(200);
+      expect(unkDone.body.data).toMatchObject({ status: 'cancelled', cancelReason: 'Müşteri vazgeçti' });
+      await resolve(unk, { result: 'cancelled' }).expect(409);
+
+      // 4. Uncertain resolved as active: invoice stays valid, credit note allowed.
+      const act = await sentInvoice();
+      fake.failNext = new ProviderError('ağ hatası');
+      await cancel(act).expect(409);
+      const actDone = await resolve(act, { result: 'active' }).expect(200);
+      expect(actDone.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+      await creditNote(act).expect(201);
+
+      // 6. e-Fatura with a live credit note cannot be recorded as cancelled.
+      const efCn = await sentInvoice();
+      await sql("UPDATE e_invoices SET kind = 'efatura' WHERE id = $1", [efCn]);
+      await creditNote(efCn).expect(201);
+      const blocked = await resolve(efCn, { result: 'cancelled', reason: 'Portal iptali' }).expect(409);
+      expect(blocked.body.error.code).toBe('EINVOICE_HAS_CREDIT_NOTE');
+      const still = await http().get(`/api/v1/e-invoices/${efCn}`).set(bearer(tokenA)).expect(200);
+      expect(still.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+    } finally {
+      fake.failNext = null;
+      await http()
+        .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+        .set(bearer(tokenA))
+        .send({ mode: 'test' })
+        .expect(200);
+    }
+  });
 });

@@ -20,6 +20,7 @@ import {
 import {
   CancelEInvoiceDto,
   CreateCreditNoteDto,
+  ResolveCancelDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
   ListEInvoicesQuery,
@@ -131,6 +132,18 @@ export class EInvoicesController {
     @Body() dto: CancelEInvoiceDto,
   ) {
     return this.service.cancelSent(user, id, dto);
+  }
+
+  /** EFT-03: record an unconfirmed cancellation's outcome, or a portal e-Fatura cancellation. */
+  @Post('e-invoices/:id/cancel/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  resolveCancel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: ResolveCancelDto,
+  ) {
+    return this.service.resolveCancel(user, id, dto);
   }
 
   /** EFT-03: create a credit note (iade faturası) draft from a sent SATIS invoice. */

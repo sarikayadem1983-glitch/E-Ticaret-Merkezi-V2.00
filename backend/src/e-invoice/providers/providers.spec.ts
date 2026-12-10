@@ -248,6 +248,17 @@ describe('TrendyolEfaturamProvider (mock fetch)', () => {
     expect(ok).toEqual({ cancelled: true });
     expect(m.calls.some((c) => c.url.includes('/earchive/cancel'))).toBe(true);
   });
+
+  it('EFT-03: e-Fatura iptali hiçbir modda ağa çıkmaz (alıcı onayı gerekir)', async () => {
+    const m = mockFetch({ '/api/auth/signin': signin });
+    const prov = new TrendyolEfaturamProvider({ fetch: m.fn });
+    const err = await prov
+      .cancel(creds, { kind: 'efatura', uuid: 'u2', providerInvoiceId: 'E1', reason: 'İptal' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderError);
+    expect(err.phase).toBe('prepare');
+    expect(m.calls).toHaveLength(0);
+  });
 });
 
 describe('FakeEInvoiceProvider', () => {

@@ -34,6 +34,7 @@ import type { ListOrdersQuery } from '../orders/orders.dto.js';
 import type {
   CancelEInvoiceDto,
   CreateCreditNoteDto,
+  ResolveCancelDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
   ListEInvoicesQuery,
@@ -907,6 +908,13 @@ export class EInvoiceService {
         'Fatura türü (e-Fatura / e-Arşiv) bilinmediği için otomatik iptal yapılamaz; entegratör portalından işlem yapın',
       );
     }
+    if (row.kind === 'efatura') {
+      // e-Fatura cancellation needs the buyer's consent (portal request); it is never automatic.
+      throw invalid(
+        'EINVOICE_CANCEL_MANUAL_REQUIRED',
+        'e-Fatura iptali alıcı onayı gerektirir; iptali entegratör/GİB portalından yapın, sonra sonucu iptal sonucu işleme adımıyla kaydedin',
+      );
+    }
     const kind = row.kind;
     const check = checkCancelEligibility({
       status: row.status,
@@ -956,15 +964,35 @@ export class EInvoiceService {
         reason: dto.reason,
       });
     } catch (err) {
-      // Release the pre-claim if provider cancellation failed so the user can retry or credit-note.
-      await this.prisma.eInvoice.updateMany({
-        where: { id, status: 'sent', cancelledAt: null },
-        data: { cancelReason: null },
+      const definite =
+        err instanceof ProviderError &&
+        (err.phase === 'prepare' ||
+          (err.httpStatus !== undefined && err.httpStatus >= 400 && err.httpStatus < 500));
+      if (definite) {
+        // Provider definitely did not cancel: release the pre-claim so the user can retry or credit-note.
+        await this.prisma.eInvoice.updateMany({
+          where: { id, status: 'sent', cancelledAt: null, cancelReason: dto.reason },
+          data: { cancelReason: null },
+        });
+        throw new UnprocessableEntityException({
+          code: 'EINVOICE_CANCEL_REJECTED',
+          message: err.message,
+        });
+      }
+      // Outcome unknown (timeout, 5xx, crash): keep the claim so no credit note can be issued
+      // against a possibly cancelled invoice. The user checks the portal and resolves it.
+      await this.audit.record({
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: 'EInvoice',
+        entityId: id,
+        before: { status: 'sent' },
+        after: { cancelState: 'unknown', reason: dto.reason },
       });
-      const msg = err instanceof Error ? err.message : 'Entegratör iptal hatası';
-      throw new UnprocessableEntityException({
-        code: 'EINVOICE_CANCEL_REJECTED',
-        message: msg,
+      throw new ConflictException({
+        code: 'EINVOICE_CANCEL_UNCERTAIN',
+        message:
+          'İptal sonucu belirsiz; entegratör portalını kontrol edip sonucu iptal sonucu işleme adımıyla kaydedin',
       });
     }
 
@@ -992,6 +1020,78 @@ export class EInvoiceService {
           entityId: id,
           before: { status: 'sent' },
           after: { status: 'cancelled', reason: dto.reason },
+        },
+        tx,
+      );
+      return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    });
+    return { data: invoiceView(saved) };
+  }
+
+  /**
+   * EFT-03: records the outcome of a cancellation the system could not confirm.
+   * - Pending claim (`cancelReason` set, outcome unknown): `cancelled` finalizes, `active` releases.
+   * - e-Fatura has no automatic cancel: after the buyer-approved portal cancellation the user
+   *   records it here with `result: 'cancelled'` and a reason.
+   */
+  async resolveCancel(user: AuthUser, id: string, dto: ResolveCancelDto) {
+    await this.assertManager(user);
+    const row = await this.load(id);
+    if (row.status !== 'sent' || row.cancelledAt !== null) {
+      throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Yalnızca kesilmiş ve iptal edilmemiş fatura için iptal sonucu işlenebilir' });
+    }
+    const pending = row.cancelReason !== null;
+    const manualEfatura = !pending && row.kind === 'efatura' && dto.result === 'cancelled' && !!dto.reason;
+    if (!pending && !manualEfatura) {
+      throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Faturada sonucu bekleyen bir iptal yok' });
+    }
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      if (dto.result === 'active') {
+        const { count } = await tx.eInvoice.updateMany({
+          where: { id, status: 'sent', cancelledAt: null, cancelReason: row.cancelReason },
+          data: { cancelReason: null },
+        });
+        if (count !== 1) throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Fatura durumu değişmiş' });
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: 'EInvoice',
+            entityId: id,
+            before: { cancelState: 'unknown' },
+            after: { cancelState: 'active', resolvedBy: 'user' },
+          },
+          tx,
+        );
+        return tx.eInvoice.findFirstOrThrow({ where: { id } });
+      }
+
+      const reason = pending ? (row.cancelReason as string) : (dto.reason as string);
+      // Claim first (row lock), then check credit notes: serializes with createCreditNote.
+      const { count } = await tx.eInvoice.updateMany({
+        where: { id, status: 'sent', cancelledAt: null, cancelReason: pending ? row.cancelReason : null },
+        data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
+      });
+      if (count !== 1) throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Fatura durumu değişmiş' });
+      const liveCreditNote = await tx.eInvoice.findFirst({
+        where: { creditNoteOfId: id, status: { not: 'cancelled' } },
+        select: { id: true },
+      });
+      if (liveCreditNote) {
+        throw new ConflictException({
+          code: 'EINVOICE_HAS_CREDIT_NOTE',
+          message: 'Aktif iade faturası bulunan fatura iptal edilemez',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { status: 'sent' },
+          after: { status: 'cancelled', reason, resolvedBy: 'user', manual: manualEfatura },
         },
         tx,
       );
@@ -1072,6 +1172,7 @@ export class EInvoiceService {
         if (!origAcc) {
           const fallbackAcc = await tx.eInvoiceAccount.findFirst({
             where: { companyId: original.companyId, isActive: true, deletedAt: null },
+            orderBy: { createdAt: 'asc' },
             select: { id: true },
           });
           if (!fallbackAcc) {

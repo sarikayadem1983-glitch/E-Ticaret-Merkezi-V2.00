@@ -398,6 +398,10 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
   }
 
   async cancel(creds: ProviderCredentials, req: CancelRequest): Promise<{ cancelled: true }> {
+    if (req.kind === 'efatura') {
+      // e-Fatura cancellation needs the buyer's consent via the portal; never automatic (EFT-03).
+      throw new ProviderError('e-Fatura iptali otomatik yapılmaz; portal üzerinden alıcı onayıyla yapılır', undefined, 'prepare');
+    }
     let s: Session;
     try {
       s = await this.login(creds);
@@ -408,10 +412,8 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
       }
       throw new ProviderError((err as Error).message, undefined, 'prepare');
     }
-    const path =
-      req.kind === 'efatura'
-        ? '/api/invoice/documents/outgoing-einvoice/cancel'
-        : '/api/invoice/documents/earchive/cancel';
+    // e-Arşiv cancel path is not verified against e-Faturam docs; verify in the EFT-01 stage trial.
+    const path = '/api/invoice/documents/earchive/cancel';
     await this.request(creds, 'POST', path, {
       token: s.token,
       body: {

@@ -92,3 +92,13 @@ uyarlaması), `fake.provider.ts`. Farklar: global oturum yok (örnek başına ö
 Decimal, **canlı ortam yalnız `allowLive: true` ile** (varsayılan kapalı; `EINVOICE_LIVE_CALLS` + kullanıcı onayı).
 Testler sahte `fetch` ile (ağ yok, gerçek fatura yok). Kalan EFT-01 işi: kimlik bilgisinin şifreli saklanması
 (CRITICAL), Nest modülüne bağlama, stage test hesabıyla bağlantı denemesi (sözleşme + IP tanımı gerekir).
+
+## 9. İptal ve iade faturası (EFT-03, 2026-12-10)
+
+- **e-Arşiv:** 7 gün (İstanbul takvim günü) içinde `POST /e-invoices/:id/cancel`; önce satırda iptal kilidi (`cancelReason`) alınır, sonra entegratör çağrılır.
+  - Kesin ret (`ProviderError` `phase: 'prepare'` veya 4xx): kilit bırakılır, fatura geçerli kalır.
+  - Belirsiz sonuç (zaman aşımı, 5xx, ağ): kilit korunur; iade faturası açılamaz. Kullanıcı portalı kontrol edip `POST /e-invoices/:id/cancel/resolve` ile `cancelled` veya `active` işler. Böylece iptal edilmiş olabilecek faturaya iade faturası kesilmez ve fatura takılı kalmaz.
+- **e-Fatura:** iptal alıcı onayı gerektirir (TTK m. 21/2: 8 gün alıcının itiraz süresi). Sistem otomatik iptal etmez (422 `EINVOICE_CANCEL_MANUAL_REQUIRED`; adaptör de `phase: 'prepare'` ile reddeder). Portalda yapılan iptal `/cancel/resolve` `{ result: 'cancelled', reason }` ile kaydedilir.
+- **Doğrulanmamış:** e-Faturam e-Arşiv iptal ucu (`/api/invoice/documents/earchive/cancel`) dokümanla doğrulanmadı; EFT-01 stage denemesinde doğrulanacak. Canlı çağrı `EINVOICE_LIVE_CALLS` ile kapalı.
+- **Muhasebe teyidi bekliyor:** nihai tüketici iadesinde satıcının `IADE` tipli e-Arşiv düzenlemesi ve e-Fatura mükellefi alıcıda iade faturasını kimin keseceği mali müşavirle teyit edilecek; o zamana kadar iade faturası canlıda kesilmez.
+

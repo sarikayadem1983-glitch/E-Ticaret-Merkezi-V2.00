@@ -115,6 +115,21 @@ export class CancelEInvoiceDto {
   reason!: string;
 }
 
+/** EFT-03: records the outcome of an unconfirmed cancellation, or a portal e-Fatura cancellation. */
+export class ResolveCancelDto {
+  @IsIn(['cancelled', 'active'])
+  result!: 'cancelled' | 'active';
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(3, { message: 'İptal nedeni en az 3 karakter olmalı' })
+  @MaxLength(300)
+  reason?: string;
+}
+
 export class CreditNoteLineDto {
   @Type(() => Number)
   @IsInt()

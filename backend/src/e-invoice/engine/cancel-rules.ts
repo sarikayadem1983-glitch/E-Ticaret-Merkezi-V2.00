@@ -3,8 +3,10 @@
  * Pure, deterministic, Decimal-based (no I/O).
  *
  * Legal windows (Europe/Istanbul calendar days from `sentAt`):
- * - e-Fatura (`efatura`): 8 days (TTK m. 21/2). After 8 days, direct cancellation is refused;
- *   a credit note (`IADE`) must be issued instead.
+ * - e-Fatura (`efatura`): 8 days (TTK m. 21/2 is the buyer's objection period). e-Fatura
+ *   cancellation needs the buyer's consent via the portal, so the system never cancels it
+ *   automatically; the user records the portal result (`/cancel/resolve`). After 8 days a
+ *   credit note (`IADE`) is the expected route.
  * - e-Arşiv (`earsiv`): 7 days. After 7 days, direct cancellation is refused; a credit note
  *   (`IADE`) must be issued instead.
  */
