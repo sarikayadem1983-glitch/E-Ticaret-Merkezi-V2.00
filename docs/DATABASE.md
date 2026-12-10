@@ -245,3 +245,15 @@ Migration `20261113120000_sync_engine`. İzole test veritabanında denendi; dev 
 - `channel_external_refs`: pazaryeri kaydı → yerel kayıt. Tekil: `(tenant_id, channel_account_id, entity_type, external_id)`; aynı sipariş iki kez içeri alınamaz. `entity_type` ∈ `order | product | variant | claim_item` (`claim_item`: Trendyol iade kalemi → yerel sipariş kalemi; tekil anahtar aynı iadenin iki kez stoğa dönmesini engeller); `payload_hash` sha256 hex. Eski sürüm (`external_updated_at` daha eski) yenisinin üzerine yazmaz.
 - `tm_app`: iki tabloda SELECT/INSERT/UPDATE; DELETE yok.
 - `down.sql` tablolarda veri varken durur.
+
+### Kârlılık maliyet profilleri ve varyant desi (PRF-01)
+
+Migration `20261210150000_profit_cost_profiles`. İzole provadan (15/15) geçti; dev veritabanına uygulanması kullanıcı onayı bekler.
+
+- `product_variants.desi` (`NUMERIC(8,2) NULL`): hacimsel ağırlık (null = 0 desi). CHECK `desi IS NULL OR (desi >= 0 AND desi <= 999999.99)`.
+- `cost_profiles` — tenant + firma + kanal bazlı gider profili (`valid_from`, `currency`, yüzde oranları `NUMERIC(5,2)`, tutarlar `NUMERIC(12,2)`, `return_shipping_fee` nullable = kargo baremi, `deleted_at`). Kısmi tekil indeks: `(tenant_id, company_id, channel, valid_from) WHERE deleted_at IS NULL`.
+- `shipping_brackets` — profile bağlı desi baremleri (`max_desi NUMERIC(8,2)`, `amount NUMERIC(12,2)`). Tekil: `(tenant_id, profile_id, max_desi)`; FK `(tenant_id, profile_id)` → `cost_profiles(tenant_id, id)` ON DELETE CASCADE.
+- `category_commissions` — tenant kategorisi + kanal bazlı tarih aralıklı komisyon (`rate NUMERIC(5,2)`, `valid_from`, `valid_to NULL`, `deleted_at`). CHECK `valid_to IS NULL OR valid_to > valid_from`. Kısmi tekil indeks: `(tenant_id, channel, category_id, valid_from) WHERE deleted_at IS NULL`.
+- `listing_cost_overrides` — varyant + kanal bazlı özel gider değerleri (`null` = devral, `0` = sıfır olarak uygula). Bileşik FK `(tenant_id, company_id, variant_id)` → `product_variants(tenant_id, company_id, id)`. Kısmi tekil indeks: `(tenant_id, variant_id, channel) WHERE deleted_at IS NULL`.
+- `tm_app`: `cost_profiles`, `category_commissions`, `listing_cost_overrides` için SELECT/INSERT/UPDATE (DELETE yok); `shipping_brackets` için SELECT/INSERT/UPDATE/DELETE (profil düzenlemede baremler atomik yenilenir).
+- Geri dönüş: `down.sql` (herhangi bir satır veya dolu `desi` varken durur).

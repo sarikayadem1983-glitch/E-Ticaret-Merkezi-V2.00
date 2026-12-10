@@ -15,6 +15,12 @@ export type Decimal = Prisma.Decimal;
 /** 0 ≤ amount ≤ 9 999 999 999.99 (NUMERIC(12,2)), at most 2 fraction digits. */
 export const AMOUNT_PATTERN = /^(0|[1-9]\d{0,9})(\.\d{1,2})?$/;
 
+/** 0 ≤ desi ≤ 999 999.99 (NUMERIC(8,2)), at most 2 fraction digits (PRF-01). */
+export const DESI_PATTERN = /^(0|[1-9]\d{0,5})(\.\d{1,2})?$/;
+
+/** 0 ≤ pct ≤ 100 (NUMERIC(5,2)), at most 2 fraction digits (PRF-01). */
+export const PCT_PATTERN = /^(100(\.0{1,2})?|(0|[1-9]\d?)(\.\d{1,2})?)$/;
+
 /** Currencies accepted for prices; the database only checks the ISO 4217 shape. */
 export const CURRENCIES = ['TRY', 'USD', 'EUR'] as const;
 

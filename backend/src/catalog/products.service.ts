@@ -113,6 +113,25 @@ export class ProductsService {
     return this.repository.prisma.product.count({ where: { deletedAt: null } });
   }
 
+  /** PRF-01: read-only cross-module check for an active variant and its company. */
+  async findActiveVariantRef(
+    variantId: string,
+  ): Promise<{ id: string; companyId: string; productId: string } | null> {
+    return this.repository.prisma.productVariant.findFirst({
+      where: { id: variantId, deletedAt: null, product: { deletedAt: null } },
+      select: { id: true, companyId: true, productId: true },
+    });
+  }
+
+  /** PRF-01: read-only cross-module check for an active category. */
+  async hasActiveCategory(categoryId: string): Promise<boolean> {
+    const row = await this.repository.prisma.category.findFirst({
+      where: { id: categoryId, deletedAt: null },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async list(user: AuthUser, q: ListProductsQuery) {
     const scope = await this.access.companyScope(user, 'products:read');
     let companyIds: string[] | undefined;

@@ -63,6 +63,10 @@ model Tenant {
   stockReservations         StockReservation[]
   stockThresholds           StockThreshold[]
   productImages             ProductImage[]
+  costProfiles              CostProfile[]
+  shippingBrackets          ShippingBracket[]
+  categoryCommissions       CategoryCommission[]
+  listingCostOverrides      ListingCostOverride[]
 
   @@map("tenants")
 }
@@ -189,6 +193,8 @@ model Company {
   orders          Order[]
   customers       Customer[]
   warehouses      Warehouse[]
+  costProfiles    CostProfile[]
+  listingCostOverrides ListingCostOverride[]
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -381,7 +387,8 @@ model Category {
   children Category[] @relation("CategoryTree")
   products Product[]
 
-  channelMappings CategoryChannelMapping[]
+  channelMappings     CategoryChannelMapping[]
+  categoryCommissions CategoryCommission[]
 
   @@unique([tenantId, id])
   // SQL-only: unique (tenant_id, slug) WHERE deleted_at IS NULL.
@@ -453,6 +460,8 @@ model ProductVariant {
   purchaseCost Decimal? @map("purchase_cost") @db.Decimal(12, 2)
   costCurrency String? @map("cost_currency") @db.Char(3)
   purchaseCostUpdatedAt DateTime? @map("purchase_cost_updated_at") @db.Timestamptz
+  /// PRF-01: volumetric shipping weight (desi); null = 0 desi in profit calculations.
+  desi      Decimal?  @db.Decimal(8, 2)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz
@@ -467,6 +476,7 @@ model ProductVariant {
   stockReservations StockReservation[]
   stockThresholds   StockThreshold[]
   images            ProductImage[]
+  listingCostOverrides ListingCostOverride[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1283,4 +1293,111 @@ model EInvoiceUsage {
 
   @@id([tenantId, period])
   @@map("e_invoice_usage")
+}
+
+/// PRF-01: tenant + company + channel cost profile with effective date (`valid_from`).
+/// Partial unique index (tenant_id, company_id, channel, valid_from) WHERE deleted_at IS NULL exists in SQL only.
+model CostProfile {
+  id                   String    @id @default(uuid()) @db.Uuid
+  tenantId             String    @map("tenant_id") @db.Uuid
+  companyId            String    @map("company_id") @db.Uuid
+  channel              String    @db.VarChar(50)
+  currency             String    @default("TRY") @db.Char(3)
+  validFrom            DateTime  @default(now()) @map("valid_from") @db.Timestamptz
+  commissionPct        Decimal   @map("commission_pct") @db.Decimal(5, 2)
+  paymentCommissionPct Decimal   @default(0) @map("payment_commission_pct") @db.Decimal(5, 2)
+  transactionFee       Decimal   @default(0) @map("transaction_fee") @db.Decimal(12, 2)
+  lowAmountThreshold   Decimal   @default(0) @map("low_amount_threshold") @db.Decimal(12, 2)
+  lowAmountSurcharge   Decimal   @default(0) @map("low_amount_surcharge") @db.Decimal(12, 2)
+  returnRatePct        Decimal   @default(0) @map("return_rate_pct") @db.Decimal(5, 2)
+  /// null = use shipping bracket for the variant's desi.
+  returnShippingFee    Decimal?  @map("return_shipping_fee") @db.Decimal(12, 2)
+  penaltyRatePct       Decimal   @default(0) @map("penalty_rate_pct") @db.Decimal(5, 2)
+  penaltyFee           Decimal   @default(0) @map("penalty_fee") @db.Decimal(12, 2)
+  packagingFee         Decimal   @default(0) @map("packaging_fee") @db.Decimal(12, 2)
+  storageFee           Decimal   @default(0) @map("storage_fee") @db.Decimal(12, 2)
+  adShare              Decimal   @default(0) @map("ad_share") @db.Decimal(12, 2)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company          Company           @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  shippingBrackets ShippingBracket[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@index([tenantId, companyId, channel, validFrom(sort: Desc)])
+  @@map("cost_profiles")
+}
+
+/// PRF-01: desi-based shipping bracket belonging to a CostProfile.
+model ShippingBracket {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  profileId String   @map("profile_id") @db.Uuid
+  maxDesi   Decimal  @map("max_desi") @db.Decimal(8, 2)
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  profile CostProfile @relation(fields: [tenantId, profileId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, profileId, maxDesi])
+  @@index([tenantId, profileId])
+  @@map("shipping_brackets")
+}
+
+/// PRF-01: date-ranged commission rate for a tenant category on a channel.
+/// Partial unique index (tenant_id, channel, category_id, valid_from) WHERE deleted_at IS NULL exists in SQL only.
+model CategoryCommission {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  channel    String    @db.VarChar(50)
+  categoryId String    @map("category_id") @db.Uuid
+  rate       Decimal   @db.Decimal(5, 2)
+  validFrom  DateTime  @default(now()) @map("valid_from") @db.Timestamptz
+  validTo    DateTime? @map("valid_to") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, channel, categoryId, validFrom(sort: Desc)], map: "category_commissions_lookup_idx")
+  @@map("category_commissions")
+}
+
+/// PRF-01: per-variant, per-channel cost overrides (null = inherit from category/profile).
+/// Partial unique index (tenant_id, variant_id, channel) WHERE deleted_at IS NULL exists in SQL only.
+model ListingCostOverride {
+  id                   String    @id @default(uuid()) @db.Uuid
+  tenantId             String    @map("tenant_id") @db.Uuid
+  companyId            String    @map("company_id") @db.Uuid
+  variantId            String    @map("variant_id") @db.Uuid
+  channel              String    @db.VarChar(50)
+  currency             String    @default("TRY") @db.Char(3)
+  commissionPct        Decimal?  @map("commission_pct") @db.Decimal(5, 2)
+  paymentCommissionPct Decimal?  @map("payment_commission_pct") @db.Decimal(5, 2)
+  transactionFee       Decimal?  @map("transaction_fee") @db.Decimal(12, 2)
+  shipping             Decimal?  @db.Decimal(12, 2)
+  lowAmountSurcharge   Decimal?  @map("low_amount_surcharge") @db.Decimal(12, 2)
+  expectedReturn       Decimal?  @map("expected_return") @db.Decimal(12, 2)
+  expectedPenalty      Decimal?  @map("expected_penalty") @db.Decimal(12, 2)
+  packaging            Decimal?  @db.Decimal(12, 2)
+  storage              Decimal?  @db.Decimal(12, 2)
+  adShare              Decimal?  @map("ad_share") @db.Decimal(12, 2)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company        @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [tenantId, companyId, variantId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, companyId, variantId])
+  @@map("listing_cost_overrides")
 }
