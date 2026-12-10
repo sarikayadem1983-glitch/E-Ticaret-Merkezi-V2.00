@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ClientContext } from './backend-client';
+import { scopeForRequestHost } from '@/lib/product-scope';
 import { serverEnv } from './env';
 
 /** Same shape as the backend: `{ error: { code, message, details } }`. */
@@ -23,6 +24,7 @@ export function clientContext(req: Request): ClientContext {
   return {
     ip: req.headers.get('x-tm-client-ip') ?? 'unknown',
     userAgent: req.headers.get('user-agent') ?? '',
+    product: scopeForRequestHost(req.headers.get('host')),
   };
 }
 
@@ -31,18 +33,23 @@ export const CSRF_HEADER = 'x-tm-csrf';
 
 /**
  * CSRF defence for cookie-authenticated requests, on top of SameSite=Lax:
- * 1. Origin must be exactly the app's origin (browsers always send it on POST/PATCH/DELETE).
+ * 1. Origin must be exactly one of the app's origins (browsers always send it on POST/PATCH/DELETE).
  * 2. Sec-Fetch-Site, when sent, must be same-origin.
  * 3. A custom header must be present; cross-site forms cannot set one and
  *    cross-origin fetch would need a CORS preflight the BFF never grants.
  * Returns an error response, or null when the request may proceed.
  */
-export function checkCsrf(req: Request, appOrigin = serverEnv().appOrigin) {
+export function checkCsrf(
+  req: Request,
+  appOrigins: string | readonly string[] = serverEnv().appOrigins,
+) {
+  const allowed = typeof appOrigins === 'string' ? [appOrigins] : appOrigins;
   if (SAFE_METHODS.has(req.method)) return null;
   const origin = req.headers.get('origin');
   const site = req.headers.get('sec-fetch-site');
   if (
-    origin !== appOrigin ||
+    origin === null ||
+    !allowed.includes(origin) ||
     (site !== null && site !== 'same-origin') ||
     req.headers.get(CSRF_HEADER) !== '1'
   ) {
@@ -64,13 +71,26 @@ export async function readJsonBody(
       response: errorResponse(415, 'UNSUPPORTED_MEDIA_TYPE', 'JSON bekleniyor'),
     };
   }
-  const text = await req.text();
-  if (Buffer.byteLength(text) > maxBytes) {
-    return {
-      ok: false,
-      response: errorResponse(413, 'PAYLOAD_TOO_LARGE', 'İstek gövdesi izin verilen boyutu aşıyor'),
-    };
+  const tooLarge = {
+    ok: false as const,
+    response: errorResponse(413, 'PAYLOAD_TOO_LARGE', 'İstek gövdesi izin verilen boyutu aşıyor'),
+  };
+  if (Number(req.headers.get('content-length') ?? 0) > maxBytes) return tooLarge;
+  // Counted while reading: a body over the limit is never buffered whole.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return tooLarge;
+    }
+    chunks.push(value);
   }
+  const text = Buffer.concat(chunks).toString('utf8');
   try {
     return { ok: true, body: JSON.parse(text) as unknown };
   } catch {

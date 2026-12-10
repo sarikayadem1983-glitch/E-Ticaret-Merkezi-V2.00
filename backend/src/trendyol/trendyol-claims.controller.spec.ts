@@ -4,12 +4,16 @@ import { SyncError } from '../sync/sync-errors.js';
 import {
   parseApproveBody,
   parseRejectBody,
+  sniffClaimFile,
   TrendyolClaimsController,
 } from './trendyol-claims.controller.js';
 
 const creds = { supplierId: '123', apiKey: 'k', apiSecret: 's' };
 const CI = 'f9da2317-876b-4b86-b8f7-0535c3b65731';
 const user = { sub: 'u1' } as never;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+const PDF = Buffer.from('%PDF-1.4 x');
+const b64 = (b: Buffer) => b.toString('base64');
 const C = '00000000-0000-4000-8000-000000000001';
 const A = '00000000-0000-4000-8000-000000000002';
 
@@ -49,6 +53,23 @@ describe('TrendyolAdapter claim writes (INT-TY-03c-2)', () => {
     ).toBeUndefined();
   });
 
+  it('rejects with attachments in the files field', async () => {
+    const f = vi.fn(() => Promise.resolve(new Response('', { status: 200 })));
+    const a = new TrendyolAdapter('https://x.test', f as never);
+    await a.rejectClaimItems(creds, 'c1', [CI], 201, 'farklı', [
+      { name: 'a.png', contentType: 'image/png', data: PNG },
+      { name: 'b.pdf', contentType: 'application/pdf', data: PDF },
+    ]);
+    const form = (f.mock.calls[0] as unknown as [string, RequestInit])[1]
+      .body as FormData;
+    const files = form.getAll('files') as File[];
+    expect(files.map((x) => [x.name, x.type, x.size])).toEqual([
+      ['a.png', 'image/png', PNG.length],
+      ['b.pdf', 'application/pdf', PDF.length],
+    ]);
+    expect(form.get('claimIssueReasonId')).toBe('201');
+  });
+
   it('refuses bad input without calling Trendyol', async () => {
     const f = vi.fn();
     const a = new TrendyolAdapter('https://x.test', f as never);
@@ -63,6 +84,16 @@ describe('TrendyolAdapter claim writes (INT-TY-03c-2)', () => {
     ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
     await expect(
       a.rejectClaimItems(creds, 'a', [CI], 1651, 'x'.repeat(501)),
+    ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
+    const png = { name: 'a.png', contentType: 'image/png' as const, data: PNG };
+    await expect(
+      a.rejectClaimItems(creds, 'a', [CI], 451, 'x', [png]),
+    ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
+    await expect(
+      a.rejectClaimItems(creds, 'a', [CI], 51, 'x', [png, png, png, png]),
+    ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
+    await expect(
+      a.rejectClaimItems(creds, 'a', [CI], 51, 'x', [{ ...png, name: '../a.png' }]),
     ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
     expect(f).not.toHaveBeenCalled();
   });
@@ -79,7 +110,34 @@ describe('claim body parsing', () => {
         reasonId: 1651,
         description: ' gelmedi ',
       }),
-    ).toEqual({ claimItemIds: [CI], reasonId: 1651, description: 'gelmedi' });
+    ).toEqual({
+      claimItemIds: [CI],
+      reasonId: 1651,
+      description: 'gelmedi',
+      files: [],
+    });
+    const withFiles = parseRejectBody({
+      claimItemIds: [CI],
+      reasonId: 201,
+      description: 'farklı ürün',
+      files: [
+        { name: 'C:\\x\\../../etc/foto.exe', data: b64(PNG) },
+        { name: 'tutanak.pdf', data: b64(PDF) },
+      ],
+    });
+    expect(withFiles.files.map((f) => [f.name, f.contentType])).toEqual([
+      ['foto.png', 'image/png'],
+      ['tutanak.pdf', 'application/pdf'],
+    ]);
+    expect(withFiles.files[0].data.equals(PNG)).toBe(true);
+  });
+
+  it('detects file types by their first bytes only', () => {
+    expect(sniffClaimFile(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(sniffClaimFile(PNG)).toBe('image/png');
+    expect(sniffClaimFile(PDF)).toBe('application/pdf');
+    expect(sniffClaimFile(Buffer.from('<svg/>'))).toBeNull();
+    expect(sniffClaimFile(Buffer.from('MZ'))).toBeNull();
   });
 
   it.each([
@@ -90,6 +148,43 @@ describe('claim body parsing', () => {
     [parseRejectBody, { claimItemIds: [CI], reasonId: 51, description: 'x' }],
     [parseRejectBody, { claimItemIds: [CI], reasonId: 451, description: ' ' }],
     [parseRejectBody, { claimItemIds: [CI], reasonId: 451 }],
+    [parseRejectBody, { claimItemIds: [CI], reasonId: 2101, description: 'x' }],
+    [parseRejectBody, { claimItemIds: [CI], reasonId: 51, description: 'x', files: [] }],
+    [
+      parseRejectBody,
+      { claimItemIds: [CI], reasonId: 451, description: 'x', files: [{ name: 'a.png', data: b64(PNG) }] },
+    ],
+    [
+      parseRejectBody,
+      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.svg', data: b64(Buffer.from('<svg/>')) }] },
+    ],
+    [
+      parseRejectBody,
+      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.png', data: 'not base64!' }] },
+    ],
+    [
+      parseRejectBody,
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: Array.from({ length: 4 }, () => ({ name: 'a.png', data: b64(PNG) })),
+      },
+    ],
+    [
+      parseRejectBody,
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: [{ name: 'big.pdf', data: b64(Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)])) }],
+      },
+    ],
+    [
+      parseRejectBody,
+      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.png', data: b64(PNG), x: 1 }] },
+    ],
+    [parseRejectBody, { claimItemIds: [CI], reasonId: 451, description: 'x', extra: 1 }],
   ] as const)('refuses %#', (fn, body) => {
     expect(() => (fn as (b: unknown) => unknown)(body)).toThrow(
       'Geçersiz istek',
@@ -190,6 +285,7 @@ describe('TrendyolClaimsController (INT-TY-03c-2)', () => {
       ['i2'],
       451,
       'analiz',
+      [],
     );
     expect(audit.record).toHaveBeenCalledTimes(2);
     expect(audit.record).toHaveBeenLastCalledWith(

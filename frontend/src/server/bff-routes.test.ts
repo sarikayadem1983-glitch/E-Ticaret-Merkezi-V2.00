@@ -15,6 +15,7 @@ describe('matchBffRoute', () => {
     ['POST', `companies/${ID}/deactivate`, ''],
     ['POST', `companies/${ID}/activate`, ''],
     ['GET', 'auth/me', ''],
+    ['GET', 'auth/me/export', ''],
     ['GET', 'auth/memberships', ''],
     ['GET', 'users', ''],
     ['PUT', `users/${ID}/access`, ''],
@@ -93,6 +94,9 @@ describe('matchBffRoute', () => {
     ['auth endpoint', 'POST', 'auth/refresh'],
     ['auth endpoint', 'POST', 'auth/logout'],
     ['auth endpoint', 'POST', 'auth/switch-tenant'],
+    // OPS-05: erasure only through /api/auth/account/erase, which ends the session.
+    ['erasure (own route)', 'POST', 'auth/me/erase'],
+    ['export write', 'POST', 'auth/me/export'],
     ['wrong method', 'POST', 'auth/memberships'],
     ['health', 'GET', 'health'],
     ['wrong method', 'DELETE', `companies/${ID}`],
@@ -154,7 +158,20 @@ describe('matchBffRoute', () => {
       ['POST', `${acc}/${ID}/trendyol/orders-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/stock-price-push`, ''],
+      ['POST', `${acc}/${ID}/trendyol/content-push`, ''],
+      ['POST', `${acc}/${ID}/trendyol/claims/c-1/approve`, ''],
+      ['GET', 'plan', ''],
     ];
+    expect(match('POST', `${acc}/${ID}/trendyol/claims/c-1/reject`)).toMatchObject({
+      ok: true,
+      body: true,
+      bodyLimit: 7 * 1024 * 1024,
+    });
+    expect(match('POST', `${acc}/${ID}/trendyol/claims/c-1/approve`)).not.toHaveProperty('bodyLimit');
+    expect(match('POST', `${acc}/${ID}/trendyol/content-push`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
     expect(match('POST', `${acc}/${ID}/trendyol/stock-price-push`)).toMatchObject({
       ok: true,
       body: true,
@@ -316,5 +333,30 @@ describe('matchBffRoute', () => {
     expect(match('DELETE', `customers/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('PATCH', `customers/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'customers/not-a-uuid/anonymize')).toEqual({ ok: false, status: 404 });
+  });
+
+  it('allows the e-invoice routes and nothing around them (FKC-02)', () => {
+    const acc = `companies/${ID}/e-invoice-accounts`;
+    expect(match('GET', acc).ok).toBe(true);
+    expect(match('POST', acc)).toMatchObject({ ok: true, body: true });
+    expect(match('PATCH', `${acc}/${ID}`)).toMatchObject({ ok: true, body: true });
+    expect(match('DELETE', `${acc}/${ID}`).ok).toBe(true);
+    expect(match('POST', `${acc}/${ID}/test-connection`)).toMatchObject({ ok: true, body: false });
+    expect(
+      match('GET', `companies/${ID}/e-invoices`, 'page=1&status=sent&issue_state=unknown&from=x'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', `companies/${ID}/e-invoices/pending-orders`, 'search=1').ok).toBe(true);
+    expect(match('POST', 'e-invoices')).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `e-invoices/${ID}`).ok).toBe(true);
+    expect(match('POST', `e-invoices/${ID}/issue`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `e-invoices/${ID}/cancel-draft`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `e-invoices/${ID}/resolve`)).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `companies/${ID}/e-invoices`, 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+    expect(match('GET', `${acc}/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('DELETE', `e-invoices/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `e-invoices/${ID}/send`)).toEqual({ ok: false, status: 404 });
   });
 });

@@ -59,6 +59,13 @@ const asRow = (
 export class InvitationsRepository {
   constructor(@InjectPrisma() readonly prisma: TenantPrismaClient) {}
 
+  /** SUB-04: pending, unexpired invitations (each holds a user seat). */
+  countPending(tx: PrismaTx): Promise<number> {
+    return tx.invitation.count({
+      where: { status: 'pending', expiresAt: { gt: new Date() } },
+    });
+  }
+
   create(
     tx: PrismaTx,
     data: {

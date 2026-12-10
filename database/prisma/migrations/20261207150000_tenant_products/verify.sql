@@ -1,0 +1,5 @@
+-- FKC-01 post-migration checks for database/scripts/backup-and-rehearse.sh (rows: name|t/f|detail).
+SELECT 'pv_column', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'tenants' AND column_name = 'pazarvision_enabled' AND is_nullable = 'NO' AND column_default = 'true')::text::char, 'pazarvision_enabled NOT NULL DEFAULT true';
+SELECT 'fk_column', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'tenants' AND column_name = 'faturakes_plan' AND is_nullable = 'YES')::text::char, 'faturakes_plan NULL';
+SELECT 'existing_keep_pv', (NOT EXISTS (SELECT 1 FROM tenants WHERE NOT pazarvision_enabled OR faturakes_plan IS NOT NULL))::text::char, 'mevcut tenantlar PazarVision açık, FaturaKes yok';
+SELECT 'app_reads', has_column_privilege('tm_app', 'tenants', 'faturakes_plan', 'SELECT')::text::char, 'tm_app okuyabilir';

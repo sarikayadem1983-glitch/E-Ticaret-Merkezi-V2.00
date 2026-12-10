@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
@@ -20,10 +21,16 @@ import {
   seedMember,
   registerOwner,
 } from './helpers.js';
+import {
+  INVITATIONS_CONFIG,
+  loadInvitationsConfig,
+} from './../src/invitations/invitations.config.js';
 
 const PASSWORD = 'Correct-Horse-9';
 
 /** Captures mail instead of sending it; `failNext` simulates an SMTP outage. */
+const FK_ORIGIN = 'http://faturakes.test.local:3000';
+
 class FakeTransport implements MailTransport {
   sent: OutgoingMail[] = [];
   failNext = false;
@@ -145,7 +152,13 @@ describe('Invitations (e2e)', () => {
   const accept = (token: string, body: Record<string, unknown> = {}) =>
     http()
       .post('/api/v1/invitations/accept')
-      .send({ token, name: 'Davetli', password: PASSWORD, ...body });
+      .send({
+        token,
+        name: 'Davetli',
+        password: PASSWORD,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        ...body,
+      });
 
   const roleId = async (tenantId: string, key: string) =>
     (
@@ -158,7 +171,18 @@ describe('Invitations (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp(
       {},
-      { providers: [{ provide: MAIL_TRANSPORT, useValue: mail }] },
+      {
+        providers: [
+          { provide: MAIL_TRANSPORT, useValue: mail },
+          {
+            provide: INVITATIONS_CONFIG,
+            useValue: loadInvitationsConfig({
+              ...process.env,
+              FATURAKES_ORIGIN: FK_ORIGIN,
+            }),
+          },
+        ],
+      },
     );
     ownerA = await register(slugs[0]);
     ownerB = await register(slugs[1]);
@@ -208,6 +232,36 @@ describe('Invitations (e2e)', () => {
         replacesInactiveMembership: false,
       });
       expect(mail.tokenFor(to)).toBeTruthy();
+    });
+
+    it('FKC-06: link origin follows the product; forged values fall back to APP_ORIGIN', async () => {
+      const origin = (to: string) =>
+        mail.sent
+          .filter((m) => m.to === to)
+          .at(-1)
+          ?.text.match(/(https?:\/\/[^/\s]+)\/invite\//)?.[1];
+      const fk = email('fk');
+      await inviteCompany(ownerA, fk)
+        .set({ 'x-tm-product': 'faturakes' })
+        .expect(201);
+      expect(origin(fk)).toBe(FK_ORIGIN);
+      const pv = email('pv');
+      await inviteCompany(ownerA, pv).expect(201);
+      expect(origin(pv)).not.toBe(FK_ORIGIN);
+      const forged = email('forged');
+      await inviteCompany(ownerA, forged)
+        .set({ 'x-tm-product': 'https://evil.example' })
+        .expect(201);
+      expect(origin(forged)).toBe(origin(pv));
+      const { id } = (
+        await http().get('/api/v1/invitations').set(bearer(ownerA)).expect(200)
+      ).body.data.find((i: { email: string }) => i.email === pv);
+      await http()
+        .post(`/api/v1/invitations/${id}/resend`)
+        .set(bearer(ownerA))
+        .set({ 'x-tm-product': 'faturakes' })
+        .expect(200);
+      expect(origin(pv)).toBe(FK_ORIGIN);
     });
 
     it('stores only the token hash', async () => {
@@ -735,7 +789,7 @@ describe('Invitations (e2e)', () => {
       const res = await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(session))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(200);
       expect(res.body.data).toMatchObject({ tenantId: tenantA });
       expect(JSON.stringify(res.body)).not.toMatch(/accessToken|refreshToken/);
@@ -749,7 +803,7 @@ describe('Invitations (e2e)', () => {
       await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(session))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(404);
     });
 
@@ -760,7 +814,7 @@ describe('Invitations (e2e)', () => {
       const res = await http()
         .post('/api/v1/invitations/accept-as-current')
         .set(bearer(ownerB))
-        .send({ token })
+        .send({ token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION })
         .expect(403);
       expect(res.body.error.code).toBe('INVITATION_OTHER_ACCOUNT');
       const [row] = await sql<{ status: string }>(
@@ -768,6 +822,34 @@ describe('Invitations (e2e)', () => {
         [sha256(token)],
       );
       expect(row.status).toBe('pending');
+    });
+
+    it('accept refuses a missing or old privacy notice version and keeps the invitation (OPS-05)', async () => {
+      const to = email('kvkk-missing');
+      await inviteCompany(ownerA, to).expect(201);
+      const token = mail.tokenFor(to);
+      for (const privacyNoticeVersion of [undefined, 'eski-surum']) {
+        const res = await accept(token, { privacyNoticeVersion }).expect(422);
+        expect(
+          res.body.error.details.map((d: { field: string }) => d.field),
+        ).toContain('privacyNoticeVersion');
+      }
+      const [row] = await sql<{ status: string }>(
+        'SELECT status FROM invitations WHERE token_hash = $1',
+        [sha256(token)],
+      );
+      expect(row.status).toBe('pending');
+
+      await accept(token).expect(200);
+      const proof = await sql<{ after: { version: string } }>(
+        `SELECT a.after FROM audit_logs a JOIN users u ON u.id::text = a.entity_id::text
+         WHERE u.email = $1 AND a.entity_type = 'PrivacyNoticeAcceptance'
+           AND a.tenant_id = $2`,
+        [to, tenantA],
+      );
+      expect(proof.map((p) => p.after.version)).toEqual([
+        PRIVACY_NOTICE_VERSION,
+      ]);
     });
 
     it('accept-as-current needs a session', async () => {
@@ -1024,7 +1106,12 @@ describe('Invitations rate limits (e2e)', () => {
         .set('X-Forwarded-For', ip)
         .send({
           token: 'x'.repeat(43),
-          ...(path === 'accept' ? { password: PASSWORD } : {}),
+          ...(path === 'accept'
+            ? {
+                password: PASSWORD,
+                privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+              }
+            : {}),
         });
     await call().expect(404);
     await call().expect(404);
@@ -1091,7 +1178,11 @@ describe('Invitations: existing-account lockout (e2e)', () => {
       http()
         .post('/api/v1/invitations/accept')
         .set('X-Forwarded-For', ip)
-        .send({ token, password });
+        .send({
+          token,
+          password,
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        });
 
     await accept('Wrong-Password-1').expect(401);
     await accept('Wrong-Password-2').expect(401);

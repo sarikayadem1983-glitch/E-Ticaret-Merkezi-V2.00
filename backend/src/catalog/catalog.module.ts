@@ -21,10 +21,11 @@ import { ImagesService } from './images.service.js';
 import { ProductsService } from './products.service.js';
 import { VariantCostsService } from './variant-costs.service.js';
 import { VariantCostsController } from './variant-costs.controller.js';
+import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 /** Categories, brands, products and variants (CAT-02), variant attributes (CAT-03). Companies are read through CompaniesService. */
 @Module({
-  imports: [AccessModule, CompaniesModule, RateLimitModule, StorageModule],
+  imports: [AccessModule, CompaniesModule, PlanLimitsModule, RateLimitModule, StorageModule],
   controllers: [
     CategoriesController,
     BrandsController,

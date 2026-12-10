@@ -1,6 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { isPageInScope, SCOPE_HOME, scopeForRequestHost } from '@/lib/product-scope';
 
-const PUBLIC_PAGES = new Set(['/login', '/register', '/forgot-password']);
+const PUBLIC_PAGES = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  // OPS-05: the privacy notice must be readable before registering.
+  '/aydinlatma-metni',
+]);
 /** Token links from e-mails (USR-19) and invitations: open without a session. */
 const PUBLIC_PREFIXES = ['/invite/', '/reset-password/', '/verify-email/'];
 
@@ -24,8 +31,10 @@ export function proxy(req: NextRequest) {
     if (pathname !== '/') url.searchParams.set('next', pathname);
     return NextResponse.redirect(url);
   }
-  if (pathname === '/') {
-    return NextResponse.redirect(new URL('/dashboard', req.url));
+  // FKC-03: the host picks the product view; the backend still checks the subscription.
+  const scope = scopeForRequestHost(req.headers.get('host') ?? req.nextUrl.host);
+  if (pathname === '/' || (!isPublic && !isPageInScope(scope, pathname))) {
+    return NextResponse.redirect(new URL(SCOPE_HOME[scope], req.url));
   }
   return NextResponse.next();
 }

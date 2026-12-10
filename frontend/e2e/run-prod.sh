@@ -5,7 +5,7 @@
 #   bash frontend/e2e/run-prod.sh [playwright args]
 #
 # Needs: backend built, migrations applied, and DATABASE_URL, REDIS_URL, JWT_ACCESS_SECRET,
-# SESSION_SECRET, SMTP_* (Mailpit) and STORAGE_* (local MinIO on MINIO_PORT) in the environment.
+# SMTP_* (Mailpit) and STORAGE_* (local MinIO on MINIO_PORT) in the environment.
 # Use a throwaway database and Redis database: the tests create accounts and clear rate limits.
 # The backend runs without NODE_ENV=production: that mode refuses Mailpit (SMTP without TLS).
 set -euo pipefail
@@ -35,6 +35,26 @@ export STORAGE_ENDPOINT="https://localhost:$S3_TLS" STORAGE_FORCE_PATH_STYLE=tru
 export BFF_TRUST_PROXY=loopback TRUST_PROXY=loopback
 export NODE_EXTRA_CA_CERTS="$CERT"
 export NEXT_TELEMETRY_DISABLED=1
+
+# INF-13: the production BFF refuses a weak SESSION_SECRET and a Redis without a strong password.
+# Fresh random values for this run only. In CI the job's throwaway Redis gets the password at
+# runtime; locally set E2E_REDIS_URL to a password-protected throwaway Redis instead.
+export SESSION_SECRET="$(openssl rand -hex 32)"
+if [ -n "${E2E_REDIS_URL:-}" ]; then
+  export REDIS_URL="$E2E_REDIS_URL"
+elif [ "${CI:-}" = "true" ]; then
+  RPW="$(openssl rand -hex 24)"
+  (cd "$FE/../backend" && RPW="$RPW" node -e "
+    const { Redis } = require('ioredis');
+    const r = new Redis(process.env.REDIS_URL);
+    r.config('SET', 'requirepass', process.env.RPW).then(() => r.quit(), (e) => { console.error(e.message); process.exit(1); });
+  ")
+  REDIS_URL="$(RPW="$RPW" node -e "const u = new URL(process.env.REDIS_URL); u.password = process.env.RPW; console.log(u.href)")"
+  export REDIS_URL
+else
+  echo "E2E_REDIS_URL gerekli: şifreli, atılabilir bir Redis (ör. redis://:<şifre>@127.0.0.1:6380)" >&2
+  exit 2
+fi
 LOGS="${E2E_LOG_DIR:-$FE/test-results-logs}"
 mkdir -p "$LOGS"
 

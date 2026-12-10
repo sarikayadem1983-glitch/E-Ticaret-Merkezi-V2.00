@@ -1,6 +1,8 @@
 import { type Page, expect } from '@playwright/test';
 import { Redis } from 'ioredis';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 export const PASSWORD = 'E2e-Sifre-2026!';
 
@@ -33,6 +35,31 @@ export async function resetRateLimits() {
   }
 }
 
+/**
+ * SUB-04: test stores get the unlimited plan, so flows that create several
+ * companies or invite users are not bound by the default plan. Uses the
+ * backend's `pg` and MIGRATION_DATABASE_URL (schema owner). Test environment only.
+ */
+export async function setUnlimitedPlan(slug: string) {
+  const url = process.env.MIGRATION_DATABASE_URL;
+  if (!url) throw new Error('MIGRATION_DATABASE_URL gerekli (SUB-04 test paketi)');
+  // The frontend has no pg dependency; the backend's is reused (both are installed in CI).
+  const { Client } = createRequire(join(__dirname, '..', '..', 'backend', 'package.json'))('pg') as {
+    Client: new (o: { connectionString: string }) => {
+      connect(): Promise<void>;
+      query(sql: string, params: unknown[]): Promise<unknown>;
+      end(): Promise<void>;
+    };
+  };
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  try {
+    await client.query("UPDATE tenants SET plan = 'business' WHERE slug = $1", [slug]);
+  } finally {
+    await client.end();
+  }
+}
+
 export async function register(page: Page, account: Account) {
   await resetRateLimits();
   await page.goto('/register');
@@ -41,6 +68,8 @@ export async function register(page: Page, account: Account) {
   await page.getByLabel('Ad soyad').fill(account.name);
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Şifre').fill(PASSWORD);
+  // OPS-05: the privacy notice must be accepted.
+  await page.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
   await page.getByRole('button', { name: 'Hesap oluştur' }).click();
   // INF-20: no session after registering; the account is created in the background.
   await expect(page.getByRole('heading', { name: 'E-postanızı kontrol edin' })).toBeVisible();
@@ -48,6 +77,7 @@ export async function register(page: Page, account: Account) {
     await login(page, account.email);
     try {
       await expect(page).toHaveURL(/\/dashboard$/, { timeout: 2_000 });
+      await setUnlimitedPlan(account.slug);
       return;
     } catch {
       await resetRateLimits();

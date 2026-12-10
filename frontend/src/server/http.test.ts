@@ -1,4 +1,5 @@
-import { checkCsrf, readJsonBody, readRawBody, relayFile } from './http';
+import { afterEach, vi } from 'vitest';
+import { checkCsrf, clientContext, readJsonBody, readRawBody, relayFile } from './http';
 
 const APP = 'http://localhost:3000';
 
@@ -9,6 +10,17 @@ function req(method: string, headers: Record<string, string> = {}, body?: string
 const valid = { origin: APP, 'x-tm-csrf': '1', 'sec-fetch-site': 'same-origin' };
 
 describe('checkCsrf', () => {
+  it('accepts each configured origin and nothing else (FKC-03)', () => {
+    const FK = 'https://faturakes.example';
+    const both = [APP, FK];
+    expect(checkCsrf(req('POST', valid), both)).toBeNull();
+    expect(checkCsrf(req('POST', { ...valid, origin: FK }), both)).toBeNull();
+    expect(checkCsrf(req('POST', { ...valid, origin: 'https://evil.example' }), both)?.status).toBe(403);
+    expect(checkCsrf(req('POST', { ...valid, origin: FK }), APP)?.status).toBe(403);
+    const { origin: _o, ...noOrigin } = valid;
+    expect(checkCsrf(req('POST', noOrigin), both)?.status).toBe(403);
+  });
+
   it('lets safe methods through', () => {
     expect(checkCsrf(req('GET'), APP)).toBeNull();
   });
@@ -55,6 +67,16 @@ describe('readJsonBody', () => {
       req('POST', { 'content-type': 'application/json' }, JSON.stringify({ x: 'a'.repeat(70_000) })),
     );
     expect(!big.ok && big.response.status).toBe(413);
+  });
+
+  it('refuses by Content-Length before reading and honours a larger route limit', async () => {
+    const declared = await readJsonBody(
+      req('POST', { 'content-type': 'application/json', 'content-length': '999999' }, '{}'),
+    );
+    expect(!declared.ok && declared.response.status).toBe(413);
+    const body = JSON.stringify({ x: 'a'.repeat(70_000) });
+    const ok = await readJsonBody(req('POST', { 'content-type': 'application/json' }, body), 100_000);
+    expect(ok.ok).toBe(true);
   });
 });
 
@@ -112,5 +134,17 @@ describe('relayFile (SHP-02)', () => {
     );
     expect(err.status).toBe(409);
     expect(err.headers.get('content-type')).toBe('application/json');
+  });
+});
+
+describe('clientContext product (FKC-06)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const at = (host: string) => new Request(`http://${host}/api/auth/password/forgot`, { headers: { host } });
+
+  it('takes the product from the host against FATURAKES_HOSTS', () => {
+    vi.stubEnv('FATURAKES_HOSTS', 'faturakes.localhost');
+    expect(clientContext(at('faturakes.localhost:3000')).product).toBe('faturakes');
+    expect(clientContext(at('localhost:3000')).product).toBe('pazarvision');
+    expect(clientContext(at('evil.example')).product).toBe('pazarvision');
   });
 });

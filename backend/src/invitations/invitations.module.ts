@@ -14,6 +14,7 @@ import {
 import { InvitationsController } from './invitations.controller.js';
 import { InvitationsRepository } from './invitations.repository.js';
 import { InvitationsService } from './invitations.service.js';
+import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { InvitationsService } from './invitations.service.js';
     CompaniesModule,
     MailModule,
     MembershipsModule,
+    PlanLimitsModule,
     RateLimitModule,
     TenantsModule,
   ],
@@ -36,5 +38,6 @@ import { InvitationsService } from './invitations.service.js';
     InvitationsRepository,
     InvitationsService,
   ],
+  exports: [InvitationsService],
 })
 export class InvitationsModule {}

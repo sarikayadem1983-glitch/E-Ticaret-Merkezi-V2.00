@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# INF-11: root side of a deploy. Install root-owned, outside anything the deploy user can write:
+#   install -o root -g root -m 755 deploy/host/pv-deploy-root /usr/local/sbin/pv-deploy-root
+#   /etc/sudoers.d/pazarvision:  deploy ALL=(root) NOPASSWD: /usr/local/sbin/pv-deploy-root
+# /opt/pazarvision is a root-owned clone. The commit must be on origin/main (deploy and rollback);
+# the deploy scripts then run from that exact commit.
+set -euo pipefail
+ACTION="${1:?}"; SHA="${2:?}"
+case "$ACTION" in deploy|rollback) ;; *) echo "geçersiz işlem" >&2; exit 2;; esac
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "geçersiz sha" >&2; exit 2; }
+REPO=/opt/pazarvision
+[ "$(stat -c %u "$REPO")" = 0 ] || { echo "$REPO root'a ait olmalı" >&2; exit 2; }
+git -C "$REPO" fetch -q origin main
+git -C "$REPO" merge-base --is-ancestor "$SHA" origin/main || { echo "$SHA origin/main üzerinde değil" >&2; exit 2; }
+if [ "$ACTION" = deploy ]; then
+  git -C "$REPO" checkout -q --detach "$SHA"
+  exec "$REPO/deploy/deploy-host.sh" deploy "$SHA"
+fi
+# Rollback runs the scripts of the currently deployed checkout; the SHA only authorises the request.
+exec "$REPO/deploy/deploy-host.sh" rollback

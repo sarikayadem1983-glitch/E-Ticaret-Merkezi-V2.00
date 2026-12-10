@@ -56,9 +56,9 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | INF-09 | Kuyruk altyapısı (BullMQ/Redis): tenant context taşıyan job, retry/backoff, ölü kuyruk, idempotency anahtarı | P0 | PR #6 merge | 3 | CRITICAL | A | DONE-MERGED (PR #14, merge `6fef239`; dev `f010233`, 2026-10-30) | Job tenant context'i olmadan çalışamaz; başarısız iş ölü kuyrukta görünür | U, E, S | Yüksek (job'da tenant sızıntısı) | Öneri (onay bekliyor) |
 | INF-10 | CI pipeline (GitHub Actions): lint, typecheck, unit, e2e (servis konteynerli PG/Redis), frontend test; PR'da zorunlu kontrol | P0 | — | 2 | STANDARD | A | DONE-MERGED (PR #11, merge `9c405bd`; dev `f010233`, 2026-10-30) | PR'da tüm kontroller otomatik koşar; kırmızı PR merge edilemez | CI | Orta (CI'da secret) | Öneri (onay bekliyor) |
-| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | P1 | INF-10 | 4 | CRITICAL | B | PLANNED | Tek komut/iş akışıyla staging deploy; rollback denenmiş | Smoke | Yüksek | Öneri (onay bekliyor) |
+| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | P1 | INF-10 | 4 | CRITICAL | B | DONE-MERGED (PR #159, merge `daf5ef9`, dev `daf5ef9`; Docker imajları, prod compose, Caddy, Images/Deploy iş akışları, doğrulanmış yedek, deploy/rollback, yerel staging; bağımsız inceleme CLEAN; `docs/DEPLOY.md`) | Tek komut/iş akışıyla staging deploy; rollback denenmiş | Smoke | Yüksek | Öneri (onay bekliyor) |
 | INF-12 | Nesne depolama (S3 uyumlu; dev'de MinIO): tenant önekli anahtar, imzalı URL | P0 | — | 2 | STANDARD | A | DONE-MERGED (PR #77, canlı testler PR #86; dev'de MinIO ile doğrulandı, 2026-11-22) | Bir tenant başka tenant'ın nesnesine imzalı URL üretemez | U, E, S | Orta | Öneri (onay bekliyor) |
-| INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | P1 | INF-11 | 2 | CRITICAL | B | PLANNED | Eksik/zayıf secret ile uygulama açılmaz | U | Yüksek | Öneri (onay bekliyor) |
+| INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | P1 | INF-11 | 2 | CRITICAL | B | DONE-MERGED (PR #157, merge `de3f6e1`, dev `daf5ef9`; açılış doğrulaması `main.ts` + modül, prod zayıf secret reddi, `deploy/generate-secrets.mjs`; bağımsız inceleme CLEAN) | Eksik/zayıf secret ile uygulama açılmaz | U | Yüksek | Öneri (onay bekliyor) |
 
 ### INF-E3 Canlı öncesi güvenlik sertleştirmesi
 
@@ -71,6 +71,7 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 | INF-18 | Mağaza değiştirmede Redis hatası: sahte "token hırsızlığı" audit'i ve tüm cihazlardan çıkışın önlenmesi | P0 | PR #6 merge | 2 | CRITICAL | A | DONE-MERGED (PR #10, merge `113b522`; dev `f010233`, 2026-10-30) | Switch sırasında Redis hatası → istek 503, refresh zinciri bozulmaz, `REFRESH_REUSE` audit'i yazılmaz | U, E (Redis hata enjeksiyonu) | Yüksek | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | P1 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | Eşzamanlı iki istek tek refresh yapar, oturum açık kalır | F, P | Orta | Öneri (onay bekliyor) |
 | INF-20 | Kayıtta `409` ile hesap varlığının sızması (kullanıcı numaralandırma) | P1 | USR-T9 | 1 | CRITICAL | B | DONE-MERGED (PR #81; dev `804886c`, 2026-11-22; kullanıcı onayı 2026-11-16: kayıt oturum açmaz, dolu slug sessizce `-2…` eki alır) | Var olan e-postayla kayıt aynı yanıtı döner, sahibine e-posta gider | E, S | Orta | Öneri (onay bekliyor) |
+| INF-21 | Smoke: önceki adım başarısızken (ör. Redis kapalı, kayıt 503) `deploy/smoke.mjs` görsel yükleme (IMG-01) bölümü boş yükleme URL'siyle `TypeError: Failed to parse URL` atıp çöküyor; bağımlı testler `skip` olmalı, betik `SONUÇ` satırını yazmalı | P2 | — | 0,5 | FAST | B | DONE-PR (PR #186) | Önkoşul yoksa IMG-01 testleri atlanır; çökme yok; yalıtılmış koşu (`deploy/smoke-isolated.sh`) Redis kapalı ve açıkken | E | Düşük | Kullanıcı kararı (2026-12-09) |
 
 ## M02 — Kullanıcılar, firmalar, roller (`USR`)
 
@@ -112,7 +113,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | USR-T15 | Playwright akışları (davet, erişim, mağaza değiştirme, mobil) | P1 | USR-T13 | 1 | STANDARD | B | DONE-MERGED (PR #87; dev `ceee47e`, 2026-11-22) | Plan T15 testlerinin kalan kısmı. Kalan (USR-T15b): başka mağazadaki mevcut kullanıcının kabul + isteğe bağlı mağaza değiştirme, açık sekmede rol değişikliği, mobil kart testleri. MVP dilimi: USR-T15a | P | Düşük | Onaylı plan |
 | USR-T15a | Playwright çekirdek akışlar: owner muhasebeciyi A firmasına davet eder, davetli yalnızca A'yı görür; iptal edilen bağlantı geçersiz sayfası; pasife alınan kullanıcı sonraki işlemde çıkış yapar | P1 | USR-T13a | 1 | STANDARD | A | DONE-MERGED (PR #26, merge `eb6baf6`; dev `5ac1401`, 2026-11-12) | 2 ardışık koşuda PASS | P | Düşük | Onaylı plan — MVP dilimi (bölme: öneri, onay bekliyor) |
 | USR-T16 | Tam doğrulama ve PR | P0 | USR-T14, USR-T15a | 1 | STANDARD | A | DONE-MERGED (PR #28, merge `8bd98db`; dev `5ac1401`, 2026-11-12) | Plan T16 adımları (MVP dilimleri için; T9b–T15b B'de ayrı PR) | Tümü | Düşük | Onaylı plan |
-| USR-18 | Aşama 2 migration: `users.tenant_id` / `users.is_active` eski kolonlarını kaldırma; önce guard ve login/refresh'in `users.is_active` okuması yeni modele taşınır | P1 | USR-T16, kullanıcı onayı | 3 | CRITICAL | B | BLOCKED (T16 + ayrı migration onayı) | `user-state.ts`, guard ve auth repository kolonu okumaz; prova + verify ok; rollback provası | M, U, E | Kritik (veri, erişim) | Öneri (onay bekliyor) |
+| USR-18 | Aşama 2 migration: eski `users.tenant_id` kolonunu (ve iki indeksini) kaldırma. `users.is_active` **korunur**: global hesap anahtarıdır; login, refresh, JwtAuthGuard, kurtarma ve hesap silme okur (karar 2026-12-06). Önce `User.tenantId`'siz kod, sonra migration; geri dönüş `down.sql` ile `_mig_snapshot_users`'tan | P1 | USR-T16, kullanıcı onayı | 3 | CRITICAL | B | DONE-MERGED (PR #154; dev `5e7de12`, migration dev DB'ye 2026-12-06 kullanıcı onayıyla uygulandı; snapshot tabloları korundu) | Kod `users.tenant_id` okumaz; `is_active` dokunulmaz (spec); `backup-and-rehearse.sh` 14/14; kullanıcı/üyelik/yetki parmak izleri eşit; `down.sql` `tenant_id` değerlerini birebir geri getirir | M, U, E | Kritik (veri, erişim) | Öneri (onay bekliyor) |
 
 ### USR-E3 Hesap güvenliği
 
@@ -203,9 +204,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-TY-01 | Trendyol bağlantısı + ürün oluşturma/güncelleme, batch durum takibi | P0 | INT-02, CAT-06, CAT-03, IMG-01 | 5 | STANDARD | A | IN-PROGRESS (2026-11-24 kullanıcı kararıyla bölündü: 01a ürün çekme + eşleştirme, salt okuma → DONE-MERGED (PR #95, merge `1a855ad`; dev `1a855ad`, 2026-11-24; canlı okuma denemesi 2026-11-24: 207 ürün, 0 eşleşme); ek: eşleşmeyenleri taslak ürün olarak içe aktarma → DONE-MERGED (PR #97, merge `b96aa2d`; dev deploy 2026-11-24; canlı içe aktarma 206 varyant / 203 taslak ürün, 1 atlandı); 01b 2026-12-02 kullanıcı kararıyla bölündü: 01b-1 onaylı ürünlerin ad/açıklama güncellemesi (V2 `content-bulk-update`, elle, 1–20 ürün) IN-PROGRESS (dal `feature/int-ty-01b-content-push`); 01b-2 yeni ürün oluşturma (kategori/özellik/marka eşleştirme + kalıcı HTTPS görsel) PLANNED, OPS-03 prod alan adı sonrası; canlıda yazma her adımda kullanıcı onayıyla) | Stage ortamında ürün onaya gönderilir, batch sonucu ürüne işlenir; görseller Trendyol'un erişebileceği kalıcı (süresi dolmayan) HTTPS URL ile gönderilir (IMG-02 B'de) | U, E | Orta | Öneri (onay bekliyor) |
+| INT-TY-01 | Trendyol bağlantısı + ürün oluşturma/güncelleme, batch durum takibi | P0 | INT-02, CAT-06, CAT-03, IMG-01 | 5 | STANDARD | A | IN-PROGRESS (2026-11-24 kullanıcı kararıyla bölündü: 01a ürün çekme + eşleştirme, salt okuma → DONE-MERGED (PR #95, merge `1a855ad`; dev `1a855ad`, 2026-11-24; canlı okuma denemesi 2026-11-24: 207 ürün, 0 eşleşme); ek: eşleşmeyenleri taslak ürün olarak içe aktarma → DONE-MERGED (PR #97, merge `b96aa2d`; dev deploy 2026-11-24; canlı içe aktarma 206 varyant / 203 taslak ürün, 1 atlandı); 01b 2026-12-02 kullanıcı kararıyla bölündü: 01b-1 onaylı ürünlerin ad/açıklama güncellemesi (V2 `content-bulk-update`, elle, 1–20 ürün) DONE-MERGED (PR #131, dev 3aeb97f; canlı gönderim yapılmadı); 01b-1 UI (ürün detayında "Ad/açıklamayı Trendyol'a gönder", onaylı) DONE-MERGED (PR #137, merge `2ce1389`; dev `2ce1389`, 2026-12-03); 01b-2 yeni ürün oluşturma (kategori/özellik/marka eşleştirme + kalıcı HTTPS görsel) PLANNED, OPS-03 prod alan adı sonrası; canlıda yazma her adımda kullanıcı onayıyla) | Stage ortamında ürün onaya gönderilir, batch sonucu ürüne işlenir; görseller Trendyol'un erişebileceği kalıcı (süresi dolmayan) HTTPS URL ile gönderilir (IMG-02 B'de) | U, E | Orta | Öneri (onay bekliyor) |
 | INT-TY-02 | Trendyol stok ve fiyat senkronu | P0 | INT-TY-01, INV-02 | 3 | STANDARD | A | DONE-MERGED (2026-11-24 kullanıcı kararıyla iki aşama: 02a stok+fiyat OKUMA → DONE-MERGED (PR #98, merge `3f0c6dc`; dev `3f0c6dc`, 2026-11-24); canlı okuma denemesi `SYNC_UNEXPECTED_ERROR` ile düştü (1 fiyat yazıldı, stok 0): kök neden açılış kilidinde ham SQL → `TENANT_VIOLATION`, düzeltme PR #99 (CRITICAL, bağımsız inceleme temiz) → DONE-MERGED (merge `4570e31`; dev `4570e31`, 2026-11-25); canlı okuma tekrarı 2026-11-25 başarılı (207 işlendi, 205 fiyat, 139 stok açılışı, 1 atlandı; SYNC_LIVE_CALLS tekrar false); 02b Trendyol'a yazma DONE-MERGED (PR #102, merge `885345b`; dev `ef0754c` ile, 2026-12-02 düzeltme; 2026-11-25 kullanıcı kararı A: önce elle gönderme — ürün sayfasında "Trendyol'a gönder", 1–50 varyant, satılabilir yerel stok + yerel `trendyol` fiyatı, Trendyol'un güncel listPrice'ı korunur/yükseltilir, batch sonucu senkron loguna; otomatik gönderme sonra ayrı anahtarla. Mod bu alt görev için CRITICAL'e yükseltildi: canlı mağazaya fiyat yazıyor. Canlı ilk gönderim tek ürünle ve kullanıcı onayıyla) | Stok değişimi ≤ 5 dk içinde kanala yansır | U, E | Orta | Öneri (onay bekliyor) |
-| INT-TY-03 | Trendyol sipariş çekme, paket durumu, kargo bilgisi, iptal (tedarik edememe) ve iade (claim) senkronu, yerel stok iadesi | P0 | INT-TY-01, ORD-02, INV-02 | 6 | STANDARD | A | IN-PROGRESS (2026-11-27 alt görevlere bölündü: 03a sipariş çekme (salt okuma) + kanal durum senkronu + stok rezervasyon/iade → DONE-MERGED (PR #108, merge `6122926`; dev `c0d13f9`, 2026-11-30); 03b iade/claim okuma + tek seferlik stok iadesi → DONE-MERGED (PR #111, merge `d67ad80`; dev `c0d13f9`, 2026-11-30; UI PR #112 merge `99248d2`; CRITICAL: migration `20261129180000_channel_returns`, bağımsız inceleme temiz, prova 10/10; migration yerel dev DB'ye uygulandı 2026-11-29, claim onay/ret canlı yazma 03c'ye kaldı); 03c kanala yazma, canlı yazma, her adım kullanıcı onayıyla; mod CRITICAL'e yükseltildi: 03c-1 paket durumu (Picking, Invoiced + fatura no, tüm paket unsupplied) DONE-MERGED (PR #125, merge `fa20851`; dev `fa20851`, 2026-12-02; canlı ilk çağrı yapılmadı; 2026-12-02; CRITICAL: bağımsız inceleme engel yok, bulgular düzeltildi; elle, sipariş başına, `SYNC_LIVE_CALLS` kapalıyken reddedilir; ilk canlı çağrı tek siparişle ve kullanıcı onayıyla); 03c-1 UI (sipariş detayında "Trendyol'a durum bildir", her gönderim onaylı) DONE-MERGED (PR #127; dev `66a7a29`); 03c-2 claim onay/ret (`approveClaimLineItems`, `createClaimIssue` dosyasız 451/1651) DONE-MERGED (PR #128, merge `66a7a29`; dev `66a7a29`, 2026-12-02; CRITICAL: bağımsız inceleme engel yok; canlı ilk çağrı yapılmadı); 03c-2 UI (entegrasyon sayfasında "Bekleyen iadeler", onay/ret onaylı) DONE-PR (PR #130); dosyalı ret PLANNED; kargo takip no güncelleme (kısmi iptal sonrası) PLANNED) | Sipariş idempotent içeri alınır; durum güncellemeleri kanala gönderilir; Trendyol'dan gelen müşteri iptali (`Cancelled`) ve satıcı tedarik edememe bildirimi (`unsupplied`) rezervasyonu/düşümü geri alan stok hareketi üretir; claim listesi (`getClaims`) çekilir, `WaitingInAction` kalemleri onaylanır (`approveClaimLineItems`) veya ret talebi açılır (`createClaimIssue`); onaylanan iade kalemi yalnızca bir kez stok girişi hareketi üretir (idempotent). Ayrıntılı iade UI ve manuel iade SHP-01'de (B) | U, E | Orta | Öneri (onay bekliyor) |
+| INT-TY-03 | Trendyol sipariş çekme, paket durumu, kargo bilgisi, iptal (tedarik edememe) ve iade (claim) senkronu, yerel stok iadesi | P0 | INT-TY-01, ORD-02, INV-02 | 6 | STANDARD | A | DONE-MERGED (kod tamam, dev `c613d19`, 2026-12-03; canlı ilk yazma çağrıları kullanıcı onayıyla bekliyor. 2026-11-27 alt görevlere bölündü: 03a sipariş çekme (salt okuma) + kanal durum senkronu + stok rezervasyon/iade → DONE-MERGED (PR #108, merge `6122926`; dev `c0d13f9`, 2026-11-30); 03b iade/claim okuma + tek seferlik stok iadesi → DONE-MERGED (PR #111, merge `d67ad80`; dev `c0d13f9`, 2026-11-30; UI PR #112 merge `99248d2`; CRITICAL: migration `20261129180000_channel_returns`, bağımsız inceleme temiz, prova 10/10; migration yerel dev DB'ye uygulandı 2026-11-29, claim onay/ret canlı yazma 03c'ye kaldı); 03c kanala yazma, canlı yazma, her adım kullanıcı onayıyla; mod CRITICAL'e yükseltildi: 03c-1 paket durumu (Picking, Invoiced + fatura no, tüm paket unsupplied) DONE-MERGED (PR #125, merge `fa20851`; dev `fa20851`, 2026-12-02; canlı ilk çağrı yapılmadı; 2026-12-02; CRITICAL: bağımsız inceleme engel yok, bulgular düzeltildi; elle, sipariş başına, `SYNC_LIVE_CALLS` kapalıyken reddedilir; ilk canlı çağrı tek siparişle ve kullanıcı onayıyla); 03c-1 UI (sipariş detayında "Trendyol'a durum bildir", her gönderim onaylı) DONE-MERGED (PR #127; dev `66a7a29`); 03c-2 claim onay/ret (`approveClaimLineItems`, `createClaimIssue` dosyasız 451/1651) DONE-MERGED (PR #128, merge `66a7a29`; dev `66a7a29`, 2026-12-02; CRITICAL: bağımsız inceleme engel yok; canlı ilk çağrı yapılmadı); 03c-2 UI (entegrasyon sayfasında "Bekleyen iadeler") DONE-MERGED (PR #130, dev 3aeb97f; boş liste düzeltmeleri #132/#133; 2026-12-02 ilk canlı okuma: 30 günde bekleyen iade yok); dosyalı ret (51/151/201/401/2051/2079; en çok 3 dosya, toplam 5 MB, JPEG/PNG/PDF içerikten doğrulanır; 7 MB gövde yalnız geçerli JWT ile) DONE-MERGED (PR #139, merge `c613d19`; dev `c613d19`, 2026-12-03; CRITICAL: bağımsız inceleme engel yok, 2 orta + 1 düşük bulgu düzeltildi; canlı çağrı yapılmadı); kargo takip no güncelleme (kısmi iptal sonrası) CANCELLED 2026-12-03: Trendyol'da takip numarası yazan servis yok (resmî dokümanda yalnız changeCargoProvider, alternative-delivery, splitShipmentPackage); takip no Trendyol'ca atanır ve sipariş çekme var olan siparişin kargo bilgisini günceller (`orders.service.ts` applyChannelPackage). İlk canlı yazma çağrıları (paket durumu, iade onay/ret) kullanıcı onayıyla ayrıca yapılacak) | Sipariş idempotent içeri alınır; durum güncellemeleri kanala gönderilir; Trendyol'dan gelen müşteri iptali (`Cancelled`) ve satıcı tedarik edememe bildirimi (`unsupplied`) rezervasyonu/düşümü geri alan stok hareketi üretir; claim listesi (`getClaims`) çekilir, `WaitingInAction` kalemleri onaylanır (`approveClaimLineItems`) veya ret talebi açılır (`createClaimIssue`); onaylanan iade kalemi yalnızca bir kez stok girişi hareketi üretir (idempotent). Ayrıntılı iade UI ve manuel iade SHP-01'de (B) | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E2 Hepsiburada
 
@@ -264,7 +265,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ORD-01 | Sipariş şeması: sipariş, kalem, durum geçmişi, kanal referansı (tekil `channel + external_id`) | P0 | CAT-01 | 2 | CRITICAL | A | DONE-MERGED (PR #42, merge `93c03b1`; dev `93c03b1`, 2026-11-14) | Tutarlar `decimal`; kanal sipariş no tenant içinde tekil; migration provası | M, E | Yüksek | Öneri (onay bekliyor) |
 | ORD-02 | Sipariş API ve durum makinesi (geçersiz geçiş reddi, audit) | P0 | ORD-01 | 4 | STANDARD | A | DONE-MERGED (PR #47, merge `9062bb6`; dev `9062bb6`, 2026-11-14) | Tüm geçişler test edilmiş tabloyla | U, E | Orta | Öneri (onay bekliyor) |
 | ORD-03 | Sipariş UI: liste, filtre, detay, toplu işlem (etiket yazdır, durum) | P0 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #49, merge `75ce1de`; dev `75ce1de`, 2026-11-14) | Mobilde kart görünümü | F, P | Düşük | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 2 | FAST | B | PLANNED | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | PLANNED | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
 
 ## M10 — Stok ve depo (`INV`)
 
@@ -293,11 +294,22 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | P0 | INT-01, ORD-02 | 4 | CRITICAL | B | PLANNED | Entegratör kimlik bilgileri şifreli; test ortamında bağlantı | U, E, S | Yüksek (yasal belge) | Öneri (onay bekliyor) |
-| EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | P0 | EFT-01 | 5 | CRITICAL | B | PLANNED | Aynı sipariş için çift fatura kesilemez; tutarlar siparişle birebir | U, E | Yüksek | Öneri (onay bekliyor) |
-| EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 3 | CRITICAL | B | PLANNED | Yasal süre kuralları uygulanır | U, E | Yüksek | Öneri (onay bekliyor) |
-| EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 2 | STANDARD | B | PLANNED | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
-| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 4 | STANDARD | C | PLANNED | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
+| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | P0 | INT-01, ORD-02 | 3 | CRITICAL | B | IN-PROGRESS (PR #161 merge; şifreli hesap + modül bağlama PR #164 merge 94850e8, bağımsız inceleme CLEAN; kalan: entegratör stage test hesabıyla bağlantı denemesi — dış: sözleşme/test hesabı) | Entegratör kimlik bilgileri şifreli; test ortamında bağlantı | U, E, S | Yüksek (yasal belge) | Öneri (onay bekliyor) |
+| EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | P0 | EFT-01 | 3,5 | CRITICAL | B | DONE-MERGED (PR #164; dev `fef8c16`) | Aynı sipariş için çift fatura kesilemez; tutarlar siparişle birebir | U, E | Yüksek | Öneri (onay bekliyor) |
+| EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 2,5 | CRITICAL | B | PLANNED | Yasal süre kuralları uygulanır | U, E | Yüksek | Öneri (onay bekliyor) |
+| EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 1 | STANDARD | B | PLANNED | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
+| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 3 | STANDARD | C | PLANNED | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
+
+### FKC-E1 FaturaKes Cloud (bağımsız ürün, ortak motor; plan: `docs/FATURAKES_CLOUD.md`)
+
+| ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`), ürün guard'ı, `einvoice:*` yetkileri | P0 | SUB-01, SUB-04, EFT-02 | 3 | CRITICAL | B | DONE-MERGED (PR #167 merge 9e97775, dev `fef8c16`, dev erişim senaryoları 17/17; #163 yanlış hedefe `604baec`: `tenants.pazarvision_enabled`/`faturakes_plan`, global ProductGuard, operatör CLI, e-invoice controller'ları iki ürüne açık; migration provası 13/13; bağımsız inceleme CLEAN) | Aboneliği olmayan tenant ürün API'sine erişemez; roller ürün bazında uygulanır | U, E | Yüksek (yetki) | Kullanıcı kararı (2026-12-07) |
+| FKC-02 | FaturaKes ekranlarının web'e uyarlanması (faturasız siparişler, taslak/onay, kesilen faturalar, entegratör ayarları) | P0 | EFT-02, FKC-01 | 5 | STANDARD | B | DONE-MERGED (PR #173) | Masaüstü akışlarının karşılığı var; kesilen fatura tüm kullanıcılarda görünür; sahte sağlayıcıyla E2E | U, E, P | Orta | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı ve marka (DNS/prod ayrı, kullanıcı kararı) | P1 | FKC-02 | 1,5 | CRITICAL | B | DONE-MERGED (PR #176) | Host görünümü seçer, yetkiyi abonelik belirler; staging'de doğrulanır | U, P | Orta | Kullanıcı kararı (2026-12-07) |
+| FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı (müşteri onayıyla) | P2 | FKC-02 | 3 | CRITICAL | B | PLANNED | Taşıma sonrası çift fatura oluşmaz; kimlik bilgisi taşınmaz, yeniden girilir | U, E | Yüksek (veri migration) | Kullanıcı kararı (2026-12-07) |
+| FKC-05 | FaturaKes plan limitlerinin uygulanması (aylık fatura, şirket, kullanıcı) | P0 | FKC-01, EFT-02 | 1,5 | STANDARD | B | DONE-MERGED (PR #171) | Kurallar 2026-12-08 kullanıcı kararıyla `docs/FATURAKES_CLOUD.md` §7; ticari limit değerleri açık; eşzamanlı son hakkı iki istek kullanamaz (entegrasyon testi) | U, E | Orta | FKC-01 bağımsız inceleme (2026-12-08) |
+| FKC-06 | Davet ve şifre sıfırlama bağlantıları işlemin başladığı ürünün adresine döner (FaturaKes → `FATURAKES_ORIGIN`, diğer → `APP_ORIGIN`; adres sunucudaki sabit listeden, istekten alınmaz) | P1 | FKC-03 | 1 | CRITICAL | B | DONE-MERGED (PR #182) | BFF host kapsamından `X-TM-Product`; backend yalnız tam `faturakes` değerini tanır; staging Mailpit ile doğrulanır | U, E | Orta | Kullanıcı kararı (2026-12-09) |
 
 ## M13 — Müşteriler ve tedarikçiler (`CRM`)
 
@@ -325,9 +337,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 3 | STANDARD | B | PLANNED | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E | Orta | Öneri (onay bekliyor) |
-| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | P1 | PRF-01, SHP-01 | 4 | STANDARD | B | PLANNED | Örnek veri setinde elle hesapla birebir | U | Orta (finansal doğruluk) | Öneri (onay bekliyor) |
-| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | P1 | PRF-02 | 3 | STANDARD | B | PLANNED | — | F, P | Düşük | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 2,5 | STANDARD | B | PLANNED | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E | Orta | Öneri (onay bekliyor) |
+| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | P1 | PRF-01, SHP-01 | 2,5 | STANDARD | B | PLANNED | Örnek veri setinde elle hesapla birebir | U | Orta (finansal doğruluk) | Öneri (onay bekliyor) |
+| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | P1 | PRF-02 | 2,5 | STANDARD | B | PLANNED | — | F, P | Düşük | Öneri (onay bekliyor) |
 
 ## M16 — Hakediş ve mutabakat (`STL`)
 
@@ -369,10 +381,10 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | P0 | PR #6 merge | 2 | CRITICAL | B | PLANNED | Plan değişikliği audit'li | U, E | Orta | Öneri (onay bekliyor) |
-| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | PLANNED | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
+| SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | P0 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #142, merge `575627c`; dev `575627c`, 2026-12-03; CRITICAL: bağımsız inceleme engel yok, 9 düşük bulgunun 7'si düzeltildi, 2'si SUB-04 notu. 2026-12-03 kullanıcı seçimi; katalog kodda, migration yok; plan/kullanım okuma, operatör CLI ile audit'li değişiklik; limit uygulama SUB-04) | Plan değişikliği audit'li | U, E | Orta | Öneri (onay bekliyor) |
+| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | IN-PROGRESS (arayüz + mock #146 merge `5c2028a`; sağlayıcı: iyzico, kullanıcı kararı 2026-12-06) | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | P0 | SUB-02, EFT-02 | 4 | CRITICAL | B | PLANNED | Çift tahsilat olmaz (idempotent) | U, E | Yüksek | Öneri (onay bekliyor) |
-| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | PLANNED | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
+| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | DONE-MERGED (PR #144, merge `6029902`; dev `6029902`, 2026-12-03; dev'de mevcut mağaza `aya` ve 2 smoke mağazası operatör CLI ile `business` paketine alındı (audit'li); 2026-12-03; kararlar: kullanıcı koltuğu = aktif üye + bekleyen süresi dolmamış davet; ürün = silinmemiş tüm ürünler (taslak/arşiv dahil); yumuşak limit, kilitsiz. SUB-01 inceleme notu: kullanıcı limitinde bekleyen davetler ve pasif üyeler sayılacak mı, ürün limitinde taslak/arşiv sayılacak mı kararlaştırılmalı; aksi halde davetle limit aşılır. Ödeme ile `billing:read` izni düşünülmeli) | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
 
 ## M20 — Sistem yönetimi, izleme ve güvenlik (`OPS`)
 
@@ -391,7 +403,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | P1 | USR-T11, SUB-01 | 5 | CRITICAL | B | PLANNED | Destek erişimi tenant onaylı, süreli, audit'li; normal kullanıcı erişemez | E, S | Kritik | Öneri (onay bekliyor) |
-| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | P0 | CRM-01, USR-T11 | 4 | CRITICAL | B | PLANNED | Silme talebi audit bütünlüğünü bozmadan anonimleştirir | E | Yüksek | Öneri (onay bekliyor) |
+| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | P0 | CRM-01, USR-T11 | 4 | CRITICAL | B | DONE-MERGED (PR #148, #150; dev `21cd4b8`, 2026-12-06; aydınlatma metni taslak, `PRIVACY_NOTICE_DRAFT=true`) | Silme talebi audit bütünlüğünü bozmadan anonimleştirir | E | Yüksek | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | P0 | B sürümü özellik tamamlığı | 4 | CRITICAL | B | PLANNED | Kritik/yüksek bulgu kalmaz | S | Yüksek | Öneri (onay bekliyor) |
 
 ## Sürümlere göre görev listeleri
@@ -445,9 +457,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-01 | `ChannelAdapter` arayüzü, kanal hesabı modeli, kimlik bilgisi şifreleme (envelope encryption, anahtar rotasyonu) | DONE-MERGED (PR #32, merge `7b3c0b9`; dev `7b3c0b9`, 2026-11-12) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | INT-02 | Senkron motoru: kanal başına rate limiter, retry, idempotency, senkron logu, çakışma çözümü | DONE-MERGED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | INT-03 | Entegrasyon yönetim UI: bağla, test et, durum, hata logu | DONE-MERGED (PR #40, merge `65fcf85`; dev `65fcf85`, 2026-11-14) | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-TY-01 | Trendyol bağlantısı + ürün oluşturma/güncelleme, batch durum takibi | IN-PROGRESS (01a DONE-MERGED PR #95; 01b-1 içerik güncelleme IN-PROGRESS; 01b-2 ürün oluşturma PLANNED) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-TY-01 | Trendyol bağlantısı + ürün oluşturma/güncelleme, batch durum takibi | IN-PROGRESS (01a DONE-MERGED PR #95; 01b-1 içerik güncelleme DONE-MERGED PR #131, UI DONE-MERGED #137; 01b-2 ürün oluşturma PLANNED) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-TY-02 | Trendyol stok ve fiyat senkronu | DONE-MERGED (PR #98, #99, #102) | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-TY-03 | Trendyol sipariş çekme, paket durumu, kargo bilgisi, iptal (tedarik edememe) ve iade (claim) senkronu, yerel stok iadesi | IN-PROGRESS (03a DONE-MERGED PR #108; 03b DONE-MERGED PR #111/#112; dev `c0d13f9`; 03c-1 paket durumu DONE-MERGED #125 (dev `fa20851`); 03c-2 claim PLANNED) | 6 | STANDARD | Öneri (onay bekliyor) |
+| INT-TY-03 | Trendyol sipariş çekme, paket durumu, kargo bilgisi, iptal (tedarik edememe) ve iade (claim) senkronu, yerel stok iadesi | DONE-MERGED (dev `c613d19`; takip no yazma iptal: Trendyol servisi yok; 03a DONE-MERGED PR #108; 03b DONE-MERGED PR #111/#112; dev `c0d13f9`; 03c-1 paket durumu DONE-MERGED #125 (dev `fa20851`); 03c-2 claim DONE-MERGED, dosyalı ret DONE-MERGED #139) | 6 | STANDARD | Öneri (onay bekliyor) |
 | ORD-01 | Sipariş şeması: sipariş, kalem, durum geçmişi, kanal referansı (tekil `channel + external_id`) | DONE-MERGED (PR #42, merge `93c03b1`; dev `93c03b1`, 2026-11-14) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | ORD-02 | Sipariş API ve durum makinesi (geçersiz geçiş reddi, audit) | DONE-MERGED (PR #47, merge `9062bb6`; dev `9062bb6`, 2026-11-14) | 4 | STANDARD | Öneri (onay bekliyor) |
 | ORD-03 | Sipariş UI: liste, filtre, detay, toplu işlem (etiket yazdır, durum) | DONE-MERGED (PR #49, merge `75ce1de`; dev `75ce1de`, 2026-11-14) | 3 | STANDARD | Öneri (onay bekliyor) |
@@ -464,21 +476,22 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Durum | Tahmin | Mod | Kaynak |
 |---|---|---|---|---|---|
-| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
-| INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
+| INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | DONE-MERGED (PR #159) | 4 | CRITICAL | Öneri (onay bekliyor) |
+| INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | DONE-MERGED (PR #157) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
 | INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-20 | Kayıtta `409` ile hesap varlığının sızması (kullanıcı numaralandırma) | DONE-MERGED (PR #81) | 1 | CRITICAL | Öneri (onaylandı) |
+| INF-21 | Smoke görsel yükleme bölümünün önkoşul başarısızken çökmesi | PLANNED | 0,5 | FAST | Kullanıcı kararı (2026-12-09) |
 | USR-T9 | Mail modülü ve Mailpit | DONE-MERGED (PR #74; dev `804886c`, 2026-11-22) | 0,5 | STANDARD | Onaylı plan |
 | USR-T10 | Davet servisi (oluştur, yeniden gönder, iptal, lookup, kabul) | DONE-MERGED (PR #79; dev `804886c`, 2026-11-22) | 1 | CRITICAL | Onaylı plan |
 | USR-T11 | Users modülü (liste, erişim düzenleme, pasife alma) | DONE-MERGED (PR #80; dev `804886c`, 2026-11-22) | 0,5 | CRITICAL | Onaylı plan |
 | USR-T12 | BFF route'ları (kullanıcı/davet allowlist, oturumsuz davet route'ları) | DONE-MERGED (PR #79; dev `804886c`, 2026-11-22) | 0,5 | CRITICAL | Onaylı plan |
 | USR-T13 | Kullanıcılar sayfası, davet diyaloğu, davet kabul sayfası | DONE-MERGED (PR #87; dev `ceee47e`, 2026-11-22) | 1 | STANDARD | Onaylı plan |
 | USR-T15 | Playwright akışları (davet, erişim, mağaza değiştirme, mobil) | DONE-MERGED (PR #87; dev `ceee47e`, 2026-11-22) | 1 | STANDARD | Onaylı plan |
-| USR-18 | Aşama 2 migration: `users.tenant_id` / `users.is_active` eski kolonlarını kaldırma; önce guard ve login/refresh'in `users.is_active` okuması yeni modele taşınır | BLOCKED (T16 + ayrı migration onayı) | 3 | CRITICAL | Öneri (onay bekliyor) |
+| USR-18 | Aşama 2 migration: eski `users.tenant_id` kolonunu (ve iki indeksini) kaldırma. `users.is_active` **korunur**: global hesap anahtarıdır; login, refresh, JwtAuthGuard, kurtarma ve hesap silme okur (karar 2026-12-06). Önce `User.tenantId`'siz kod, sonra migration; geri dönüş `down.sql` ile `_mig_snapshot_users`'tan | DONE-MERGED (PR #154) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | USR-20 | İki adımlı doğrulama (TOTP) ve kurtarma kodları | PLANNED | 3 | CRITICAL | Öneri (onay bekliyor) |
 | USR-21 | Sahiplik devri (owner rolünü devretme) | PLANNED | 1,5 | CRITICAL | Kullanıcı kararı (2026-10-30) |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
@@ -497,35 +510,41 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | PLANNED | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
-| EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
-| EFT-03 | Fatura iptali ve iade faturası | PLANNED | 3 | CRITICAL | Öneri (onay bekliyor) |
-| EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
+| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | IN-PROGRESS (PR #164 merge 94850e8; stage denemesi kaldı) | 3 | CRITICAL | Öneri (onay bekliyor) |
+| EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | DONE-MERGED (PR #164) | 3,5 | CRITICAL | Öneri (onay bekliyor) |
+| EFT-03 | Fatura iptali ve iade faturası | PLANNED | 2,5 | CRITICAL | Öneri (onay bekliyor) |
+| EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | PLANNED | 1 | STANDARD | Öneri (onay bekliyor) |
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-MERGED (PR #114; dev `c0d13f9`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | STL-01 | Hakediş/finans verisi çekme (Trendyol, Hepsiburada finans API'leri) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | STL-03 | Fark raporu ve UI | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | DONE-MERGED (PR #103, #105; dev `e87ae50`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
-| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
+| SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | DONE-MERGED (PR #142) | 2 | CRITICAL | Öneri (onay bekliyor) |
+| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | IN-PROGRESS | 5 | CRITICAL | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
-| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | DONE-MERGED (PR #144) | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-02 | Metrikler, uptime ve alarm (DB, Redis, kuyruk, entegrasyon hata oranı) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-06 | Yük ve performans testi (senkron, sipariş içeri alma, raporlar) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
-| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | DONE-MERGED (PR #148, #150) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | DONE-MERGED (PR #167) | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-02 | FaturaKes ekranlarının web'e uyarlanması | DONE-MERGED (PR #173) | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
+| FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-MERGED (PR #176) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma aracı | PLANNED | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
+| FKC-06 | Davet/şifre sıfırlama bağlantısının ürün adresi | DONE-MERGED (PR #182) | 1 | CRITICAL | Kullanıcı kararı (2026-12-09) |
+| FKC-05 | FaturaKes plan limitlerinin uygulanması | DONE-MERGED (PR #171) | 1,5 | STANDARD | FKC-01 bağımsız inceleme (2026-12-08) |
 
 ### Sürüm C — Gelişmiş SaaS (21 görev: 0 tamamlandı + 21 kalan; kalan tahmin 87 iş günü; 9 EPIC)
 
@@ -544,7 +563,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | PLANNED | 6 | STANDARD | Öneri (onay bekliyor) |
 | INT-TEMU-02 | Temu stok ve fiyat senkronu | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
+| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
@@ -560,18 +579,18 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | Ölçü | Değer |
 |---|---|
 | Modül | 20 |
-| EPIC | 33 |
-| Görev | 142 (141 + USR-19b; kanonik görev satırları tekilleştirilerek sayıldı) |
-| DONE-MERGED | 61 |
+| EPIC | 34 (FKC-E1 2026-12-07) |
+| Görev | 146 (141 + USR-19b + FKC-01…04; kanonik görev satırları tekilleştirilerek sayıldı) |
+| DONE-MERGED | 63 |
 | DONE-PR | 0 |
 | DONE-NOT-DEPLOYED | 1 (INF-12) |
 | IN-PROGRESS | 2 (USR-T13, USR-T15) |
 | BLOCKED | 1 (USR-18) |
-| PLANNED | 77 |
+| PLANNED | 81 |
 | Sürüm A | 59 görev (52 tamamlandı + 7 kalan), kalan tahmini efor 25 iş günü |
-| Sürüm B | 62 görev (9 tamamlandı + 53 kalan), kalan tahmini efor 176,5 iş günü |
+| Sürüm B | 66 görev (9 tamamlandı + 57 kalan), kalan tahmini efor 189 iş günü |
 | Sürüm C | 21 görev (0 tamamlandı + 21 kalan), kalan tahmini efor 87 iş günü |
-| Mod: CRITICAL / STANDARD / FAST | 55 / 80 / 7 |
-| Kaynak: Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 2 / 105 / 1 |
+| Mod: CRITICAL / STANDARD / FAST | 57 / 82 / 7 |
+| Kaynak: Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 6 / 105 / 1 |
 
 2026-11-22 sayımı yalnızca kanonik modül tablolarını kullanır; sürüm özetlerinde yinelenen satırlar tekrar sayılmaz. Eforlar kalan görevlerin tahmin toplamıdır; paralel çalışma ve dış beklemeler dahil takvim süresi değildir. Sürüm tarihleri bu değişiklikte yeniden hesaplanmadı.

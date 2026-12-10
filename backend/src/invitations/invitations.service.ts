@@ -31,6 +31,9 @@ import { hashInvitationToken, newInvitationToken } from './invitation-token.js';
 import {
   INVITATIONS_CONFIG,
   type InvitationsConfig,
+  LinkOriginMissingError,
+  type LinkProduct,
+  linkOrigin,
 } from './invitations.config.js';
 import type {
   AcceptInvitationDto,
@@ -41,6 +44,7 @@ import {
   InvitationsRepository,
   type StoredCompanyRole,
 } from './invitations.repository.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 const MODULE = 'invitations';
 const ENTITY = 'Invitation';
@@ -113,11 +117,28 @@ export class InvitationsService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     @Inject(INVITATIONS_CONFIG) private readonly config: InvitationsConfig,
+    private readonly limits: PlanLimitsService,
   ) {}
+
+  /**
+   * SUB-04: user seats in use = active members + pending, unexpired invitations,
+   * so the user limit cannot be passed by inviting. Exported for UsersService.
+   */
+  async seatsInUse(tx: PrismaTx): Promise<number> {
+    const [members, pending] = await Promise.all([
+      this.memberships.countActive(tx),
+      this.repository.countPending(tx),
+    ]);
+    return members + pending;
+  }
 
   // ---- Tenant side (authenticated, tenant context) ----------------------
 
-  async create(actor: AuthUser, dto: CreateInvitationDto) {
+  async create(
+    actor: AuthUser,
+    dto: CreateInvitationDto,
+    product: LinkProduct = 'pazarvision',
+  ) {
     const requested = this.requestedKeys(dto);
     await this.assertGrantable(
       actor.sub,
@@ -173,6 +194,7 @@ export class InvitationsService {
     let id: string;
     try {
       id = await this.repository.prisma.$transaction(async (tx) => {
+        await this.limits.assertCanAdd(tx, 'users', () => this.seatsInUse(tx));
         const created = await this.repository.create(tx, {
           email: dto.email,
           tenantRoleId: tenantRole,
@@ -214,6 +236,7 @@ export class InvitationsService {
       actor.tid,
       { id, email: dto.email, invitedByUserId: actor.sub, expiresAt },
       token,
+      product,
     );
     return {
       id,
@@ -249,11 +272,19 @@ export class InvitationsService {
   }
 
   /** New token (the old link stops working) and a fresh expiry. */
-  async resend(actor: AuthUser, id: string) {
+  async resend(
+    actor: AuthUser,
+    id: string,
+    product: LinkProduct = 'pazarvision',
+  ) {
     const invitation = await this.pendingForActor(actor, id);
     const { token, hash } = newInvitationToken();
     const expiresAt = new Date(Date.now() + this.config.ttlMs);
     await this.repository.prisma.$transaction(async (tx) => {
+      // An expired invitation holds no seat; renewing it takes one again.
+      if (invitation.expiresAt <= new Date()) {
+        await this.limits.assertCanAdd(tx, 'users', () => this.seatsInUse(tx));
+      }
       if (!(await this.repository.rotateToken(tx, id, hash, expiresAt))) {
         throw notPending();
       }
@@ -272,6 +303,7 @@ export class InvitationsService {
       actor.tid,
       { ...invitation, expiresAt },
       token,
+      product,
     );
     return { id, status: 'pending' as const, delivery };
   }
@@ -372,6 +404,7 @@ export class InvitationsService {
         tokenHash,
         account,
         newAccount,
+        dto.privacyNoticeVersion,
       );
     } catch (error) {
       // Another request created the account after our check: the whole
@@ -393,7 +426,11 @@ export class InvitationsService {
    * account is refused and the invitation stays pending. No tokens are returned
    * and the caller's current store does not change.
    */
-  async acceptAsCurrent(userId: string, token: string) {
+  async acceptAsCurrent(
+    userId: string,
+    token: string,
+    privacyNoticeVersion: string,
+  ) {
     const tokenHash = hashInvitationToken(token);
     const invitation = await this.repository.findUsableByTokenHash(tokenHash);
     if (!invitation) throw invalid();
@@ -404,7 +441,13 @@ export class InvitationsService {
         message: 'Bu davet başka bir e-posta adresine gönderilmiş',
       });
     }
-    return this.acceptInTransaction(invitation, tokenHash, account, null);
+    return this.acceptInTransaction(
+      invitation,
+      tokenHash,
+      account,
+      null,
+      privacyNoticeVersion,
+    );
   }
 
   private acceptInTransaction(
@@ -412,6 +455,7 @@ export class InvitationsService {
     tokenHash: string,
     account: Awaited<ReturnType<AccountsService['findByEmail']>>,
     newAccount: { name: string; passwordHash: string } | null,
+    privacyNoticeVersion: string,
   ) {
     const tenantId = invitation.tenantId;
     return TenantContext.run(tenantId, () =>
@@ -484,6 +528,21 @@ export class InvitationsService {
         }
         await this.repository.setAcceptedBy(tx, invitation.id, userId);
         await this.recordAccepted(tx, invitation, userId, grant, reactivated);
+        // OPS-05: proof of the accepted privacy notice for this store.
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'PrivacyNoticeAcceptance',
+            entityId: userId,
+            after: {
+              version: privacyNoticeVersion,
+              invitationId: invitation.id,
+            },
+            actorUserId: userId,
+          },
+          tx,
+        );
 
         const tenant = await this.tenants.profile(tx, tenantId);
         return { tenantId, tenantName: tenant?.name ?? '' };
@@ -747,6 +806,7 @@ export class InvitationsService {
       'id' | 'email' | 'invitedByUserId' | 'expiresAt'
     >,
     token: string,
+    product: LinkProduct,
   ): Promise<Delivery> {
     let error: string | null = null;
     try {
@@ -762,12 +822,17 @@ export class InvitationsService {
           tenantName: tenant?.name ?? '',
           inviterName: inviter?.user.name ?? '',
           roleSummary: summary ?? '',
-          url: `${this.config.appOrigin}/invite/${token}`,
+          url: `${linkOrigin(this.config, product)}/invite/${token}`,
           expiresAt: invitation.expiresAt,
         }),
       });
     } catch (e) {
-      error = e instanceof MailDeliveryError ? e.code : 'SMTP_UNAVAILABLE';
+      error =
+        e instanceof MailDeliveryError
+          ? e.code
+          : e instanceof LinkOriginMissingError
+            ? 'LINK_ORIGIN_MISSING'
+            : 'SMTP_UNAVAILABLE';
       if (!(e instanceof MailDeliveryError)) {
         this.logger.error(
           `Davet e-postası hazırlanamadı (${invitation.id}): ${(e as Error).name}`,

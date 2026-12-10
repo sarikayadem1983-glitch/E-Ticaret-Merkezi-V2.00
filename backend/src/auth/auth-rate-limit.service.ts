@@ -82,6 +82,14 @@ export class AuthRateLimitService {
     }
   }
 
+  /**
+   * OPS-05: account erasure re-checks the password, so it is limited like a
+   * login, per user (the caller is already authenticated).
+   */
+  async beforeErasure(userId: string): Promise<void> {
+    await this.limiter.hit(`erase:user:${userId}`, this.limits.erasePerUser);
+  }
+
   async beforeRefresh(ip: string | undefined): Promise<void> {
     await this.limiter.hit(
       `refresh:ip:${ipBucket(ip)}`,

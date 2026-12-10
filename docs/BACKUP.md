@@ -34,6 +34,8 @@ Windows'ta `umask` etkisizdir: yedek klasörünün ACL'ini elle kısıtlayın. D
 
 ## Prod aday A: DigitalOcean — teknik doğrulama (2026-11-22)
 
+Karşılaştırma ve önerilen kurulum: `docs/PROD_KURULUM_PLANI.md` (taslak, onay bekliyor).
+
 Satın alınmadı, kurulmadı, veri aktarılmadı. Gerçek hizmette denenmedi; aşağıdakiler yerel taklit ve resmî doküman sonuçlarıdır.
 
 | Konu | Sonuç |

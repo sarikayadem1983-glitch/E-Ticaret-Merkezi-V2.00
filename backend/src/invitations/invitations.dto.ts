@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  Equals,
   ArrayMaxSize,
   IsArray,
   IsEmail,
@@ -11,6 +12,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { PRIVACY_NOTICE_VERSION } from '../legal/privacy-notice.js';
 
 const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -59,7 +61,22 @@ export class InvitationTokenDto {
   token: string;
 }
 
+/** OPS-05: the privacy notice version the invitee accepted (must be current). */
+const privacyNotice = () =>
+  Equals(PRIVACY_NOTICE_VERSION, {
+    message: 'Aydınlatma metninin güncel sürümünü onaylayın',
+  });
+
+/** USR-T10b accept-as-current: token plus the accepted privacy notice. */
+export class AcceptAsCurrentDto extends InvitationTokenDto {
+  @privacyNotice()
+  privacyNoticeVersion: string;
+}
+
 export class AcceptInvitationDto extends InvitationTokenDto {
+  @privacyNotice()
+  privacyNoticeVersion: string;
+
   /** Only for a new account (2–100 characters); ignored otherwise. */
   @IsOptional()
   @IsString()

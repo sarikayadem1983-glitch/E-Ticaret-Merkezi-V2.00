@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsString,
   IsUUID,
@@ -8,6 +9,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PRIVACY_NOTICE_VERSION } from '../legal/privacy-notice.js';
 
 const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -34,6 +36,20 @@ export class RegisterDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(128)
+  password: string;
+
+  /** OPS-05: the privacy notice version the user accepted (must be current). */
+  @Equals(PRIVACY_NOTICE_VERSION, {
+    message: 'Aydınlatma metninin güncel sürümünü onaylayın',
+  })
+  privacyNoticeVersion: string;
+}
+
+/** OPS-05: account erasure re-confirms the password. */
+export class EraseAccountDto {
+  @IsString()
+  @MinLength(1)
   @MaxLength(128)
   password: string;
 }

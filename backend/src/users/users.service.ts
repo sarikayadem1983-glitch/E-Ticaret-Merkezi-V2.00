@@ -23,6 +23,8 @@ import {
 import type { PrismaTx } from '../database/prisma.types.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
 import type { UpdateAccessDto } from './users.dto.js';
+import { InvitationsService } from '../invitations/invitations.service.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 const MODULE = 'users';
 const ENTITY = 'TenantMembership';
@@ -66,6 +68,8 @@ export class UsersService {
     private readonly accounts: AccountsService,
     private readonly companies: CompaniesService,
     private readonly audit: AuditService,
+    private readonly invitations: InvitationsService,
+    private readonly limits: PlanLimitsService,
   ) {}
 
   async list() {
@@ -166,6 +170,9 @@ export class UsersService {
       );
       const current = locked.get(userId)!;
       if (current === status) return;
+      if (status === 'active') {
+        await this.limits.assertCanAdd(tx, 'users', () => this.invitations.seatsInUse(tx));
+      }
       if (status === 'inactive') {
         // Defence in depth: an active owner other than the target always acts here, so
         // sequential requests cannot reach this; concurrent ones are serialised by the lock.

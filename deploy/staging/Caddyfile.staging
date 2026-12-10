@@ -1,0 +1,8 @@
+# Staging only (FKC-03/FKC-06): production sites plus the FaturaKes host. Production keeps deploy/Caddyfile;
+# its FaturaKes block is a separate, user-approved change (docs/FATURAKES_CLOUD.md §3.2).
+import /etc/caddy/Caddyfile.base
+
+{$FATURAKES_DOMAIN:faturakes.pazarvision.localhost} {
+	import common
+	reverse_proxy frontend:3000
+}

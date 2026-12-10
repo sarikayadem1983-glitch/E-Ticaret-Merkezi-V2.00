@@ -1,0 +1,127 @@
+# Deploy (INF-11)
+
+Üretim ve staging'in derleme, yedekleme, deploy ve geri dönüş süreci. Altyapı planı: `docs/PROD_KURULUM_PLANI.md`.
+Secret'lar: `docs/SECURITY.md` (INF-13). Yedek/geri yükleme ilkeleri: `docs/BACKUP.md`.
+
+## 1. Bileşenler
+
+| Dosya | Görev |
+|---|---|
+| `deploy/backend.Dockerfile` | `runtime` (API + kuyruk işçileri, `node dist/main`) ve `migrate` (`prisma migrate deploy`, `tm_migrator`) imajları |
+| `deploy/frontend.Dockerfile` | Next.js + BFF (`server.mjs`); yalnızca prod bağımlılıkları ve build çıktısı |
+| `deploy/docker-compose.prod.yml` | postgres, redis (şifreli, `noeviction`), minio, migrate (`tools` profili), backend, frontend, caddy. Yalnızca Caddy port açar. Ağlar: `edge` (caddy, frontend, backend), `data` (internal: backend, postgres, redis, minio, caddy), `session` (internal: frontend, redis) ve `storage` (backend, caddy; sabit alt ağ). Uygulama container'larında `cap_drop: ALL`, `no-new-privileges` |
+| `deploy/Caddyfile` | Ana alan adı = kurumsal site (`deploy/site/`), `app.` = panel, `files.` = nesne depolama: internete yalnızca bucket içi GET/HEAD (imza MinIO'da doğrulanır; `nosniff`, `CSP sandbox`), yazma/listeleme/yönetim yalnızca `storage` alt ağından (yalnız backend; gateway hariç), diğer her şey 403. Backend dışa açık değil |
+| `deploy/deploy.sh` | `init` / `deploy <sha>` / `rollback` |
+| `deploy/backup.sh` | Doğrulanmış yedek (aşağıda §4) |
+| `deploy/deploy-host.sh` | Prod sunucu giriş noktası (root, `/etc/pazarvision/deploy.env`, log `/var/log/pazarvision/`) |
+| `deploy/host/pv-deploy`, `deploy/host/pv-deploy-root` | SSH zorunlu komutu (yalnız `deploy|rollback <sha>`) ve root tarafı (commit `origin/main` üzerinde mi, root'a ait klondan checkout) |
+| `deploy/smoke.mjs` | Tam smoke (hesap oluşturur) — **yalnızca staging** |
+| `deploy/smoke-isolated.sh` | Yerel yalıtılmış smoke: e2e Postgres (`tm-e2e-pg`) içinde geçici `smoke_iso_*` DB, migration, 4100 portunda backend, `smoke.mjs` (`SMOKE_FRESH=1`), sonra DB silinir. Migration öncesi `DATABASE_URL` ve `MIGRATION_DATABASE_URL` hedefi doğrulanır; dev `.env` portu veya DB adıyla çakışırsa çıkış 2. Kanal hesabı oluşturulamazsa bağlı testler `skip` |
+| `deploy/staging/` | Yerel staging kurulumu (`setup.sh`) ve compose eki (TLS'li Mailpit, yerel CA) |
+| `.github/workflows/images.yml` | PR'da imajları derler (push yok); `main`'de GHCR'a `:<commit sha>` ile gönderir |
+| `.github/workflows/deploy.yml` | Elle başlatılan, `production` ortam onaylı deploy/rollback (SSH ile `deploy-host.sh`) |
+
+Sunucudaki dosyalar (repo dışında, commit edilmez): `/etc/pazarvision/secrets.env` (root 600,
+`node deploy/generate-secrets.mjs`), `/etc/pazarvision/app.env` (`deploy/app.env.example`),
+`/etc/pazarvision/deploy.env` (`deploy/deploy.env.example`).
+
+## 2. Deploy akışı (`deploy.sh deploy <sha>`)
+
+1. İmajları çek (`IMAGE_PREFIX`), postgres/redis/minio'yu başlat.
+2. Önceki sürüm varsa **doğrulanmış yedek** (`backup.sh`); başarısızsa deploy durur.
+3. Uygulanmış migration sayısını kaydet, **backend'i durdur** (eski kod yeni şemada çalışmasın; kuyruk işçileri de durur).
+4. `migrate` imajıyla `prisma migrate deploy`.
+5. Tüm servisleri yeni etiketle başlat; sağlık kontrolleri: container healthcheck, `/api/v1/health` = ok,
+   `APP_URL/login` (Caddy + TLS üzerinden), **giriş zinciri** (Caddy → BFF → backend; hatalı girişte 401 beklenir —
+   426 BFF'in prod modunda olmadığını/HTTPS iletmediğini gösterir), staging'de tam smoke.
+6. Başarılı → `STATE_DIR/current` = yeni, `previous` = eski, `migrations-<sha>` = önce/sonra sayısı.
+
+Başarısızlıkta:
+
+| Durum | Davranış | Çıkış kodu |
+|---|---|---|
+| Migration uygulanmadı (imaj/başlangıç/sağlık/smoke hatası, ya da migration hiç adım atmadan düştü) | Önceki sürüm otomatik başlatılır ve kontrol edilir | 1 |
+| Migration uygulandı, sonra kontrol düştü | **Otomatik geri dönüş yok.** backend + frontend durdurulur, `current` = yeni sürüm olarak işaretlenir | 3 |
+| İlk deploy (önceki yok) | Elle müdahale | 1 |
+
+## 3. Rollback (`deploy.sh rollback`)
+
+`current` → `previous` imajına döner. `current` sürümü migration uyguladıysa **reddeder** (çıkış 2).
+Bilerek devam: `ALLOW_SCHEMA_AHEAD=1` — yalnızca migration'ın **eklemeli** olduğu (yeni nullable sütun,
+yeni tablo/indeks; eski kodun okumadığı) doğrulandıysa.
+
+## 4. Yedek ve geri yükleme provası
+
+`backup.sh <klasör> [saklanacak=14]`:
+1. `pg_dump -Fc` (postgres container'ında), `.part` → yeniden adlandırma.
+2. **Doğrulama:** aynı container'da geçici veritabanına `pg_restore`; tablo bazında satır sayısı, **dump'ın içindeki**
+   satır sayısıyla karşılaştırılır (aynı anlık görüntü; canlı yazmalar doğrulamayı bozmaz). Eşit değilse hata.
+3. MinIO verisi `objects.tar`, `SHA256SUMS`.
+4. Yarım kalan yedek klasörü silinir. Saklama yalnızca kendi `backup-*` klasörlerini temizler; saklama sayısı ≥ 1.
+
+**Kapsam dışı (OPS-03 kurulumunda):** sunucu dışına kopya (`backup-1`) ve zamanlayıcı; WAL arşivi + `pg_basebackup`
+ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
+doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
+
+Yeni bir kümeye tam geri yükleme provası: `database/scripts/restore-rehearsal.sh` (BACKUP.md).
+
+## 5. Migration sonrası rollback güvenliği
+
+Kurallar (her migration PR'ında kontrol edilir):
+
+- **Genişlet → daralt (expand/contract).** Sütun/tablo silme, yeniden adlandırma, NOT NULL ekleme gibi geriye
+  uyumsuz değişiklikler iki deploy'a bölünür: önce yeni yapı + kodun iki biçimi de okuması, sonraki
+  sürümde eskinin kaldırılması (örnek: USR-18 iki aşama).
+- Her migration klasöründe `down.sql` ve `verify.sql`; `backup-and-rehearse.sh` ile izole prova (CRITICAL).
+- Migration uygulanmış bir deploy'da otomatik geri dönüş yapılmaz (§2). Seçenekler:
+  1. Migration eklemeliyse: `ALLOW_SCHEMA_AHEAD=1 deploy.sh rollback`.
+  2. Değilse: `down.sql` (provası yapılmış) + o migration'ın `_prisma_migrations` satırı elle silinir →
+     `ALLOW_SCHEMA_AHEAD=1 deploy.sh rollback` (kayıt dosyası migration'ı hâlâ gösterdiği için bayrak gerekir),
+     veya deploy öncesi yedekten geri yükleme (yedek sonrası yazılan veri kaybolur; uygulama deploy sırasında
+     durdurulduğu için bu aralık kısadır).
+- Uygulama durdurulmadan migration yapılmaz: `deploy.sh` backend'i durdurur; kuyruktaki işler Redis'te kalır ve
+  yeni sürümde işlenir.
+
+## 6. Staging (yerel geliştirme makinesi; OPS-03 §11)
+
+```bash
+bash deploy/staging/setup.sh ~/pazarvision-staging      # bir kez: CA, sertifika, secrets.env, app.env, staging.env
+set -a; . ~/pazarvision-staging/staging.env; set +a
+docker build -f deploy/backend.Dockerfile --target runtime -t pazarvision-backend:<etiket> .
+docker build -f deploy/backend.Dockerfile --target migrate -t pazarvision-migrate:<etiket> .
+docker build -f deploy/frontend.Dockerfile --build-arg STORAGE_ENDPOINT=https://files.pazarvision.localhost -t pazarvision-frontend:<etiket> .
+bash deploy/deploy.sh init         # ilk sefer: roller
+bash deploy/deploy.sh deploy <etiket>
+```
+
+- Alan adları: `pazarvision.localhost`, `app.`, `files.` (127.0.0.1:443). Tarayıcı için `certs/ca.crt` güvenilir
+  köklere eklenebilir; curl için `--cacert` (Windows'ta ayrıca `--ssl-no-revoke`, `CURL_OPTS`).
+- Staging `NODE_ENV=production` ile çalışır (INF-13 kuralları geçerli); e-posta TLS'li Mailpit'e gider
+  (UI: `http://127.0.0.1:18025`), `SYNC_LIVE_CALLS=false`.
+- Tam smoke her koşuda yeni hesap açar (`SMOKE_FRESH=1`, koşu başına TEST-NET-2 istemci IP'si).
+- Dev ortamı (`tm-postgres`, port 4000) ayrıdır; staging ona dokunmaz.
+
+## 7. Prod ilk kurulum (sunucu alındıktan ve DNS onayından sonra; şimdi yapılmaz)
+
+1. Docker + compose; `git clone` → `/opt/pazarvision` **root'a ait** (deploy kullanıcısı yazamaz).
+   `install -o root -g root -m 755 deploy/host/pv-deploy deploy/host/pv-deploy-root /usr/local/sbin/`;
+   `/etc/sudoers.d/pazarvision`: `deploy ALL=(root) NOPASSWD: /usr/local/sbin/pv-deploy-root`;
+   `~deploy/.ssh/authorized_keys`: `command="/usr/local/sbin/pv-deploy",restrict <CI açık anahtarı>`.
+2. `/etc/pazarvision/{secrets,app,deploy}.env`; `secrets.env` üretici ile, root 600.
+3. GitHub: `production` ortamı (gerekli onaylayıcı, **deployment branches: yalnızca `main`**),
+   `DEPLOY_HOST/USER/SSH_KEY/KNOWN_HOSTS` ortam secret'ları;
+   GHCR okuma için sunucuda `docker login ghcr.io` (salt okuma token).
+4. `deploy-host.sh init`, ardından Actions → Deploy (sha).
+   `storage` ağı sabit `172.31.0.0/24` kullanır; sunucuda çakışan bir Docker ağı varsa `deploy.env` içinde
+   `STORAGE_SUBNET` / `STORAGE_GATEWAY` ile değiştirilir (Caddy kuralı aynı değişkenleri okur).
+5. Yedeklerin sunucu dışına kopyalanması (`backup-1`, OPS-03) ve zamanlayıcı — OPS-03 kurulum adımı.
+
+## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
+
+| Risk | Ciddiyet | Plan |
+|---|---|---|
+| MinIO root anahtarı = uygulama anahtarı (en az yetkili servis hesabı yok) | Düşük (yazma yalnız `storage` ağından) | Prod kurulumunda `mc admin user add` + bucket politikası |
+| Taban imajlar ve Actions digest ile sabitlenmemiş | Düşük | Prod öncesi digest sabitleme + Dependabot |
+| Secret'lar servis bazında ayrılmamış (postgres/redis/minio tüm `secrets.env`'i alır) | Düşük | Servis başına env dosyası |
+| Yedekler aynı sunucuda; PITR yok | Orta | OPS-03 kurulumu: `backup-1` kopyası, zamanlayıcı, WAL + taban yedek |
+| Deploy giriş kontrolü sabit adresle başarısız giriş kaydı üretir | Düşük | Kabul (`deploy-check@invalid.example`) |

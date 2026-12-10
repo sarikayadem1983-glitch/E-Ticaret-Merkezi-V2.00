@@ -1,6 +1,6 @@
 # Ana Geliştirme Yol Haritası (Master Development Roadmap)
 
-Ticaret Merkezi 2.0 — çok kiracılı (multi-tenant) e-ticaret yönetim SaaS'ı.
+E-Ticaret Merkezi V2.00 — çok kiracılı (multi-tenant) e-ticaret yönetim SaaS'ı.
 Hazırlanma: 2026-10-29, kaynak kod `feature/user-management` @ `946dec0` incelenerek; durum `origin/main` @ `f010233`'ye göre güncellendi (2026-10-30, dev deploy sonrası).
 
 > **Onay durumu:** Yalnızca kullanıcı yönetimi planındaki görevler (`USR-T1`…`USR-T16`, plan: `docs/superpowers/plans/2026-10-28-user-management.md`) ve merge edilmiş işler (INF-01…08, USR-01, USR-02, DSH-01) **onaylı plandır**. Diğer tüm modüller, görevler, tahminler ve tarihler **öneridir, kullanıcı onayı beklemektedir**. Her görevin kaynağı `TASK_REGISTER.md`'deki "Kaynak" sütunundadır.

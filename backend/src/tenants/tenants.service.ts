@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
-import { TenantsRepository } from './tenants.repository.js';
+import type { TenantProducts } from '../plans/products.catalog.js';
+import { type ProductState, TenantsRepository } from './tenants.repository.js';
 
 /** Public API of the tenants module. Other modules never touch the tenants table directly. */
 @Injectable()
@@ -21,6 +22,64 @@ export class TenantsService {
   /** Runs in the tenant's own context; the extension pins the lookup to that id. */
   async isActive(tx: PrismaTx, id: string): Promise<boolean> {
     return (await this.repository.findActive(tx, id)) !== null;
+  }
+
+  /** SUB-01: the tenant's plan code as stored (may be unknown to the catalog). */
+  async plan(tx: PrismaTx, id: string): Promise<string | null> {
+    return (await this.repository.findPlan(tx, id))?.plan ?? null;
+  }
+
+  /**
+   * SUB-01: only PlansService calls this, with a catalog-checked code and an
+   * audit row (pinned by plans.guard.spec.ts). False when the plan changed meanwhile.
+   */
+  async setPlan(
+    tx: PrismaTx,
+    id: string,
+    from: string,
+    plan: string,
+  ): Promise<boolean> {
+    return (await this.repository.setPlan(tx, id, from, plan)).count === 1;
+  }
+
+  /** FKC-01: stored product entitlements, or null when the tenant does not exist. */
+  products(tx: PrismaTx, id: string): Promise<TenantProducts | null> {
+    return this.repository.findProducts(tx, id);
+  }
+
+  /** FKC-01: only PlansService calls this (audited). False when it changed meanwhile. */
+  async setFaturakesPlan(
+    tx: PrismaTx,
+    id: string,
+    from: ProductState,
+    plan: string | null,
+  ): Promise<boolean> {
+    return (
+      (await this.repository.setFaturakesPlan(tx, id, from, plan)).count === 1
+    );
+  }
+
+  /** FKC-01: only PlansService calls this (audited). False when it changed meanwhile. */
+  async setPazarvisionEnabled(
+    tx: PrismaTx,
+    id: string,
+    from: ProductState,
+    enabled: boolean,
+  ): Promise<boolean> {
+    return (
+      (await this.repository.setPazarvisionEnabled(tx, id, from, enabled))
+        .count === 1
+    );
+  }
+
+  /** FKC-05: plan and products for a limit check (null when the tenant is gone). */
+  limitInputs(tx: PrismaTx, id: string) {
+    return this.repository.findLimitInputs(tx, id);
+  }
+
+  /** FKC-05: serialises limit checks of this tenant until the transaction ends. */
+  async lockForLimits(tx: PrismaTx, id: string): Promise<void> {
+    await this.repository.lockForLimits(tx, id);
   }
 
   /** Name and slug for display, e.g. the signed-in user's profile. */

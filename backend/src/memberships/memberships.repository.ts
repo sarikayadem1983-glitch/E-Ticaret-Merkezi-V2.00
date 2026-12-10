@@ -33,6 +33,11 @@ export interface LoginMembership extends ActiveMembership {
 export class MembershipsRepository {
   constructor(@InjectPrisma() private readonly prisma: TenantPrismaClient) {}
 
+  /** SUB-01: active members of the current tenant (plan usage). */
+  countActive(db: PrismaTx = this.prisma): Promise<number> {
+    return db.tenantMembership.count({ where: { status: 'active' } });
+  }
+
   /**
    * System context: the user's active memberships in active tenants, ordered by
    * tenant name (login's default when last_tenant_id is not usable).
@@ -90,6 +95,82 @@ export class MembershipsRepository {
       tenantActive: r.tenant.isActive && r.tenant.deletedAt === null,
       changedAt: r.deactivatedAt ?? r.updatedAt,
     }));
+  }
+
+  /**
+   * OPS-05, system context: every membership of the user with its tenant and
+   * tenant-level role keys, for the user's own personal data export. The query
+   * filters by userId itself.
+   */
+  async exportForUser(userId: string) {
+    const rows = await TenantContext.runAsSystem(() =>
+      this.prisma.tenantMembership.findMany({
+        where: { userId },
+        select: {
+          status: true,
+          joinedAt: true,
+          deactivatedAt: true,
+          tenant: { select: { name: true, slug: true } },
+          userRoles: { select: { role: { select: { name: true } } } },
+        },
+        orderBy: [{ joinedAt: 'asc' }, { tenantId: 'asc' }],
+      }),
+    );
+    return rows.map((r) => ({
+      tenantName: r.tenant.name,
+      tenantSlug: r.tenant.slug,
+      status: r.status,
+      joinedAt: r.joinedAt,
+      deactivatedAt: r.deactivatedAt,
+      roles: r.userRoles.map((ur) => ur.role.name),
+    }));
+  }
+
+  /**
+   * OPS-05, system context, inside the caller's transaction: locks every
+   * membership of the user (FOR UPDATE, tenant_id order) and returns the ids of
+   * tenants (active or suspended, not deleted) where the user is an active
+   * owner, so a suspended store reactivated later still has its owner. Ownership changes in
+   * users.service lock the same rows, so the answer holds until commit.
+   */
+  async lockAllForUserAndFindOwned(
+    tx: PrismaTx,
+    userId: string,
+  ): Promise<string[]> {
+    return TenantContext.runAsSystem(async () => {
+      await tx.$queryRaw`
+        SELECT 1 FROM tenant_memberships
+        WHERE user_id = ${userId}::uuid
+        ORDER BY tenant_id
+        FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ tenantId: string }[]>`
+        SELECT m.tenant_id AS "tenantId"
+        FROM tenant_memberships m
+        JOIN tenants t ON t.id = m.tenant_id
+        JOIN user_roles ur ON ur.tenant_id = m.tenant_id AND ur.user_id = m.user_id
+        JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+        WHERE m.user_id = ${userId}::uuid
+          AND m.status = 'active'
+          AND r.key = 'owner'
+          AND t.deleted_at IS NULL`;
+      return rows.map((r) => r.tenantId);
+    });
+  }
+
+  /**
+   * OPS-05, system context, inside the caller's transaction: deactivates every
+   * active membership of the user. The query filters by userId itself.
+   * Returns the affected tenant ids.
+   */
+  async deactivateAllForUser(tx: PrismaTx, userId: string): Promise<string[]> {
+    const rows = await TenantContext.runAsSystem(() =>
+      tx.tenantMembership.updateManyAndReturn({
+        where: { userId, status: 'active' },
+        data: { status: 'inactive', deactivatedAt: new Date() },
+        select: { tenantId: true },
+      }),
+    );
+    return rows.map((r) => r.tenantId);
   }
 
   /** Tenant context: the membership with the member's public profile, or null. */

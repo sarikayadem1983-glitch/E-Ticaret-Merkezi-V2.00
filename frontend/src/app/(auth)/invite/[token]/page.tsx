@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FormField, fieldAria } from '@/components/form-field';
+import { PrivacyConsent } from '@/components/privacy-consent';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, errorMessage, request } from '@/lib/api';
 import { hardNavigate } from '@/lib/navigation';
+import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy-notice';
 import type { InvitationLookup } from '@/lib/types';
 
 const INVALID = 'Bu davet bağlantısı geçersiz veya süresi dolmuş.';
@@ -258,13 +260,14 @@ function AcceptAsCurrent({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [consent, setConsent] = useState(false);
   const accept = async () => {
     setError(null);
     setPending(true);
     try {
       const { data } = await request<{ data: { tenantId: string; tenantName: string } }>(
         '/api/bff/invitations/accept-as-current',
-        { method: 'POST', body: { token } },
+        { method: 'POST', body: { token, privacyNoticeVersion: PRIVACY_NOTICE_VERSION } },
       );
       onDone(data.tenantName || invitation.tenantName, data.tenantId);
     } catch (err) {
@@ -289,7 +292,15 @@ function AcceptAsCurrent({
         </Alert>
       )}
       <p className="mb-4 text-sm text-muted-foreground">{email} hesabıyla oturum açıksınız.</p>
-      <Button variant="brand" className="h-10 w-full" disabled={pending} onClick={accept}>
+      <div className="mb-4">
+        <PrivacyConsent checked={consent} onChange={setConsent} />
+      </div>
+      <Button
+        variant="brand"
+        className="h-10 w-full"
+        disabled={pending || !consent}
+        onClick={accept}
+      >
         {pending && <Loader2 className="size-4 animate-spin" />}
         Bu hesapla kabul et
       </Button>
@@ -315,7 +326,10 @@ function AcceptForm({
 }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; password?: string }>({});
+  const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; password?: string; consent?: string }>(
+    {},
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -329,15 +343,21 @@ function AcceptForm({
     if (newAccount ? password.length < 8 || password.length > 128 : password === '') {
       next.password = newAccount ? 'En az 8 karakter' : 'Şifrenizi girin';
     }
+    if (!consent) next.consent = 'Devam etmek için aydınlatma metnini okuyup onaylayın';
     setErrors(next);
-    if (next.name || next.password) return;
+    if (next.name || next.password || next.consent) return;
     setPending(true);
     try {
       const { data } = await request<{ data: { tenantName: string } }>(
         '/api/invitations/accept',
         {
           method: 'POST',
-          body: newAccount ? { token, name: name.trim(), password } : { token, password },
+          body: {
+            token,
+            password,
+            privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+            ...(newAccount && { name: name.trim() }),
+          },
         },
       );
       onDone(data.tenantName || invitation.tenantName);
@@ -350,6 +370,7 @@ function AcceptForm({
         const fields: typeof errors = {};
         for (const d of err.details) {
           if (d.field === 'name' || d.field === 'password') fields[d.field] = d.message;
+          if (d.field === 'privacyNoticeVersion') fields.consent = d.message;
         }
         setErrors(fields);
       }
@@ -394,6 +415,7 @@ function AcceptForm({
             onChange={(e) => setPassword(e.target.value)}
           />
         </FormField>
+        <PrivacyConsent checked={consent} onChange={setConsent} error={errors.consent} />
         <Button type="submit" variant="brand" className="h-10 w-full" disabled={pending}>
           {pending && <Loader2 className="size-4 animate-spin" />}
           {newAccount ? 'Hesap oluştur ve katıl' : 'Daveti kabul et'}

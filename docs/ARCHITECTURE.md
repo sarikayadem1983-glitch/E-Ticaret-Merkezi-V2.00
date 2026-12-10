@@ -2,7 +2,7 @@
 
 ## Genel Yaklaşım
 
-Ticaret Merkezi 2.0, ayrı backend (API) ve frontend (yönetim paneli) uygulamalarından oluşur. Backend **modüler monolit** olarak tasarlanır: tek uygulama, modüller arası net sınırlar. İleride gerekirse modüller ayrı servislere bölünebilir.
+E-Ticaret Merkezi V2.00, ayrı backend (API) ve frontend (yönetim paneli) uygulamalarından oluşur. Backend **modüler monolit** olarak tasarlanır: tek uygulama, modüller arası net sınırlar. İleride gerekirse modüller ayrı servislere bölünebilir.
 
 ```
 [Frontend Panel] --HTTP/JSON--> [Backend API] --> [Veritabanı]
@@ -119,6 +119,8 @@ Tenant filtresi geliştiriciye bırakılmaz; Prisma seviyesinde zorunludur ve **
 | Modül | Sorumluluk |
 |---|---|
 | `tenants` | Kiracı (müşteri hesabı), abonelik, tenant ayarları |
+| `plans` | Abonelik paket kataloğu (kodda), plan ve kullanım okuma, operatör plan değişikliği (audit'li). Sayıları ilgili modüllerin servislerinden alır; tablolara doğrudan erişmez. Limit uygulama SUB-04 |
+| `payments` | Ödeme sağlayıcı soyutlaması (`PaymentProvider`: ödeme oturumu, durum sorgu, imzalı webhook doğrulama). Şimdilik yalnız `mock` (üretimde kapalı); uç nokta ve tablo yok. Gerçek sağlayıcı ve abonelik kayıtları SUB-02/SUB-03 devamında |
 | `companies` | Tenant altındaki işletmeler: unvan, vergi, adres, e-Fatura bilgileri |
 | `audit` | Değiştirilemez işlem geçmişi |
 | `auth` | Kullanıcı, rol, yetki, oturum |

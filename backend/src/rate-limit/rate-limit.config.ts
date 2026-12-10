@@ -28,6 +28,8 @@ export interface AuthRateLimits {
   registerPerIp: FixedWindowPolicy;
   /** INF-20: registrations per address (mail bombing through "account exists" notices). */
   registerPerAccount: FixedWindowPolicy;
+  /** OPS-05: password re-checks for own-account erasure, per user. */
+  erasePerUser: FixedWindowPolicy;
   refreshPerIp: FixedWindowPolicy;
   /** Public invitation endpoints: token guessing and account probing. */
   invitationLookupPerIp: FixedWindowPolicy;
@@ -66,6 +68,7 @@ export const DEFAULT_AUTH_RATE_LIMITS: AuthRateLimits = {
   trustedIpTtlMs: 30 * 24 * HOUR,
   registerPerIp: { limit: 5, windowMs: HOUR },
   registerPerAccount: { limit: 3, windowMs: HOUR },
+  erasePerUser: { limit: 5, windowMs: HOUR },
   refreshPerIp: { limit: 30, windowMs: MINUTE },
   invitationLookupPerIp: { limit: 10, windowMs: MINUTE },
   invitationAcceptPerIp: { limit: 10, windowMs: MINUTE },

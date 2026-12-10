@@ -39,3 +39,4 @@ docker/data/
 .DS_Store
 Thumbs.db
 desktop.ini
+deploy/.smoke-isolated/

@@ -6,6 +6,7 @@ import {
   Inject,
   Ip,
   Post,
+  Headers,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
@@ -15,7 +16,12 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { type AuthUser, CurrentUser, Public } from '../auth/decorators.js';
+import {
+  type AuthUser,
+  CurrentUser,
+  Public,
+  Products,
+} from '../auth/decorators.js';
 import { accountKey, ipBucket } from '../rate-limit/client-key.js';
 import {
   AUTH_RATE_LIMITS,
@@ -23,6 +29,7 @@ import {
 } from '../rate-limit/rate-limit.config.js';
 import { RateLimitedException } from '../rate-limit/rate-limit.errors.js';
 import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
+import { parseLinkProduct } from '../invitations/invitations.config.js';
 import { RecoveryService } from './recovery.service.js';
 
 const normalizeEmail = ({ value }: { value: unknown }) =>
@@ -60,6 +67,8 @@ const ACCEPTED = {
 };
 
 /** USR-19 endpoints under /auth. Public ones are rate limited per IP (and per account). */
+/** FKC-01: shared by PazarVision and FaturaKes Cloud. */
+@Products('pazarvision', 'faturakes')
 @Controller('auth')
 export class RecoveryController {
   constructor(
@@ -71,7 +80,11 @@ export class RecoveryController {
   @Public()
   @Post('password/forgot')
   @HttpCode(HttpStatus.ACCEPTED)
-  async forgot(@Body() dto: ForgotPasswordDto, @Ip() ip: string) {
+  async forgot(
+    @Body() dto: ForgotPasswordDto,
+    @Ip() ip: string,
+    @Headers('x-tm-product') product?: string,
+  ) {
     await this.limiter.hit(
       `forgot:ip:${ipBucket(ip)}`,
       this.limits.passwordForgotPerIp,
@@ -86,7 +99,7 @@ export class RecoveryController {
       if (error instanceof RateLimitedException) return ACCEPTED;
       throw error;
     }
-    this.recovery.requestPasswordReset(dto.email);
+    this.recovery.requestPasswordReset(dto.email, parseLinkProduct(product));
     return ACCEPTED;
   }
 

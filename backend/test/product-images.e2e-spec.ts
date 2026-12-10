@@ -225,13 +225,9 @@ describe('Product images API (e2e, IMG-01)', () => {
       };
       write();
     });
-    expect([
-      413,
-      'ECONNRESET',
-      'ECONNABORTED',
-      'EPIPE',
-      'closed',
-    ]).toContain(outcome);
+    expect([413, 'ECONNRESET', 'ECONNABORTED', 'EPIPE', 'closed']).toContain(
+      outcome,
+    );
     await http().get(url()).set(bearer(a)).expect(200);
   });
 

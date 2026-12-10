@@ -38,6 +38,8 @@ describe('UsersService read profile', () => {
           namesByIds: vi.fn().mockResolvedValue(new Map()),
         } as unknown as CompaniesService,
         {} as AuditService,
+        {} as never,
+        {} as never,
       );
       expect(await users.list()).toEqual([
         {

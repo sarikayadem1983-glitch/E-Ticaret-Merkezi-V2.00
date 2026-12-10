@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request } from 'express';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { Public } from './../src/auth/decorators.js';
 import { RequestContext } from './../src/common/request-context.js';
@@ -34,13 +35,13 @@ const LOCAL = /^(::ffff:)?127\.0\.0\.1$|^::1$/;
 
 async function withApp(
   env: Record<string, string>,
-  fn: (http: () => request.Agent) => Promise<void>,
+  fn: (http: () => request.Agent, app: NestExpressApplication) => Promise<void>,
 ) {
   const app: NestExpressApplication = await createTestApp(env, {
     controllers: [ProbeController],
   });
   try {
-    await fn(() => request.agent(app.getHttpServer()));
+    await fn(() => request.agent(app.getHttpServer()), app);
   } finally {
     await app.close();
   }
@@ -201,6 +202,47 @@ describe('HTTP security (e2e)', () => {
           .post('/api/v1/__test/echo')
           .send({ data: 'x'.repeat(100) })
           .expect(201);
+      }));
+
+    it('lets only the claim reject route take up to 7 MB (INT-TY-03c-2 files)', () =>
+      withApp({ BODY_LIMIT: '1kb' }, async (http, app) => {
+        const id = '00000000-0000-4000-8000-000000000001';
+        const path = `/api/v1/companies/${id}/channel-accounts/${id}/trendyol/claims/c1/reject`;
+        // Anonymous or forged token: BODY_LIMIT applies before auth.
+        await http()
+          .post(path)
+          .send({ data: 'x'.repeat(2048) })
+          .expect(413);
+        await http()
+          .post(path)
+          .set('Authorization', 'Bearer not.a.jwt')
+          .send({ data: 'x'.repeat(2048) })
+          .expect(413);
+        // With a valid token the body is parsed (then refused further on, not by size).
+        const auth = `Bearer ${app.get(JwtService).sign({ sub: id, sid: id })}`;
+        const ok = await http()
+          .post(path)
+          .set('Authorization', auth)
+          .send({ data: 'x'.repeat(2048) });
+        expect(ok.status).not.toBe(413);
+        const big = await http()
+          .post(path)
+          .set('Authorization', auth)
+          .send({ data: 'x'.repeat(7 * 1024 * 1024 + 1) })
+          .expect(413);
+        expect(big.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+        // Other claim routes and path variants keep BODY_LIMIT.
+        for (const p of [
+          path.replace('/reject', '/approve'),
+          `${path}/`,
+          path.toUpperCase(),
+        ]) {
+          await http()
+            .post(p)
+            .set('Authorization', auth)
+            .send({ data: 'x'.repeat(2048) })
+            .expect(413);
+        }
       }));
 
     it('returns 400 for malformed JSON without parser internals', () =>

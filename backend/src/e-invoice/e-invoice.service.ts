@@ -1,0 +1,871 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { AccessService } from '../access/access.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthUser } from '../auth/decorators.js';
+import { CREDENTIAL_CIPHER } from '../channels/channels.service.js';
+import {
+  type CredentialCipher,
+  type EncryptedCredentials,
+  maskSecret,
+} from '../channels/credential-cipher.js';
+import { CompaniesService } from '../companies/companies.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import type { CustomerPii } from '../customers/customer-pii.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { PrismaTx } from '../database/prisma.types.js';
+import { OrdersService } from '../orders/orders.service.js';
+import { limitReached, PlanLimitsService } from '../plan-limits/plan-limits.service.js';
+import { TenantContext } from '../tenancy/tenant-context.js';
+import type { ListOrdersQuery } from '../orders/orders.dto.js';
+import type {
+  CreateEInvoiceAccountDto,
+  CreateEInvoiceDto,
+  ListEInvoicesQuery,
+  ResolveEInvoiceDto,
+  UpdateEInvoiceAccountDto,
+} from './e-invoice.dto.js';
+import {
+  computeInvoiceLines,
+  type InvoiceLine,
+  type Party,
+  validateInvoice,
+} from './engine/invoice-calc.js';
+import {
+  beginIssue,
+  failIssue,
+  IssuanceRuleError,
+  recoverInterrupted,
+  type IssuableInvoice,
+  type IssueInfo,
+  type IssueState,
+  resolveIssue,
+  succeedIssue,
+} from './engine/issuance-state.js';
+import {
+  type EInvoiceProvider,
+  ProviderError,
+  type ProviderCredentials,
+} from './providers/e-invoice-provider.js';
+
+export const MANAGE = 'einvoice:manage';
+export const E_INVOICE_PROVIDERS = Symbol('E_INVOICE_PROVIDERS');
+export type ProviderRegistry = ReadonlyMap<string, EInvoiceProvider>;
+
+const MODULE = 'e-invoice';
+/** A `sending` row older than this is treated as interrupted (outcome unknown). */
+const STUCK_AFTER_MS = 10 * 60_000;
+const D = (v: string) => new Prisma.Decimal(v);
+
+/** FKC-05: quota month of a live attempt: calendar month in Europe/Istanbul (YYYY-MM). */
+export function quotaPeriod(at: Date): string {
+  return at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7);
+}
+
+const notFound = (what = 'Fatura') =>
+  new NotFoundException({ code: 'NOT_FOUND', message: `${what} bulunamadı` });
+const invalid = (code: string, message: string, details?: unknown) =>
+  new UnprocessableEntityException({ code, message, ...(details ? { details } : {}) });
+
+const ACCOUNT_FIELDS = {
+  id: true,
+  tenantId: true,
+  companyId: true,
+  provider: true,
+  mode: true,
+  isActive: true,
+  credentialsHint: true,
+  prefixEarsiv: true,
+  prefixEfatura: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.EInvoiceAccountSelect;
+type AccountRow = Prisma.EInvoiceAccountGetPayload<{ select: typeof ACCOUNT_FIELDS }>;
+
+const accountView = (r: AccountRow) => ({
+  id: r.id,
+  companyId: r.companyId,
+  provider: r.provider,
+  mode: r.mode,
+  isActive: r.isActive,
+  credentials: r.credentialsHint as Record<string, string>,
+  prefixEarsiv: r.prefixEarsiv,
+  prefixEfatura: r.prefixEfatura,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+});
+
+type InvoiceRow = Prisma.EInvoiceGetPayload<object>;
+
+const money = (v: Prisma.Decimal) => v.toFixed(2);
+const invoiceView = (r: InvoiceRow) => ({
+  id: r.id,
+  companyId: r.companyId,
+  accountId: r.accountId,
+  orderId: r.orderId,
+  ettn: r.ettn,
+  profile: r.profile,
+  kind: r.kind,
+  status: r.status,
+  issueState: r.issueState,
+  issueAttempts: r.issueAttempts,
+  issueError: r.issueError,
+  issueMode: r.issueMode,
+  providerInvoiceId: r.providerInvoiceId,
+  currency: r.currency,
+  totals: {
+    net: money(r.netTotal),
+    vat: money(r.vatTotal),
+    gross: money(r.grossTotal),
+    discount: money(r.discountTotal),
+  },
+  lines: r.lines as unknown as InvoiceLine[],
+  note: r.note,
+  sentAt: r.sentAt,
+  cancelledAt: r.cancelledAt,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+});
+
+const issueInfo = (r: InvoiceRow): IssueInfo | null =>
+  r.issueState
+    ? {
+        state: r.issueState as IssueState,
+        attempts: r.issueAttempts,
+        startedAt: r.issueStartedAt?.toISOString(),
+      }
+    : null;
+
+const issuable = (r: InvoiceRow): IssuableInvoice => ({
+  status: r.status === 'sent' ? 'sent' : 'draft',
+  issue: issueInfo(r),
+  cancelledAt: r.cancelledAt?.toISOString() ?? null,
+});
+
+/** Buyer party for the invoice from decrypted customer data (never logged or stored). */
+export function buyerParty(pii: CustomerPii): Party {
+  const inv = pii.invoice;
+  const ship = pii.shipping;
+  const person = [pii.firstName, pii.lastName].filter(Boolean).join(' ');
+  return {
+    name: inv?.company || inv?.fullName || person || ship?.fullName || '',
+    taxId: inv?.taxNumber ?? '',
+    taxOffice: inv?.taxOffice ?? '',
+    address: inv?.address || ship?.address || '',
+    district: inv?.district || ship?.district || '',
+    city: inv?.city || ship?.city || '',
+    email: pii.email ?? '',
+    phone: pii.phone || inv?.phone || ship?.phone || '',
+  };
+}
+
+/**
+ * e-Invoices (EFT-01/02). Only members with `einvoice:manage` (Owner, Admin) manage
+ * integrator accounts and issue invoices. Integrator credentials are envelope-encrypted
+ * (channel KEKs), write-only and masked in every response. Double invoices are blocked
+ * in the database: one not-cancelled invoice per order (partial unique) and sending starts
+ * with one conditional UPDATE, so two concurrent requests cannot both send.
+ * No real invoice is sent unless the account is `live` and EINVOICE_LIVE_CALLS=true.
+ */
+@Injectable()
+export class EInvoiceService {
+  private readonly logger = new Logger(EInvoiceService.name);
+
+  constructor(
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
+    private readonly access: AccessService,
+    private readonly audit: AuditService,
+    private readonly companies: CompaniesService,
+    private readonly orders: OrdersService,
+    private readonly customers: CustomersService,
+    private readonly limits: PlanLimitsService,
+    @Inject(CREDENTIAL_CIPHER) private readonly cipher: CredentialCipher | null,
+    @Inject(E_INVOICE_PROVIDERS) private readonly providers: ProviderRegistry,
+  ) {}
+
+  // ---- access ----------------------------------------------------------------------
+
+  private async assertManager(user: AuthUser) {
+    if (!(await this.access.hasTenantPermission(user.sub, MANAGE))) {
+      throw new ForbiddenException('Yetki yok');
+    }
+  }
+
+  private async assertCompany(user: AuthUser, companyId: string) {
+    await this.assertManager(user);
+    const [company] = await this.companies.activeByIds([companyId]);
+    if (!company) throw notFound('Firma');
+  }
+
+  private requireCipher(): CredentialCipher {
+    if (!this.cipher) {
+      throw new ServiceUnavailableException({
+        code: 'CHANNEL_CRYPTO_UNAVAILABLE',
+        message: 'Kimlik bilgisi şifrelemesi yapılandırılmamış',
+      });
+    }
+    return this.cipher;
+  }
+
+  private provider(code: string): EInvoiceProvider {
+    const p = this.providers.get(code);
+    if (!p) throw invalid('EINVOICE_PROVIDER_UNAVAILABLE', 'Entegratör kullanılamıyor');
+    return p;
+  }
+
+  private identity(tenantId: string, accountId: string, provider: string) {
+    return { tenantId, accountId, channel: `einvoice:${provider}` };
+  }
+
+  private encrypt(tenantId: string, accountId: string, provider: string, email: string, password: string) {
+    const values = { email: email.trim(), password };
+    const encrypted = this.requireCipher().encrypt(this.identity(tenantId, accountId, provider), values);
+    return { encrypted, hint: { email: maskSecret(values.email), password: '••••' } };
+  }
+
+  private static encryptedData(e: EncryptedCredentials) {
+    return {
+      credentialsCiphertext: new Uint8Array(e.ciphertext),
+      credentialsIv: new Uint8Array(e.iv),
+      credentialsTag: new Uint8Array(e.tag),
+      wrappedDek: new Uint8Array(e.wrappedDek),
+      dekIv: new Uint8Array(e.dekIv),
+      dekTag: new Uint8Array(e.dekTag),
+      kekId: e.kekId,
+    };
+  }
+
+  /** Decrypted credentials for one active account. Never return or log the result. */
+  private async credentialsFor(accountId: string): Promise<{ creds: ProviderCredentials; provider: string }> {
+    const row = await this.prisma.eInvoiceAccount.findFirst({
+      where: { id: accountId, deletedAt: null, isActive: true },
+    });
+    if (!row) throw invalid('EINVOICE_ACCOUNT_INACTIVE', 'Entegratör hesabı etkin değil');
+    const values = this.requireCipher().decrypt(this.identity(row.tenantId, row.id, row.provider), {
+      ciphertext: Buffer.from(row.credentialsCiphertext),
+      iv: Buffer.from(row.credentialsIv),
+      tag: Buffer.from(row.credentialsTag),
+      wrappedDek: Buffer.from(row.wrappedDek),
+      dekIv: Buffer.from(row.dekIv),
+      dekTag: Buffer.from(row.dekTag),
+      kekId: row.kekId,
+    });
+    return {
+      provider: row.provider,
+      creds: {
+        email: values.email ?? '',
+        password: values.password ?? '',
+        mode: row.mode === 'live' ? 'live' : 'test',
+        prefixEarsiv: row.prefixEarsiv ?? undefined,
+        prefixEfatura: row.prefixEfatura ?? undefined,
+      },
+    };
+  }
+
+  // ---- accounts (EFT-01) -------------------------------------------------------------
+
+  async listAccounts(user: AuthUser, companyId: string) {
+    await this.assertCompany(user, companyId);
+    const rows = await this.prisma.eInvoiceAccount.findMany({
+      where: { companyId, deletedAt: null },
+      select: ACCOUNT_FIELDS,
+      orderBy: { createdAt: 'asc' },
+    });
+    return { data: rows.map(accountView) };
+  }
+
+  async createAccount(user: AuthUser, companyId: string, dto: CreateEInvoiceAccountDto) {
+    await this.assertCompany(user, companyId);
+    this.provider(dto.provider);
+    const tenantId = TenantContext.requireTenantId();
+    const id = randomUUID();
+    const { encrypted, hint } = this.encrypt(tenantId, id, dto.provider, dto.email, dto.password);
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.eInvoiceAccount.create({
+          data: {
+            id,
+            tenantId,
+            companyId,
+            provider: dto.provider,
+            mode: dto.mode,
+            ...EInvoiceService.encryptedData(encrypted),
+            credentialsHint: hint,
+            prefixEarsiv: dto.prefixEarsiv ?? null,
+            prefixEfatura: dto.prefixEfatura ?? null,
+          },
+          select: ACCOUNT_FIELDS,
+        });
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'EInvoiceAccount',
+            entityId: id,
+            after: { companyId, provider: dto.provider, mode: dto.mode, credentialsChanged: true },
+          },
+          tx,
+        );
+        return created;
+      });
+      return { data: accountView(row) };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException({
+          code: 'EINVOICE_ACCOUNT_EXISTS',
+          message: 'Bu firmada bu entegratör için bir hesap zaten var',
+        });
+      }
+      throw error;
+    }
+  }
+
+  async updateAccount(user: AuthUser, companyId: string, id: string, dto: UpdateEInvoiceAccountDto) {
+    await this.assertCompany(user, companyId);
+    const current = await this.prisma.eInvoiceAccount.findFirst({
+      where: { id, companyId, deletedAt: null },
+      select: ACCOUNT_FIELDS,
+    });
+    if (!current) throw notFound('Entegratör hesabı');
+    if (dto.isActive === false && current.isActive) await this.assertAccountIdle(id);
+    if ((dto.email === undefined) !== (dto.password === undefined)) {
+      throw invalid('VALIDATION_ERROR', 'E-posta ve parola birlikte değiştirilir');
+    }
+    const secret =
+      dto.email !== undefined && dto.password !== undefined
+        ? this.encrypt(current.tenantId, id, current.provider, dto.email, dto.password)
+        : undefined;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoiceAccount.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data: {
+          mode: dto.mode,
+          isActive: dto.isActive,
+          prefixEarsiv: dto.prefixEarsiv,
+          prefixEfatura: dto.prefixEfatura,
+          ...(secret ? { ...EInvoiceService.encryptedData(secret.encrypted), credentialsHint: secret.hint } : {}),
+        },
+      });
+      if (count !== 1) throw notFound('Entegratör hesabı');
+      const updated = await tx.eInvoiceAccount.findFirstOrThrow({ where: { id }, select: ACCOUNT_FIELDS });
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoiceAccount',
+          entityId: id,
+          before: { mode: current.mode, isActive: current.isActive },
+          after: { mode: updated.mode, isActive: updated.isActive, ...(secret ? { credentialsChanged: true } : {}) },
+        },
+        tx,
+      );
+      return updated;
+    });
+    return { data: accountView(row) };
+  }
+
+  async removeAccount(user: AuthUser, companyId: string, id: string) {
+    await this.assertCompany(user, companyId);
+    await this.assertAccountIdle(id);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoiceAccount.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data: { deletedAt: new Date(), isActive: false },
+      });
+      if (count !== 1) throw notFound('Entegratör hesabı');
+      await this.audit.record(
+        { action: 'DELETE', module: MODULE, entityType: 'EInvoiceAccount', entityId: id, before: { companyId } },
+        tx,
+      );
+    });
+  }
+
+  /** Login check against the integrator (test host unless live mode + EINVOICE_LIVE_CALLS). */
+  async testConnection(user: AuthUser, companyId: string, id: string) {
+    await this.assertCompany(user, companyId);
+    const owned = await this.prisma.eInvoiceAccount.findFirst({ where: { id, companyId, deletedAt: null }, select: { id: true } });
+    if (!owned) throw notFound('Entegratör hesabı');
+    const { creds, provider } = await this.credentialsFor(id);
+    try {
+      return { data: await this.provider(provider).checkConnection(creds) };
+    } catch (err) {
+      throw invalid('EINVOICE_CONNECTION_FAILED', err instanceof ProviderError ? err.message : 'Bağlantı kurulamadı');
+    }
+  }
+
+  // ---- invoices (EFT-02) -------------------------------------------------------------
+
+  async list(user: AuthUser, companyId: string, q: ListEInvoicesQuery) {
+    await this.assertCompany(user, companyId);
+    const where: Prisma.EInvoiceWhereInput = {
+      companyId,
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.issue_state ? { issueState: q.issue_state === 'none' ? null : q.issue_state } : {}),
+      ...(q.mode ? { issueMode: q.mode } : {}),
+      ...(q.from || q.to
+        ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lt: new Date(q.to) } : {}) } }
+        : {}),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.eInvoice.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (q.page - 1) * q.per_page,
+        take: q.per_page,
+      }),
+      this.prisma.eInvoice.count({ where }),
+    ]);
+    return { data: rows.map(invoiceView), meta: { page: q.page, per_page: q.per_page, total } };
+  }
+
+  /**
+   * FKC-02: the company's orders without a not-cancelled invoice. Orders stay behind
+   * OrdersService (module boundary); this module only supplies the invoiced order ids.
+   */
+  async pendingOrders(user: AuthUser, companyId: string, q: ListOrdersQuery) {
+    await this.assertCompany(user, companyId);
+    const invoiced = await this.prisma.eInvoice.findMany({
+      where: { companyId, status: { not: 'cancelled' } },
+      select: { orderId: true },
+    });
+    return this.orders.list(
+      user,
+      { ...q, company_id: companyId, customer_id: undefined },
+      { ids: invoiced.map((r) => r.orderId), statuses: ['cancelled', 'unsupplied'] },
+    );
+  }
+
+  /**
+   * FKC-02: cancels a draft that holds no send in progress or unresolved (frees the order
+   * for a new draft). One conditional UPDATE; sending/unknown/sent → 409.
+   */
+  async cancelDraft(user: AuthUser, id: string) {
+    await this.assertManager(user);
+    const row = await this.recoverIfStuck(await this.load(id));
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: {
+          id,
+          status: 'draft',
+          cancelledAt: null,
+          OR: [{ issueState: null }, { issueState: { in: ['failed', 'test'] } }],
+        },
+        data: { status: 'cancelled', cancelledAt: new Date() },
+      });
+      if (count !== 1) {
+        throw new ConflictException({
+          code: 'EINVOICE_STATE',
+          message: 'Yalnızca gönderilmemiş taslak iptal edilebilir',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { status: row.status, issueState: row.issueState },
+          after: { status: 'cancelled' },
+        },
+        tx,
+      );
+      return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    });
+    return { data: invoiceView(saved) };
+  }
+
+  private async load(id: string): Promise<InvoiceRow> {
+    const row = await this.prisma.eInvoice.findFirst({ where: { id } });
+    if (!row) throw notFound();
+    const [company] = await this.companies.activeByIds([row.companyId]);
+    if (!company) throw notFound();
+    return row;
+  }
+
+  async get(user: AuthUser, id: string) {
+    await this.assertManager(user);
+    return { data: invoiceView(await this.load(id)) };
+  }
+
+  /** Draft from an order: amounts from the engine; one not-cancelled invoice per order. */
+  async createDraft(user: AuthUser, dto: CreateEInvoiceDto) {
+    await this.assertManager(user);
+    const { data: order } = await this.orders.get(user, dto.orderId);
+    const account = await this.prisma.eInvoiceAccount.findFirst({
+      where: { companyId: order.companyId, deletedAt: null, isActive: true },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!account) throw invalid('EINVOICE_ACCOUNT_MISSING', 'Firmanın etkin entegratör hesabı yok');
+    if (order.currency !== 'TRY') throw invalid('EINVOICE_CURRENCY', 'Yalnızca TRY siparişler faturalanabilir');
+    if (['cancelled', 'unsupplied'].includes(order.status)) {
+      throw invalid('EINVOICE_ORDER_STATE', 'İptal edilmiş sipariş faturalanamaz');
+    }
+
+    const calc = computeInvoiceLines({
+      lines: order.items.map((i) => ({
+        name: i.name,
+        sku: i.sku,
+        quantity: i.quantity,
+        unitPriceGross: i.unitPrice,
+        vatRate: i.vatRate ?? undefined,
+      })),
+      shippingGross: order.shippingTotal,
+      discountGross: order.discountTotal,
+    });
+    if (calc.error) throw invalid('EINVOICE_NO_LINES', calc.error);
+    const marketplace = order.channel === 'manual' ? 'Manuel' : order.channel;
+    const note = dto.note ?? (order.externalOrderNo ? `${marketplace} Sipariş No: ${order.externalOrderNo}` : null);
+
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.eInvoice.create({
+          data: {
+            tenantId: TenantContext.requireTenantId(),
+            companyId: order.companyId,
+            accountId: account.id,
+            orderId: order.id,
+            ettn: randomUUID(),
+            profile: dto.profile ?? 'EARSIVFATURA',
+            netTotal: D(calc.totals.net),
+            vatTotal: D(calc.totals.vat),
+            grossTotal: D(calc.totals.gross),
+            discountTotal: D(calc.totals.discount),
+            lines: calc.lines as unknown as Prisma.InputJsonValue,
+            note,
+            createdBy: user.sub,
+          },
+        });
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'EInvoice',
+            entityId: created.id,
+            after: { orderId: order.id, gross: calc.totals.gross },
+          },
+          tx,
+        );
+        return created;
+      });
+      return { data: invoiceView(row) };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException({
+          code: 'EINVOICE_EXISTS',
+          message: 'Bu sipariş için iptal edilmemiş bir fatura zaten var',
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Sends the invoice to the integrator. The transition to `sending` is one conditional
+   * UPDATE (draft, state NULL/failed/test): of two concurrent calls only one wins (409).
+   * Outcome: provider success → sent (live) / test; definite rejection → failed;
+   * anything ambiguous → unknown, blocked until the user resolves it.
+   */
+  async issue(user: AuthUser, id: string) {
+    await this.assertManager(user);
+    const row = await this.recoverIfStuck(await this.load(id));
+
+    // Buyer and seller data and validation before anything is locked or sent.
+    const { data: order } = await this.orders.get(user, row.orderId);
+    if (!order.customerId) throw invalid('EINVOICE_NO_CUSTOMER', 'Siparişin alıcı bilgisi yok');
+    const { data: customer } = await this.customers.get(user, order.customerId, true);
+    const pii = 'pii' in customer ? (customer.pii as CustomerPii | null) : null;
+    if (!pii) throw invalid('EINVOICE_NO_CUSTOMER', 'Alıcı bilgisi silinmiş veya okunamıyor');
+    const buyer = buyerParty(pii);
+    const taxIdAssumed = !buyer.taxId?.replace(/\D/g, '');
+    if (taxIdAssumed) {
+      // The placeholder TCKN is only valid for an individual buyer on an e-Arşiv invoice.
+      if (pii.invoice?.company || row.profile !== 'EARSIVFATURA') {
+        throw invalid('EINVOICE_INVALID', 'Alıcının vergi/TC kimlik numarası eksik');
+      }
+      buyer.taxId = '11111111111';
+    }
+    const { data: company } = await this.companies.get(user, row.companyId);
+    const seller: Party = {
+      name: company.legalName,
+      taxId: company.taxNumber,
+      taxOffice: company.taxOffice,
+      address: company.addressLine,
+      district: company.district,
+      city: company.city,
+      phone: company.phone ?? '',
+      email: company.email ?? '',
+    };
+    const lines = row.lines as unknown as InvoiceLine[];
+    const check = validateInvoice(
+      { customer: { ...buyer, taxIdAssumed }, lines, totals: { gross: money(row.grossTotal) } },
+      seller,
+    );
+    if (!check.canXml) throw invalid('EINVOICE_INVALID', 'Fatura bilgileri eksik', check.errors);
+
+    try {
+      beginIssue(issuable(row));
+    } catch (err) {
+      if (err instanceof IssuanceRuleError) throw new ConflictException({ code: 'EINVOICE_STATE', message: err.message });
+      throw err;
+    }
+    const startedAt = new Date();
+    // FKC-05: a live attempt holds one unit of the month's quota from here on; test sends hold none.
+    const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
+    const period = account?.mode === 'live' ? quotaPeriod(startedAt) : null;
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: {
+          id,
+          status: 'draft',
+          cancelledAt: null,
+          OR: [{ issueState: null }, { issueState: { in: ['failed', 'test'] } }],
+        },
+        data: {
+          issueState: 'sending',
+          issueAttempts: { increment: 1 },
+          issueStartedAt: startedAt,
+          issueError: null,
+          quotaPeriod: period,
+        },
+      });
+      if (count !== 1) {
+        throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Bu fatura şu anda gönderiliyor veya zaten kesilmiş' });
+      }
+      // Refused → the whole transaction rolls back and the invoice stays a draft.
+      if (period) await this.reserveQuota(tx, period);
+    });
+    const sending: IssueInfo = { state: 'sending', attempts: row.issueAttempts + 1, startedAt: startedAt.toISOString() };
+
+    let creds: ProviderCredentials;
+    let provider: EInvoiceProvider;
+    try {
+      const c = await this.credentialsFor(row.accountId);
+      creds = c.creds;
+      provider = this.provider(c.provider);
+    } catch (err) {
+      await this.finish(id, failIssue(sending, { message: 'Entegratör hesabı kullanılamıyor', phase: 'prepare' }), period);
+      throw err;
+    }
+
+    try {
+      const result = await provider.issue(creds, {
+        localReference: row.id,
+        uuid: row.ettn,
+        date: startedAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }),
+        profile: row.profile === 'TICARIFATURA' ? 'TICARIFATURA' : 'EARSIVFATURA',
+        customer: buyer,
+        lines,
+        note: row.note ?? undefined,
+        orderNumber: order.externalOrderNo ?? undefined,
+        marketplace: order.channel,
+        marketplaceName: order.channel,
+      });
+      const done = succeedIssue(sending, result.mode);
+      const saved = await this.finish(id, done, period, {
+        kind: result.kind,
+        providerInvoiceId: result.providerInvoiceId || null,
+        issueMode: result.mode,
+        ...(done.state === 'sent' ? { status: 'sent', sentAt: new Date() } : {}),
+      });
+      return { data: invoiceView(saved) };
+    } catch (err) {
+      const pe: ProviderError =
+        err instanceof ProviderError ? err : new ProviderError(err instanceof Error ? err.message : 'Bilinmeyen hata');
+      const failed = failIssue(sending, pe);
+      await this.finish(id, failed, period);
+      this.logger.warn(`e-fatura gönderimi ${failed.state}: ${id}`);
+      throw new UnprocessableEntityException({
+        code: failed.state === 'unknown' ? 'EINVOICE_OUTCOME_UNKNOWN' : 'EINVOICE_REJECTED',
+        message:
+          failed.state === 'unknown'
+            ? 'Gönderim sonucu belirsiz. Entegratör portalında kontrol edip sonucu işaretleyin.'
+            : pe.message,
+      });
+    }
+  }
+
+  /**
+   * A `sending` row older than 10 minutes (crash or lost write) becomes `unknown`, so the
+   * user can resolve it after checking the integrator portal. Never resent automatically.
+   */
+  private async recoverIfStuck(row: InvoiceRow): Promise<InvoiceRow> {
+    const recovered = recoverInterrupted(issueInfo(row), new Date(), STUCK_AFTER_MS);
+    if (!recovered) return row;
+    const { count } = await this.prisma.eInvoice.updateMany({
+      where: {
+        id: row.id,
+        issueState: 'sending',
+        // Threshold, not equality: DB timestamps carry microseconds, JS Dates do not.
+        OR: [{ issueStartedAt: null }, { issueStartedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) } }],
+      },
+      data: { issueState: 'unknown', issueError: recovered.error ?? null, issueFinishedAt: new Date() },
+    });
+    if (count === 1) {
+      await this.audit.record({
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: 'EInvoice',
+        entityId: row.id,
+        before: { issueState: 'sending' },
+        after: { issueState: 'unknown', recoveredBy: 'system' },
+      });
+    }
+    return this.prisma.eInvoice.findFirstOrThrow({ where: { id: row.id } });
+  }
+
+  /** Blocks removing/deactivating an account while it has unfinished invoices. */
+  private async assertAccountIdle(accountId: string) {
+    const open = await this.prisma.eInvoice.count({
+      where: { accountId, status: 'draft', cancelledAt: null },
+    });
+    if (open > 0) {
+      throw new ConflictException({
+        code: 'EINVOICE_ACCOUNT_IN_USE',
+        message: 'Bu hesapta kesilmemiş faturalar var; önce onları tamamlayın',
+      });
+    }
+  }
+
+  /**
+   * FKC-05: takes one unit of the month's live invoice quota. One conditional UPDATE
+   * on the tenant's month row; a concurrent request waits for its row lock and then
+   * re-checks the condition, so two requests cannot both take the last unit.
+   */
+  private async reserveQuota(tx: PrismaTx, period: string) {
+    const { limit, planName } = await this.limits.invoiceQuota(tx);
+    await tx.eInvoiceUsage.createMany({
+      data: [{ tenantId: TenantContext.requireTenantId(), period }],
+      skipDuplicates: true,
+    });
+    const { count } = await tx.eInvoiceUsage.updateMany({
+      where: { period, ...(limit === null ? {} : { consumed: { lt: limit } }) },
+      data: { consumed: { increment: 1 } },
+    });
+    if (count === 1) return;
+    const usage = await tx.eInvoiceUsage.findFirst({ where: { period }, select: { consumed: true } });
+    throw limitReached(planName ?? 'FaturaKes', 'aylık fatura', {
+      resource: 'monthlyInvoices',
+      limit: limit ?? 0,
+      current: usage?.consumed ?? limit ?? 0,
+      adding: 1,
+      period,
+    });
+  }
+
+  /**
+   * FKC-05: settles a held quota unit with the outcome, in the outcome's transaction:
+   * sent → used; test or definite rejection → returned; unknown → stays held.
+   */
+  private async settleQuota(tx: PrismaTx, period: string, state: IssueState) {
+    if (state === 'sent') {
+      await tx.eInvoiceUsage.updateMany({ where: { period }, data: { used: { increment: 1 } } });
+    } else if (state === 'test' || state === 'failed') {
+      await tx.eInvoiceUsage.updateMany({ where: { period }, data: { consumed: { decrement: 1 } } });
+    }
+  }
+
+  /** The invoice stops holding quota when its unit was returned. */
+  private static releasesQuota(state: IssueState): boolean {
+    return state === 'test' || state === 'failed';
+  }
+
+  /** Writes the outcome only while the row is still `sending` (no late overwrite). */
+  private async finish(
+    id: string,
+    issue: IssueInfo,
+    period: string | null,
+    extra: Prisma.EInvoiceUpdateManyMutationInput = {},
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: { id, issueState: 'sending' },
+        data: {
+          issueState: issue.state,
+          issueFinishedAt: new Date(),
+          issueError: issue.error ? issue.error : null,
+          ...(period && EInvoiceService.releasesQuota(issue.state) ? { quotaPeriod: null } : {}),
+          ...extra,
+        },
+      });
+      if (count !== 1) this.logger.error(`e-fatura sonucu yazılamadı (durum değişmiş): ${id}`);
+      else if (period) await this.settleQuota(tx, period, issue.state);
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { issueState: 'sending' },
+          after: { issueState: issue.state, ...(extra.status ? { status: extra.status } : {}) },
+        },
+        tx,
+      );
+    });
+    return this.prisma.eInvoice.findFirstOrThrow({ where: { id } });
+  }
+
+  /** Closes an unknown outcome after the user checked the integrator portal. */
+  async resolve(user: AuthUser, id: string, dto: ResolveEInvoiceDto) {
+    await this.assertManager(user);
+    const row = await this.recoverIfStuck(await this.load(id));
+    if (dto.result === 'sent') {
+      // Only a live attempt can be a legal invoice; the number proves the portal check.
+      const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
+      if (account?.mode !== 'live') {
+        throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Test modundaki gönderim kesilmiş fatura sayılamaz' });
+      }
+      if (!dto.providerInvoiceNo?.trim()) {
+        throw invalid('VALIDATION_ERROR', 'Portaldaki fatura numarası gerekli');
+      }
+    }
+    let r: ReturnType<typeof resolveIssue>;
+    try {
+      r = resolveIssue(issuable(row), dto);
+    } catch (err) {
+      if (err instanceof IssuanceRuleError) throw new ConflictException({ code: 'EINVOICE_STATE', message: err.message });
+      throw err;
+    }
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: { id, issueState: 'unknown' },
+        data: {
+          issueState: r.issue.state,
+          issueError: r.issue.error ?? null,
+          ...(row.quotaPeriod && EInvoiceService.releasesQuota(r.issue.state) ? { quotaPeriod: null } : {}),
+          ...(r.markSent
+            ? { status: 'sent', sentAt: new Date(), issueMode: 'live', providerInvoiceId: r.providerInvoiceNo || row.providerInvoiceId }
+            : {}),
+        },
+      });
+      if (count !== 1) throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Fatura durumu değişmiş' });
+      if (row.quotaPeriod) await this.settleQuota(tx, row.quotaPeriod, r.issue.state);
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { issueState: 'unknown' },
+          after: { issueState: r.issue.state, resolvedBy: 'user', ...(r.markSent ? { status: 'sent' } : {}) },
+        },
+        tx,
+      );
+      return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    });
+    return { data: invoiceView(saved) };
+  }
+}

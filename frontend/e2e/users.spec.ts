@@ -47,6 +47,7 @@ async function acceptAsNewAccount(browser: Browser, email: string) {
   await expect(page.getByText(/mağazasına davet$/)).toBeVisible();
   await page.getByLabel('Ad soyad').fill('Mehmet Muhasebe');
   await page.getByLabel('Şifre').fill(PASSWORD);
+  await page.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
   await page.getByRole('button', { name: 'Hesap oluştur ve katıl' }).click();
   await expect(page.getByText(/mağazasına katıldınız$/)).toBeVisible();
   await page.getByRole('link', { name: 'Giriş yap' }).click();
@@ -165,6 +166,7 @@ test.describe('users and invitations', () => {
     await inviteePage.goto(link);
     await expect(inviteePage.getByText(`${invitee.email} hesabıyla oturum açıksınız.`)).toBeVisible();
     await expect(inviteePage.getByLabel(/şifre/i)).toHaveCount(0);
+    await inviteePage.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
     await inviteePage.getByRole('button', { name: 'Bu hesapla kabul et' }).click();
     await expect(inviteePage.getByText(/mağazasına katıldınız$/)).toBeVisible();
     await inviteePage.getByRole('button', { name: 'Mağazaya geç' }).click();
@@ -200,6 +202,7 @@ test.describe('users and invitations', () => {
 
     await resetRateLimits();
     await otherPage.goto(link);
+    await otherPage.getByRole('checkbox', { name: /Aydınlatma Metni/ }).click();
     await otherPage.getByRole('button', { name: 'Bu hesapla kabul et' }).click();
     await expect(otherPage.getByRole('heading', { name: 'Davet başka bir hesaba ait' })).toBeVisible();
     await expect(otherPage.getByRole('button', { name: 'Çıkış yap' })).toBeVisible();

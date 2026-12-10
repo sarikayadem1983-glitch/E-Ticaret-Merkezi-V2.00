@@ -155,7 +155,33 @@ export function useSwitchTenant() {
   return useMutation({
     mutationFn: (tenantId: string) =>
       request('/api/session/tenant', { method: 'POST', body: { tenantId } }),
-    onSuccess: () => hardNavigate('/dashboard'),
+    // '/' opens the host's home page (FKC-03).
+    onSuccess: () => hardNavigate('/'),
+  });
+}
+
+export interface PlanInfo {
+  plan: string;
+  name: string;
+  limits: PlanCounts;
+  usage: PlanCounts;
+  /** FKC-01: subscribed products; FaturaKes carries its own plan. */
+  products?: { pazarvision: boolean; faturakes: { plan: string; name: string } | null };
+}
+export interface PlanCounts {
+  companies: number | null;
+  channelAccounts: number | null;
+  products: number | null;
+  users: number | null;
+}
+
+/** SUB-01: the tenant's plan and usage. */
+export function usePlan(enabled = true) {
+  return useQuery({
+    queryKey: ['plan'],
+    queryFn: () => bff<{ data: PlanInfo }>('plan'),
+    select: (r) => r.data,
+    enabled,
   });
 }
 
@@ -367,6 +393,19 @@ export function usePushTrendyolStockPrice(companyId: string, accountId: string) 
   });
 }
 
+/** INT-TY-01b-1: writes the products' name/description to approved Trendyol content. */
+export function usePushTrendyolContent(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (productIds: string[]) =>
+      bff<{ data: { syncJobId: string; duplicate: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/trendyol/content-push`,
+        { method: 'POST', body: { productIds } },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
 export function useRetrySyncJob(companyId: string, accountId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -405,8 +444,10 @@ export type ClaimDecision =
       action: 'reject';
       claimId: string;
       claimItemIds: string[];
-      reasonId: 451 | 1651;
+      reasonId: number;
       description: string;
+      /** Base64 attachments; required by reasons other than 451/1651. */
+      files?: { name: string; data: string }[];
     };
 
 /** INT-TY-03c-2: WRITES approve/reject of one Trendyol claim. */

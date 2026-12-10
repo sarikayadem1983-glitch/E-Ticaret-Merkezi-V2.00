@@ -5,9 +5,10 @@ import { ChannelsController } from './channels.controller.js';
 import { ChannelsRepository } from './channels.repository.js';
 import { ChannelsService, CREDENTIAL_CIPHER } from './channels.service.js';
 import { CredentialCipher, parseCipherConfig } from './credential-cipher.js';
+import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 @Module({
-  imports: [AccessModule, CompaniesModule],
+  imports: [AccessModule, CompaniesModule, PlanLimitsModule],
   controllers: [ChannelsController],
   providers: [
     ChannelsRepository,

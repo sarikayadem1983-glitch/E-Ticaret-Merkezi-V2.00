@@ -7,6 +7,8 @@ import { join, relative } from 'node:path';
  */
 const ALLOWED = new Set([
   'access/access.repository.ts',
+  // OPS-05: own-account erasure transaction; every query filters by the caller's user id.
+  'auth/account-privacy.service.ts',
   'auth/accounts.service.ts',
   'auth/auth.service.ts',
   'database/database-role.check.ts',

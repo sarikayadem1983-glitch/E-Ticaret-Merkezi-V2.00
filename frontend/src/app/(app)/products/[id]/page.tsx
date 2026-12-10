@@ -9,6 +9,7 @@ import { ProductStatusBadge } from '@/components/catalog/common';
 import { ProductImages } from '@/components/catalog/product-images';
 import { ProductForm } from '@/components/catalog/product-form';
 import { VariantEditor } from '@/components/catalog/variant-editor';
+import { TrendyolContentPushButton } from '@/components/integrations/trendyol-content-push-button';
 import { TrendyolPushButton } from '@/components/integrations/trendyol-push-button';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -38,6 +39,7 @@ export default function ProductPage() {
   const perms = session.data?.user.permissions ?? [];
   const readOnly = !perms.includes('*') && !perms.includes('products:write');
   const canPush = perms.includes('*') || perms.includes('channels:manage');
+  const canPushContent = canPush && (perms.includes('*') || perms.includes('products:write'));
 
   if (product.isLoading) {
     return (
@@ -71,6 +73,7 @@ export default function ProductPage() {
               {canPush && (
                 <TrendyolPushButton companyId={p.companyId} variantIds={p.variants.map((v) => v.id)} />
               )}
+              {canPushContent && <TrendyolContentPushButton companyId={p.companyId} productId={p.id} />}
               <Button variant="outline" className="h-10 text-destructive" onClick={() => setConfirming(true)}>
                 <Trash2 className="size-4" aria-hidden />
                 Ürünü sil

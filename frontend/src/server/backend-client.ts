@@ -1,4 +1,5 @@
 import 'server-only';
+import type { ProductScope } from '@/lib/product-scope';
 import { serverEnv } from './env';
 import type { RefreshResult, TokenPair } from './session-manager';
 
@@ -6,6 +7,11 @@ import type { RefreshResult, TokenPair } from './session-manager';
 export interface ClientContext {
   ip: string;
   userAgent: string;
+  /**
+   * FKC-06: product view of the request host (FATURAKES_HOSTS). Sent as X-TM-Product so the
+   * backend picks mail link origins from its own fixed list; never a URL.
+   */
+  product?: ProductScope;
 }
 
 const TIMEOUT_MS = 10_000;
@@ -28,7 +34,7 @@ export async function backendFetch(
     search?: URLSearchParams;
   },
 ): Promise<Response> {
-  const { backendUrl } = serverEnv();
+  const { backendUrl, production } = serverEnv();
   const url = new URL(`/api/v1/${path}`, backendUrl);
   if (url.origin !== backendUrl.origin) throw new Error('Geçersiz backend yolu');
   if (init.search) url.search = init.search.toString();
@@ -38,6 +44,11 @@ export async function backendFetch(
     'X-Forwarded-For': init.client.ip,
     'User-Agent': init.client.userAgent.slice(0, 512),
   };
+  if (init.client.product === 'faturakes') headers['X-TM-Product'] = 'faturakes';
+  // INF-11: in production the backend refuses plain HTTP (ENFORCE_HTTPS) unless a trusted proxy
+  // reports HTTPS. The BFF is that proxy: it only serves an https APP_ORIGIN, and the hop to the
+  // backend is the private container network. The backend's TRUST_PROXY must list the BFF.
+  if (production) headers['X-Forwarded-Proto'] = 'https';
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   if (init.raw) headers['Content-Type'] = 'application/octet-stream';
   if (init.accessToken) headers.Authorization = `Bearer ${init.accessToken}`;

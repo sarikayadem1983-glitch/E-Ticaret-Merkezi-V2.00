@@ -281,6 +281,39 @@ Kod: `backend/src/users/`.
 - **Tenant izolasyonu:** hedef üyelik kilit sorgusunda tenant ile süzülür; başka tenant'ın üyesi ve bilinmeyen kimlik aynı `404`'ü alır. Firma kimlikleri bu tenant'ın aktif firmalarıyla doğrulanır.
 - **Audit:** `ROLE_CHANGED`, `COMPANY_ACCESS_CHANGED`, `MEMBERSHIP_DEACTIVATED`/`ACTIVATED`; içerikte yalnızca rol anahtarları, firma kimlikleri ve durum vardır (token, hash, e-posta yok).
 
+## Secret yönetimi ve yapılandırma doğrulaması (INF-13)
+
+**Açılış doğrulaması.** Backend `src/config/env.validation.ts` (`main.ts` içinde `NestFactory.create`'ten önce; `EnvValidationCheck` ikinci koruma) ve frontend
+`src/server/env.ts` tüm sorunları tek seferde listeler; değerleri asla yazmaz.
+
+| Kural | Her ortam | Yalnız `NODE_ENV=production` |
+|---|---|---|
+| `JWT_ACCESS_SECRET` ≥ 32 karakter | ✔ | ek olarak zayıf/yer tutucu değer reddi |
+| `DATABASE_URL` geçerli `postgresql://` | ✔ | `tm_app` rolü (postgres/tm_migrator değil), şifre ≥ 16 ve güçlü |
+| `REDIS_URL` geçerli `redis(s)://` | tanımlıysa | zorunlu, şifre ≥ 16 ve güçlü (backend ve BFF) |
+| `SYNC_LIVE_CALLS`, `QUEUE_WORKERS`, `ENFORCE_HTTPS` true/false | ✔ | `SYNC_LIVE_CALLS` açıkça verilmeli |
+| `SESSION_SECRET` ≥ 32 | ✔ (BFF) | güçlü (BFF). JWT ile aynılık yalnız backend env'inde varsa denetlenir; farklılığı üretici garanti eder |
+| `STORAGE_SECRET_KEY` | — | `STORAGE_BUCKET` varsa ≥ 20 ve güçlü |
+| `SMTP_PASSWORD` | — | `SMTP_USER` varsa ≥ 12 ve güçlü |
+
+"Zayıf": kısa, `change-me`/`secret`/`password`/`example`/`<...>` gibi şablon değer, `test`/`dev`/`local` ile başlayan
+ya da 10'dan az farklı karakter. Bu kural **en iyi çaba** korumasıdır, güç garantisi değildir; prod secret'ları yalnız üreticiyle oluşturulur. Modül doğrulamaları (CORS/TLS/proxy, SMTP, depolama, `CHANNEL_KEKS`) ayrıca çalışır.
+
+**`NODE_ENV=production` şart.** Prod kontrollerinin tamamı (bu tablo, CORS/TLS, SMTP, depolama, DB rolü) yalnız bu değerle çalışır; üretici dosyaya yazar; prod compose (INF-11) da ayrıca vermelidir. Değer yoksa kontroller atlanır.
+
+**Üretme.** `node deploy/generate-secrets.mjs <repo-dışı-dosya>`: DB/Redis/MinIO şifreleri, JWT/oturum secret'ları,
+`CHANNEL_KEKS` + `CHANNEL_KEK_ACTIVE` ve bağlantı URL'leri; URL-güvenli rastgele değerler (256 bit), her çalıştırmada farklı KEK kimliği, POSIX'te mod 600 (Windows'ta izinler elle kısıtlanır), var olan dosyanın
+üzerine yazmaz, sembolik bağlantıları çözerek repo içine yazmayı reddeder, değer yazdırmaz.
+
+**Saklama (prod).** Sunucuda `/etc/pazarvision/secrets.env` (`root:root`, `600`), Docker `env_file` ile verilir; repo,
+imaj, CI ve log'larda secret yok. `CHANNEL_KEKS`'in çevrimdışı şifreli kopyası ayrı tutulur (kaybı = tüm pazaryeri
+kimlik bilgilerinin kaybı). Harici secret manager (Vault/Infisical, Türkiye'de kendi sunucumuzda) ikinci aşama.
+
+**Rotasyon.** `JWT_ACCESS_SECRET`: değiştirince tüm erişim token'ları geçersiz (kullanıcılar refresh ile döner).
+`SESSION_SECRET`: tüm BFF oturumları kapanır. DB/Redis şifreleri: önce rolde/sunucuda değiştir, sonra env ve yeniden
+başlat. `CHANNEL_KEKS`: yeni anahtar eklenir, `CHANNEL_KEK_ACTIVE` yeni kimliğe alınır, DEK'ler yeniden sarılır
+(INT-01), eski anahtar en son kaldırılır.
+
 ## Kanal kimlik bilgileri (INT-01)
 
 Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle** saklanır (`backend/src/channels/credential-cipher.ts`):
@@ -322,3 +355,34 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - `CHANNEL_KEKS` yoksa müşteri kişisel verisi saklanmaz (uyarı logu yalnızca id içerir).
 - Anonimleştirme `POST /customers/:id/anonymize` (`customers:pii`), geri alınamaz, `PII_ERASED` audit.
 
+## Panel kullanıcısı KVKK hakları (OPS-05)
+
+- **Aydınlatma ve onay:** Kayıt `privacyNoticeVersion` ister; backend yalnızca güncel sürümü (`backend/src/legal/privacy-notice.ts`) kabul eder (422). Kabul, kayıt transaction'ında `CREATE PrivacyNoticeAcceptance` audit satırıyla (sürüm + zaman) kanıtlanır. Metin herkese açık `/aydinlatma-metni` sayfasında; frontend ve backend sürümünün eşitliği testle denetlenir. Metin **taslaktır**, hukuki onaydan önce yayına alınmaz.
+- **Dışa aktarma:** `GET /auth/me/export` yalnızca çağıranın kendi profilini (şifre özeti ve token yok), üyeliklerini ve saklama sürelerini döner; `PII_READ` (entityType `PersonalDataExport`) audit'i değer içermez. Başka kullanıcı için dışa aktarma ucu yoktur.
+- **Silme talebi:** `POST /auth/me/erase` şifreyi yeniden doğrular (kullanıcı başına saatte 5 deneme), yanlışsa 403 `INVALID_PASSWORD`. Kullanıcı silinmemiş (aktif veya askıdaki) bir mağazanın aktif sahibiyse 409 `OWNER_CANNOT_ERASE`; mağaza sahipsiz kalmaz. Tek system transaction'da (kullanıcı satırı + tüm üyelikler `FOR UPDATE`): üyelikler pasif, `auth_version` artırılır (erişim token'ları geçersiz), tüm refresh token'lar iptal, kullanılmamış e-posta token'ları harcanır; bu adrese giden bekleyen davetler iptal edilir ve kullanıcının kabul ettiği veya ona gönderilmiş tüm davetlerin e-postası silinmiş adresle değiştirilir (invitations modülü auth'a bağımlı olduğundan bu güncelleme `AccountsService.anonymize` içinde, bilinçli modül sınırı istisnası); ad `Silinmiş kullanıcı`, e-posta `silinmis-<id>@erased.invalid`, şifre özeti bilinmeyen rastgele bir sırrın özeti, `is_active=false`, `deleted_at` dolar. Satır silinmez (audit, üyelik ve sipariş referansları bütün kalır). Commit sonrası etkilenen her mağazaya `PII_ERASED` audit satırı (yalnızca kullanıcı id); audit yazılamazsa loglanır, silme geri alınmaz. BFF `/api/auth/account/erase` başarıdan sonra sunucu oturumunu ve çerezi siler.
+- **Davet kabulü (OPS-05 takip):** `POST /invitations/accept` (yeni ve mevcut hesap) ve `POST /invitations/accept-as-current` güncel `privacyNoticeVersion` ister (422; davet `pending` kalır). Kabul, davet transaction'ında o mağazaya `CREATE PrivacyNoticeAcceptance` (sürüm + davet id) audit satırıyla kanıtlanır.
+- **Askıdaki mağaza sahibi:** Sahiplik kontrolü yalnızca silinmiş mağazaları dışlar; pasif (askıya alınmış) mağazanın aktif sahibi de 409 `OWNER_CANNOT_ERASE` alır, mağaza yeniden açıldığında sahipsiz kalmaz.
+- Çift gönderimde ikinci silme hiçbir şey değiştirmez ve audit yazmaz; kilitten sonra eşzamanlı oluşan üyelik de aynı transaction'da pasife alınır.
+- **Bilinen sınır:** Audit satırlarının `after` alanında (ör. kayıt `CREATE User`, davet) ad/e-posta bulunabilir; audit değişmez olduğu için silme bunlara dokunmaz (R-33). Saklama süresi dolan audit satırlarını temizleyen iş henüz yok.
+
+### KVKK saklama süreleri (taslak, hukuki onay bekliyor)
+
+Kaynak `backend/src/legal/retention.ts`; kullanıcıya dışa aktarmada gösterilir.
+
+| Veri | Süre |
+|---|---|
+| Hesap bilgileri (ad, e-posta) | Hesap açıkken; silme talebinde hemen anonimleştirilir |
+| İşlem (audit) kayıtları | 10 yıl; değiştirilemez, hesap açılış ve davet kayıtlarında ad ve e-posta bulunabilir (R-33) |
+| Oturum (refresh token) | Süresi dolunca geçersiz; silme talebinde hemen iptal |
+| Alıcı (son müşteri) bilgileri | Mağaza adına; mağaza talebinde anonimleştirilir |
+| Sipariş ve fatura kayıtları | 10 yıl (VUK, TTK) |
+
+
+## Ödeme sağlayıcı (SUB-02)
+
+- Kart verisi sistemimize girmez: müşteri sağlayıcının barındırılan ödeme sayfasında öder; yalnızca sağlayıcı kimlikleri (`sessionId`, `providerPaymentId`) tutulur. PCI kapsamı sağlayıcıdadır.
+- Tutarlar tam sayı kuruş; `idempotencyKey` (tenant başına) aynı ödeme oturumunu döndürür, aynı anahtarla farklı tutar/plan `INVALID_INPUT`.
+- Webhook'lar imzalı: HMAC-SHA256 (`timestamp.body`), sabit zamanlı karşılaştırma, ±5 dk zaman penceresi (tekrar oynatma koruması). Doğrulanamayan gövde olay olarak işlenmez (`WEBHOOK_INVALID`). Zaman penceresi içindeki tekrarları durdurmaz: çağıran `eventId` ile tekrarları ayıklamak zorundadır (webhook ucu gerçek sağlayıcıyla gelir). `getPayment` tenant kimliği ister; başka tenant’ın oturumu `NOT_FOUND`.
+- Açık risk: `returnUrl` yalnız `https` kontrol edilir; gerçek sağlayıcıyla birlikte panel alan adı allowlist’i eklenecek.
+- `PAYMENT_PROVIDER` varsayılanı `none`. `mock` yalnız `NODE_ENV` `development` veya `test` iken açılır; başka her değerde (boş dahil) açılış hatası (fail-closed). `PAYMENT_WEBHOOK_SECRET` en az 32 karakter, commit edilmez.
+- Hata yanıtları yalnız kod taşır; sağlayıcı metinleri ve sırlar dışarı verilmez.

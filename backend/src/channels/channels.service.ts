@@ -35,6 +35,7 @@ import {
   type EncryptedCredentials,
   maskSecret,
 } from './credential-cipher.js';
+import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
 export const CREDENTIAL_CIPHER = Symbol('CREDENTIAL_CIPHER');
 export const MANAGE = 'channels:manage';
@@ -66,6 +67,10 @@ function view(row: AccountRow) {
  * write-only and every response shows them masked. Other modules (adapters,
  * sync jobs) use `credentialsFor` and never read the table.
  */
+/** SUB-04: active, not deleted accounts (same rule as the plan usage). */
+const activeAccounts = (tx: PrismaTx) =>
+  tx.channelAccount.count({ where: { isActive: true, deletedAt: null } });
+
 @Injectable()
 export class ChannelsService {
   private readonly logger = new Logger(ChannelsService.name);
@@ -77,7 +82,15 @@ export class ChannelsService {
     private readonly companies: CompaniesService,
     @InjectPrisma() private readonly prisma: TenantPrismaClient,
     @Inject(CREDENTIAL_CIPHER) private readonly cipher: CredentialCipher | null,
+    private readonly limits: PlanLimitsService,
   ) {}
+
+  /** SUB-01: active, not deleted channel accounts of the current tenant (plan usage). */
+  countActiveAccounts(): Promise<number> {
+    return this.prisma.channelAccount.count({
+      where: { isActive: true, deletedAt: null },
+    });
+  }
 
   private requireCipher(): CredentialCipher {
     if (!this.cipher) {
@@ -199,6 +212,7 @@ export class ChannelsService {
       values,
     );
     const row = await this.write(async (tx) => {
+      await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
       const created = await this.repository.create(tx, {
         id,
         companyId,
@@ -251,7 +265,11 @@ export class ChannelsService {
       );
     }
     const row = await this.write(async (tx) => {
-      if (!(await this.repository.find(companyId, id, tx))) throw notFound();
+      const before = await this.repository.find(companyId, id, tx);
+      if (!before) throw notFound();
+      if (dto.isActive === true && !before.isActive) {
+        await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
+      }
       const updated = await this.repository.update(tx, companyId, id, {
         name: dto.name,
         isActive: dto.isActive,

@@ -290,8 +290,9 @@ export class TrendyolAdapter implements ChannelAdapter {
 
   /**
    * INT-TY-03c-2: WRITES a rejection request for return claim items
-   * (createClaimIssue, multipart). Only the reasons that need no attachment
-   * are supported (451, 1651). The response body is not read.
+   * (createClaimIssue, multipart). 451 and 1651 go without attachments; the
+   * other supported reasons need 1–3 files (form field `files`). The
+   * response body is not read.
    */
   async rejectClaimItems(
     credentials: Readonly<Record<string, string>>,
@@ -299,14 +300,21 @@ export class TrendyolAdapter implements ChannelAdapter {
     claimItemIds: readonly string[],
     reasonId: ClaimRejectReason,
     description: string,
+    files: readonly ClaimFile[] = [],
   ): Promise<void> {
     const text = description.trim();
+    const bytes = files.reduce((n, f) => n + f.data.length, 0);
     if (
       !CLAIM_REF.test(claimId) ||
       !validClaimItems(claimItemIds) ||
       !CLAIM_REJECT_REASONS.includes(reasonId) ||
       text.length === 0 ||
-      text.length > 500
+      text.length > 500 ||
+      (needsClaimFile(reasonId)
+        ? files.length === 0 || files.length > MAX_CLAIM_FILES
+        : files.length > 0) ||
+      bytes > MAX_CLAIM_FILES_BYTES ||
+      files.some((f) => f.data.length === 0 || !CLAIM_FILE_NAME.test(f.name))
     ) {
       throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
     }
@@ -314,6 +322,13 @@ export class TrendyolAdapter implements ChannelAdapter {
     form.set('claimIssueReasonId', String(reasonId));
     form.set('claimItemIdList', claimItemIds.join(','));
     form.set('description', text);
+    for (const f of files) {
+      form.append(
+        'files',
+        new Blob([new Uint8Array(f.data)], { type: f.contentType }),
+        f.name,
+      );
+    }
     await this.request(
       credentials,
       (id) => `/integration/order/sellers/${id}/claims/${claimId}/issue`,
@@ -494,8 +509,31 @@ export type UnsuppliedReason = (typeof UNSUPPLIED_REASONS)[number];
 /** Trendyol claim / claim item id (numeric or UUID). */
 export const CLAIM_REF = /^[A-Za-z0-9-]{1,40}$/;
 /** Reject reasons that need no attachment: 451 sent for analysis, 1651 return package not delivered. */
-export const CLAIM_REJECT_REASONS = [451, 1651] as const;
+export const CLAIM_REASONS_NO_FILE = [451, 1651] as const;
+/**
+ * Reject reasons that need at least one attachment (Trendyol claim-issue-reasons):
+ * 51 misused/damaged, 151 missing part, 201 wrong product, 401 missing quantity,
+ * 2051 protective packaging opened, 2079 sent correct, returned missing/damaged/different.
+ */
+export const CLAIM_REASONS_WITH_FILE = [51, 151, 201, 401, 2051, 2079] as const;
+export const CLAIM_REJECT_REASONS = [
+  ...CLAIM_REASONS_NO_FILE,
+  ...CLAIM_REASONS_WITH_FILE,
+] as const;
 export type ClaimRejectReason = (typeof CLAIM_REJECT_REASONS)[number];
+export const needsClaimFile = (r: ClaimRejectReason): boolean =>
+  (CLAIM_REASONS_WITH_FILE as readonly number[]).includes(r);
+
+/** Attachment of a claim rejection; type already checked by its first bytes. */
+export interface ClaimFile {
+  name: string;
+  contentType: 'image/jpeg' | 'image/png' | 'application/pdf';
+  data: Buffer;
+}
+/** At most 3 attachments, 5 MB together (Trendyol: 5 MB per file). */
+export const MAX_CLAIM_FILES = 3;
+export const MAX_CLAIM_FILES_BYTES = 5 * 1024 * 1024;
+const CLAIM_FILE_NAME = /^[\w. -]{1,100}$/;
 /** Claim items per approve/reject request. */
 export const MAX_CLAIM_ITEMS = 50;
 

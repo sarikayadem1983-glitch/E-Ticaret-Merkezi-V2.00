@@ -148,7 +148,15 @@ export class OrdersService {
     private readonly customers: CustomersService,
   ) {}
 
-  async list(user: AuthUser, q: ListOrdersQuery) {
+  /**
+   * `except` is for other modules' services (FKC-02 e-invoice pending list): order ids
+   * to leave out and statuses to skip, applied before paging so pages stay full.
+   */
+  async list(
+    user: AuthUser,
+    q: ListOrdersQuery,
+    except: { ids?: string[]; statuses?: OrderStatus[] } = {},
+  ) {
     const scope = await this.access.companyScope(user, READ);
     let companyIds: string[] | undefined;
     if (scope === null) {
@@ -162,6 +170,9 @@ export class OrdersService {
       ...(companyIds ? { companyId: { in: companyIds } } : {}),
       ...(q.customer_id ? { customerId: q.customer_id } : {}),
       ...(q.status ? { status: q.status } : {}),
+      ...(except.statuses?.length && !q.status ? { status: { notIn: except.statuses } } : {}),
+      ...(except.statuses?.length && q.status && except.statuses.includes(q.status) ? { id: { in: [] } } : {}),
+      ...(except.ids?.length ? { NOT: { id: { in: except.ids } } } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),
     };

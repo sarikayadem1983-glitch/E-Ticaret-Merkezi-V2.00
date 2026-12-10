@@ -13,6 +13,11 @@ model Tenant {
   name      String
   slug      String    @unique
   plan      String    @default("free")
+  /// FKC-01: product entitlements. PazarVision stays on for existing tenants; null faturakesPlan = no FaturaKes Cloud.
+  pazarvisionEnabled Boolean @default(true) @map("pazarvision_enabled")
+  faturakesPlan      String? @map("faturakes_plan")
+  /// FKC-05: bumped inside a transaction before a company/user limit check; the row lock serialises concurrent additions.
+  limitsLock         Int     @default(0) @map("limits_lock")
   isActive  Boolean   @default(true) @map("is_active")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -43,6 +48,9 @@ model Tenant {
   syncJobs                  SyncJob[]
   importJobs                ImportJob[]
   orderReturns              OrderReturn[]
+  eInvoiceAccounts          EInvoiceAccount[]
+  eInvoices                 EInvoice[]
+  eInvoiceUsage             EInvoiceUsage[]
   orderReturnItems          OrderReturnItem[]
   channelExternalRefs       ChannelExternalRef[]
   orders                    Order[]
@@ -62,8 +70,6 @@ model Tenant {
 /// Global identity. Tenant access lives in TenantMembership.
 model User {
   id              String    @id @default(uuid()) @db.Uuid
-  /// Deprecated (phase 1): no longer read; dropped in phase 2. NULL for invited users.
-  tenantId        String?   @map("tenant_id") @db.Uuid
   name            String
   /// Lowercase; globally unique.
   email           String    @unique
@@ -83,8 +89,6 @@ model User {
   acceptedInvitations Invitation[]       @relation("InvitationAcceptedBy")
   tokens              UserToken[]
 
-  @@unique([tenantId, id])
-  @@index([tenantId])
   @@map("users")
 }
 
@@ -177,6 +181,8 @@ model Company {
   userRoles       UserCompanyRole[]
   products        Product[]
   channelAccounts ChannelAccount[]
+  eInvoiceAccounts EInvoiceAccount[]
+  eInvoices       EInvoice[]
   syncJobs        SyncJob[]
   importJobs      ImportJob[]
   orderReturns    OrderReturn[]
@@ -812,6 +818,7 @@ model Order {
   items          OrderItem[]
   statusHistory  OrderStatusHistory[]
   returns        OrderReturn[]
+  eInvoices      EInvoice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1168,4 +1175,112 @@ model OrderReturnItem {
   @@unique([tenantId, returnId, orderItemId])
   @@index([tenantId, orderItemId])
   @@map("order_return_items")
+}
+
+/// EFT-01: private integrator (özel entegratör) account of a company. Credentials are
+/// envelope-encrypted with the channel KEKs (CredentialCipher, identity channel "einvoice:<provider>").
+model EInvoiceAccount {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  companyId             String    @map("company_id") @db.Uuid
+  /// trendyol-efaturam (SQL CHECK)
+  provider              String    @db.VarChar(50)
+  /// test | live (SQL CHECK). Live calls additionally need EINVOICE_LIVE_CALLS=true.
+  mode                  String    @default("test") @db.VarChar(10)
+  isActive              Boolean   @default(true) @map("is_active")
+  credentialsCiphertext Bytes     @map("credentials_ciphertext")
+  credentialsIv         Bytes     @map("credentials_iv")
+  credentialsTag        Bytes     @map("credentials_tag")
+  wrappedDek            Bytes     @map("wrapped_dek")
+  dekIv                 Bytes     @map("dek_iv")
+  dekTag                Bytes     @map("dek_tag")
+  kekId                 String    @map("kek_id") @db.VarChar(32)
+  /// Masked display values only, never secrets.
+  credentialsHint       Json      @map("credentials_hint")
+  /// 3-character series for API (source WEB) documents.
+  prefixEarsiv          String?   @map("prefix_earsiv") @db.Char(3)
+  prefixEfatura         String?   @map("prefix_efatura") @db.Char(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company    @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  eInvoices EInvoice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  // SQL-only: unique (tenant_id, company_id, provider) WHERE deleted_at IS NULL.
+  @@index([tenantId, companyId])
+  @@map("e_invoice_accounts")
+}
+
+/// EFT-02: an e-Arşiv / e-Fatura document for an order. No buyer personal data is stored
+/// (read from customers at issue time). One live invoice per order: SQL partial unique
+/// (tenant_id, order_id) WHERE status <> 'cancelled'. Sending starts with an atomic
+/// conditional UPDATE (draft and issue_state NULL/failed/test → sending).
+model EInvoice {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  accountId         String    @map("account_id") @db.Uuid
+  orderId           String    @map("order_id") @db.Uuid
+  /// ETTN; stays the same across retries.
+  ettn              String    @db.Uuid
+  /// EARSIVFATURA | TICARIFATURA
+  profile           String    @db.VarChar(20)
+  /// efatura | earsiv, set by the provider result.
+  kind              String?   @db.VarChar(10)
+  /// draft | sent | cancelled (SQL CHECK)
+  status            String    @default("draft") @db.VarChar(20)
+  /// null | sending | sent | test | failed | unknown (SQL CHECK; engine/issuance-state.ts)
+  issueState        String?   @map("issue_state") @db.VarChar(20)
+  issueAttempts     Int       @default(0) @map("issue_attempts")
+  issueStartedAt    DateTime? @map("issue_started_at") @db.Timestamptz
+  issueFinishedAt   DateTime? @map("issue_finished_at") @db.Timestamptz
+  issueError        String?   @map("issue_error") @db.VarChar(500)
+  issueMode         String?   @map("issue_mode") @db.VarChar(10)
+  providerInvoiceId String?   @map("provider_invoice_id") @db.VarChar(100)
+  /// FKC-05: month (YYYY-MM, Europe/Istanbul) whose quota this live attempt holds; null = holds none.
+  quotaPeriod       String?   @map("quota_period") @db.Char(7)
+  currency          String    @default("TRY") @db.Char(3)
+  netTotal          Decimal   @map("net_total") @db.Decimal(12, 2)
+  vatTotal          Decimal   @map("vat_total") @db.Decimal(12, 2)
+  grossTotal        Decimal   @map("gross_total") @db.Decimal(12, 2)
+  discountTotal     Decimal   @default(0) @map("discount_total") @db.Decimal(12, 2)
+  /// engine InvoiceLine[] snapshot (names, SKUs, amounts; no personal data).
+  lines             Json
+  note              String?   @db.VarChar(500)
+  createdBy         String    @map("created_by") @db.Uuid
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  account EInvoiceAccount @relation(fields: [tenantId, companyId, accountId], references: [tenantId, companyId, id], onDelete: Restrict)
+  order   Order           @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, ettn])
+  // SQL-only: unique (tenant_id, order_id) WHERE status <> 'cancelled'  (no double invoice per order).
+  @@index([tenantId, companyId, createdAt(sort: Desc)])
+  @@index([tenantId, issueState])
+  @@map("e_invoices")
+}
+
+/// FKC-05: monthly live e-invoice quota per tenant. `consumed` = reserved + used; reserved = consumed - used.
+model EInvoiceUsage {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  /// YYYY-MM, Europe/Istanbul
+  period    String   @db.Char(7)
+  consumed  Int      @default(0)
+  used      Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, period])
+  @@map("e_invoice_usage")
 }

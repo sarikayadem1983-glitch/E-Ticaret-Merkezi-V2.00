@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE_VERSION } from '../src/legal/privacy-notice.js';
 import type { INestApplication, Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -52,8 +53,7 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
     const ids = rows.map((r) => r.id);
     if (ids.length > 0) {
       const users = await client.query<{ id: string }>(
-        `SELECT user_id AS id FROM tenant_memberships WHERE tenant_id = ANY($1)
-         UNION SELECT id FROM users WHERE tenant_id = ANY($1)`,
+        'SELECT user_id AS id FROM tenant_memberships WHERE tenant_id = ANY($1)',
         [ids],
       );
       await client.query("SET LOCAL app.allow_audit_purge = 'on'");
@@ -71,11 +71,15 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'stock_movements',
         'stock_levels',
         'warehouses',
+        'e_invoice_usage',
+        'e_invoices',
+        'e_invoice_accounts',
         'order_return_items',
         'order_returns',
         'order_status_history',
         'order_items',
         'orders',
+        'customers',
         'channel_external_refs',
         'sync_jobs',
         'import_jobs',
@@ -203,6 +207,7 @@ export const RELAXED_RATE_LIMITS: AuthRateLimits = {
   loginPerAccount: { free: 1_000_000, baseMs: 1, maxMs: 1, windowMs: 60_000 },
   registerPerIp: { limit: 1_000_000, windowMs: 60_000 },
   registerPerAccount: { limit: 1_000_000, windowMs: 60_000 },
+  erasePerUser: { limit: 1_000_000, windowMs: 60_000 },
   refreshPerIp: { limit: 1_000_000, windowMs: 60_000 },
   invitationLookupPerIp: { limit: 1_000_000, windowMs: 60_000 },
   invitationAcceptPerIp: { limit: 1_000_000, windowMs: 60_000 },
@@ -254,6 +259,19 @@ export async function createTestApp(
  * response. Registers, waits for that work, then signs in, so a test gets the
  * new owner's session (`res.body.data`) as before.
  */
+/** Test fixture: sets a tenant's plan by slug (schema owner, no audit). */
+export async function setTenantPlan(slug: string, plan: string): Promise<void> {
+  const pool = ownerPool();
+  try {
+    await pool.query('UPDATE tenants SET plan = $2 WHERE slug = $1', [
+      slug,
+      plan,
+    ]);
+  } finally {
+    await pool.end();
+  }
+}
+
 export async function registerOwner(
   app: INestApplication,
   body: {
@@ -262,15 +280,19 @@ export async function registerOwner(
     name: string;
     email: string;
     password: string;
+    privacyNoticeVersion?: string;
   },
   headers: Record<string, string> = {},
 ): Promise<request.Response> {
   await request(app.getHttpServer())
     .post('/api/v1/auth/register')
     .set(headers)
-    .send(body)
+    .send({ privacyNoticeVersion: PRIVACY_NOTICE_VERSION, ...body })
     .expect(202);
   await app.get(AuthService).settled();
+  // SUB-04: fixtures get the unlimited plan so suites are not bound by the
+  // default plan's limits; plan-limit tests set their plan explicitly.
+  await setTenantPlan(body.tenantSlug, 'business');
   return request(app.getHttpServer())
     .post('/api/v1/auth/login')
     .set(headers)

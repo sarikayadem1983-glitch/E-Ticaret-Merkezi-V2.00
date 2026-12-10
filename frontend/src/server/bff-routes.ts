@@ -42,6 +42,11 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PATCH', path: new RegExp(`^companies/${UUID}$`), body: true },
   { method: 'POST', path: new RegExp(`^companies/${UUID}/(de)?activate$`) },
   { method: 'GET', path: /^auth\/me$/ },
+  // OPS-05: the caller's own personal data (KVKK). Erasure has its own route
+  // (/api/auth/account/erase) because it must also end the BFF session.
+  { method: 'GET', path: /^auth\/me\/export$/ },
+  // SUB-01: plan, limits and usage (users:manage, checked by the backend).
+  { method: 'GET', path: /^plan$/ },
   { method: 'GET', path: /^auth\/memberships$/ },
   // USR-19: ask for a new verification e-mail (no body; the backend uses the session user).
   { method: 'POST', path: /^auth\/email\/verification$/ },
@@ -120,13 +125,17 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/(orders|claims)-pull$`) },
   // INT-TY-03c-2: Trendyol claims waiting for the seller (live read) and approve/reject (live write).
   { method: 'GET', path: new RegExp(`^${ACCOUNT}/trendyol/claims/waiting$`), query: ['days'] },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/approve$`), body: true },
+  // Reject may carry up to 5 MB of files as base64 (backend limit 7 MB).
   {
     method: 'POST',
-    path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/(approve|reject)$`),
+    path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/reject$`),
     body: true,
+    bodyLimit: 7 * 1024 * 1024,
   },
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/content-push$`), body: true },
   // Orders (ORD-03). Status changes of marketplace orders are refused by the backend.
   {
     method: 'GET',
@@ -183,6 +192,35 @@ const ROUTES: readonly BffRoute[] = [
   },
   // RPT-02: stock value/turnover/out-of-stock (costs only where products:write).
   { method: 'GET', path: /^reports\/stock$/, query: ['days', 'company_id'] },
+  // EFT-01/FKC-02: integrator accounts (einvoice:manage, checked by the backend).
+  // Credentials are write-only; the backend masks them in every response.
+  { method: 'GET', path: new RegExp(`^companies/${UUID}/e-invoice-accounts$`) },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/e-invoice-accounts$`), body: true },
+  {
+    method: 'PATCH',
+    path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}$`),
+    body: true,
+  },
+  { method: 'DELETE', path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/e-invoice-accounts/${UUID}/test-connection$`),
+  },
+  // EFT-02/FKC-02: invoices. Double invoices are refused by the database.
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/e-invoices$`),
+    query: ['page', 'per_page', 'status', 'issue_state', 'mode', 'from', 'to'],
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/e-invoices/pending-orders$`),
+    query: [...LIST_QUERY, 'status', 'channel'],
+  },
+  { method: 'POST', path: /^e-invoices$/, body: true },
+  { method: 'GET', path: new RegExp(`^e-invoices/${UUID}$`) },
+  { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/(issue|cancel-draft)$`) },
+  { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/resolve$`), body: true },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;
