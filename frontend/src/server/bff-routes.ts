@@ -192,6 +192,19 @@ const ROUTES: readonly BffRoute[] = [
   },
   // RPT-02: stock value/turnover/out-of-stock (costs only where products:write).
   { method: 'GET', path: /^reports\/stock$/, query: ['days', 'company_id'] },
+  // PRF-02/03: profitability report & profit calculations (products:write + orders:read).
+  {
+    method: 'GET',
+    path: /^profit\/report$/,
+    query: ['from', 'to', 'group_by', 'company_id', 'channel'],
+  },
+  { method: 'GET', path: /^profit\/cost-profiles$/, query: ['company_id', 'channel'] },
+  {
+    method: 'GET',
+    path: new RegExp(`^profit/products/${UUID}$`),
+    query: ['channel', 'as_of', 'sale_price'],
+  },
+  { method: 'GET', path: new RegExp(`^profit/orders/${UUID}$`) },
   // EFT-01/FKC-02: integrator accounts (einvoice:manage, checked by the backend).
   // Credentials are write-only; the backend masks them in every response.
   { method: 'GET', path: new RegExp(`^companies/${UUID}/e-invoice-accounts$`) },
