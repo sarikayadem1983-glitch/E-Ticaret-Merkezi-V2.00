@@ -213,6 +213,41 @@ describe('TrendyolEfaturamProvider (mock fetch)', () => {
     const m = mockFetch({ '/api/auth/signin': signin, '/permanent-url': () => new Response('http://x/a.pdf') });
     await expect(new TrendyolEfaturamProvider({ fetch: m.fn }).permanentUrl(creds, 'efatura', 'u')).rejects.toThrow(/link/);
   });
+
+  it('EFT-03: IADE faturası invoiceTypeCode=IADE (e-Fatura için TEMELFATURA) gönderir', async () => {
+    const m = mockFetch({
+      '/api/auth/signin': signin,
+      '/api/invoice/documents/earchive': () => json({ invoiceId: 'ARS-IADE-1', invoiceUuid: 'u-iade' }),
+    });
+    const res = await new TrendyolEfaturamProvider({ fetch: m.fn }).issue(
+      creds,
+      request({ invoiceType: 'IADE' }),
+    );
+    expect(res.providerInvoiceId).toBe('ARS-IADE-1');
+    const call = m.calls.find((c) => c.url.includes('/earchive'));
+    const body = JSON.parse(String(call?.init.body)) as {
+      invoiceInfo: { invoiceTypeCode: string };
+    };
+    expect(body.invoiceInfo.invoiceTypeCode).toBe('IADE');
+  });
+
+  it('EFT-03: cancel canlı modda allowLive=false iken ağa çıkmadan reddeder, test modunda iptal eder', async () => {
+    const m = mockFetch({
+      '/api/auth/signin': signin,
+      '/api/invoice/documents/earchive/cancel': () => json({ ok: true }),
+    });
+    const prov = new TrendyolEfaturamProvider({ fetch: m.fn });
+    const err = await prov
+      .cancel({ ...creds, mode: 'live' }, { kind: 'earsiv', uuid: 'u1', providerInvoiceId: 'A1', reason: 'İptal' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderError);
+    expect(err.phase).toBe('prepare');
+    expect(m.calls).toHaveLength(0);
+
+    const ok = await prov.cancel(creds, { kind: 'earsiv', uuid: 'u1', providerInvoiceId: 'A1', reason: 'İptal' });
+    expect(ok).toEqual({ cancelled: true });
+    expect(m.calls.some((c) => c.url.includes('/earchive/cancel'))).toBe(true);
+  });
 });
 
 describe('FakeEInvoiceProvider', () => {

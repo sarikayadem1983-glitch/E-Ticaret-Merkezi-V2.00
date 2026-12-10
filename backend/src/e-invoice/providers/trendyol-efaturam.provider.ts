@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   ProviderError,
+  type CancelRequest,
   type EInvoiceProvider,
   type InvoiceKindCode,
   type IssueRequest,
@@ -144,8 +145,15 @@ export function buildEfaturamPayload(
     },
     currencyInfo: { currency: 'TRY' },
     invoiceInfo: {
-      invoiceType: kind === 'efatura' ? (req.profile === 'TICARIFATURA' ? 'TICARIFATURA' : 'TEMELFATURA') : 'EARSIVFATURA',
-      invoiceTypeCode: 'SATIS',
+      invoiceType:
+        kind === 'efatura'
+          ? req.invoiceType === 'IADE'
+            ? 'TEMELFATURA'
+            : req.profile === 'TICARIFATURA'
+              ? 'TICARIFATURA'
+              : 'TEMELFATURA'
+          : 'EARSIVFATURA',
+      invoiceTypeCode: req.invoiceType === 'IADE' ? 'IADE' : 'SATIS',
       ...(req.uuid ? { invoiceUuid: req.uuid } : {}),
     },
     invoiceLines: lines,
@@ -387,6 +395,33 @@ export class TrendyolEfaturamProvider implements EInvoiceProvider {
       status: str('status') || undefined,
       mode: creds.mode,
     };
+  }
+
+  async cancel(creds: ProviderCredentials, req: CancelRequest): Promise<{ cancelled: true }> {
+    let s: Session;
+    try {
+      s = await this.login(creds);
+    } catch (err) {
+      if (err instanceof ProviderError) {
+        err.phase = 'prepare';
+        throw err;
+      }
+      throw new ProviderError((err as Error).message, undefined, 'prepare');
+    }
+    const path =
+      req.kind === 'efatura'
+        ? '/api/invoice/documents/outgoing-einvoice/cancel'
+        : '/api/invoice/documents/earchive/cancel';
+    await this.request(creds, 'POST', path, {
+      token: s.token,
+      body: {
+        companyId: s.companyId,
+        documentUuid: req.uuid,
+        ...(req.providerInvoiceId ? { invoiceId: req.providerInvoiceId } : {}),
+        reason: req.reason,
+      },
+    });
+    return { cancelled: true };
   }
 
   async permanentUrl(creds: ProviderCredentials, kind: InvoiceKindCode, uuid: string): Promise<string> {

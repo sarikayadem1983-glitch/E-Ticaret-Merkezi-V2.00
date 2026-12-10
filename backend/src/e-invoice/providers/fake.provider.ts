@@ -1,5 +1,6 @@
 import {
   ProviderError,
+  type CancelRequest,
   type EInvoiceProvider,
   type InvoiceKindCode,
   type IssueRequest,
@@ -16,6 +17,7 @@ import {
 export class FakeEInvoiceProvider implements EInvoiceProvider {
   readonly code = 'fake';
   readonly issued: IssueRequest[] = [];
+  readonly cancelled: CancelRequest[] = [];
   private seq = 0;
   failNext: ProviderError | null = null;
 
@@ -49,6 +51,16 @@ export class FakeEInvoiceProvider implements EInvoiceProvider {
       status: 'FAKE',
       mode: creds.mode,
     };
+  }
+
+  async cancel(_creds: ProviderCredentials, req: CancelRequest): Promise<{ cancelled: true }> {
+    if (this.failNext) {
+      const err = this.failNext;
+      this.failNext = null;
+      throw err;
+    }
+    this.cancelled.push(req);
+    return { cancelled: true };
   }
 
   permanentUrl(_creds: ProviderCredentials, kind: InvoiceKindCode, uuid: string): Promise<string> {

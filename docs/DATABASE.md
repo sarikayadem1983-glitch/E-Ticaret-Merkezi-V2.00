@@ -257,3 +257,13 @@ Migration `20261210150000_profit_cost_profiles`. İzole provadan (15/15) geçti;
 - `listing_cost_overrides` — varyant + kanal bazlı özel gider değerleri (`null` = devral, `0` = sıfır olarak uygula). Bileşik FK `(tenant_id, company_id, variant_id)` → `product_variants(tenant_id, company_id, id)`. Kısmi tekil indeks: `(tenant_id, variant_id, channel) WHERE deleted_at IS NULL`.
 - `tm_app`: `cost_profiles`, `category_commissions`, `listing_cost_overrides` için SELECT/INSERT/UPDATE (DELETE yok); `shipping_brackets` için SELECT/INSERT/UPDATE/DELETE (profil düzenlemede baremler atomik yenilenir).
 - Geri dönüş: `down.sql` (herhangi bir satır veya dolu `desi` varken durur).
+
+### e-Fatura iptali ve iade faturası (EFT-03)
+
+Migration `20261210190000_einvoice_cancel_credit_note`. İzole provadan (13/13) geçti; dev veritabanına uygulanması kullanıcı onayı bekler.
+
+- `e_invoices.invoice_type` (`VARCHAR(10) NOT NULL DEFAULT 'SATIS'`, CHECK `IN ('SATIS', 'IADE')`)
+- `e_invoices.credit_note_of_id` (`UUID NULL`, bileşik FK `(tenant_id, company_id, credit_note_of_id)` → `e_invoices(tenant_id, company_id, id)` ON DELETE RESTRICT, CHECK `SATIS`/`IADE` tutarlılığı + kendine atıf engeli)
+- `e_invoices.cancel_reason` (`VARCHAR(300) NULL`)
+- Kısmi tekil indeksler: `e_invoices_order_live_key` (`WHERE status <> 'cancelled' AND invoice_type = 'SATIS'`) ve `e_invoices_credit_note_live_key` (`(tenant_id, credit_note_of_id) WHERE credit_note_of_id IS NOT NULL AND status <> 'cancelled'`).
+- `tm_app` için `DELETE` kapalı kalır. Geri dönüş: `down.sql` (herhangi bir `IADE` faturası veya `cancel_reason` varken durur).

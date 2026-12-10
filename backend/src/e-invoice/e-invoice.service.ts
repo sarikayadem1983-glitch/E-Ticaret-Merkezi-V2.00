@@ -32,12 +32,19 @@ import { limitReached, PlanLimitsService } from '../plan-limits/plan-limits.serv
 import { TenantContext } from '../tenancy/tenant-context.js';
 import type { ListOrdersQuery } from '../orders/orders.dto.js';
 import type {
+  CancelEInvoiceDto,
+  CreateCreditNoteDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
   ListEInvoicesQuery,
   ResolveEInvoiceDto,
   UpdateEInvoiceAccountDto,
 } from './e-invoice.dto.js';
+import {
+  buildCreditNoteLines,
+  checkCancelEligibility,
+  CreditNoteRuleError,
+} from './engine/cancel-rules.js';
 import {
   computeInvoiceLines,
   type InvoiceLine,
@@ -118,6 +125,8 @@ const invoiceView = (r: InvoiceRow) => ({
   orderId: r.orderId,
   ettn: r.ettn,
   profile: r.profile,
+  invoiceType: r.invoiceType,
+  creditNoteOfId: r.creditNoteOfId,
   kind: r.kind,
   status: r.status,
   issueState: r.issueState,
@@ -136,6 +145,7 @@ const invoiceView = (r: InvoiceRow) => ({
   note: r.note,
   sentAt: r.sentAt,
   cancelledAt: r.cancelledAt,
+  cancelReason: r.cancelReason,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
 });
@@ -667,6 +677,7 @@ export class EInvoiceService {
         uuid: row.ettn,
         date: startedAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }),
         profile: row.profile === 'TICARIFATURA' ? 'TICARIFATURA' : 'EARSIVFATURA',
+        invoiceType: row.invoiceType === 'IADE' ? 'IADE' : 'SATIS',
         customer: buyer,
         lines,
         note: row.note ?? undefined,
@@ -867,5 +878,261 @@ export class EInvoiceService {
       return tx.eInvoice.findFirstOrThrow({ where: { id } });
     });
     return { data: invoiceView(saved) };
+  }
+
+  /**
+   * EFT-03: cancels a sent e-invoice within its Turkish legal window (e-Fatura 8d, e-Arşiv 7d).
+   * Atomically claims `cancelReason` on the row before the external provider call so concurrent
+   * `/cancel` and `/credit-note` requests serialize safely; rolls back the claim on provider failure.
+   */
+  async cancelSent(user: AuthUser, id: string, dto: CancelEInvoiceDto) {
+    await this.assertManager(user);
+    const row = await this.recoverIfStuck(await this.load(id));
+    if (row.status === 'cancelled' || row.cancelledAt !== null) {
+      throw new ConflictException({
+        code: 'EINVOICE_ALREADY_CANCELLED',
+        message: 'Fatura zaten iptal edilmiş',
+      });
+    }
+    if (row.status !== 'sent' || row.sentAt === null) {
+      throw new ConflictException({
+        code: 'EINVOICE_NOT_SENT',
+        message:
+          'Yalnızca kesilmiş (gönderilmiş) faturalar iptal edilebilir; taslak için taslak iptali kullanın',
+      });
+    }
+    if (row.kind !== 'efatura' && row.kind !== 'earsiv') {
+      throw invalid(
+        'EINVOICE_KIND_UNKNOWN',
+        'Fatura türü (e-Fatura / e-Arşiv) bilinmediği için otomatik iptal yapılamaz; entegratör portalından işlem yapın',
+      );
+    }
+    const kind = row.kind;
+    const check = checkCancelEligibility({
+      status: row.status,
+      kind,
+      sentAt: row.sentAt,
+      cancelledAt: row.cancelledAt,
+    });
+    if (!check.allowed) {
+      throw new ConflictException({
+        code: check.code ?? 'EINVOICE_STATE',
+        message: check.message ?? 'Fatura iptal edilemez',
+      });
+    }
+
+    // Atomic pre-claim: locks the invoice row, verifies no live credit note exists, and prevents
+    // concurrent /cancel or /credit-note calls from racing during the external provider call.
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: { id, status: 'sent', cancelledAt: null, cancelReason: null },
+        data: { cancelReason: dto.reason },
+      });
+      if (count !== 1) {
+        throw new ConflictException({
+          code: 'EINVOICE_STATE',
+          message: 'Fatura iptal işleminde veya durumu değişmiş',
+        });
+      }
+      const existingCreditNote = await tx.eInvoice.findFirst({
+        where: { creditNoteOfId: id, status: { not: 'cancelled' } },
+        select: { id: true },
+      });
+      if (existingCreditNote) {
+        throw new ConflictException({
+          code: 'EINVOICE_HAS_CREDIT_NOTE',
+          message: 'Aktif iade faturası bulunan fatura iptal edilemez',
+        });
+      }
+    });
+
+    try {
+      const c = await this.credentialsFor(row.accountId);
+      const provider = this.provider(c.provider);
+      await provider.cancel(c.creds, {
+        kind,
+        uuid: row.ettn,
+        providerInvoiceId: row.providerInvoiceId,
+        reason: dto.reason,
+      });
+    } catch (err) {
+      // Release the pre-claim if provider cancellation failed so the user can retry or credit-note.
+      await this.prisma.eInvoice.updateMany({
+        where: { id, status: 'sent', cancelledAt: null },
+        data: { cancelReason: null },
+      });
+      const msg = err instanceof Error ? err.message : 'Entegratör iptal hatası';
+      throw new UnprocessableEntityException({
+        code: 'EINVOICE_CANCEL_REJECTED',
+        message: msg,
+      });
+    }
+
+    const cancelledAt = new Date();
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.eInvoice.updateMany({
+        where: { id, status: 'sent', cancelledAt: null },
+        data: {
+          status: 'cancelled',
+          cancelledAt,
+          cancelReason: dto.reason,
+        },
+      });
+      if (count !== 1) {
+        throw new ConflictException({
+          code: 'EINVOICE_STATE',
+          message: 'Fatura durumu değişmiş',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'EInvoice',
+          entityId: id,
+          before: { status: 'sent' },
+          after: { status: 'cancelled', reason: dto.reason },
+        },
+        tx,
+      );
+      return tx.eInvoice.findFirstOrThrow({ where: { id } });
+    });
+    return { data: invoiceView(saved) };
+  }
+
+  /**
+   * EFT-03: creates a credit note (iade faturası) draft from a sent SATIS invoice.
+   * Locks the original invoice row inside the transaction (serialized with `cancelSent`)
+   * and relies on `e_invoices_credit_note_live_key` to prevent duplicate live credit notes.
+   */
+  async createCreditNote(
+    user: AuthUser,
+    originalId: string,
+    dto: CreateCreditNoteDto,
+  ) {
+    await this.assertManager(user);
+    const original = await this.load(originalId);
+    if (
+      original.status !== 'sent' ||
+      original.cancelledAt !== null ||
+      original.cancelReason !== null ||
+      original.invoiceType !== 'SATIS'
+    ) {
+      throw new ConflictException({
+        code: 'EINVOICE_CREDIT_NOTE_NOT_ALLOWED',
+        message:
+          'İade faturası yalnızca kesilmiş ve iptal edilmemiş satış faturaları için oluşturulabilir',
+      });
+    }
+
+    let built: ReturnType<typeof buildCreditNoteLines>;
+    try {
+      built = buildCreditNoteLines(
+        original.lines as unknown as InvoiceLine[],
+        dto.items,
+      );
+    } catch (err) {
+      if (err instanceof CreditNoteRuleError) {
+        throw invalid(err.code, err.message);
+      }
+      throw err;
+    }
+
+    const defaultNote = original.providerInvoiceId
+      ? `${original.providerInvoiceId} no'lu faturanın iadesi`
+      : 'İade faturası';
+
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        // Row-level lock & re-check serialized against cancelSent's pre-claim.
+        const { count } = await tx.eInvoice.updateMany({
+          where: {
+            id: original.id,
+            status: 'sent',
+            cancelledAt: null,
+            cancelReason: null,
+            invoiceType: 'SATIS',
+          },
+          data: { updatedAt: new Date() },
+        });
+        if (count !== 1) {
+          throw new ConflictException({
+            code: 'EINVOICE_CREDIT_NOTE_NOT_ALLOWED',
+            message:
+              'İade faturası yalnızca kesilmiş ve iptal edilmemiş satış faturaları için oluşturulabilir',
+          });
+        }
+
+        // Verify original account is still active; otherwise fall back to company's active account.
+        let accountId = original.accountId;
+        const origAcc = await tx.eInvoiceAccount.findFirst({
+          where: { id: original.accountId, isActive: true, deletedAt: null },
+          select: { id: true },
+        });
+        if (!origAcc) {
+          const fallbackAcc = await tx.eInvoiceAccount.findFirst({
+            where: { companyId: original.companyId, isActive: true, deletedAt: null },
+            select: { id: true },
+          });
+          if (!fallbackAcc) {
+            throw invalid(
+              'EINVOICE_ACCOUNT_MISSING',
+              'Firma için etkin bir e-fatura entegratör hesabı yok',
+            );
+          }
+          accountId = fallbackAcc.id;
+        }
+
+        const row = await tx.eInvoice.create({
+          data: {
+            tenantId: TenantContext.requireTenantId(),
+            companyId: original.companyId,
+            accountId,
+            orderId: original.orderId,
+            ettn: randomUUID(),
+            profile: original.profile,
+            invoiceType: 'IADE',
+            creditNoteOfId: original.id,
+            status: 'draft',
+            currency: original.currency,
+            netTotal: D(built.netTotal),
+            vatTotal: D(built.vatTotal),
+            grossTotal: D(built.grossTotal),
+            discountTotal: D(built.discountTotal),
+            lines: built.lines as unknown as Prisma.InputJsonValue,
+            note: dto.note?.trim() || defaultNote,
+            createdBy: user.sub,
+          },
+        });
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'EInvoice',
+            entityId: row.id,
+            after: {
+              invoiceType: 'IADE',
+              creditNoteOfId: original.id,
+              orderId: original.orderId,
+              grossTotal: built.grossTotal,
+            },
+          },
+          tx,
+        );
+        return row;
+      });
+      return { data: invoiceView(created) };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          code: 'EINVOICE_CREDIT_NOTE_EXISTS',
+          message: 'Bu fatura için iptal edilmemiş bir iade faturası zaten var',
+        });
+      }
+      throw error;
+    }
   }
 }

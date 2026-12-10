@@ -707,3 +707,10 @@ Yetki: `products:write` (alış maliyeti gizliliği) ve sipariş/rapor uçların
 - `GET /api/v1/profit/products/:variantId?channel=&as_of?&sale_price?` → `{ data: { variantId, sku, productName, companyId, channel, currency, salePrice, priceSource, purchaseCost, missingCost, desi, profileSource, commissionEstimated, costBasis, result } }`.
 - `GET /api/v1/profit/orders/:orderId` → `{ data: { orderId, companyId, channel, status, currency, orderedAt, excluded, units, returnedUnits, grossRevenue, returnedRevenue, orderDiscount, netRevenue, productCost, commissionCost, shippingCost, returnCost, otherCost, totalCost, netProfit, marginPct, missingCostItems, items } }`.
 - `GET /api/v1/profit/report?from=&to=&group_by=day|channel|product&company_id?&channel?` → `{ data: [row], meta: { from, to, groupBy, excludedStatuses, commissionEstimated, costBasis, totals } }`. Tarihler İstanbul takvim günüdür (`YYYY-AA-GG`, en çok 366 gün, en çok 20 000 sipariş). Para birimleri asla toplanmaz.
+
+### e-Fatura iptali ve iade faturası (EFT-03)
+
+Yetki: `einvoice:manage` (`@Products('pazarvision', 'faturakes')`).
+
+- `POST /api/v1/e-invoices/:id/cancel` `{ reason (3–300 karakter) }` → 200 `{ data: invoice }`. Yalnız kesilmiş (`status: "sent"`) faturalar yasal süresi içinde iptal edilir: e-Fatura 8 gün (TTK m. 21/2), e-Arşiv 7 gün (İstanbul takvim günü). Süre dolduysa 409 `EINVOICE_CANCEL_WINDOW_EXPIRED`; aktif iade faturası varsa 409 `EINVOICE_HAS_CREDIT_NOTE`; taslaksa 409 `EINVOICE_NOT_SENT`.
+- `POST /api/v1/e-invoices/:id/credit-note` `{ items?: [{ index, quantity }], note? }` → 201 `{ data: invoice }` (`invoiceType: "IADE"`, `creditNoteOfId: originalId`, `status: "draft"`). Yalnız kesilmiş ve iptal edilmemiş `SATIS` faturalarından oluşturulur; `items` verilmezse tam iade, verilirse satır bazlı kısmi iade (`lineNet + lineVat = lineGross`). Aynı fatura için en fazla bir aktif iade faturası (409 `EINVOICE_CREDIT_NOTE_EXISTS`). Mevcut `POST /e-invoices/:id/issue` akışıyla kesilir.

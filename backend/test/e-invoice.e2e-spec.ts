@@ -538,4 +538,102 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
       await pool.end();
     }
   });
+
+  it('EFT-03: cancels sent invoice within legal window, refuses expired window, and issues credit note', async () => {
+    // Switch account to live so fake provider produces status = 'sent'
+    await http()
+      .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+      .set(bearer(tokenA))
+      .send({ mode: 'live' })
+      .expect(200);
+
+    try {
+      // 1. Sent invoice within 7-day window can be cancelled
+      const order1 = await newOrder();
+      const inv1 = (await draft(order1).expect(201)).body.data.id as string;
+      // Draft cannot be cancelled via /cancel
+      const draftCancel = await http()
+        .post(`/api/v1/e-invoices/${inv1}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Hatalı sipariş' })
+        .expect(409);
+      expect(draftCancel.body.error.code).toBe('EINVOICE_NOT_SENT');
+
+      await http().post(`/api/v1/e-invoices/${inv1}/issue`).set(bearer(tokenA)).expect(200);
+      const cancelled = await http()
+        .post(`/api/v1/e-invoices/${inv1}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Müşteri siparişi iptal etti' })
+        .expect(200);
+      expect(cancelled.body.data.status).toBe('cancelled');
+      expect(cancelled.body.data.cancelReason).toBe('Müşteri siparişi iptal etti');
+      expect(fake.cancelled.some((c) => c.reason === 'Müşteri siparişi iptal etti')).toBe(true);
+
+      // 2. Expired window (>7 days for e-Arşiv) refuses /cancel → create partial credit note instead
+      const order2 = await newOrder();
+      const inv2 = (await draft(order2).expect(201)).body.data.id as string;
+      await http().post(`/api/v1/e-invoices/${inv2}/issue`).set(bearer(tokenA)).expect(200);
+      await sql("UPDATE e_invoices SET sent_at = now() - interval '9 days' WHERE id = $1", [inv2]);
+
+      const expired = await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Süre dolmuş iptal' })
+        .expect(409);
+      expect(expired.body.error.code).toBe('EINVOICE_CANCEL_WINDOW_EXPIRED');
+
+      // Create partial credit note (1 of 2 units on line 0)
+      const cn = await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenA))
+        .send({ items: [{ index: 0, quantity: 1 }], note: 'Kısmi iade' })
+        .expect(201);
+      expect(cn.body.data.invoiceType).toBe('IADE');
+      expect(cn.body.data.creditNoteOfId).toBe(inv2);
+      expect(cn.body.data.totals.gross).toBe('60.00');
+
+      // Duplicate live credit note refused by DB partial unique index (409)
+      const dup = await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenA))
+        .send({})
+        .expect(409);
+      expect(dup.body.error.code).toBe('EINVOICE_CREDIT_NOTE_EXISTS');
+
+      // Original invoice with active credit note cannot be cancelled even if sent_at is fresh
+      await sql('UPDATE e_invoices SET sent_at = now() WHERE id = $1', [inv2]);
+      const hasCn = await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'İade varken iptal' })
+        .expect(409);
+      expect(hasCn.body.error.code).toBe('EINVOICE_HAS_CREDIT_NOTE');
+
+      // Credit note itself can be issued via standard /issue flow
+      const issuedCn = await http()
+        .post(`/api/v1/e-invoices/${cn.body.data.id}/issue`)
+        .set(bearer(tokenA))
+        .expect(200);
+      expect(issuedCn.body.data.status).toBe('sent');
+      expect(issuedCn.body.data.invoiceType).toBe('IADE');
+
+      // Tenant B isolation -> 404
+      await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenB))
+        .send({ reason: 'Başka tenant' })
+        .expect(404);
+      await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenB))
+        .send({})
+        .expect(404);
+    } finally {
+      await http()
+        .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+        .set(bearer(tokenA))
+        .send({ mode: 'test' })
+        .expect(200);
+    }
+  });
 });
