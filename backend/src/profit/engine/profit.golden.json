@@ -1,0 +1,1468 @@
+{
+  "source": {
+    "file": "kar-zarar-hesabi/index.html",
+    "sha256_12": "f41e001aca02",
+    "lines": "1620-1631, 1911-1977"
+  },
+  "defaultProfile": {
+    "komisyonYuzde": 15,
+    "odemeKomisyonuYuzde": 0,
+    "islemBedeli": 5,
+    "kargoBaremleri": [
+      {
+        "maxDesi": 30,
+        "tl": 110
+      }
+    ],
+    "dusukTutarEsigi": 300,
+    "dusukTutarEkUcret": 0,
+    "iadeOraniYuzde": 5,
+    "iadeKargoBedeli": null,
+    "cezaOraniYuzde": 0,
+    "cezaBedeli": 0,
+    "paketlemeBedeli": 3,
+    "depolamaBedeli": 0,
+    "reklamPayi": 0,
+    "sonGuncelleme": null
+  },
+  "profiles": {
+    "trendyol": {
+      "komisyonYuzde": 21.5,
+      "odemeKomisyonuYuzde": 0,
+      "islemBedeli": 8.49,
+      "kargoBaremleri": [
+        {
+          "maxDesi": 2,
+          "tl": 62.5
+        },
+        {
+          "maxDesi": 5,
+          "tl": 79.9
+        },
+        {
+          "maxDesi": 10,
+          "tl": 104.75
+        },
+        {
+          "maxDesi": 30,
+          "tl": 189
+        }
+      ],
+      "dusukTutarEsigi": 300,
+      "dusukTutarEkUcret": 12.5,
+      "iadeOraniYuzde": 6,
+      "iadeKargoBedeli": null,
+      "cezaOraniYuzde": 1,
+      "cezaBedeli": 150,
+      "paketlemeBedeli": 3.25,
+      "depolamaBedeli": 0,
+      "reklamPayi": 4
+    },
+    "hepsiburada": {
+      "komisyonYuzde": 18,
+      "odemeKomisyonuYuzde": 1.99,
+      "islemBedeli": 5,
+      "kargoBaremleri": [
+        {
+          "maxDesi": 30,
+          "tl": 110
+        },
+        {
+          "maxDesi": 3,
+          "tl": 70
+        }
+      ],
+      "dusukTutarEsigi": 250,
+      "dusukTutarEkUcret": 0,
+      "iadeOraniYuzde": 4.5,
+      "iadeKargoBedeli": 55,
+      "cezaOraniYuzde": 0,
+      "cezaBedeli": 0,
+      "paketlemeBedeli": 2,
+      "depolamaBedeli": 1.5,
+      "reklamPayi": 0
+    },
+    "pazarama": {
+      "komisyonYuzde": 12.75,
+      "odemeKomisyonuYuzde": 0.5,
+      "islemBedeli": 0,
+      "kargoBaremleri": [],
+      "dusukTutarEsigi": 150,
+      "dusukTutarEkUcret": 7.99,
+      "iadeOraniYuzde": 0,
+      "iadeKargoBedeli": null,
+      "cezaOraniYuzde": 2.5,
+      "cezaBedeli": 80,
+      "paketlemeBedeli": 0,
+      "depolamaBedeli": 0,
+      "reklamPayi": 0
+    }
+  },
+  "categoryCommissions": {
+    "trendyol": {
+      "kablo": 17.25,
+      "kulaklik": 19
+    },
+    "hepsiburada": {
+      "kablo": 15
+    },
+    "pazarama": {}
+  },
+  "cases": [
+    {
+      "name": "sku1-trendyol",
+      "sku": {
+        "alisFiyati": 96.89,
+        "desi": 12,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 961.44,
+        "ozelIslemBedeli": 27.36
+      },
+      "expected": {
+        "items": [
+          961.44, 182.6736, 0, 27.36, 189, 0, 11.34, 1.5, 3.25, 0, 4, 96.89
+        ],
+        "netProfit": 445.42640000000006,
+        "marginPct": 46.32908969878516
+      }
+    },
+    {
+      "name": "sku1-hepsiburada",
+      "sku": {
+        "alisFiyati": 96.89,
+        "desi": 12,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2068.96
+      },
+      "expected": {
+        "items": [
+          2068.96, 372.4128, 41.172304000000004, 5, 110, 0, 2.475, 0, 2, 1.5, 0,
+          96.89
+        ],
+        "netProfit": 1437.509896,
+        "marginPct": 69.47983025288067
+      }
+    },
+    {
+      "name": "sku1-pazarama",
+      "sku": {
+        "alisFiyati": 96.89,
+        "desi": 12,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 569.77
+      },
+      "expected": {
+        "items": [569.77, 72.645675, 2.84885, 0, 0, 0, 0, 2, 0, 0, 0, 96.89],
+        "netProfit": 395.385475,
+        "marginPct": 69.39387384383173
+      }
+    },
+    {
+      "name": "sku2-trendyol",
+      "sku": {
+        "alisFiyati": 870.01,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 122.01,
+        "ozelCezaMaliyeti": 18.5
+      },
+      "expected": {
+        "items": [
+          122.01, 21.046725000000002, 0, 8.49, 62.5, 12.5, 3.75, 18.5, 3.25, 0,
+          4, 870.01
+        ],
+        "netProfit": -882.0367249999999,
+        "marginPct": -722.9216662568641
+      }
+    },
+    {
+      "name": "sku2-hepsiburada",
+      "sku": {
+        "alisFiyati": 870.01,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2431.15,
+        "ozelReklamPayi": 0
+      },
+      "expected": {
+        "items": [
+          2431.15, 364.6725, 48.379885, 5, 70, 0, 2.475, 0, 2, 1.5, 0, 870.01
+        ],
+        "netProfit": 1067.112615,
+        "marginPct": 43.89332682064044
+      }
+    },
+    {
+      "name": "sku2-pazarama",
+      "sku": {
+        "alisFiyati": 870.01,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1063.25
+      },
+      "expected": {
+        "items": [1063.25, 135.564375, 5.31625, 0, 0, 0, 0, 2, 0, 0, 0, 870.01],
+        "netProfit": 50.359375,
+        "marginPct": 4.7363625675993415
+      }
+    },
+    {
+      "name": "sku3-trendyol",
+      "sku": {
+        "alisFiyati": 441.74,
+        "desi": 2.01,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2286.55
+      },
+      "expected": {
+        "items": [
+          2286.55, 491.60825000000006, 0, 8.49, 79.9, 0, 4.7940000000000005,
+          1.5, 3.25, 0, 4, 441.74
+        ],
+        "netProfit": 1251.26775,
+        "marginPct": 54.72295598171918
+      }
+    },
+    {
+      "name": "sku3-hepsiburada",
+      "sku": {
+        "alisFiyati": 441.74,
+        "desi": 2.01,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 696.85,
+        "ozelKargoBedeli": 0.95
+      },
+      "expected": {
+        "items": [
+          696.85, 125.433, 13.867315000000001, 5, 0.95, 0, 2.475, 0, 2, 1.5, 0,
+          441.74
+        ],
+        "netProfit": 103.88468499999999,
+        "marginPct": 14.907754179522135
+      }
+    },
+    {
+      "name": "sku3-pazarama",
+      "sku": {
+        "alisFiyati": 441.74,
+        "desi": 2.01,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 646.04
+      },
+      "expected": {
+        "items": [
+          646.04, 82.37010000000001, 3.2302, 0, 0, 0, 0, 2, 0, 0, 0, 441.74
+        ],
+        "netProfit": 116.6997,
+        "marginPct": 18.063850535570555
+      }
+    },
+    {
+      "name": "sku4-trendyol",
+      "sku": {
+        "alisFiyati": 222.76,
+        "desi": 4.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 204.89
+      },
+      "expected": {
+        "items": [
+          204.89, 35.343525, 0, 8.49, 79.9, 12.5, 4.7940000000000005, 1.5, 3.25,
+          0, 4, 222.76
+        ],
+        "netProfit": -167.64752500000003,
+        "marginPct": -81.82318561179171
+      }
+    },
+    {
+      "name": "sku4-hepsiburada",
+      "sku": {
+        "alisFiyati": 222.76,
+        "desi": 4.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1891.2
+      },
+      "expected": {
+        "items": [
+          1891.2, 283.68, 37.63488, 5, 110, 0, 2.475, 0, 2, 1.5, 0, 222.76
+        ],
+        "netProfit": 1226.15012,
+        "marginPct": 64.8345029610829
+      }
+    },
+    {
+      "name": "sku4-pazarama",
+      "sku": {
+        "alisFiyati": 222.76,
+        "desi": 4.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 173.81
+      },
+      "expected": {
+        "items": [
+          173.81, 22.160774999999997, 0.86905, 0, 0, 0, 0, 2, 0, 0, 0, 222.76
+        ],
+        "netProfit": -73.97982499999998,
+        "marginPct": -42.563618318853905
+      }
+    },
+    {
+      "name": "sku5-trendyol",
+      "sku": {
+        "alisFiyati": 339.69,
+        "desi": 30,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 670.92,
+        "ozelDepolama": 0
+      },
+      "expected": {
+        "items": [
+          670.92, 144.24779999999998, 0, 8.49, 189, 0, 11.34, 1.5, 3.25, 0, 4,
+          339.69
+        ],
+        "netProfit": -30.597800000000007,
+        "marginPct": -4.560573540809636
+      }
+    },
+    {
+      "name": "sku5-hepsiburada",
+      "sku": {
+        "alisFiyati": 339.69,
+        "desi": 30,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2024.01
+      },
+      "expected": {
+        "items": [
+          2024.01, 364.3218, 40.277799, 5, 110, 0, 2.475, 0, 2, 1.5, 0, 339.69
+        ],
+        "netProfit": 1158.7454010000001,
+        "marginPct": 57.24998399217396
+      }
+    },
+    {
+      "name": "sku5-pazarama",
+      "sku": {
+        "alisFiyati": 339.69,
+        "desi": 30,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1949.04
+      },
+      "expected": {
+        "items": [
+          1949.04, 248.50259999999997, 9.7452, 0, 0, 0, 0, 2, 0, 0, 0, 339.69
+        ],
+        "netProfit": 1349.1021999999998,
+        "marginPct": 69.21880515535854
+      }
+    },
+    {
+      "name": "sku6-trendyol",
+      "sku": {
+        "alisFiyati": 186.44,
+        "desi": 2,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1500.25
+      },
+      "expected": {
+        "items": [
+          1500.25, 322.55375, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 186.44
+        ],
+        "netProfit": 907.7662499999999,
+        "marginPct": 60.5076653891018
+      }
+    },
+    {
+      "name": "sku6-hepsiburada",
+      "sku": {
+        "alisFiyati": 186.44,
+        "desi": 2,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1573.3
+      },
+      "expected": {
+        "items": [
+          1573.3, 283.19399999999996, 31.308669999999996, 5, 70, 0, 2.475, 0, 2,
+          1.5, 0, 186.44
+        ],
+        "netProfit": 991.3823300000001,
+        "marginPct": 63.01292379075829
+      }
+    },
+    {
+      "name": "sku6-pazarama",
+      "sku": {
+        "alisFiyati": 186.44,
+        "desi": 2,
+        "kategoriId": "powerbank"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1866.18
+      },
+      "expected": {
+        "items": [
+          1866.18, 237.93795000000003, 9.3309, 0, 0, 0, 0, 2, 0, 0, 0, 186.44
+        ],
+        "netProfit": 1430.47115,
+        "marginPct": 76.65236740293005
+      }
+    },
+    {
+      "name": "sku7-trendyol",
+      "sku": {
+        "alisFiyati": 865.71,
+        "desi": 1,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2002.59,
+        "ozelKomisyonYuzde": 0
+      },
+      "expected": {
+        "items": [2002.59, 0, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 865.71],
+        "netProfit": 1053.3899999999999,
+        "marginPct": 52.60138121133132
+      }
+    },
+    {
+      "name": "sku7-hepsiburada",
+      "sku": {
+        "alisFiyati": 865.71,
+        "desi": 1,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2281.99,
+        "ozelIadeMaliyeti": 30.77
+      },
+      "expected": {
+        "items": [
+          2281.99, 410.75819999999993, 45.41160099999999, 5, 70, 0, 30.77, 0, 2,
+          1.5, 0, 865.71
+        ],
+        "netProfit": 850.8401989999998,
+        "marginPct": 37.28500996936883
+      }
+    },
+    {
+      "name": "sku7-pazarama",
+      "sku": {
+        "alisFiyati": 865.71,
+        "desi": 1,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 177.46,
+        "ozelPaketleme": 32.81
+      },
+      "expected": {
+        "items": [
+          177.46, 22.626150000000003, 0.8873000000000001, 0, 0, 0, 0, 2, 32.81,
+          0, 0, 865.71
+        ],
+        "netProfit": -746.5734500000001,
+        "marginPct": -420.6995660994028
+      }
+    },
+    {
+      "name": "sku8-trendyol",
+      "sku": {
+        "alisFiyati": 834.7,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2281.57
+      },
+      "expected": {
+        "items": [
+          2281.57, 393.570825, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 834.7
+        ],
+        "netProfit": 969.8091750000001,
+        "marginPct": 42.50622049728915
+      }
+    },
+    {
+      "name": "sku8-hepsiburada",
+      "sku": {
+        "alisFiyati": 834.7,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 277.51
+      },
+      "expected": {
+        "items": [
+          277.51, 41.62649999999999, 5.522449, 5, 70, 0, 2.475, 0, 2, 1.5, 0,
+          834.7
+        ],
+        "netProfit": -685.3139490000001,
+        "marginPct": -246.95108248351417
+      }
+    },
+    {
+      "name": "sku8-pazarama",
+      "sku": {
+        "alisFiyati": 834.7,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1027.85
+      },
+      "expected": {
+        "items": [1027.85, 131.050875, 5.13925, 0, 0, 0, 0, 2, 0, 0, 0, 834.7],
+        "netProfit": 54.9598749999999,
+        "marginPct": 5.347071557133813
+      }
+    },
+    {
+      "name": "sku9-trendyol",
+      "sku": {
+        "alisFiyati": 272.09,
+        "desi": 5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2122.98,
+        "ozelKomisyonYuzde": 4.85
+      },
+      "expected": {
+        "items": [
+          2122.98, 102.96453, 0, 8.49, 79.9, 0, 4.7940000000000005, 1.5, 3.25,
+          0, 4, 272.09
+        ],
+        "netProfit": 1645.99147,
+        "marginPct": 77.53212324185814
+      }
+    },
+    {
+      "name": "sku9-hepsiburada",
+      "sku": {
+        "alisFiyati": 272.09,
+        "desi": 5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 384.66,
+        "ozelIslemBedeli": 21.49
+      },
+      "expected": {
+        "items": [
+          384.66, 57.699000000000005, 7.654734000000001, 21.49, 110, 0, 2.475,
+          0, 2, 1.5, 0, 272.09
+        ],
+        "netProfit": -90.24873399999998,
+        "marginPct": -23.461949253886544
+      }
+    },
+    {
+      "name": "sku9-pazarama",
+      "sku": {
+        "alisFiyati": 272.09,
+        "desi": 5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 177.23,
+        "ozelIadeMaliyeti": 15.93
+      },
+      "expected": {
+        "items": [
+          177.23, 22.596825, 0.88615, 0, 0, 0, 15.93, 2, 0, 0, 0, 272.09
+        ],
+        "netProfit": -136.27297499999997,
+        "marginPct": -76.89046718952773
+      }
+    },
+    {
+      "name": "sku10-trendyol",
+      "sku": {
+        "alisFiyati": 483.18,
+        "desi": 2.01,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1303.36,
+        "ozelPaketleme": 31.21
+      },
+      "expected": {
+        "items": [
+          1303.36, 247.63839999999996, 0, 8.49, 79.9, 0, 4.7940000000000005,
+          1.5, 31.21, 0, 4, 483.18
+        ],
+        "netProfit": 442.64759999999984,
+        "marginPct": 33.96203658237171
+      }
+    },
+    {
+      "name": "sku10-hepsiburada",
+      "sku": {
+        "alisFiyati": 483.18,
+        "desi": 2.01,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2106.82
+      },
+      "expected": {
+        "items": [
+          2106.82, 379.2276, 41.925718, 5, 70, 0, 2.475, 0, 2, 1.5, 0, 483.18
+        ],
+        "netProfit": 1121.5116820000003,
+        "marginPct": 53.232439505985326
+      }
+    },
+    {
+      "name": "sku10-pazarama",
+      "sku": {
+        "alisFiyati": 483.18,
+        "desi": 2.01,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1762.12
+      },
+      "expected": {
+        "items": [
+          1762.12, 224.6703, 8.810599999999999, 0, 0, 0, 0, 2, 0, 0, 0, 483.18
+        ],
+        "netProfit": 1043.4590999999998,
+        "marginPct": 59.21612035502689
+      }
+    },
+    {
+      "name": "sku11-trendyol",
+      "sku": {
+        "alisFiyati": 669.35,
+        "desi": 45,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2260.79,
+        "ozelKargoBedeli": 33.68
+      },
+      "expected": {
+        "items": [
+          2260.79, 429.55010000000004, 0, 8.49, 33.68, 0, 11.34, 1.5, 3.25, 0,
+          4, 669.35
+        ],
+        "netProfit": 1099.6299,
+        "marginPct": 48.63918807142636
+      }
+    },
+    {
+      "name": "sku11-hepsiburada",
+      "sku": {
+        "alisFiyati": 669.35,
+        "desi": 45,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2373
+      },
+      "expected": {
+        "items": [
+          2373, 427.14, 47.222699999999996, 5, 110, 0, 2.475, 0, 2, 1.5, 0,
+          669.35
+        ],
+        "netProfit": 1108.3123,
+        "marginPct": 46.70511167298778
+      }
+    },
+    {
+      "name": "sku11-pazarama",
+      "sku": {
+        "alisFiyati": 669.35,
+        "desi": 45,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 825.39
+      },
+      "expected": {
+        "items": [825.39, 105.237225, 4.12695, 0, 0, 0, 0, 2, 0, 0, 0, 669.35],
+        "netProfit": 44.67582500000003,
+        "marginPct": 5.412692787651902
+      }
+    },
+    {
+      "name": "sku12-trendyol",
+      "sku": {
+        "alisFiyati": 234.06,
+        "desi": 9,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2452.06
+      },
+      "expected": {
+        "items": [
+          2452.06, 527.1929, 0, 8.49, 104.75, 0, 6.285, 1.5, 3.25, 0, 4, 234.06
+        ],
+        "netProfit": 1562.5321,
+        "marginPct": 63.723240866862966
+      }
+    },
+    {
+      "name": "sku12-hepsiburada",
+      "sku": {
+        "alisFiyati": 234.06,
+        "desi": 9,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2193.14,
+        "ozelKargoBedeli": 0
+      },
+      "expected": {
+        "items": [
+          2193.14, 394.7652, 43.643485999999996, 5, 0, 0, 2.475, 0, 2, 1.5, 0,
+          234.06
+        ],
+        "netProfit": 1509.696314,
+        "marginPct": 68.83720665347401
+      }
+    },
+    {
+      "name": "sku12-pazarama",
+      "sku": {
+        "alisFiyati": 234.06,
+        "desi": 9,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 397.45
+      },
+      "expected": {
+        "items": [397.45, 50.674875, 1.98725, 0, 0, 0, 0, 2, 0, 0, 0, 234.06],
+        "netProfit": 108.72787499999998,
+        "marginPct": 27.35636558057617
+      }
+    },
+    {
+      "name": "sku13-trendyol",
+      "sku": {
+        "alisFiyati": 814.47,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 2253.57
+      },
+      "expected": {
+        "items": [
+          2253.57, 388.74082500000003, 0, 8.49, 189, 0, 11.34, 1.5, 3.25, 0, 4,
+          814.47
+        ],
+        "netProfit": 832.7791750000001,
+        "marginPct": 36.95377445564149
+      }
+    },
+    {
+      "name": "sku13-hepsiburada",
+      "sku": {
+        "alisFiyati": 814.47,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2307.33
+      },
+      "expected": {
+        "items": [
+          2307.33, 346.0995, 45.915867, 5, 110, 0, 2.475, 0, 2, 1.5, 0, 814.47
+        ],
+        "netProfit": 979.869633,
+        "marginPct": 42.467684856522474
+      }
+    },
+    {
+      "name": "sku13-pazarama",
+      "sku": {
+        "alisFiyati": 814.47,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 774.51
+      },
+      "expected": {
+        "items": [
+          774.51, 98.75002500000001, 3.87255, 0, 0, 0, 0, 2, 0, 0, 0, 814.47
+        ],
+        "netProfit": -144.58257500000013,
+        "marginPct": -18.667618881615493
+      }
+    },
+    {
+      "name": "sku14-trendyol",
+      "sku": {
+        "alisFiyati": 559.9,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 835.74
+      },
+      "expected": {
+        "items": [
+          835.74, 144.16514999999998, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4,
+          559.9
+        ],
+        "netProfit": 48.18484999999998,
+        "marginPct": 5.765531146050205
+      }
+    },
+    {
+      "name": "sku14-hepsiburada",
+      "sku": {
+        "alisFiyati": 559.9,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1930.99
+      },
+      "expected": {
+        "items": [
+          1930.99, 289.6485, 38.426701, 5, 70, 0, 2.475, 0, 2, 1.5, 0, 559.9
+        ],
+        "netProfit": 962.039799,
+        "marginPct": 49.82106582633779
+      }
+    },
+    {
+      "name": "sku14-pazarama",
+      "sku": {
+        "alisFiyati": 559.9,
+        "desi": 0.5,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 786
+      },
+      "expected": {
+        "items": [786, 100.215, 3.93, 0, 0, 0, 0, 2, 0, 0, 0, 559.9],
+        "netProfit": 119.95500000000004,
+        "marginPct": 15.261450381679396
+      }
+    },
+    {
+      "name": "sku15-trendyol",
+      "sku": {
+        "alisFiyati": 402.67,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 989.49
+      },
+      "expected": {
+        "items": [
+          989.49, 170.687025, 0, 8.49, 189, 0, 11.34, 1.5, 3.25, 0, 4, 402.67
+        ],
+        "netProfit": 198.552975,
+        "marginPct": 20.066193190431434
+      }
+    },
+    {
+      "name": "sku15-hepsiburada",
+      "sku": {
+        "alisFiyati": 402.67,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1334.8
+      },
+      "expected": {
+        "items": [
+          1334.8, 200.22, 26.56252, 5, 110, 0, 2.475, 0, 2, 1.5, 0, 402.67
+        ],
+        "netProfit": 584.37248,
+        "marginPct": 43.77977824393168
+      }
+    },
+    {
+      "name": "sku15-pazarama",
+      "sku": {
+        "alisFiyati": 402.67,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 462.77
+      },
+      "expected": {
+        "items": [462.77, 59.003175, 2.31385, 0, 0, 0, 0, 2, 0, 0, 0, 402.67],
+        "netProfit": -3.217025000000035,
+        "marginPct": -0.6951671456663213
+      }
+    },
+    {
+      "name": "sku16-trendyol",
+      "sku": {
+        "alisFiyati": 792.87,
+        "desi": 2,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1233.05
+      },
+      "expected": {
+        "items": [
+          1233.05, 234.2795, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 792.87
+        ],
+        "netProfit": 122.41049999999996,
+        "marginPct": 9.927456307530106
+      }
+    },
+    {
+      "name": "sku16-hepsiburada",
+      "sku": {
+        "alisFiyati": 792.87,
+        "desi": 2,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2273.62
+      },
+      "expected": {
+        "items": [
+          2273.62, 409.25159999999994, 45.245037999999994, 5, 70, 0, 2.475, 0,
+          2, 1.5, 0, 792.87
+        ],
+        "netProfit": 945.2783619999999,
+        "marginPct": 41.575916907838604
+      }
+    },
+    {
+      "name": "sku16-pazarama",
+      "sku": {
+        "alisFiyati": 792.87,
+        "desi": 2,
+        "kategoriId": "kulaklik"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1051.76
+      },
+      "expected": {
+        "items": [1051.76, 134.0994, 5.2588, 0, 0, 0, 0, 2, 0, 0, 0, 792.87],
+        "netProfit": 117.53179999999998,
+        "marginPct": 11.174773712634058
+      }
+    },
+    {
+      "name": "sku17-trendyol",
+      "sku": {
+        "alisFiyati": 74.19,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1300.68,
+        "ozelIadeMaliyeti": 15.93
+      },
+      "expected": {
+        "items": [
+          1300.68, 224.3673, 0, 8.49, 189, 0, 15.93, 1.5, 3.25, 0, 4, 74.19
+        ],
+        "netProfit": 779.9527,
+        "marginPct": 59.9649952332626
+      }
+    },
+    {
+      "name": "sku17-hepsiburada",
+      "sku": {
+        "alisFiyati": 74.19,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1484.67,
+        "ozelIslemBedeli": 14.17
+      },
+      "expected": {
+        "items": [
+          1484.67, 222.70050000000003, 29.544933, 14.17, 110, 0, 2.475, 0, 2,
+          1.5, 0, 74.19
+        ],
+        "netProfit": 1028.0895670000002,
+        "marginPct": 69.24700889760015
+      }
+    },
+    {
+      "name": "sku17-pazarama",
+      "sku": {
+        "alisFiyati": 74.19,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 421.84
+      },
+      "expected": {
+        "items": [421.84, 53.7846, 2.1092, 0, 0, 0, 0, 2, 0, 0, 0, 74.19],
+        "netProfit": 289.7562,
+        "marginPct": 68.68864972501422
+      }
+    },
+    {
+      "name": "sku18-trendyol",
+      "sku": {
+        "alisFiyati": 768.68,
+        "desi": 9,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 236.61
+      },
+      "expected": {
+        "items": [
+          236.61, 40.815225, 0, 8.49, 104.75, 12.5, 6.285, 1.5, 3.25, 0, 4,
+          768.68
+        ],
+        "netProfit": -713.660225,
+        "marginPct": -301.6187925277883
+      }
+    },
+    {
+      "name": "sku18-hepsiburada",
+      "sku": {
+        "alisFiyati": 768.68,
+        "desi": 9,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1487.59
+      },
+      "expected": {
+        "items": [
+          1487.59, 223.1385, 29.603040999999997, 5, 110, 0, 2.475, 0, 2, 1.5, 0,
+          768.68
+        ],
+        "netProfit": 345.19345899999996,
+        "marginPct": 23.2048789653063
+      }
+    },
+    {
+      "name": "sku18-pazarama",
+      "sku": {
+        "alisFiyati": 768.68,
+        "desi": 9,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 2015.57
+      },
+      "expected": {
+        "items": [
+          2015.57, 256.98517499999997, 10.07785, 0, 0, 0, 0, 2, 0, 0, 0, 768.68
+        ],
+        "netProfit": 977.8269750000001,
+        "marginPct": 48.51366983037057
+      }
+    },
+    {
+      "name": "sku19-trendyol",
+      "sku": {
+        "alisFiyati": 881.97,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 150.11
+      },
+      "expected": {
+        "items": [
+          150.11, 25.893975, 0, 8.49, 189, 12.5, 11.34, 1.5, 3.25, 0, 4, 881.97
+        ],
+        "netProfit": -987.833975,
+        "marginPct": -658.0733961761374
+      }
+    },
+    {
+      "name": "sku19-hepsiburada",
+      "sku": {
+        "alisFiyati": 881.97,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 1676.1,
+        "ozelPaketleme": 23.76
+      },
+      "expected": {
+        "items": [
+          1676.1, 251.415, 33.354389999999995, 5, 110, 0, 2.475, 0, 23.76, 1.5,
+          0, 881.97
+        ],
+        "netProfit": 366.62561000000005,
+        "marginPct": 21.87373128094983
+      }
+    },
+    {
+      "name": "sku19-pazarama",
+      "sku": {
+        "alisFiyati": 881.97,
+        "desi": 30,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 995.5
+      },
+      "expected": {
+        "items": [995.5, 126.92625, 4.9775, 0, 0, 0, 0, 2, 0, 0, 0, 881.97],
+        "netProfit": -20.373749999999973,
+        "marginPct": -2.0465846308387716
+      }
+    },
+    {
+      "name": "sku20-trendyol",
+      "sku": {
+        "alisFiyati": 74.68,
+        "desi": 12,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1446.77,
+        "ozelPaketleme": 35.63
+      },
+      "expected": {
+        "items": [
+          1446.77, 249.567825, 0, 8.49, 189, 0, 11.34, 1.5, 35.63, 0, 4, 74.68
+        ],
+        "netProfit": 872.5621749999998,
+        "marginPct": 60.31104978676637
+      }
+    },
+    {
+      "name": "sku20-hepsiburada",
+      "sku": {
+        "alisFiyati": 74.68,
+        "desi": 12,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 2098.76,
+        "ozelPaketleme": 32.98
+      },
+      "expected": {
+        "items": [
+          2098.76, 314.814, 41.765324, 5, 110, 0, 2.475, 0, 32.98, 1.5, 0, 74.68
+        ],
+        "netProfit": 1515.5456760000002,
+        "marginPct": 72.21148087442108
+      }
+    },
+    {
+      "name": "sku20-pazarama",
+      "sku": {
+        "alisFiyati": 74.68,
+        "desi": 12,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 1010.34,
+        "ozelKomisyonYuzde": 0
+      },
+      "expected": {
+        "items": [1010.34, 0, 5.0517, 0, 0, 0, 0, 2, 0, 0, 0, 74.68],
+        "netProfit": 928.6083000000001,
+        "marginPct": 91.91047568145378
+      }
+    },
+    {
+      "name": "edge-no-brackets",
+      "sku": {
+        "alisFiyati": 100,
+        "desi": 3,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "pazarama",
+        "satisFiyati": 400
+      },
+      "expected": {
+        "items": [400, 51, 2, 0, 0, 0, 0, 2, 0, 0, 0, 100],
+        "netProfit": 245,
+        "marginPct": 61.25000000000001
+      }
+    },
+    {
+      "name": "edge-desi-above-last-bracket",
+      "sku": {
+        "alisFiyati": 100,
+        "desi": 80,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 1000
+      },
+      "expected": {
+        "items": [1000, 215, 0, 8.49, 189, 0, 11.34, 1.5, 3.25, 0, 4, 100],
+        "netProfit": 467.41999999999996,
+        "marginPct": 46.742
+      }
+    },
+    {
+      "name": "edge-sale-zero",
+      "sku": {
+        "alisFiyati": 50,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 0
+      },
+      "expected": {
+        "items": [0, 0, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 50],
+        "netProfit": -133.49,
+        "marginPct": 0
+      }
+    },
+    {
+      "name": "edge-sale-equals-threshold",
+      "sku": {
+        "alisFiyati": 50,
+        "desi": 1,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 300
+      },
+      "expected": {
+        "items": [300, 64.5, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 50],
+        "netProfit": 102.00999999999999,
+        "marginPct": 34.00333333333333
+      }
+    },
+    {
+      "name": "edge-sale-below-threshold",
+      "sku": {
+        "alisFiyati": 50,
+        "desi": 1,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 299.99
+      },
+      "expected": {
+        "items": [
+          299.99, 64.49785, 0, 8.49, 62.5, 12.5, 3.75, 1.5, 3.25, 0, 4, 50
+        ],
+        "netProfit": 89.50215,
+        "marginPct": 29.83504450148338
+      }
+    },
+    {
+      "name": "edge-override-zero-not-inherited",
+      "sku": {
+        "alisFiyati": 50,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 500,
+        "ozelKomisyonYuzde": 0,
+        "ozelKargoBedeli": 0
+      },
+      "expected": {
+        "items": [500, 0, 0, 8.49, 0, 0, 3.75, 1.5, 3.25, 0, 4, 50],
+        "netProfit": 429.01,
+        "marginPct": 85.802
+      }
+    },
+    {
+      "name": "edge-override-empty-string-inherits",
+      "sku": {
+        "alisFiyati": 50,
+        "desi": 1,
+        "kategoriId": "kablo"
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 500,
+        "ozelKomisyonYuzde": ""
+      },
+      "expected": {
+        "items": [500, 86.25, 0, 8.49, 62.5, 0, 3.75, 1.5, 3.25, 0, 4, 50],
+        "netProfit": 280.26,
+        "marginPct": 56.052
+      }
+    },
+    {
+      "name": "edge-return-shipping-explicit",
+      "sku": {
+        "alisFiyati": 80,
+        "desi": 2,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 600
+      },
+      "expected": {
+        "items": [600, 108, 11.94, 5, 70, 0, 2.475, 0, 2, 1.5, 0, 80],
+        "netProfit": 319.085,
+        "marginPct": 53.18083333333333
+      }
+    },
+    {
+      "name": "edge-unsorted-brackets",
+      "sku": {
+        "alisFiyati": 80,
+        "desi": 2,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "hepsiburada",
+        "satisFiyati": 260
+      },
+      "expected": {
+        "items": [
+          260, 46.8, 5.1739999999999995, 5, 70, 0, 2.475, 0, 2, 1.5, 0, 80
+        ],
+        "netProfit": 47.05099999999999,
+        "marginPct": 18.096538461538454
+      }
+    },
+    {
+      "name": "edge-desi-exact-bracket",
+      "sku": {
+        "alisFiyati": 80,
+        "desi": 5,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "trendyol",
+        "satisFiyati": 700
+      },
+      "expected": {
+        "items": [
+          700, 150.5, 0, 8.49, 79.9, 0, 4.7940000000000005, 1.5, 3.25, 0, 4, 80
+        ],
+        "netProfit": 367.56600000000003,
+        "marginPct": 52.50942857142857
+      }
+    },
+    {
+      "name": "edge-default-profile",
+      "sku": {
+        "alisFiyati": 120,
+        "desi": 10,
+        "kategoriId": null
+      },
+      "listing": {
+        "pazaryeri": "bilinmeyen",
+        "satisFiyati": 450
+      },
+      "expected": {
+        "items": [450, 67.5, 0, 5, 110, 0, 5.5, 0, 3, 0, 0, 120],
+        "netProfit": 139,
+        "marginPct": 30.88888888888889
+      }
+    }
+  ]
+}

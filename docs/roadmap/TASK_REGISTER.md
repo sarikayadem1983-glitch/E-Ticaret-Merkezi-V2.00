@@ -337,7 +337,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 2,5 | STANDARD | B | PLANNED | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E | Orta | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | P1 | CAT-05, ORD-01 | 2,5 | STANDARD | B | IN-PROGRESS (2026-12-10: adım 1 saf motor + altın testler; şema adımı bekliyor) | Tüm tutarlar `decimal`; tarih aralıklı komisyon | U, E | Orta | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | P1 | PRF-01, SHP-01 | 2,5 | STANDARD | B | PLANNED | Örnek veri setinde elle hesapla birebir | U | Orta (finansal doğruluk) | Öneri (onay bekliyor) |
 | PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | P1 | PRF-02 | 2,5 | STANDARD | B | PLANNED | — | F, P | Düşük | Öneri (onay bekliyor) |
 
@@ -522,7 +522,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | IN-PROGRESS | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | STL-01 | Hakediş/finans verisi çekme (Trendyol, Hepsiburada finans API'leri) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
