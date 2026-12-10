@@ -91,9 +91,9 @@ export function planNewProducts(
 }
 export const TRENDYOL_ADAPTER = Symbol('TRENDYOL_ADAPTER');
 
-/** Trendyol's documented maximum page size for the product list. */
+/** V2 filterProducts maximum page size (R-32). */
 export const PAGE_SIZE = PRODUCT_PAGE_MAX;
-/** Safety bound: 500 pages × 200 = 100k products per run. */
+/** V2 limit page × size ≤ 10000: 100 pages × 100 = 10k products per source and run. */
 export const MAX_PAGES = PRODUCT_MAX_PAGES;
 
 export type PullPayload = Record<string, never>;

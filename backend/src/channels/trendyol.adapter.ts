@@ -87,8 +87,11 @@ export class TrendyolAdapter implements ChannelAdapter {
   async findByBarcode(
     credentials: Readonly<Record<string, string>>,
     barcode: string,
+    /** Called before every request (approved, then unapproved) so each one is rate-limited. */
+    takeRate: () => Promise<void> = () => Promise.resolve(),
   ): Promise<TrendyolProduct | null> {
     for (const source of PRODUCT_SOURCES) {
+      await takeRate();
       const page = await this.getJson(
         credentials,
         (id) =>

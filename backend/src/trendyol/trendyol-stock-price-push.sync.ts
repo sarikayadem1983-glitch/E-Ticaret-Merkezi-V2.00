@@ -124,10 +124,10 @@ export class TrendyolStockPricePush implements OnModuleInit {
         stats.skipped += 1;
         continue;
       }
-      await ctx.takeRate();
       const current = await this.adapter.findByBarcode(
         ctx.credentials,
         barcode,
+        () => ctx.takeRate(),
       );
       const sale = prices.get(variantId) ?? current?.salePrice ?? null;
       if (!current || sale === null) {
