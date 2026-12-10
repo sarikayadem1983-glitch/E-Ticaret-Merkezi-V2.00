@@ -1,6 +1,6 @@
 # Kâr motoru (PRF-01 / PRF-02) — aktarım planı
 
-Tarih: 2026-12-07. Durum: **plan** (kod yok). Üst plan: `docs/roadmap/LEGACY_REUSE_PLAN.md` §2.2, §4.1 (onaylı).
+Tarih: 2026-12-07. Durum: adım 1 kodlandı (2026-12-10, §6); adım 2–3 plan. Üst plan: `docs/roadmap/LEGACY_REUSE_PLAN.md` §2.2, §4.1 (onaylı).
 
 ## 1. Kaynak (salt okunur)
 
@@ -67,3 +67,32 @@ Hedef fiyat: `netKar(p) ≥ alış × hedef%` sağlayan en düşük `p` (ikili a
 | 3 | PRF-02 sipariş bazlı hesap (ORD/SHP arayüzleri) | STANDARD | 1,5 |
 
 Adım 1 dış bağımlılık olmadan hemen yapılabilir.
+
+## 6. Adım 1 uygulaması (2026-12-10)
+
+- `backend/src/profit/engine/profit-calc.ts`: `calculateProfit(input)` → `{ items[], netProfit, marginPct }`,
+  `shippingForDesi()`, `defaultCostProfile()` (eski `varsayilanProfil()`; yeni tenant profilinin başlangıcı).
+  Alan adları İngilizce: `commissionPct`, `paymentCommissionPct`, `transactionFee`, `shippingBrackets[{maxDesi, amount}]`,
+  `lowAmountThreshold/Surcharge`, `returnRatePct`, `returnShippingFee` (null = barem), `penaltyRatePct/Fee`,
+  `packagingFee`, `storageFee`, `adShare`. Kalem `source`: `input | override | category | profile`.
+- Eski motorla bilinen ve korunan davranış: beklenen iade kargosu listelemedeki özel kargo bedelinden değil, baremden alınır.
+- Altın veri `profit.golden.json`: eski motorun 1620–1631 ve 1911–1977. satırları (SHA `f41e001aca02`) scratch'te
+  çalıştırıldı; 20 sahte ürün × 3 pazaryeri + 11 kenar vaka = 71. Üreteç uygulama dosyasına yazmaz, gerçek veri yok.
+- Sonuç: 71/71 vaka kalemde ≤ 0,005, netde ≤ 0,06 farkla eşit; kural testleriyle 78/78.
+- **Mevcut altyapı kullanılır, yeniden yazılmaz:** ürün maliyeti `product_variants.purchase_cost` (RPT-02, #103/#105,
+  `catalog/variant-costs.service.ts`), satış fiyatı `variant_prices` (CAT-05), sipariş tutarları `orders`/`order_items`
+  (ORD-01, ORD servis arayüzü), iadeler `order_returns` (SHP-01).
+- **Eksik:** varyantta desi alanı yok (kargo baremi için gerekli). Adım 2'de `product_variants.desi NUMERIC(8,2) NULL`
+  önerilir (null = 0 desi; eski motorla aynı). Komisyon tablosu ve profil şeması da adım 2'dir (migration: izole prova +
+  dev DB için kullanıcı onayı).
+
+## 7. PRF-02 bağımlılıkları (2026-12-10)
+
+| Bağımlılık | Durum | Not |
+|---|---|---|
+| PRF-01 adım 1 (motor) | Bu PR | Saf hesap |
+| PRF-01 adım 2 (profil, komisyon, desi şeması) | Bekliyor | Migration; dev DB için kullanıcı onayı |
+| SHP-01 iade/iptal | DONE-MERGED | Sipariş bazlı hesapta gerçekleşen iade `order_returns`'tan (servis arayüzüyle) |
+| ORD-01 sipariş tutarları | DONE-MERGED | `orders.shipping_total`, `order_items.unit_price` (kanalın bildirdiği, KDV dahil) |
+| Gerçekleşen komisyon/kargo kesintisi | Yok | Trendyol sipariş API'si komisyon vermez; gerçek kesinti hakediş (STL-01/02) ile gelir. O zamana dek sipariş kârı profil/kategori oranıyla **tahmini** gösterilir |
+| Satış anındaki alış maliyeti | Yok | `purchase_cost` güncel maliyettir, tarihsel COGS değil; geçmiş siparişte bu fark etiketlenir |
