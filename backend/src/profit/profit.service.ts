@@ -8,12 +8,24 @@ import {
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
-import { money } from '../catalog/pricing.js';
+import { LIST_CHANNEL, money } from '../catalog/pricing.js';
 import { ProductsService } from '../catalog/products.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { defaultCostProfile } from './engine/profit-calc.js';
+import { OrdersService } from '../orders/orders.service.js';
+import {
+  buildProfitReport,
+  calculateOrderProfit,
+  PROFIT_EXCLUDED_STATUSES,
+  type OrderProfitResult,
+} from './engine/order-profit.js';
+import {
+  calculateProfit,
+  type CostProfile,
+  defaultCostProfile,
+  type ListingOverrides,
+} from './engine/profit-calc.js';
 import type {
   CreateCategoryCommissionDto,
   CreateCostProfileDto,
@@ -21,6 +33,8 @@ import type {
   ListCategoryCommissionsQuery,
   ListCostProfilesQuery,
   ListListingOverridesQuery,
+  ProductProfitQuery,
+  ProfitReportQuery,
   ShippingBracketDto,
   UpdateCategoryCommissionDto,
   UpdateCostProfileDto,
@@ -72,6 +86,7 @@ export class ProfitService {
     private readonly access: AccessService,
     private readonly companies: CompaniesService,
     private readonly products: ProductsService,
+    private readonly orders: OrdersService,
     private readonly audit: AuditService,
   ) {}
 
@@ -600,5 +615,344 @@ export class ProfitService {
         tx,
       );
     });
+  }
+
+  // ---- PRF-02: Product Forecast, Order Profit & Profitability Report ----
+
+  private toEngineProfile(
+    row: Awaited<ReturnType<ProfitRepository['findEffectiveProfile']>>,
+  ): { profile: CostProfile; source: 'profile' | 'default'; currency: string } {
+    if (!row) {
+      return {
+        profile: defaultCostProfile(),
+        source: 'default',
+        currency: 'TRY',
+      };
+    }
+    const p = toCostProfile(row);
+    return {
+      source: 'profile',
+      currency: p.currency,
+      profile: {
+        commissionPct: p.commissionPct,
+        paymentCommissionPct: p.paymentCommissionPct,
+        transactionFee: p.transactionFee,
+        shippingBrackets: p.shippingBrackets.map((b) => ({
+          maxDesi: b.maxDesi,
+          amount: b.amount,
+        })),
+        lowAmountThreshold: p.lowAmountThreshold,
+        lowAmountSurcharge: p.lowAmountSurcharge,
+        returnRatePct: p.returnRatePct,
+        returnShippingFee: p.returnShippingFee,
+        penaltyRatePct: p.penaltyRatePct,
+        penaltyFee: p.penaltyFee,
+        packagingFee: p.packagingFee,
+        storageFee: p.storageFee,
+        adShare: p.adShare,
+      },
+    };
+  }
+
+  private toEngineOverrides(
+    row: Awaited<ReturnType<ProfitRepository['findActiveOverride']>>,
+  ): ListingOverrides {
+    if (!row) return {};
+    const o = toListingOverride(row);
+    return {
+      commissionPct: o.commissionPct,
+      paymentCommissionPct: o.paymentCommissionPct,
+      transactionFee: o.transactionFee,
+      shipping: o.shipping,
+      lowAmountSurcharge: o.lowAmountSurcharge,
+      expectedReturn: o.expectedReturn,
+      expectedPenalty: o.expectedPenalty,
+      packaging: o.packaging,
+      storage: o.storage,
+      adShare: o.adShare,
+    };
+  }
+
+  async calculateProductProfit(
+    user: AuthUser,
+    variantId: string,
+    query: ProductProfitQuery,
+  ) {
+    const variant = await this.products.profitVariantData(variantId);
+    if (!variant) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Varyant bulunamadı',
+      });
+    }
+    await this.assertCompanyAccess(
+      user,
+      variant.companyId,
+      'products:write',
+      'Varyant bulunamadı',
+    );
+    const asOf = query.as_of ? new Date(query.as_of) : new Date();
+    const [profileRow, commissionRow, overrideRow] = await Promise.all([
+      this.repository.findEffectiveProfile(
+        variant.companyId,
+        query.channel,
+        asOf,
+      ),
+      variant.categoryId
+        ? this.repository.findEffectiveCommission(
+            query.channel,
+            variant.categoryId,
+            asOf,
+          )
+        : Promise.resolve(null),
+      this.repository.findActiveOverride(variant.id, query.channel),
+    ]);
+
+    const { profile, source: profileSource, currency } =
+      this.toEngineProfile(profileRow);
+    const channelPrice = variant.prices.find(
+      (p) => p.channel === query.channel && p.currency === currency,
+    );
+    const listPrice = variant.prices.find(
+      (p) => p.channel === LIST_CHANNEL && p.currency === currency,
+    );
+    const salePrice =
+      query.sale_price ?? channelPrice?.amount ?? listPrice?.amount ?? null;
+    const priceSource = query.sale_price
+      ? 'input'
+      : channelPrice
+        ? 'channel'
+        : listPrice
+          ? 'list'
+          : 'none';
+    const hasValidCost =
+      variant.purchaseCost !== null && variant.costCurrency === currency;
+
+    const result = calculateProfit({
+      salePrice,
+      purchaseCost: hasValidCost ? variant.purchaseCost : null,
+      desi: variant.desi,
+      profile,
+      categoryCommissionPct: commissionRow ? money(commissionRow.rate) : null,
+      overrides: this.toEngineOverrides(overrideRow),
+    });
+
+    return {
+      data: {
+        variantId: variant.id,
+        sku: variant.sku,
+        productName: variant.productName,
+        companyId: variant.companyId,
+        channel: query.channel,
+        currency,
+        salePrice,
+        priceSource,
+        purchaseCost: hasValidCost ? variant.purchaseCost : null,
+        missingCost: !hasValidCost,
+        desi: variant.desi,
+        profileSource,
+        commissionEstimated: true as const,
+        costBasis: 'current_purchase_cost' as const,
+        result,
+      },
+    };
+  }
+
+  async calculateOrderProfitById(user: AuthUser, orderId: string) {
+    const order = await this.orders.findOrderForProfit(orderId);
+    if (!order) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Sipariş bulunamadı',
+      });
+    }
+    await this.assertCompanyAccess(
+      user,
+      order.companyId,
+      'orders:read',
+      'Sipariş bulunamadı',
+    );
+    await this.assertCompanyAccess(
+      user,
+      order.companyId,
+      'products:write',
+      'Sipariş bulunamadı',
+    );
+    const result = await this.evaluateOrder(order);
+    return { data: result };
+  }
+
+  private async evaluateOrder(
+    order: NonNullable<Awaited<ReturnType<OrdersService['findOrderForProfit']>>>,
+  ): Promise<OrderProfitResult> {
+    const variantIds = [
+      ...new Set(
+        order.items
+          .map((i) => i.variantId)
+          .filter((v): v is string => v !== null),
+      ),
+    ];
+    const [profileRow, variantCosts, overrideRows] = await Promise.all([
+      this.repository.findEffectiveProfile(
+        order.companyId,
+        order.channel,
+        order.orderedAt,
+      ),
+      this.products.profitVariantsByIds(variantIds),
+      variantIds.length > 0
+        ? this.repository.listOverrides({
+            companyIds: [order.companyId],
+            channel: order.channel,
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const categoryIds = [
+      ...new Set(
+        [...variantCosts.values()]
+          .map((v) => v.categoryId)
+          .filter((c): c is string => c !== null),
+      ),
+    ];
+    const catCommissions = new Map<string, string>();
+    await Promise.all(
+      categoryIds.map(async (catId) => {
+        const row = await this.repository.findEffectiveCommission(
+          order.channel,
+          catId,
+          order.orderedAt,
+        );
+        if (row) catCommissions.set(catId, money(row.rate));
+      }),
+    );
+
+    const overrideMap = new Map<string, ListingOverrides>();
+    for (const row of overrideRows) {
+      if (variantIds.includes(row.variantId)) {
+        overrideMap.set(row.variantId, this.toEngineOverrides(row));
+      }
+    }
+
+    const { profile, source: profileSource } = this.toEngineProfile(profileRow);
+    const approvedReturns = order.returns.flatMap((r) => r.items);
+
+    return calculateOrderProfit(
+      {
+        id: order.id,
+        companyId: order.companyId,
+        channel: order.channel,
+        status: order.status,
+        currency: order.currency,
+        discountTotal: order.discountTotal,
+        orderedAt: order.orderedAt,
+        items: order.items,
+        approvedReturns,
+      },
+      {
+        profile,
+        profileSource,
+        variantCosts,
+        categoryCommissions: catCommissions,
+        listingOverrides: overrideMap,
+      },
+    );
+  }
+
+  async getProfitReport(user: AuthUser, query: ProfitReportQuery) {
+    const from = new Date(`${query.from}T00:00:00+03:00`);
+    const toExclusive = new Date(`${query.to}T00:00:00+03:00`);
+    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(toExclusive.getTime())) {
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz tarih',
+      });
+    }
+    const days = (toExclusive.getTime() - from.getTime()) / 86_400_000;
+    if (days < 1 || days > 366) {
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Tarih aralığı en az 1, en çok 366 gün olabilir',
+      });
+    }
+
+    const [orderScope, costScope] = await Promise.all([
+      this.access.companyScope(user, 'orders:read'),
+      this.access.companyScope(user, 'products:write'),
+    ]);
+    let companyIds: string[] | undefined;
+    if (orderScope === null && costScope === null) {
+      companyIds = query.company_id ? [query.company_id] : undefined;
+    } else if (orderScope === null) {
+      const allowed = costScope ?? [];
+      companyIds = query.company_id
+        ? allowed.includes(query.company_id)
+          ? [query.company_id]
+          : []
+        : allowed;
+    } else if (costScope === null) {
+      companyIds = query.company_id
+        ? orderScope.includes(query.company_id)
+          ? [query.company_id]
+          : []
+        : orderScope;
+    } else {
+      const costSet = new Set(costScope);
+      const both = orderScope.filter((id) => costSet.has(id));
+      companyIds = query.company_id
+        ? both.includes(query.company_id)
+          ? [query.company_id]
+          : []
+        : both;
+    }
+
+    if (companyIds && companyIds.length === 0) {
+      return {
+        data: [],
+        meta: {
+          from: query.from,
+          to: query.to,
+          groupBy: query.group_by,
+          excludedStatuses: [...PROFIT_EXCLUDED_STATUSES],
+          commissionEstimated: true as const,
+          costBasis: 'current_purchase_cost' as const,
+          totals: [],
+        },
+      };
+    }
+
+    const MAX_ORDERS = 20000;
+    const orders = await this.orders.findOrdersForProfitReport({
+      companyIds,
+      channel: query.channel,
+      from,
+      toExclusive,
+      limit: MAX_ORDERS,
+    });
+    if (orders.length > MAX_ORDERS) {
+      throw new UnprocessableEntityException({
+        code: 'REPORT_TOO_LARGE',
+        message: `Dönemde ${MAX_ORDERS}'den fazla sipariş var; aralığı veya firmayı daraltın`,
+      });
+    }
+
+    const results: OrderProfitResult[] = [];
+    for (const order of orders) {
+      results.push(await this.evaluateOrder(order));
+    }
+    const { rows, totals } = buildProfitReport(results, query.group_by);
+
+    return {
+      data: rows,
+      meta: {
+        from: query.from,
+        to: query.to,
+        groupBy: query.group_by,
+        excludedStatuses: [...PROFIT_EXCLUDED_STATUSES],
+        commissionEstimated: true as const,
+        costBasis: 'current_purchase_cost' as const,
+        totals,
+      },
+    };
   }
 }

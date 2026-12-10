@@ -754,6 +754,123 @@ export class OrdersService {
     }
   }
 
+  /** PRF-02: read-only order + items + approved returns for profit calculation. */
+  async findOrderForProfit(orderId: string) {
+    const row = await this.prisma.order.findFirst({
+      where: { id: orderId },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        status: true,
+        currency: true,
+        subtotal: true,
+        discountTotal: true,
+        shippingTotal: true,
+        total: true,
+        orderedAt: true,
+        items: {
+          select: {
+            id: true,
+            variantId: true,
+            sku: true,
+            name: true,
+            quantity: true,
+            unitPrice: true,
+            discount: true,
+            lineTotal: true,
+          },
+          orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+        },
+        returns: {
+          where: { status: 'approved' },
+          select: {
+            id: true,
+            items: { select: { orderItemId: true, quantity: true } },
+          },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      ...row,
+      subtotal: row.subtotal.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      shippingTotal: row.shippingTotal.toFixed(2),
+      total: row.total.toFixed(2),
+      items: row.items.map((i) => ({
+        ...i,
+        unitPrice: i.unitPrice.toFixed(2),
+        discount: i.discount.toFixed(2),
+        lineTotal: i.lineTotal.toFixed(2),
+      })),
+    };
+  }
+
+  /** PRF-02: read-only orders in a date range for profitability reports (takes limit + 1). */
+  async findOrdersForProfitReport(filter: {
+    companyIds?: string[];
+    channel?: string;
+    from: Date;
+    toExclusive: Date;
+    limit: number;
+  }) {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        orderedAt: { gte: filter.from, lt: filter.toExclusive },
+        ...(filter.companyIds ? { companyId: { in: filter.companyIds } } : {}),
+        ...(filter.channel ? { channel: filter.channel } : {}),
+      },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        status: true,
+        currency: true,
+        subtotal: true,
+        discountTotal: true,
+        shippingTotal: true,
+        total: true,
+        orderedAt: true,
+        items: {
+          select: {
+            id: true,
+            variantId: true,
+            sku: true,
+            name: true,
+            quantity: true,
+            unitPrice: true,
+            discount: true,
+            lineTotal: true,
+          },
+          orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+        },
+        returns: {
+          where: { status: 'approved' },
+          select: {
+            id: true,
+            items: { select: { orderItemId: true, quantity: true } },
+          },
+        },
+      },
+      orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+      take: filter.limit + 1,
+    });
+    return rows.map((row) => ({
+      ...row,
+      subtotal: row.subtotal.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      shippingTotal: row.shippingTotal.toFixed(2),
+      total: row.total.toFixed(2),
+      items: row.items.map((i) => ({
+        ...i,
+        unitPrice: i.unitPrice.toFixed(2),
+        discount: i.discount.toFixed(2),
+        lineTotal: i.lineTotal.toFixed(2),
+      })),
+    }));
+  }
+
   private async createChannelOrder(
     tx: PrismaTx,
     pkg: ChannelPackage,
