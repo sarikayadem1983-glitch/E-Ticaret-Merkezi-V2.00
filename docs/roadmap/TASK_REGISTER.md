@@ -296,7 +296,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | P0 | INT-01, ORD-02 | 3 | CRITICAL | B | IN-PROGRESS (PR #161 merge; şifreli hesap + modül bağlama PR #164 merge 94850e8, bağımsız inceleme CLEAN; kalan: entegratör stage test hesabıyla bağlantı denemesi — dış: sözleşme/test hesabı) | Entegratör kimlik bilgileri şifreli; test ortamında bağlantı | U, E, S | Yüksek (yasal belge) | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | P0 | EFT-01 | 3,5 | CRITICAL | B | DONE-MERGED (PR #164; dev `fef8c16`) | Aynı sipariş için çift fatura kesilemez; tutarlar siparişle birebir | U, E | Yüksek | Öneri (onay bekliyor) |
-| EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 2,5 | CRITICAL | B | IN-PROGRESS (#194 draft, bağımsız inceleme bulguları kapatılıyor; migration `20261210190000_einvoice_cancel_credit_note`, yasal süre kuralları e-Fatura 8 gün / e-Arşiv 7 gün, `POST /e-invoices/:id/cancel` ve `POST /e-invoices/:id/credit-note`, izole prova 13/13; dev DB migration kullanıcı onayı bekler) | Yasal süre kuralları uygulanır | U, E, M | Yüksek | Öneri (onay bekliyor) |
+| EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 2,5 | CRITICAL | B | DONE-PR (PR #194; bağımsız inceleme APPROVE; canlı iptal `EINVOICE_LIVE_CANCEL`, canlı iade faturası `EINVOICE_LIVE_CREDIT_NOTE` kapalı; e-Fatura iptali portal + `/cancel/resolve`; migration `20261210190000_einvoice_cancel_credit_note`, yasal süre kuralları e-Fatura 8 gün / e-Arşiv 7 gün, `POST /e-invoices/:id/cancel` ve `POST /e-invoices/:id/credit-note`, izole prova 13/13; dev DB migration kullanıcı onayı bekler) | Yasal süre kuralları uygulanır | U, E, M | Yüksek | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 1 | STANDARD | B | PLANNED | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
 | EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 3 | STANDARD | C | PLANNED | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
 
@@ -516,7 +516,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | IN-PROGRESS (PR #164 merge 94850e8; stage denemesi kaldı) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | DONE-MERGED (PR #164) | 3,5 | CRITICAL | Öneri (onay bekliyor) |
-| EFT-03 | Fatura iptali ve iade faturası | IN-PROGRESS (#194, draft; bağımsız inceleme bulguları) | 2,5 | CRITICAL | Öneri (onay bekliyor) |
+| EFT-03 | Fatura iptali ve iade faturası | DONE-PR (PR #194) | 2,5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | PLANNED | 1 | STANDARD | Öneri (onay bekliyor) |
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-MERGED (PR #114; dev `c0d13f9`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |

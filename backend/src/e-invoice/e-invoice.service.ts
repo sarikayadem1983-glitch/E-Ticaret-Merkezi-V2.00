@@ -963,7 +963,8 @@ export class EInvoiceService {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
         where: { id, status: 'sent', cancelledAt: null, cancelReason: null },
-        data: { cancelReason: dto.reason },
+        // updatedAt marks the claim time for /cancel/resolve's in-flight grace.
+        data: { cancelReason: dto.reason, updatedAt: new Date() },
       });
       if (count !== 1) {
         throw new ConflictException({

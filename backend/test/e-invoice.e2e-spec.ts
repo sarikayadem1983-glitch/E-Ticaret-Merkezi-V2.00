@@ -709,6 +709,7 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
 
       // 3. e-Arşiv uncertain (5xx): claim kept, credit note blocked, resolved as cancelled.
       const unk = await sentInvoice();
+      await ageClaim(unk); // an old invoice: the grace must come from the claim itself
       fake.failNext = new ProviderError('zaman aşımı', 503);
       expect((await cancel(unk).expect(409)).body.error.code).toBe('EINVOICE_CANCEL_UNCERTAIN');
       expect((await creditNote(unk).expect(409)).body.error.code).toBe('EINVOICE_CREDIT_NOTE_NOT_ALLOWED');
