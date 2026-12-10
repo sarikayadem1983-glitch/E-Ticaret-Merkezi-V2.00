@@ -359,4 +359,15 @@ describe('matchBffRoute', () => {
     expect(match('DELETE', `e-invoices/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', `e-invoices/${ID}/send`)).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows PRF-02/03 profit report and read routes and rejects unknown query params', () => {
+    expect(
+      match('GET', 'profit/report', 'from=2026-12-01&to=2026-12-10&group_by=product'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'profit/cost-profiles', 'channel=trendyol')).toMatchObject({ ok: true });
+    expect(match('GET', `profit/products/${ID}`, 'channel=trendyol')).toMatchObject({ ok: true });
+    expect(match('GET', `profit/orders/${ID}`)).toMatchObject({ ok: true });
+    expect(match('GET', 'profit/report', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+    expect(match('POST', 'profit/report')).toEqual({ ok: false, status: 404 });
+  });
 });

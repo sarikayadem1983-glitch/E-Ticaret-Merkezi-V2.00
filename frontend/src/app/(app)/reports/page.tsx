@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BarChart3, Boxes } from 'lucide-react';
+import { BarChart3, Boxes, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
@@ -95,12 +95,20 @@ export default function ReportsPage() {
         title="Raporlar"
         description="Satışlar (iptal ve tedarik edilemeyen siparişler hariç; iadeler ayrı sayılır)"
         actions={
-          <Button asChild variant="outline" className="h-10">
-            <Link href="/reports/stock">
-              <Boxes className="size-4" aria-hidden />
-              Stok raporu
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" className="h-10">
+              <Link href="/reports/profit">
+                <TrendingUp className="size-4" aria-hidden />
+                Kârlılık raporu
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10">
+              <Link href="/reports/stock">
+                <Boxes className="size-4" aria-hidden />
+                Stok raporu
+              </Link>
+            </Button>
+          </div>
         }
       />
 
