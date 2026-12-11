@@ -90,6 +90,7 @@ describe('product writes and scope (FKC-01)', () => {
       'health/health.controller.ts',
       'invitations/invitations.controller.ts',
       'orders/orders.controller.ts',
+      'payments/billing.controller.ts',
       'plans/plans.controller.ts',
       'recovery/recovery.controller.ts',
       'sync/connection-test.controller.ts',

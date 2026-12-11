@@ -1,15 +1,21 @@
 import { Module } from '@nestjs/common';
+import { PlansModule } from '../plans/plans.module.js';
+import { BillingController } from './billing.controller.js';
+import { BillingService } from './billing.service.js';
 import { IyzicoPaymentProvider } from './iyzico-payment.provider.js';
 import { MockPaymentProvider } from './mock-payment.provider.js';
 import { PAYMENT_PROVIDER } from './payment-provider.js';
 import { loadPaymentsConfig } from './payments.config.js';
 
 /**
- * SUB-02: provides PAYMENT_PROVIDER (`null` when PAYMENT_PROVIDER=none, the default).
- * Supports `mock` (dev/test only) and `iyzico` (Hosted Checkout Form, PCI SAQ-A).
+ * SUB-02/03: provides PAYMENT_PROVIDER (`null` when PAYMENT_PROVIDER=none, the default)
+ * along with subscription checkout, dunning lifecycle, and signed webhook endpoints.
  */
 @Module({
+  imports: [PlansModule],
+  controllers: [BillingController],
   providers: [
+    BillingService,
     {
       provide: PAYMENT_PROVIDER,
       // process.env already holds .env (ConfigModule loads it first).
@@ -30,6 +36,6 @@ import { loadPaymentsConfig } from './payments.config.js';
       },
     },
   ],
-  exports: [PAYMENT_PROVIDER],
+  exports: [PAYMENT_PROVIDER, BillingService],
 })
 export class PaymentsModule {}
