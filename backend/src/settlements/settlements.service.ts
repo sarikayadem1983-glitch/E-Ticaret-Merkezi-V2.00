@@ -15,6 +15,7 @@ import {
 } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
+import { reconcileSettlements } from './reconciliation.engine.js';
 import {
   HepsiburadaSettlementFetcher,
   TrendyolSettlementFetcher,
@@ -25,6 +26,7 @@ import {
 import type {
   ImportSettlementsDto,
   ListSettlementsQuery,
+  ReconciliationQuery,
   SyncSettlementsDto,
 } from './settlements.dto.js';
 
@@ -246,6 +248,95 @@ export class SettlementsService {
           totalDeduction: totalDeduction.toFixed(2),
           totalNet: totalNet.toFixed(2),
         },
+      },
+    };
+  }
+
+  async reconcile(
+    user: AuthUser,
+    companyId: string,
+    query: ReconciliationQuery,
+  ) {
+    await this.assertCompanyAccess(user, companyId, 'orders:read');
+
+    const channelFilter = query.channel
+      ? query.channel
+      : { in: ['trendyol', 'hepsiburada'] };
+
+    const dateFilter =
+      query.from || query.to
+        ? {
+            ...(query.from ? { gte: new Date(query.from) } : {}),
+            ...(query.to ? { lte: new Date(query.to) } : {}),
+          }
+        : undefined;
+
+    const orders = await this.prisma.order.findMany({
+      where: {
+        companyId,
+        channel: channelFilter,
+        status: { notIn: ['cancelled', 'unsupplied'] },
+        ...(dateFilter ? { orderedAt: dateFilter } : {}),
+      },
+      select: {
+        id: true,
+        channel: true,
+        externalOrderNo: true,
+        status: true,
+        total: true,
+        channelDiscountTotal: true,
+        currency: true,
+        orderedAt: true,
+      },
+      orderBy: { orderedAt: 'desc' },
+      take: 500,
+    });
+
+    const orderIds = orders.map((o) => o.id);
+    const settlements = await this.prisma.settlementItem.findMany({
+      where: {
+        companyId,
+        channel: channelFilter,
+        OR: [
+          ...(orderIds.length ? [{ orderId: { in: orderIds } }] : []),
+          {
+            orderId: null,
+            ...(dateFilter ? { settledAt: dateFilter } : {}),
+          },
+        ],
+      },
+      select: {
+        id: true,
+        orderId: true,
+        channel: true,
+        externalSettlementId: true,
+        externalOrderNo: true,
+        transactionType: true,
+        grossAmount: true,
+        commissionAmount: true,
+        deductionAmount: true,
+        netAmount: true,
+        currency: true,
+        settledAt: true,
+      },
+      orderBy: { settledAt: 'desc' },
+    });
+
+    const fullReport = reconcileSettlements(orders, settlements);
+
+    let filteredRows = fullReport.rows;
+    if (query.status) {
+      filteredRows = filteredRows.filter((r) => r.status === query.status);
+    }
+    if (query.onlyDiscrepancies) {
+      filteredRows = filteredRows.filter((r) => r.status !== 'matched');
+    }
+
+    return {
+      data: {
+        rows: filteredRows,
+        unmatchedSettlements: fullReport.unmatchedSettlements,
+        summary: fullReport.summary,
       },
     };
   }

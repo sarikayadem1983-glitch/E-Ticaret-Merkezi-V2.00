@@ -7,7 +7,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 90 / 143 tekil görev ID'si (%62,9) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 32, C 1) |
+| Tamamlanan | 91 / 143 tekil görev ID'si (%63,6) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 33, C 1) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
@@ -38,7 +38,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
 | M14 — Kampanya ve reklam (CMP) | 1 / 3 | 33 | CMP-01 dev'de (2026-12-11); kalanlar PLANNED |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 3 / 3 | 100 | PRF-01 (#189/#190), PRF-02 (#191), PRF-03 (#192) dev'de (`073ca70`) |
-| M16 — Hakediş ve mutabakat (STL) | 1 / 3 | 33 | STL-01 dev'de (2026-12-11); kalanlar PLANNED |
+| M16 — Hakediş ve mutabakat (STL) | 2 / 3 | 67 | STL-01, STL-02 dev'de (2026-12-11); STL-03 kaldı |
 | M17 — Raporlama (RPT) | 2 / 4 | 50 | Kalanlar PLANNED |
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
 | M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (soyutlama + mock dev'de, `PAYMENT_PROVIDER=none`; iyzico başlanmadı) |
