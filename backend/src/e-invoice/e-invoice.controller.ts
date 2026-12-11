@@ -23,6 +23,7 @@ import {
   DesktopMigrationImportDto,
   DesktopMigrationPreviewDto,
   ResolveCancelDto,
+  SendInvoiceLinkDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
   ListEInvoicesQuery,
@@ -32,6 +33,7 @@ import {
 import { ListOrdersQuery } from '../orders/orders.dto.js';
 import { DesktopMigrationService } from './desktop-migration.service.js';
 import { EInvoiceService, MANAGE } from './e-invoice.service.js';
+import { InvoiceLinkService } from './invoice-link.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
@@ -98,7 +100,20 @@ export class EInvoicesController {
   constructor(
     private readonly service: EInvoiceService,
     private readonly desktopMigration: DesktopMigrationService,
+    private readonly invoiceLink: InvoiceLinkService,
   ) {}
+
+  /** EFT-04: send a sent SATIS invoice's HTTPS link to its marketplace (Trendyol/Hepsiburada). */
+  @Post('e-invoices/:id/send-link')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  sendInvoiceLink(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: SendInvoiceLinkDto,
+  ) {
+    return this.invoiceLink.sendLink(user, id, dto);
+  }
 
   /** FKC-04: dry-run preview of desktop FaturaKes backup migration (no writes, no credentials). */
   @Post('companies/:companyId/e-invoices/desktop-migration/preview')

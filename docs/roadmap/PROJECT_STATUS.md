@@ -7,7 +7,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 85 / 143 tekil görev ID'si (%59,4) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 28, C 0) |
+| Tamamlanan | 86 / 143 tekil görev ID'si (%60,1) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04, +EFT-04; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 29, C 0) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
