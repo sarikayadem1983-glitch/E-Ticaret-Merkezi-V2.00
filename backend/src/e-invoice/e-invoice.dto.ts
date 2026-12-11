@@ -232,3 +232,15 @@ export class DesktopMigrationImportDto extends DesktopMigrationPreviewDto {
   @IsBoolean()
   confirm!: boolean;
 }
+
+/** EFT-04: send a sent e-invoice's HTTPS link to the order's marketplace (Trendyol/Hepsiburada). */
+export class SendInvoiceLinkDto {
+  @IsString()
+  @MaxLength(1000)
+  @Matches(/^https:\/\/[^\s]+$/, { message: 'Geçerli bir HTTPS fatura bağlantısı girin' })
+  invoiceLink!: string;
+
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/, { message: 'Geçerli bir paket numarası girin' })
+  shipmentPackageId!: string;
+}
