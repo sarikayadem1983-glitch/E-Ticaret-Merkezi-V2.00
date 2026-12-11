@@ -160,7 +160,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | PLANNED | Öneri onaysız kaydedilmez; maliyet tenant kotasına yazılır | U, E | Orta (prompt injection) | Öneri (onay bekliyor) |
+| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | PLANNED | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | PLANNED | Kota aşımında iş durur, kısmi sonuç raporlanır | E | Orta | Öneri (onay bekliyor) |
 
@@ -550,7 +550,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Durum | Tahmin | Mod | Kaynak |
 |---|---|---|---|---|---|
-| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
