@@ -170,7 +170,7 @@ Production'a çıkmadan önce her madde tamamlanmış ve doğrulanmış olmalıd
 - [ ] **Backend'e ağ erişimi:** Backend yalnızca BFF sunucularından erişilebilir olmalı (internal network / güvenlik grubu); internete açık olmamalı.
 - [ ] **Rate limit değerleri:** Mevcut varsayılanlar (§3) korunur. Canlı trafik izlendikten sonra (ör. ortak NAT arkasındaki ofisler) gözden geçirilmeli.
 - [ ] **SMTP:** `MAIL_TRANSPORT=smtp`, `MAIL_FROM` ve TLS (`SMTP_SECURE=true` veya STARTTLS zorunlu) ayarlı; SMTP kullanıcı/şifresi secret manager'dan. Gönderen alan adı için SPF, DKIM ve DMARC kayıtları yapılmalı (§6).
-- [ ] **Nonce tabanlı CSP:** `script-src 'unsafe-inline'` yerine `proxy.ts`'te istek başına nonce üretilmeli (§5 Güvenlik başlıkları).
+- [x] **Nonce tabanlı CSP (`INF-16`):** `frontend/src/proxy.ts` (`frontend/src/lib/csp.ts`) her sayfa isteğinde 128-bit kriptografik nonce üretir; `script-src` içinden `'unsafe-inline'` kaldırılıp `'nonce-<val>' 'strict-dynamic'` uygulanır. API rotaları `/api/*` için `default-src 'none'; frame-ancestors 'none'` taşır.
 
 ## 5. Frontend (BFF) oturum güvenliği
 
