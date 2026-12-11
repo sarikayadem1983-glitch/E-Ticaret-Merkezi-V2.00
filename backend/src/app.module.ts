@@ -16,6 +16,7 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { PlansModule } from './plans/plans.module.js';
 import { ProfitModule } from './profit/profit.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { SettlementsModule } from './settlements/settlements.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
 import { RecoveryModule } from './recovery/recovery.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
@@ -49,6 +50,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     ProfitModule,
     InventoryModule,
     ReportsModule,
+    SettlementsModule,
     ImportsModule,
     DashboardModule,
     ChannelsModule,

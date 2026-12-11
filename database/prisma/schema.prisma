@@ -73,6 +73,7 @@ model Tenant {
   campaignItems             CampaignItem[]
   aiProductSuggestions      AiProductSuggestion[]
   aiUsageLedgers            AiUsageLedger[]
+  settlementItems           SettlementItem[]
 
   @@map("tenants")
 }
@@ -203,6 +204,7 @@ model Company {
   listingCostOverrides ListingCostOverride[]
   campaigns       Campaign[]
   aiProductSuggestions AiProductSuggestion[]
+  settlementItems SettlementItem[]
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -606,6 +608,7 @@ model ChannelAccount {
   channelExternalRefs ChannelExternalRef[]
   orders              Order[]
   customers           Customer[]
+  settlementItems     SettlementItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -839,6 +842,7 @@ model Order {
   statusHistory  OrderStatusHistory[]
   returns        OrderReturn[]
   eInvoices      EInvoice[]
+  settlementItems SettlementItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1582,4 +1586,37 @@ model AiUsageLedger {
 
   @@id([tenantId, period])
   @@map("ai_usage_ledger")
+}
+
+/// STL-01: marketplace financial settlement / payout line items linked to local orders.
+model SettlementItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  companyId            String   @map("company_id") @db.Uuid
+  /// trendyol | hepsiburada (SQL CHECK)
+  channel              String   @db.VarChar(50)
+  channelAccountId     String?  @map("channel_account_id") @db.Uuid
+  externalSettlementId String   @map("external_settlement_id") @db.VarChar(120)
+  externalOrderNo      String?  @map("external_order_no") @db.VarChar(100)
+  orderId              String?  @map("order_id") @db.Uuid
+  /// sale | return | commission | shipping | deduction | other (SQL CHECK)
+  transactionType      String   @map("transaction_type") @db.VarChar(30)
+  grossAmount          Decimal  @map("gross_amount") @db.Decimal(12, 2)
+  commissionAmount     Decimal  @default(0) @map("commission_amount") @db.Decimal(12, 2)
+  deductionAmount      Decimal  @default(0) @map("deduction_amount") @db.Decimal(12, 2)
+  netAmount            Decimal  @map("net_amount") @db.Decimal(12, 2)
+  currency             String   @default("TRY") @db.Char(3)
+  settledAt            DateTime @map("settled_at") @db.Timestamptz
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company        Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  channelAccount ChannelAccount? @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Restrict)
+  order          Order?          @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, channel, externalSettlementId])
+  @@index([tenantId, companyId, channel, settledAt(sort: Desc)])
+  @@index([tenantId, orderId])
+  @@map("settlement_items")
 }
