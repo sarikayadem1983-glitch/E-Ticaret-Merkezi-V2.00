@@ -7,7 +7,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 87 / 143 tekil görev ID'si (%60,8) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 30, C 0) |
+| Tamamlanan | 88 / 143 tekil görev ID'si (%61,5) — `DONE-MERGED` (2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 31, C 0) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
@@ -36,7 +36,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M11 — Kargo, iptal ve iade (SHP) | 2 / 3 | 67 | SHP-01, SHP-02 dev'de |
 | M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Motor #161 merge; EFT-02 DONE-NOT-DEPLOYED (#164 `94850e8`), EFT-01 IN-PROGRESS (stage denemesi kaldı) |
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
-| M14 — Kampanya ve reklam (CMP) | 0 / 3 | 0 | Başlanmadı |
+| M14 — Kampanya ve reklam (CMP) | 1 / 3 | 33 | CMP-01 dev'de (2026-12-11); kalanlar PLANNED |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 3 / 3 | 100 | PRF-01 (#189/#190), PRF-02 (#191), PRF-03 (#192) dev'de (`073ca70`) |
 | M16 — Hakediş ve mutabakat (STL) | 0 / 3 | 0 | Başlanmadı |
 | M17 — Raporlama (RPT) | 2 / 4 | 50 | Kalanlar PLANNED |

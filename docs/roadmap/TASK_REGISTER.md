@@ -327,7 +327,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | P2 | CAT-05, INT-TY-02 | 4 | STANDARD | B | PLANNED | Kampanya bitince fiyat otomatik geri döner | U, E | Orta (yanlış fiyat) | Öneri (onay bekliyor) |
+| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | P2 | CAT-05, INT-TY-02 | 4 | STANDARD | B | DONE-MERGED | Kampanya bitince fiyat otomatik geri döner (`campaigns`/`campaign_items` migration `20261211200000_cmp01_campaigns`, çakışma kontrolü 409, atomik activate/revert/reconcile) | U, E | Orta (yanlış fiyat) | Tamamlandı (2026-12-11) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | P3 | INT-02 | 3 | STANDARD | C | PLANNED | Harcama ürün/kampanyaya bağlanır | U | Düşük | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | P3 | CMP-02, PRF-02, AIE-01 | 4 | STANDARD | C | PLANNED | Yalnızca öneri; onaysız uygulanmaz | U | Orta | Öneri (onay bekliyor) |
 
@@ -521,7 +521,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-MERGED (PR #114; dev `c0d13f9`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
+| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | IN-PROGRESS | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
