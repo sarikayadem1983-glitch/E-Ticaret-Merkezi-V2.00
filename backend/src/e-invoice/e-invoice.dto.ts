@@ -10,6 +10,7 @@ import {
   Min,
   IsEmail,
   IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -194,4 +195,40 @@ export class ListEInvoicesQuery {
   @IsOptional()
   @IsDateString()
   to?: string;
+}
+
+/** FKC-04: preview (dry-run) desktop FaturaKes backup migration. */
+export class DesktopMigrationPreviewDto {
+  /** Target cloud e-invoice account under the company (credentials are NOT imported). */
+  @IsUUID()
+  accountId!: string;
+
+  /** Encrypted `FaturaKes-backup-v1` envelope from desktop FaturaKes. */
+  @IsOptional()
+  @IsObject()
+  envelope?: Record<string, unknown>;
+
+  /** Password for the encrypted `FaturaKes-backup-v1` envelope (12-256 chars). */
+  @IsOptional()
+  @IsString()
+  @MinLength(12)
+  @MaxLength(256)
+  password?: string;
+
+  /** Optional already-decrypted FaturaKes v1 snapshot (orders + invoices). */
+  @IsOptional()
+  @IsObject()
+  snapshot?: Record<string, unknown>;
+
+  /** Whether desktop `draft` invoices should be imported (default false). */
+  @IsOptional()
+  @IsBoolean()
+  includeDrafts?: boolean;
+}
+
+/** FKC-04: execute customer-confirmed desktop FaturaKes backup migration. */
+export class DesktopMigrationImportDto extends DesktopMigrationPreviewDto {
+  /** Explicit customer confirmation is mandatory before writing migrated records. */
+  @IsBoolean()
+  confirm!: boolean;
 }

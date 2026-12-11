@@ -20,6 +20,8 @@ import {
 import {
   CancelEInvoiceDto,
   CreateCreditNoteDto,
+  DesktopMigrationImportDto,
+  DesktopMigrationPreviewDto,
   ResolveCancelDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
@@ -28,6 +30,7 @@ import {
   UpdateEInvoiceAccountDto,
 } from './e-invoice.dto.js';
 import { ListOrdersQuery } from '../orders/orders.dto.js';
+import { DesktopMigrationService } from './desktop-migration.service.js';
 import { EInvoiceService, MANAGE } from './e-invoice.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
@@ -92,7 +95,34 @@ export class EInvoiceAccountsController {
 @Products('pazarvision', 'faturakes')
 @Controller()
 export class EInvoicesController {
-  constructor(private readonly service: EInvoiceService) {}
+  constructor(
+    private readonly service: EInvoiceService,
+    private readonly desktopMigration: DesktopMigrationService,
+  ) {}
+
+  /** FKC-04: dry-run preview of desktop FaturaKes backup migration (no writes, no credentials). */
+  @Post('companies/:companyId/e-invoices/desktop-migration/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  previewDesktopMigration(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: DesktopMigrationPreviewDto,
+  ) {
+    return this.desktopMigration.preview(user, companyId, dto);
+  }
+
+  /** FKC-04: customer-confirmed atomic import from desktop FaturaKes backup. */
+  @Post('companies/:companyId/e-invoices/desktop-migration/import')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  importDesktopMigration(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: DesktopMigrationImportDto,
+  ) {
+    return this.desktopMigration.importBackup(user, companyId, dto);
+  }
 
   @Get('companies/:companyId/e-invoices')
   @RequirePermissions(MANAGE)
