@@ -59,3 +59,48 @@ export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = [
 export function channelDefinition(code: string): ChannelDefinition | undefined {
   return CHANNEL_DEFINITIONS.find((d) => d.code === code);
 }
+
+/**
+ * SHP-03: contracted cargo carriers. Credentials are stored like marketplace
+ * credentials (INT-01, envelope-encrypted), but carriers are not sales channels:
+ * they never appear in channel mapping, prices or orders.channel.
+ */
+export const CARRIER_DEFINITIONS: readonly ChannelDefinition[] = [
+  {
+    code: 'yurtici-kargo',
+    name: 'Yurtiçi Kargo',
+    credentialFields: [
+      { key: 'username', label: 'Kullanıcı adı', secret: false, maxLength: 100 },
+      { key: 'password', label: 'Şifre', secret: true, maxLength: 200 },
+    ],
+  },
+  {
+    code: 'aras-kargo',
+    name: 'Aras Kargo',
+    credentialFields: [
+      { key: 'username', label: 'Kullanıcı adı', secret: false, maxLength: 100 },
+      { key: 'password', label: 'Şifre', secret: true, maxLength: 200 },
+      {
+        key: 'customerCode',
+        label: 'Müşteri kodu',
+        secret: false,
+        maxLength: 30,
+        pattern: /^[A-Za-z0-9-]{1,30}$/,
+      },
+    ],
+  },
+];
+
+/** Everything a channel account can be created for: marketplaces and carriers. */
+export const ACCOUNT_DEFINITIONS: readonly ChannelDefinition[] = [
+  ...CHANNEL_DEFINITIONS,
+  ...CARRIER_DEFINITIONS,
+];
+
+export function accountDefinition(code: string): ChannelDefinition | undefined {
+  return ACCOUNT_DEFINITIONS.find((d) => d.code === code);
+}
+
+export function isCarrierCode(code: string): boolean {
+  return CARRIER_DEFINITIONS.some((d) => d.code === code);
+}

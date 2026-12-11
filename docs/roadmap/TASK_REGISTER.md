@@ -286,7 +286,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | P0 | ORD-02, INV-02 | 4 | CRITICAL | B | DONE-MERGED (PR #120, merge `ef0754c`; dev `ef0754c`, 2026-12-01; migration `20261201120000_order_returns` dev DB'ye uygulandı (kullanıcı onayıyla; yedek `tm-backups/deploy-ef0754c/`, prova 14/14, verify 6/6). CRITICAL: bağımsız inceleme temiz) | İade stok hareketi üretir; kanal durumu senkron. B kapsamı: çok kanallı genel iptal/iade iş akışı, manuel iade, iade UI. Trendyol iptal/iade senkronu ve stok iadesi MVP'de INT-TY-03 içindedir | U, E | Orta | Öneri (onay bekliyor) |
 | SHP-02 | Pazaryeri kargo entegrasyonu üzerinden etiket ve takip numarası | P0 | ORD-03, INT-TY-03 | 3 | CRITICAL | A | DONE-MERGED (PR #109 merge `cac3977`, UI PR #110 merge `8893659`; dev `c0d13f9`, 2026-11-30. CRITICAL: bağımsız inceleme temiz, migration provası 10/10) | Etiket PDF indirilir, takip no siparişe işlenir | E, P | Düşük | Öneri (onay bekliyor) |
-| SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | P2 | SHP-02, INT-01 | 5 | STANDARD | B | PLANNED | En az 2 firma; kimlik bilgileri INT-01 ile saklanır | U, E | Orta | Öneri (onay bekliyor) |
+| SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | P2 | SHP-02, INT-01 | 5 | STANDARD | B | DONE-MERGED | En az 2 firma (`yurtici-kargo`, `aras-kargo`); kimlik bilgileri INT-01 (`ChannelAccount` zarf şifrelemesi) ile saklanır; `CARRIER_LIVE_CALLS` fail-closed takip kapısı | U, E | Orta | Tamamlandı (2026-12-11) |
 
 ## M12 — e-Fatura / e-Arşiv ve muhasebe (`EFT`)
 
@@ -513,7 +513,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ORD-04 | Manuel / telefonla sipariş girişi | PLANNED | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
-| SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
 | EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | IN-PROGRESS (PR #164 merge 94850e8; stage denemesi kaldı) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | DONE-MERGED (PR #164) | 3,5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | DONE-MERGED (PR #194; dev `45b8d18`) | 2,5 | CRITICAL | Öneri (onay bekliyor) |

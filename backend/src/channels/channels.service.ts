@@ -20,7 +20,7 @@ import {
 import type { PrismaTx } from '../database/prisma.types.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
-import { channelDefinition } from './channel-adapter.js';
+import { accountDefinition } from './channel-adapter.js';
 import type {
   CreateChannelAccountDto,
   UpdateChannelAccountDto,
@@ -118,7 +118,7 @@ export class ChannelsService {
 
   /** Validates against the channel definition; returns cleaned values and masked hints. */
   private credentials(channel: string, input: Record<string, unknown>) {
-    const def = channelDefinition(channel);
+    const def = accountDefinition(channel);
     if (!def) {
       throw new UnprocessableEntityException({
         code: 'VALIDATION_ERROR',
