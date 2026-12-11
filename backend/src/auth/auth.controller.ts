@@ -18,7 +18,9 @@ import {
   SwitchTenantDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { CaptchaService } from './captcha.service.js';
 import { type AuthUser, CurrentUser, Public, Products } from './decorators.js';
+import { PasswordBreachService } from './password-breach.service.js';
 
 /** FKC-01: shared by PazarVision and FaturaKes Cloud. */
 @Products('pazarvision', 'faturakes')
@@ -28,6 +30,8 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly limits: AuthRateLimitService,
     private readonly privacy: AccountPrivacyService,
+    private readonly captcha: CaptchaService,
+    private readonly passwordBreach: PasswordBreachService,
   ) {}
 
   /**
@@ -40,6 +44,8 @@ export class AuthController {
   @HttpCode(HttpStatus.ACCEPTED)
   async register(@Body() dto: RegisterDto, @Ip() ip: string) {
     await this.limits.beforeRegister(ip);
+    await this.captcha.verify(dto.captchaToken, ip);
+    await this.passwordBreach.assertNotCompromised(dto.password);
     if (await this.limits.registerAccountAllowed(dto.email)) {
       await this.auth.register(dto);
     }
@@ -50,6 +56,12 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto, @Ip() ip: string) {
+    if (this.captcha.isEnabled()) {
+      const fails = await this.limits.loginFailureCount(ip, dto.email);
+      if (fails >= this.captcha.getLoginThreshold()) {
+        await this.captcha.verify(dto.captchaToken, ip);
+      }
+    }
     await this.limits.beforeLogin(ip, dto.email);
     const data = await this.auth.login(dto);
     await this.limits.loginSucceeded(ip, dto.email);

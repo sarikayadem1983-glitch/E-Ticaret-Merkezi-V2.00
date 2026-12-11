@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   Equals,
   IsEmail,
+  IsOptional,
   IsString,
   IsUUID,
   Length,
@@ -44,6 +45,12 @@ export class RegisterDto {
     message: 'Aydınlatma metninin güncel sürümünü onaylayın',
   })
   privacyNoticeVersion: string;
+
+  /** INF-15: CAPTCHA token required when CAPTCHA_PROVIDER != none. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
 }
 
 /** OPS-05: account erasure re-confirms the password. */
@@ -62,6 +69,12 @@ export class LoginDto {
   @IsString()
   @MaxLength(128)
   password: string;
+
+  /** INF-15: CAPTCHA token required after repeated failed login attempts. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
 }
 
 export class RefreshTokenDto {
