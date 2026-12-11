@@ -370,4 +370,29 @@ describe('matchBffRoute', () => {
     expect(match('GET', 'profit/report', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
     expect(match('POST', 'profit/report')).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows STL-01/02/03 settlement and reconciliation routes and rejects unknown query params', () => {
+    expect(
+      match('GET', `companies/${ID}/settlements`, 'channel=trendyol&unmatchedOnly=true'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(
+      match(
+        'GET',
+        `companies/${ID}/settlements/reconciliation`,
+        'channel=trendyol&status=underpaid&onlyDiscrepancies=true&from=2026-12-01&to=2026-12-10',
+      ),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `companies/${ID}/settlements/import`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('POST', `companies/${ID}/settlements/sync`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(
+      match('GET', `companies/${ID}/settlements/reconciliation`, 'tenant_id=x'),
+    ).toEqual({ ok: false, status: 400 });
+    expect(match('DELETE', `companies/${ID}/settlements`)).toEqual({ ok: false, status: 404 });
+  });
 });

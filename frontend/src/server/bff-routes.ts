@@ -234,6 +234,19 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: new RegExp(`^e-invoices/${UUID}$`) },
   { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/(issue|cancel-draft)$`) },
   { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/resolve$`), body: true },
+  // STL-01/STL-02/STL-03: marketplace settlements & reconciliation report (orders:read / orders:write).
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/settlements$`),
+    query: ['channel', 'orderId', 'unmatchedOnly', 'from', 'to'],
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/settlements/reconciliation$`),
+    query: ['channel', 'status', 'onlyDiscrepancies', 'from', 'to'],
+  },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/settlements/import$`), body: true },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/settlements/sync$`), body: true },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;
