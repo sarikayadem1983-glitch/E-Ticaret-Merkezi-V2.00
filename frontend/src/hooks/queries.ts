@@ -460,3 +460,90 @@ export function useDecideTrendyolClaim(companyId: string, accountId: string) {
       ),
   });
 }
+
+// SUB-02 / SUB-03 billing & hosted checkout (iyzico) --------------------------
+
+export interface SubscriptionSummary {
+  planCode: 'free' | 'starter' | 'pro' | 'business';
+  status: 'trialing' | 'active' | 'past_due' | 'cancelled';
+  trialEndsAt: string | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  failedPaymentCount: number;
+  lastPaymentError: string | null;
+  nextRetryAt: string | null;
+}
+
+export interface BillingCheckoutSessionRow {
+  id: string;
+  provider: string;
+  planCode: string;
+  amountKurus: number;
+  currency: string;
+  status: string;
+  providerPaymentId: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface BillingSubscriptionData {
+  provider: 'none' | 'mock' | 'iyzico';
+  subscription: SubscriptionSummary | null;
+  recentSessions: BillingCheckoutSessionRow[];
+}
+
+export interface CreateCheckoutPayload {
+  planCode: 'starter' | 'pro' | 'business';
+  idempotencyKey: string;
+  returnUrl: string;
+}
+
+export interface CreatedCheckoutResult {
+  id: string;
+  sessionId: string;
+  provider: 'none' | 'mock' | 'iyzico';
+  planCode: string;
+  amountKurus: number;
+  currency: string;
+  status: string;
+  redirectUrl: string;
+  duplicate: boolean;
+}
+
+export function useSubscription(enabled: boolean) {
+  return useQuery({
+    queryKey: ['billing', 'subscription'] as const,
+    queryFn: () => bff<{ data: BillingSubscriptionData }>('billing/subscription'),
+    select: (r) => r.data,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateCheckout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateCheckoutPayload) =>
+      bff<{ data: CreatedCheckoutResult }>('billing/checkout', {
+        method: 'POST',
+        body: payload,
+      }).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['billing', 'subscription'] }),
+  });
+}
+
+export function useCancelSubscription() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: SubscriptionSummary }>('billing/subscription/cancel', {
+        method: 'POST',
+      }).then((r) => r.data),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['billing', 'subscription'] }),
+        qc.invalidateQueries({ queryKey: ['plan'] }),
+      ]),
+  });
+}

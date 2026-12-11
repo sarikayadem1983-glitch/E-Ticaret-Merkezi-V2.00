@@ -395,4 +395,17 @@ describe('matchBffRoute', () => {
     ).toEqual({ ok: false, status: 400 });
     expect(match('DELETE', `companies/${ID}/settlements`)).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows SUB-02/SUB-03 billing routes and blocks webhooks/unknown methods', () => {
+    expect(match('GET', 'billing/subscription')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'billing/checkout')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'billing/subscription/cancel')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'billing/webhooks/iyzico')).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'billing/checkout')).toEqual({ ok: false, status: 404 });
+    expect(match('DELETE', 'billing/subscription')).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'billing/subscription', 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+  });
 });

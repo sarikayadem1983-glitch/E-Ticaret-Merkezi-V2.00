@@ -47,6 +47,11 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^auth\/me\/export$/ },
   // SUB-01: plan, limits and usage (users:manage, checked by the backend).
   { method: 'GET', path: /^plan$/ },
+  // SUB-02/SUB-03: subscription state, hosted checkout (iyzico) and cancel (users:manage).
+  // Provider webhooks (/billing/webhooks/:provider) are NEVER proxied through the BFF.
+  { method: 'GET', path: /^billing\/subscription$/ },
+  { method: 'POST', path: /^billing\/checkout$/, body: true },
+  { method: 'POST', path: /^billing\/subscription\/cancel$/ },
   { method: 'GET', path: /^auth\/memberships$/ },
   // USR-19: ask for a new verification e-mail (no body; the backend uses the session user).
   { method: 'POST', path: /^auth\/email\/verification$/ },
