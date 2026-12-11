@@ -16,7 +16,8 @@ import {
 } from '../auth/decorators.js';
 import {
   type ChannelAdapter,
-  CHANNEL_DEFINITIONS,
+  ACCOUNT_DEFINITIONS,
+  isCarrierCode,
 } from '../channels/channel-adapter.js';
 import { ChannelsService, MANAGE } from '../channels/channels.service.js';
 import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
@@ -72,9 +73,10 @@ export class ConnectionTestController {
   @RequirePermissions(MANAGE)
   definitions() {
     return {
-      data: CHANNEL_DEFINITIONS.map((d) => ({
+      data: ACCOUNT_DEFINITIONS.map((d) => ({
         code: d.code,
         name: d.name,
+        kind: isCarrierCode(d.code) ? 'carrier' : 'marketplace',
         credentialFields: d.credentialFields.map((f) => ({
           key: f.key,
           label: f.label,

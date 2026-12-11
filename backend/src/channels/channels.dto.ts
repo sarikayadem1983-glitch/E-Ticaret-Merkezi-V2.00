@@ -7,12 +7,12 @@ import {
   IsString,
   Length,
 } from 'class-validator';
-import { CHANNEL_DEFINITIONS } from './channel-adapter.js';
+import { ACCOUNT_DEFINITIONS } from './channel-adapter.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-export const CHANNEL_CODES = CHANNEL_DEFINITIONS.map((d) => d.code);
+export const CHANNEL_CODES = ACCOUNT_DEFINITIONS.map((d) => d.code);
 
 export class CreateChannelAccountDto {
   @IsIn(CHANNEL_CODES, { message: 'Desteklenmeyen kanal' })

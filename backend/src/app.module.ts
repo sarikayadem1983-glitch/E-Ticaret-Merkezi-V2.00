@@ -5,6 +5,7 @@ import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { CarriersModule } from './carriers/carriers.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { ImportsModule } from './imports/imports.module.js';
@@ -41,6 +42,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     CompaniesModule,
     CatalogModule,
     CampaignsModule,
+    CarriersModule,
     AiUploadModule,
     OrdersModule,
     CustomersModule,
