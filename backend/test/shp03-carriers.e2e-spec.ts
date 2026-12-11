@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -21,11 +21,18 @@ describe('SHP-03 Contracted cargo carriers API (e2e)', () => {
   let companyId: string;
   let orderId: string;
   let orderNoTrackingId: string;
+  const saved: Record<string, string | undefined> = {};
 
   const http = () => request(app.getHttpServer());
   const auth = (token = tokenA) => ({ Authorization: `Bearer ${token}` });
 
   beforeAll(async () => {
+    for (const key of ['CHANNEL_KEKS', 'CHANNEL_KEK_ACTIVE']) {
+      saved[key] = process.env[key];
+    }
+    const k1 = randomBytes(32).toString('base64');
+    process.env.CHANNEL_KEKS = `e2e1:${k1}`;
+    process.env.CHANNEL_KEK_ACTIVE = 'e2e1';
     app = await createTestApp();
     const regA = await registerOwner(app, {
       tenantName: slugs[0],
@@ -110,6 +117,10 @@ describe('SHP-03 Contracted cargo carriers API (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await purgeTenants(slugs);
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
 
   it('exposes Yurtiçi & Aras carrier definitions, stores encrypted carrier credentials via INT-01, masks secrets, and fails closed on live tracking', async () => {
