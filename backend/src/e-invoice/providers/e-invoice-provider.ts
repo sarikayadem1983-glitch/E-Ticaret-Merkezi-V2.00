@@ -29,6 +29,8 @@ export interface IssueRequest {
   /** YYYY-MM-DD */
   date: string;
   profile: InvoiceProfile;
+  /** EFT-03: SATIS (default) or IADE (credit note). */
+  invoiceType?: 'SATIS' | 'IADE';
   customer: Party;
   lines: InvoiceLine[];
   note?: string;
@@ -68,10 +70,18 @@ export class ProviderError extends Error {
   }
 }
 
+export interface CancelRequest {
+  kind: InvoiceKindCode;
+  uuid: string;
+  providerInvoiceId: string | null;
+  reason: string;
+}
+
 export interface EInvoiceProvider {
   readonly code: string;
   checkConnection(creds: ProviderCredentials): Promise<{ ok: true; mode: ProviderMode }>;
   taxpayerAlias(creds: ProviderCredentials, taxId: string): Promise<TaxpayerInfo | null>;
   issue(creds: ProviderCredentials, req: IssueRequest): Promise<IssueResult>;
+  cancel(creds: ProviderCredentials, req: CancelRequest): Promise<{ cancelled: true }>;
   permanentUrl(creds: ProviderCredentials, kind: InvoiceKindCode, uuid: string): Promise<string>;
 }

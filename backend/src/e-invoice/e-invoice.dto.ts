@@ -1,5 +1,8 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
@@ -13,6 +16,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 export const PROVIDER_CODES = ['trendyol-efaturam'] as const;
@@ -98,6 +102,60 @@ export class ResolveEInvoiceDto {
   @IsString()
   @MaxLength(100)
   providerInvoiceNo?: string;
+}
+
+/** EFT-03: cancel a sent e-invoice within its legal cancellation window. */
+export class CancelEInvoiceDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(3, { message: 'İptal nedeni en az 3 karakter olmalı' })
+  @MaxLength(300)
+  reason!: string;
+}
+
+/** EFT-03: records the outcome of an unconfirmed cancellation, or a portal e-Fatura cancellation. */
+export class ResolveCancelDto {
+  @IsIn(['cancelled', 'active'])
+  result!: 'cancelled' | 'active';
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(3, { message: 'İptal nedeni en az 3 karakter olmalı' })
+  @MaxLength(300)
+  reason?: string;
+}
+
+export class CreditNoteLineDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  index!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+}
+
+/** EFT-03: create a credit note (iade faturası) draft from a sent SATIS invoice. */
+export class CreateCreditNoteDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: 'En az bir iade kalemi seçin' })
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CreditNoteLineDto)
+  items?: CreditNoteLineDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
 
 /** FKC-02: invoice list filters; page/per_page like the other lists (snake_case). */

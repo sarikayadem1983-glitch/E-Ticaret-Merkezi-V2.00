@@ -98,7 +98,10 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     http().post('/api/v1/e-invoices').set(bearer(token)).send({ orderId });
 
   beforeAll(async () => {
-    for (const key of ['CHANNEL_KEKS', 'CHANNEL_KEK_ACTIVE']) saved[key] = process.env[key];
+    for (const key of ['CHANNEL_KEKS', 'CHANNEL_KEK_ACTIVE', 'EINVOICE_LIVE_CANCEL', 'EINVOICE_LIVE_CREDIT_NOTE'])
+      saved[key] = process.env[key];
+    delete process.env.EINVOICE_LIVE_CANCEL;
+    delete process.env.EINVOICE_LIVE_CREDIT_NOTE;
     process.env.CHANNEL_KEKS = `e2e1:${randomBytes(32).toString('base64')}`;
     process.env.CHANNEL_KEK_ACTIVE = 'e2e1';
     app = await createTestApp({}, { providers: [{ provide: E_INVOICE_PROVIDERS, useValue: new Map([['trendyol-efaturam', fake]]) }] });
@@ -536,6 +539,241 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
       expect(rows[0].d).toBe(false);
     } finally {
       await pool.end();
+    }
+  });
+
+  it('EFT-03: cancels sent invoice within legal window, refuses expired window, and issues credit note', async () => {
+    // Switch account to live so fake provider produces status = 'sent'
+    await http()
+      .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+      .set(bearer(tokenA))
+      .send({ mode: 'live' })
+      .expect(200);
+
+    try {
+      // 1. Sent invoice within 7-day window can be cancelled
+      const order1 = await newOrder();
+      const inv1 = (await draft(order1).expect(201)).body.data.id as string;
+      // Draft cannot be cancelled via /cancel
+      const draftCancel = await http()
+        .post(`/api/v1/e-invoices/${inv1}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Hatalı sipariş' })
+        .expect(409);
+      expect(draftCancel.body.error.code).toBe('EINVOICE_NOT_SENT');
+
+      await http().post(`/api/v1/e-invoices/${inv1}/issue`).set(bearer(tokenA)).expect(200);
+      // Live cancel is off by default: nothing is claimed or sent.
+      const off = await http()
+        .post(`/api/v1/e-invoices/${inv1}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Müşteri siparişi iptal etti' })
+        .expect(422);
+      expect(off.body.error.code).toBe('EINVOICE_CANCEL_LIVE_DISABLED');
+      process.env.EINVOICE_LIVE_CANCEL = 'true';
+      const cancelled = await http()
+        .post(`/api/v1/e-invoices/${inv1}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Müşteri siparişi iptal etti' })
+        .expect(200);
+      expect(cancelled.body.data.status).toBe('cancelled');
+      expect(cancelled.body.data.cancelReason).toBe('Müşteri siparişi iptal etti');
+      expect(fake.cancelled.some((c) => c.reason === 'Müşteri siparişi iptal etti')).toBe(true);
+
+      // 2. Expired window (>7 days for e-Arşiv) refuses /cancel → create partial credit note instead
+      const order2 = await newOrder();
+      const inv2 = (await draft(order2).expect(201)).body.data.id as string;
+      await http().post(`/api/v1/e-invoices/${inv2}/issue`).set(bearer(tokenA)).expect(200);
+      await sql("UPDATE e_invoices SET sent_at = now() - interval '9 days' WHERE id = $1", [inv2]);
+
+      const expired = await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'Süre dolmuş iptal' })
+        .expect(409);
+      expect(expired.body.error.code).toBe('EINVOICE_CANCEL_WINDOW_EXPIRED');
+
+      // Create partial credit note (1 of 2 units on line 0)
+      const cn = await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenA))
+        .send({ items: [{ index: 0, quantity: 1 }], note: 'Kısmi iade' })
+        .expect(201);
+      expect(cn.body.data.invoiceType).toBe('IADE');
+      expect(cn.body.data.creditNoteOfId).toBe(inv2);
+      expect(cn.body.data.totals.gross).toBe('60.00');
+
+      // Duplicate live credit note refused by DB partial unique index (409)
+      const dup = await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenA))
+        .send({})
+        .expect(409);
+      expect(dup.body.error.code).toBe('EINVOICE_CREDIT_NOTE_EXISTS');
+
+      // Original invoice with active credit note cannot be cancelled even if sent_at is fresh
+      await sql('UPDATE e_invoices SET sent_at = now() WHERE id = $1', [inv2]);
+      const hasCn = await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenA))
+        .send({ reason: 'İade varken iptal' })
+        .expect(409);
+      expect(hasCn.body.error.code).toBe('EINVOICE_HAS_CREDIT_NOTE');
+
+      // Live credit note issue is off by default.
+      const cnOff = await http().post(`/api/v1/e-invoices/${cn.body.data.id}/issue`).set(bearer(tokenA)).expect(422);
+      expect(cnOff.body.error.code).toBe('EINVOICE_CREDIT_NOTE_LIVE_DISABLED');
+      process.env.EINVOICE_LIVE_CREDIT_NOTE = 'true';
+      // Credit note itself can be issued via standard /issue flow
+      const issuedCn = await http()
+        .post(`/api/v1/e-invoices/${cn.body.data.id}/issue`)
+        .set(bearer(tokenA))
+        .expect(200);
+      expect(issuedCn.body.data.status).toBe('sent');
+      expect(issuedCn.body.data.invoiceType).toBe('IADE');
+      // A credit note cannot itself be credited.
+      const cnOfCn = await http().post(`/api/v1/e-invoices/${cn.body.data.id}/credit-note`).set(bearer(tokenA)).send({}).expect(409);
+      expect(cnOfCn.body.error.code).toBe('EINVOICE_CREDIT_NOTE_NOT_ALLOWED');
+      // A cancelled invoice cannot be credited.
+      const cnOfCancelled = await http().post(`/api/v1/e-invoices/${inv1}/credit-note`).set(bearer(tokenA)).send({}).expect(409);
+      expect(cnOfCancelled.body.error.code).toBe('EINVOICE_CREDIT_NOTE_NOT_ALLOWED');
+
+      // Tenant B isolation -> 404
+      await http()
+        .post(`/api/v1/e-invoices/${inv2}/cancel`)
+        .set(bearer(tokenB))
+        .send({ reason: 'Başka tenant' })
+        .expect(404);
+      await http()
+        .post(`/api/v1/e-invoices/${inv2}/credit-note`)
+        .set(bearer(tokenB))
+        .send({})
+        .expect(404);
+    } finally {
+      delete process.env.EINVOICE_LIVE_CANCEL;
+      delete process.env.EINVOICE_LIVE_CREDIT_NOTE;
+      await http()
+        .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+        .set(bearer(tokenA))
+        .send({ mode: 'test' })
+        .expect(200);
+    }
+  });
+
+  it('EFT-03: e-Fatura iptali manuel; belirsiz e-Arşiv iptali kilitli kalır ve sonucu işlenir', async () => {
+    await http()
+      .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+      .set(bearer(tokenA))
+      .send({ mode: 'live' })
+      .expect(200);
+    const sentInvoice = async () => {
+      const inv = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      await http().post(`/api/v1/e-invoices/${inv}/issue`).set(bearer(tokenA)).expect(200);
+      return inv;
+    };
+    const cancel = (id: string, reason = 'Müşteri vazgeçti', token = tokenA) =>
+      http().post(`/api/v1/e-invoices/${id}/cancel`).set(bearer(token)).send({ reason });
+    const resolve = (id: string, body: object, token = tokenA) =>
+      http().post(`/api/v1/e-invoices/${id}/cancel/resolve`).set(bearer(token)).send(body);
+    const creditNote = (id: string) =>
+      http().post(`/api/v1/e-invoices/${id}/credit-note`).set(bearer(tokenA)).send({});
+    // Simulates the grace period passing since the cancel claim.
+    const ageClaim = (id: string) => sql("UPDATE e_invoices SET updated_at = now() - interval '10 minutes' WHERE id = $1", [id]);
+
+    try {
+      // e-Arşiv while live cancel is off: portal cancellation recorded manually.
+      const man = await sentInvoice();
+      expect((await cancel(man).expect(422)).body.error.code).toBe('EINVOICE_CANCEL_LIVE_DISABLED');
+      expect((await resolve(man, { result: 'cancelled', reason: 'Portaldan iptal edildi' }).expect(200)).body.data.status).toBe('cancelled');
+      process.env.EINVOICE_LIVE_CANCEL = 'true';
+
+      // 1. e-Fatura: /cancel never calls the provider.
+      const ef = await sentInvoice();
+      await sql("UPDATE e_invoices SET kind = 'efatura' WHERE id = $1", [ef]);
+      const calls = fake.cancelled.length;
+      const manual = await cancel(ef).expect(422);
+      expect(manual.body.error.code).toBe('EINVOICE_CANCEL_MANUAL_REQUIRED');
+      expect(fake.cancelled.length).toBe(calls);
+      // 5. Portal cancellation recorded; reason required.
+      await resolve(ef, { result: 'cancelled' }).expect(409);
+      await resolve(ef, { result: 'active' }).expect(409);
+      const efDone = await resolve(ef, { result: 'cancelled', reason: 'Portalda alıcı onayıyla iptal' }).expect(200);
+      expect(efDone.body.data).toMatchObject({ status: 'cancelled', cancelReason: 'Portalda alıcı onayıyla iptal' });
+
+      // 2. e-Arşiv definite rejection (4xx): claim released, retry works.
+      const rej = await sentInvoice();
+      fake.failNext = new ProviderError('ret', 400);
+      expect((await cancel(rej).expect(422)).body.error.code).toBe('EINVOICE_CANCEL_REJECTED');
+      await resolve(rej, { result: 'cancelled' }).expect(409);
+      expect((await cancel(rej).expect(200)).body.data.status).toBe('cancelled');
+
+      // 3. e-Arşiv uncertain (5xx): claim kept, credit note blocked, resolved as cancelled.
+      const unk = await sentInvoice();
+      await ageClaim(unk); // an old invoice: the grace must come from the claim itself
+      fake.failNext = new ProviderError('zaman aşımı', 503);
+      expect((await cancel(unk).expect(409)).body.error.code).toBe('EINVOICE_CANCEL_UNCERTAIN');
+      expect((await creditNote(unk).expect(409)).body.error.code).toBe('EINVOICE_CREDIT_NOTE_NOT_ALLOWED');
+      await cancel(unk).expect(409);
+      await resolve(unk, {}, tokenA).expect(422);
+      await resolve(unk, { result: 'cancelled' }, tokenB).expect(404); // 7. tenant isolation
+      // The /cancel call may still be in flight right after the claim.
+      expect((await resolve(unk, { result: 'cancelled' }).expect(409)).body.error.code).toBe('EINVOICE_CANCEL_IN_PROGRESS');
+      await ageClaim(unk);
+      const unkDone = await resolve(unk, { result: 'cancelled' }).expect(200);
+      expect(unkDone.body.data).toMatchObject({ status: 'cancelled', cancelReason: 'Müşteri vazgeçti' });
+      await resolve(unk, { result: 'cancelled' }).expect(409);
+
+      // 4. Uncertain resolved as active: invoice stays valid, credit note allowed.
+      const act = await sentInvoice();
+      fake.failNext = new ProviderError('ağ hatası');
+      await cancel(act).expect(409);
+      await ageClaim(act);
+      const actDone = await resolve(act, { result: 'active' }).expect(200);
+      expect(actDone.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+      await creditNote(act).expect(201);
+
+      // 6. e-Fatura with a live credit note cannot be recorded as cancelled.
+      const efCn = await sentInvoice();
+      await sql("UPDATE e_invoices SET kind = 'efatura' WHERE id = $1", [efCn]);
+      await creditNote(efCn).expect(201);
+      const blocked = await resolve(efCn, { result: 'cancelled', reason: 'Portal iptali' }).expect(409);
+      expect(blocked.body.error.code).toBe('EINVOICE_HAS_CREDIT_NOTE');
+      const still = await http().get(`/api/v1/e-invoices/${efCn}`).set(bearer(tokenA)).expect(200);
+      expect(still.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+
+      // M1: local state changes while the integrator call is in flight (claim released meanwhile).
+      const race = await sentInvoice();
+      const original = fake.cancel.bind(fake);
+      fake.cancel = async (creds, req) => {
+        await sql('UPDATE e_invoices SET cancel_reason = NULL WHERE id = $1', [race]);
+        return original(creds, req);
+      };
+      try {
+        expect((await cancel(race).expect(409)).body.error.code).toBe('EINVOICE_CANCEL_STATE_CHANGED');
+      } finally {
+        fake.cancel = original;
+      }
+      const raced = await http().get(`/api/v1/e-invoices/${race}`).set(bearer(tokenA)).expect(200);
+      expect(raced.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+
+      // M2: inactive account fails before anything is claimed or sent.
+      const inact = await sentInvoice();
+      await sql('UPDATE e_invoice_accounts SET is_active = false WHERE id = $1', [accountId]);
+      try {
+        expect((await cancel(inact).expect(422)).body.error.code).toBe('EINVOICE_ACCOUNT_INACTIVE');
+      } finally {
+        await sql('UPDATE e_invoice_accounts SET is_active = true WHERE id = $1', [accountId]);
+      }
+      const inactRow = await http().get(`/api/v1/e-invoices/${inact}`).set(bearer(tokenA)).expect(200);
+      expect(inactRow.body.data).toMatchObject({ status: 'sent', cancelReason: null });
+    } finally {
+      delete process.env.EINVOICE_LIVE_CANCEL;
+      fake.failNext = null;
+      await http()
+        .patch(`/api/v1/companies/${companyA}/e-invoice-accounts/${accountId}`)
+        .set(bearer(tokenA))
+        .send({ mode: 'test' })
+        .expect(200);
     }
   });
 });

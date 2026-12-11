@@ -1227,7 +1227,7 @@ model EInvoiceAccount {
 
 /// EFT-02: an e-Arşiv / e-Fatura document for an order. No buyer personal data is stored
 /// (read from customers at issue time). One live invoice per order: SQL partial unique
-/// (tenant_id, order_id) WHERE status <> 'cancelled'. Sending starts with an atomic
+/// (tenant_id, order_id) WHERE status <> 'cancelled' AND invoice_type = 'SATIS'. Sending starts with an atomic
 /// conditional UPDATE (draft and issue_state NULL/failed/test → sending).
 model EInvoice {
   id                String    @id @default(uuid()) @db.Uuid
@@ -1239,6 +1239,10 @@ model EInvoice {
   ettn              String    @db.Uuid
   /// EARSIVFATURA | TICARIFATURA
   profile           String    @db.VarChar(20)
+  /// EFT-03: SATIS | IADE (SQL CHECK).
+  invoiceType       String    @default("SATIS") @map("invoice_type") @db.VarChar(10)
+  /// EFT-03: set for IADE credit notes; points to the original sent SATIS invoice.
+  creditNoteOfId    String?   @map("credit_note_of_id") @db.Uuid
   /// efatura | earsiv, set by the provider result.
   kind              String?   @db.VarChar(10)
   /// draft | sent | cancelled (SQL CHECK)
@@ -1264,17 +1268,22 @@ model EInvoice {
   createdBy         String    @map("created_by") @db.Uuid
   sentAt            DateTime? @map("sent_at") @db.Timestamptz
   cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz
+  cancelReason      String?   @map("cancel_reason") @db.VarChar(300)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  account EInvoiceAccount @relation(fields: [tenantId, companyId, accountId], references: [tenantId, companyId, id], onDelete: Restrict)
-  order   Order           @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company      Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  account      EInvoiceAccount @relation(fields: [tenantId, companyId, accountId], references: [tenantId, companyId, id], onDelete: Restrict)
+  order        Order           @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+  creditNoteOf EInvoice?       @relation("EInvoiceCreditNotes", fields: [tenantId, companyId, creditNoteOfId], references: [tenantId, companyId, id], onDelete: Restrict)
+  creditNotes  EInvoice[]      @relation("EInvoiceCreditNotes")
 
   @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
   @@unique([tenantId, ettn])
-  // SQL-only: unique (tenant_id, order_id) WHERE status <> 'cancelled'  (no double invoice per order).
+  // SQL-only: unique (tenant_id, order_id) WHERE status <> 'cancelled' AND invoice_type = 'SATIS'.
+  // SQL-only: unique (tenant_id, credit_note_of_id) WHERE credit_note_of_id IS NOT NULL AND status <> 'cancelled'.
   @@index([tenantId, companyId, createdAt(sort: Desc)])
   @@index([tenantId, issueState])
   @@map("e_invoices")

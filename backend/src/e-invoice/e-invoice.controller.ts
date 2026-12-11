@@ -18,6 +18,9 @@ import {
   RequirePermissions,
 } from '../auth/decorators.js';
 import {
+  CancelEInvoiceDto,
+  CreateCreditNoteDto,
+  ResolveCancelDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
   ListEInvoicesQuery,
@@ -117,6 +120,41 @@ export class EInvoicesController {
   @RequirePermissions(MANAGE)
   cancelDraft(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
     return this.service.cancelDraft(user, id);
+  }
+
+  /** EFT-03: cancel a sent invoice within legal window (e-Fatura 8d, e-Arşiv 7d). */
+  @Post('e-invoices/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  cancelSent(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: CancelEInvoiceDto,
+  ) {
+    return this.service.cancelSent(user, id, dto);
+  }
+
+  /** EFT-03: record an unconfirmed cancellation's outcome, or a portal e-Fatura cancellation. */
+  @Post('e-invoices/:id/cancel/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(MANAGE)
+  resolveCancel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: ResolveCancelDto,
+  ) {
+    return this.service.resolveCancel(user, id, dto);
+  }
+
+  /** EFT-03: create a credit note (iade faturası) draft from a sent SATIS invoice. */
+  @Post('e-invoices/:id/credit-note')
+  @RequirePermissions(MANAGE)
+  createCreditNote(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: CreateCreditNoteDto,
+  ) {
+    return this.service.createCreditNote(user, id, dto);
   }
 
   @Post('e-invoices')
