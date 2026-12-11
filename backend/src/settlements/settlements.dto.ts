@@ -13,6 +13,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  RECONCILIATION_STATUSES,
+  type ReconciliationStatus,
+} from './reconciliation.engine.js';
+import {
   SETTLEMENT_CHANNELS,
   SETTLEMENT_TRANSACTION_TYPES,
   type SettlementChannel,
@@ -97,6 +101,29 @@ export class ListSettlementsQuery {
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   unmatchedOnly?: boolean;
+
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+}
+
+export class ReconciliationQuery {
+  @IsOptional()
+  @IsIn(SETTLEMENT_CHANNELS)
+  channel?: SettlementChannel;
+
+  @IsOptional()
+  @IsIn(RECONCILIATION_STATUSES)
+  status?: ReconciliationStatus;
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  onlyDiscrepancies?: boolean;
 
   @IsOptional()
   @IsDateString()

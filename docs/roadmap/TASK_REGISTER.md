@@ -348,7 +348,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | STL-01 | Hakediş/finans verisi çekme (Trendyol, Hepsiburada finans API'leri) | P1 | INT-TY-03, INT-HB-03 | 5 | STANDARD | B | DONE-MERGED | Ödeme kalemleri siparişlere bağlanır (`settlement_items` migration `20261211220000_stl01_settlements`, Trendyol/Hepsiburada adaptörleri, `SETTLEMENTS_LIVE_CALLS` fail-closed, idempotent upsert) | U, E | Orta | Tamamlandı (2026-12-11) |
-| STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | P1 | STL-01, PRF-01 | 4 | STANDARD | B | PLANNED | Fark kuruş düzeyinde doğru | U | Orta | Öneri (onay bekliyor) |
+| STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | P1 | STL-01, PRF-01 | 4 | STANDARD | B | DONE-MERGED | Fark kuruş düzeyinde doğru (`reconciliation.engine.ts` saf Decimal motor + `GET /companies/:companyId/settlements/reconciliation`, eksik/fazla/hakedişsiz/eşleşmemiş ayrımı) | U, E | Orta | Tamamlandı (2026-12-11) |
 | STL-03 | Fark raporu ve UI | P1 | STL-02 | 3 | STANDARD | B | PLANNED | — | F, P | Düşük | Öneri (onay bekliyor) |
 
 ## M17 — Raporlama (`RPT`)
@@ -526,7 +526,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | STL-01 | Hakediş/finans verisi çekme (Trendyol, Hepsiburada finans API'leri) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
-| STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
+| STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | STL-03 | Fark raporu ve UI | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | DONE-MERGED (PR #103, #105; dev `e87ae50`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |

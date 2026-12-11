@@ -17,6 +17,7 @@ import {
 import {
   ImportSettlementsDto,
   ListSettlementsQuery,
+  ReconciliationQuery,
   SyncSettlementsDto,
 } from './settlements.dto.js';
 import { SettlementsService } from './settlements.service.js';
@@ -57,5 +58,15 @@ export class SettlementsController {
     @Query() query: ListSettlementsQuery,
   ) {
     return this.settlements.list(user, companyId, query);
+  }
+
+  @Get('reconciliation')
+  @RequirePermissions('orders:read')
+  reconciliation(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Query() query: ReconciliationQuery,
+  ) {
+    return this.settlements.reconcile(user, companyId, query);
   }
 }
