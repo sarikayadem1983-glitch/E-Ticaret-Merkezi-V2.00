@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module.js';
+import { MailModule } from '../mail/mail.module.js';
+import { ReportSchedulesService } from './report-schedules.service.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 
-/** Read-only reports over orders (RPT-01). */
+/** Read-only reports (RPT-01/02) + Excel/PDF exports & scheduled email delivery (RPT-03). */
 @Module({
-  imports: [AccessModule],
+  imports: [AccessModule, MailModule],
   controllers: [ReportsController],
-  providers: [ReportsService],
-  exports: [ReportsService],
+  providers: [ReportsService, ReportSchedulesService],
+  exports: [ReportsService, ReportSchedulesService],
 })
 export class ReportsModule {}
