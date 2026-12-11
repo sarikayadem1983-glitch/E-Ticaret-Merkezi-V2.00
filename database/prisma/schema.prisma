@@ -69,6 +69,8 @@ model Tenant {
   listingCostOverrides      ListingCostOverride[]
   subscription              Subscription?
   paymentCheckoutSessions   PaymentCheckoutSession[]
+  campaigns                 Campaign[]
+  campaignItems             CampaignItem[]
 
   @@map("tenants")
 }
@@ -197,6 +199,7 @@ model Company {
   warehouses      Warehouse[]
   costProfiles    CostProfile[]
   listingCostOverrides ListingCostOverride[]
+  campaigns       Campaign[]
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -479,6 +482,7 @@ model ProductVariant {
   stockThresholds   StockThreshold[]
   images            ProductImage[]
   listingCostOverrides ListingCostOverride[]
+  campaignItems     CampaignItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1474,4 +1478,57 @@ model PaymentWebhookEventRecord {
   @@id([provider, eventId])
   @@index([tenantId, processedAt(sort: Desc)])
   @@map("payment_webhook_events")
+}
+
+/// CMP-01: scheduled channel campaign / discount with automatic price revert on end.
+model Campaign {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  name          String    @db.VarChar(150)
+  channel       String    @db.VarChar(50)
+  /// scheduled | active | ended | cancelled (SQL CHECK)
+  status        String    @default("scheduled") @db.VarChar(20)
+  /// percentage | fixed_amount | fixed_price (SQL CHECK)
+  discountType  String    @map("discount_type") @db.VarChar(20)
+  discountValue Decimal   @map("discount_value") @db.Decimal(12, 2)
+  startsAt      DateTime  @map("starts_at") @db.Timestamptz
+  endsAt        DateTime  @map("ends_at") @db.Timestamptz
+  createdBy     String    @map("created_by") @db.Uuid
+  activatedAt   DateTime? @map("activated_at") @db.Timestamptz
+  endedAt       DateTime? @map("ended_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company        @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  items   CampaignItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, companyId, status, startsAt])
+  @@index([tenantId, status, endsAt])
+  @@map("campaigns")
+}
+
+/// CMP-01: per-variant price snapshot and campaign target amount.
+model CampaignItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  campaignId     String   @map("campaign_id") @db.Uuid
+  variantId      String   @map("variant_id") @db.Uuid
+  originalAmount Decimal  @map("original_amount") @db.Decimal(12, 2)
+  campaignAmount Decimal  @map("campaign_amount") @db.Decimal(12, 2)
+  currency       String   @default("TRY") @db.Char(3)
+  applied        Boolean  @default(false)
+  reverted       Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  campaign Campaign       @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Restrict)
+  variant  ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, campaignId, variantId])
+  @@index([tenantId, variantId])
+  @@map("campaign_items")
 }

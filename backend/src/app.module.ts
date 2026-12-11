@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { EnvValidationCheck } from './config/env.validation.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { ImportsModule } from './imports/imports.module.js';
@@ -37,6 +38,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     AuthModule,
     CompaniesModule,
     CatalogModule,
+    CampaignsModule,
     OrdersModule,
     CustomersModule,
     EInvoiceModule,
