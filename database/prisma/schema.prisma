@@ -74,6 +74,7 @@ model Tenant {
   aiProductSuggestions      AiProductSuggestion[]
   aiUsageLedgers            AiUsageLedger[]
   settlementItems           SettlementItem[]
+  reportSchedules           ReportSchedule[]
 
   @@map("tenants")
 }
@@ -205,6 +206,7 @@ model Company {
   campaigns       Campaign[]
   aiProductSuggestions AiProductSuggestion[]
   settlementItems SettlementItem[]
+  reportSchedules ReportSchedule[]
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -253,6 +255,7 @@ model TenantMembership {
   companyRoles       UserCompanyRole[]
   refreshTokens      RefreshToken[]
   invitationsCreated Invitation[]      @relation("InvitationInvitedBy")
+  reportSchedules    ReportSchedule[]
 
   @@id([tenantId, userId])
   @@index([userId])
@@ -1619,4 +1622,31 @@ model SettlementItem {
   @@index([tenantId, companyId, channel, settledAt(sort: Desc)])
   @@index([tenantId, orderId])
   @@map("settlement_items")
+}
+
+/// RPT-03: scheduled report delivery via email. Recipients must be active, authorized tenant members.
+model ReportSchedule {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  companyId       String?   @map("company_id") @db.Uuid
+  /// sales | stock (SQL CHECK)
+  reportType      String    @map("report_type") @db.VarChar(20)
+  /// xlsx | pdf (SQL CHECK)
+  format          String    @db.VarChar(10)
+  /// daily | weekly | monthly (SQL CHECK)
+  cadence         String    @db.VarChar(20)
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  isActive        Boolean   @default(true) @map("is_active")
+  lastSentAt      DateTime? @map("last_sent_at") @db.Timestamptz
+  nextRunAt       DateTime  @map("next_run_at") @db.Timestamptz
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company?         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  recipient TenantMembership @relation(fields: [tenantId, recipientUserId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@index([tenantId, isActive, nextRunAt])
+  @@map("report_schedules")
 }

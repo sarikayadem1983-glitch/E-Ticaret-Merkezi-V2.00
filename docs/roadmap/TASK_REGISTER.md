@@ -359,7 +359,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | RPT-01 | Satış raporları (dönem, kanal, ürün) | P1 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #53, merge `633f250`; dev `633f250`, 2026-11-14) | Firma rolüne göre filtreli | E | Düşük | Öneri (onay bekliyor) |
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | P1 | INV-02 | 2 | CRITICAL | B | DONE-MERGED (PR #103 merge `3e85af3`, PR #105 merge `b6f2f2f`; dev `e87ae50`, 2026-11-27; migration uygulandı) | — | E | Düşük | Öneri (onay bekliyor) |
-| RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | P2 | RPT-01, INF-09, USR-T9 | 3 | STANDARD | B | PLANNED | Rapor yalnızca yetkili alıcıya | E | Düşük | Öneri (onay bekliyor) |
+| RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | P2 | RPT-01, INF-09, USR-T9 | 3 | STANDARD | B | DONE-MERGED | Rapor yalnızca yetkili alıcıya (`report_schedules` migration `20261211230000_rpt03_report_schedules`; `/reports/sales/export`, `/reports/stock/export` xlsx/pdf; alıcı aktif+yetkili üye kontrolü, formül enjeksiyonu koruması) | E | Düşük | Tamamlandı (2026-12-11) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | P3 | RPT-01, PRF-02 | 5 | STANDARD | C | PLANNED | Ağır sorgular okuma replikasında/ön-hesaplı | E, L | Düşük | Öneri (onay bekliyor) |
 
 ## M18 — AI asistan ve otomasyonlar (`AIE`)
@@ -529,7 +529,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | STL-03 | Fark raporu ve UI | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | DONE-MERGED (PR #103, #105; dev `e87ae50`) | 2 | CRITICAL | Öneri (onay bekliyor) |
-| RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
 | SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | DONE-MERGED (PR #142) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | IN-PROGRESS | 5 | CRITICAL | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | DONE-MERGED | 4 | CRITICAL | Öneri (onay bekliyor) |
