@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EnvValidationCheck } from './config/env.validation.js';
+import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
@@ -39,6 +40,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     CompaniesModule,
     CatalogModule,
     CampaignsModule,
+    AiUploadModule,
     OrdersModule,
     CustomersModule,
     EInvoiceModule,

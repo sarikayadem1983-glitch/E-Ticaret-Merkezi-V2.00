@@ -71,6 +71,8 @@ model Tenant {
   paymentCheckoutSessions   PaymentCheckoutSession[]
   campaigns                 Campaign[]
   campaignItems             CampaignItem[]
+  aiProductSuggestions      AiProductSuggestion[]
+  aiUsageLedgers            AiUsageLedger[]
 
   @@map("tenants")
 }
@@ -200,6 +202,7 @@ model Company {
   costProfiles    CostProfile[]
   listingCostOverrides ListingCostOverride[]
   campaigns       Campaign[]
+  aiProductSuggestions AiProductSuggestion[]
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -442,6 +445,7 @@ model Product {
   images   ProductImage[]
 
   channelValues ProductChannelAttributeValue[]
+  aiSuggestions AiProductSuggestion[]
 
   @@unique([tenantId, id])
   /// Target of the variant FK: a variant always belongs to its product's company.
@@ -1531,4 +1535,51 @@ model CampaignItem {
   @@unique([tenantId, campaignId, variantId])
   @@index([tenantId, variantId])
   @@map("campaign_items")
+}
+
+/// AIU-01: marketplace-compliant AI product title/description/keywords suggestion.
+/// Never mutates Product until explicitly approved & applied.
+model AiProductSuggestion {
+  id                   String    @id @default(uuid()) @db.Uuid
+  tenantId             String    @map("tenant_id") @db.Uuid
+  companyId            String    @map("company_id") @db.Uuid
+  productId            String    @map("product_id") @db.Uuid
+  channel              String    @db.VarChar(50)
+  /// pending | applied | rejected (SQL CHECK)
+  status               String    @default("pending") @db.VarChar(20)
+  suggestedTitle       String    @map("suggested_title") @db.VarChar(250)
+  suggestedDescription String    @map("suggested_description")
+  suggestedKeywords    Json      @map("suggested_keywords")
+  model                String    @db.VarChar(80)
+  promptTokens         Int       @default(0) @map("prompt_tokens")
+  completionTokens     Int       @default(0) @map("completion_tokens")
+  estimatedCostKurus   Int       @default(0) @map("estimated_cost_kurus")
+  createdBy            String    @map("created_by") @db.Uuid
+  approvedBy           String?   @map("approved_by") @db.Uuid
+  appliedAt            DateTime? @map("applied_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  product Product @relation(fields: [tenantId, companyId, productId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, productId, createdAt(sort: Desc)])
+  @@map("ai_product_suggestions")
+}
+
+/// AIU-01: per-tenant monthly AI usage & cost ledger for quota enforcement.
+model AiUsageLedger {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  /// YYYY-MM
+  period         String   @db.Char(7)
+  requestsCount  Int      @default(0) @map("requests_count")
+  totalTokens    Int      @default(0) @map("total_tokens")
+  totalCostKurus Int      @default(0) @map("total_cost_kurus")
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, period])
+  @@map("ai_usage_ledger")
 }
