@@ -178,12 +178,28 @@ export class PlansService {
   }
 
   /**
-   * Operator-only plan change (no API until SUB-02). Runs in the target
-   * tenant's context; the change and its audit row commit together.
+   * Operator-only or billing-driven plan change. Runs in the target tenant's context;
+   * the change and its audit row commit together.
    */
   async changePlan(
     code: string,
     reason: string,
+    source: 'operator-cli' | 'billing-webhook' = 'operator-cli',
+  ): Promise<{ from: string; to: PlanCode }> {
+    return this.prisma.$transaction((tx) =>
+      this.changePlanInTx(tx, code, reason, source),
+    );
+  }
+
+  /**
+   * SUB-03: transaction-aware plan change so webhook deduplication, subscription update,
+   * and `tenants.plan` sync commit or roll back atomically (no split-brain).
+   */
+  async changePlanInTx(
+    tx: Parameters<Parameters<TenantPrismaClient['$transaction']>[0]>[0],
+    code: string,
+    reason: string,
+    source: 'operator-cli' | 'billing-webhook' = 'operator-cli',
   ): Promise<{ from: string; to: PlanCode }> {
     if (!isPlanCode(code)) {
       throw new BadRequestException(
@@ -195,29 +211,27 @@ export class PlansService {
       throw new BadRequestException('Neden 1–200 karakter olmalı');
     }
     const tenantId = TenantContext.requireTenantId();
-    return this.prisma.$transaction(async (tx) => {
-      const from = await this.tenants.plan(tx, tenantId);
-      if (from === null) throw new NotFoundException('Hesap bulunamadı');
-      if (from !== code) {
-        if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
-          throw new ConflictException(
-            'Plan aynı anda değişti; yeniden deneyin',
-          );
-        }
-        await this.audit.record(
-          {
-            action: 'UPDATE',
-            module: 'plans',
-            entityType: 'Tenant',
-            entityId: tenantId,
-            actorUserId: null,
-            before: { plan: from },
-            after: { plan: code, reason: why, source: 'operator-cli' },
-          },
-          tx,
+    const from = await this.tenants.plan(tx, tenantId);
+    if (from === null) throw new NotFoundException('Hesap bulunamadı');
+    if (from !== code) {
+      if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
+        throw new ConflictException(
+          'Plan aynı anda değişti; yeniden deneyin',
         );
       }
-      return { from, to: code };
-    });
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: 'plans',
+          entityType: 'Tenant',
+          entityId: tenantId,
+          actorUserId: null,
+          before: { plan: from },
+          after: { plan: code, reason: why, source },
+        },
+        tx,
+      );
+    }
+    return { from, to: code };
   }
 }

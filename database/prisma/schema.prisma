@@ -67,6 +67,8 @@ model Tenant {
   shippingBrackets          ShippingBracket[]
   categoryCommissions       CategoryCommission[]
   listingCostOverrides      ListingCostOverride[]
+  subscription              Subscription?
+  paymentCheckoutSessions   PaymentCheckoutSession[]
 
   @@map("tenants")
 }
@@ -1409,4 +1411,67 @@ model ListingCostOverride {
   @@unique([tenantId, id])
   @@index([tenantId, companyId, variantId])
   @@map("listing_cost_overrides")
+}
+
+/// SUB-03: per-tenant subscription lifecycle (trialing, active, past_due, cancelled) and dunning state.
+model Subscription {
+  tenantId           String    @id @map("tenant_id") @db.Uuid
+  planCode           String    @map("plan_code") @db.VarChar(30)
+  /// trialing | active | past_due | cancelled (SQL CHECK)
+  status             String    @db.VarChar(20)
+  trialEndsAt        DateTime? @map("trial_ends_at") @db.Timestamptz
+  currentPeriodStart DateTime  @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd   DateTime  @map("current_period_end") @db.Timestamptz
+  cancelAtPeriodEnd  Boolean   @default(false) @map("cancel_at_period_end")
+  failedPaymentCount Int       @default(0) @map("failed_payment_count")
+  lastPaymentError   String?   @map("last_payment_error") @db.VarChar(200)
+  nextRetryAt        DateTime? @map("next_retry_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@map("subscriptions")
+}
+
+/// SUB-03: idempotent checkout sessions. Unique (tenant_id, idempotency_key) prevents double charges.
+model PaymentCheckoutSession {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  provider          String    @db.VarChar(30)
+  idempotencyKey    String    @map("idempotency_key") @db.VarChar(100)
+  providerSessionId String    @map("provider_session_id") @db.VarChar(128)
+  planCode          String    @map("plan_code") @db.VarChar(30)
+  amountKurus       Int       @map("amount_kurus")
+  currency          String    @default("TRY") @db.Char(3)
+  /// pending | succeeded | failed (SQL CHECK)
+  status            String    @default("pending") @db.VarChar(20)
+  providerPaymentId String?   @map("provider_payment_id") @db.VarChar(128)
+  redirectUrl       String    @map("redirect_url") @db.VarChar(2048)
+  createdBy         String    @map("created_by") @db.Uuid
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([provider, providerSessionId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("payment_checkout_sessions")
+}
+
+/// SUB-03: durable webhook event deduplication (PK on provider + event_id).
+model PaymentWebhookEventRecord {
+  provider    String   @db.VarChar(30)
+  eventId     String   @map("event_id") @db.VarChar(160)
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  sessionId   String   @map("session_id") @db.VarChar(128)
+  status      String   @db.VarChar(20)
+  amountKurus Int      @default(0) @map("amount_kurus")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@id([provider, eventId])
+  @@index([tenantId, processedAt(sort: Desc)])
+  @@map("payment_webhook_events")
 }

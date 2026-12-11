@@ -116,7 +116,14 @@ export function setupApp(
       ? desktopMigrationJson(req, res, next)
       : next(),
   );
-  app.use(express.json({ limit: security.bodyLimit }));
+  app.use(
+    express.json({
+      limit: security.bodyLimit,
+      verify: (req: Request & { rawBody?: Buffer }, _res: Response, buf: Buffer) => {
+        if (buf.length > 0) req.rawBody = Buffer.from(buf);
+      },
+    }),
+  );
   app.use(express.urlencoded({ limit: security.bodyLimit, extended: false }));
   app.use(bodyParserErrorHandler);
 

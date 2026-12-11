@@ -19,6 +19,8 @@ const ALLOWED = new Set([
   'inventory/inventory.repository.ts',
   'invitations/invitations.repository.ts',
   'memberships/memberships.repository.ts',
+  // SUB-03: resolves verified webhook providerSessionId -> tenantId before binding TenantContext.run(tenantId).
+  'payments/billing.service.ts',
   // USR-19: users and tokens are global; every query filters by user id or token hash.
   'recovery/recovery.service.ts',
 ]);
