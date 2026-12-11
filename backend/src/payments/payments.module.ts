@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
+import { IyzicoPaymentProvider } from './iyzico-payment.provider.js';
 import { MockPaymentProvider } from './mock-payment.provider.js';
 import { PAYMENT_PROVIDER } from './payment-provider.js';
 import { loadPaymentsConfig } from './payments.config.js';
 
 /**
- * SUB-02: provides PAYMENT_PROVIDER (null when PAYMENT_PROVIDER=none, the
- * default). No endpoints yet: checkout, webhook route and subscription
- * records come with the real provider.
+ * SUB-02: provides PAYMENT_PROVIDER (`null` when PAYMENT_PROVIDER=none, the default).
+ * Supports `mock` (dev/test only) and `iyzico` (Hosted Checkout Form, PCI SAQ-A).
  */
 @Module({
   providers: [
@@ -15,9 +15,18 @@ import { loadPaymentsConfig } from './payments.config.js';
       // process.env already holds .env (ConfigModule loads it first).
       useFactory: () => {
         const config = loadPaymentsConfig(process.env);
-        return config.provider === 'mock'
-          ? new MockPaymentProvider(config.webhookSecret!)
-          : null;
+        if (config.provider === 'mock') {
+          return new MockPaymentProvider(config.webhookSecret);
+        }
+        if (config.provider === 'iyzico') {
+          return new IyzicoPaymentProvider({
+            apiKey: config.apiKey,
+            secretKey: config.secretKey,
+            baseUrl: config.baseUrl,
+            webhookSecret: config.webhookSecret,
+          });
+        }
+        return null;
       },
     },
   ],

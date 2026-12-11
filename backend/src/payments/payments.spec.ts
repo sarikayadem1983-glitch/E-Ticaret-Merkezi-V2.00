@@ -155,7 +155,7 @@ describe('payments config (SUB-02)', () => {
     expect(() =>
       loadPaymentsConfig({ PAYMENT_PROVIDER: 'mock', NODE_ENV: 'test' }),
     ).toThrow('32');
-    expect(() => loadPaymentsConfig({ PAYMENT_PROVIDER: 'iyzico' })).toThrow(
+    expect(() => loadPaymentsConfig({ PAYMENT_PROVIDER: 'unknown-gw' })).toThrow(
       'desteklenmiyor',
     );
   });
