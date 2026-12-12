@@ -16,6 +16,7 @@ import {
 } from '../auth/decorators.js';
 import {
   ApplySuggestionDto,
+  BulkEnrichDto,
   GenerateSuggestionDto,
   ListSuggestionsQuery,
   UsageQuery,
@@ -36,6 +37,17 @@ export class AiUploadController {
     @Body() dto: GenerateSuggestionDto,
   ) {
     return this.aiUpload.generate(user, companyId, dto);
+  }
+
+  @Post('companies/:companyId/ai-upload/bulk-enrich')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('products:write')
+  bulkEnrich(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: BulkEnrichDto,
+  ) {
+    return this.aiUpload.bulkEnrich(user, companyId, dto);
   }
 
   @Get('companies/:companyId/ai-upload/suggestions')

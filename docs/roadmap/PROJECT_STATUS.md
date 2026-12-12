@@ -7,7 +7,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 95 / 143 tekil görev ID'si (%66,4) — `DONE-MERGED` (2026-12-12: +RPT-04; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; 2026-12-10: +INF-21, +PRF-01, +PRF-02, +PRF-03; A 57, B 36, C 2) |
+| Tamamlanan | 98 / 143 tekil görev ID'si (%68,5) — `DONE-MERGED` (2026-12-12: +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 38, C 3) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
@@ -23,11 +23,11 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 
 | Modül | Tamamlanan / Toplam | % | Not |
 |---|---|---|---|
-| M01 — SaaS altyapısı ve güvenlik (INF) | 17 / 21 | 81 | INF-21 dev'de (2026-12-10); kalanlar PLANNED |
+| M01 — SaaS altyapısı ve güvenlik (INF) | 19 / 21 | 90 | INF-15 (#209), INF-16 (#210) dev'de; kalanlar PLANNED |
 | M02 — Kullanıcılar, firmalar, roller (USR) | 28 / 30 | 93 | USR-18 dev'de (2026-12-06), 2 PLANNED |
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
-| M05 — AI destekli ürün yükleme (AIU) | 1 / 3 | 33 | AIU-01 dev'de (2026-12-11); kalanlar PLANNED |
+| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de (2026-12-12); AIU-02 AIE-01'i bekliyor |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |

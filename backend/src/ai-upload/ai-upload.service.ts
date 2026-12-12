@@ -20,6 +20,7 @@ import {
 } from './ai-prompt.engine.js';
 import type {
   ApplySuggestionDto,
+  BulkEnrichDto,
   GenerateSuggestionDto,
   ListSuggestionsQuery,
 } from './ai-upload.dto.js';
@@ -156,6 +157,155 @@ export class AiUploadService {
         },
       };
     });
+  }
+
+  /**
+   * AIU-03: bulk AI enrichment for company products.
+   * Stops cleanly when the monthly tenant quota is reached and reports partial results.
+   */
+  async bulkEnrich(user: AuthUser, companyId: string, dto: BulkEnrichDto) {
+    await this.access.assertCompanyPermission(user, companyId, 'products:write');
+
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+      select: { id: true },
+    });
+    if (!company) {
+      throw new NotFoundException({
+        code: 'COMPANY_NOT_FOUND',
+        message: 'Firma bulunamadı',
+      });
+    }
+
+    const products = await this.prisma.product.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        ...(dto.productIds ? { id: { in: dto.productIds } } : {}),
+      },
+      include: {
+        category: { select: { name: true } },
+        brand: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+    });
+
+    const tenantId = TenantContext.requireTenantId();
+    const period = currentYearMonth();
+    const limit = this.monthlyRequestLimit();
+
+    const suggestions: Array<ReturnType<AiUploadService['serializeSuggestion']>> = [];
+    const skippedProductIds: string[] = [];
+    let stoppedByQuota = false;
+    let currentCount =
+      (
+        await this.prisma.aiUsageLedger.findUnique({
+          where: { tenantId_period: { tenantId, period } },
+          select: { requestsCount: true },
+        })
+      )?.requestsCount ?? 0;
+
+    for (const product of products) {
+      if (currentCount >= limit) {
+        stoppedByQuota = true;
+        skippedProductIds.push(product.id);
+        continue;
+      }
+
+      const generated = generateMarketplaceSuggestion({
+        channel: dto.channel,
+        productName: product.name,
+        currentDescription: product.description,
+        brandName: product.brand?.name,
+        categoryName: product.category?.name,
+        hints: dto.hints,
+      });
+
+      const created = await this.prisma.$transaction(async (tx) => {
+        const ledger = await tx.aiUsageLedger.findUnique({
+          where: { tenantId_period: { tenantId, period } },
+        });
+        if (ledger && ledger.requestsCount >= limit) {
+          return null;
+        }
+
+        const suggestion = await tx.aiProductSuggestion.create({
+          data: {
+            tenantId,
+            companyId,
+            productId: product.id,
+            channel: dto.channel,
+            status: 'pending',
+            suggestedTitle: generated.title,
+            suggestedDescription: generated.description,
+            suggestedKeywords: generated.keywords,
+            model: generated.model,
+            promptTokens: generated.promptTokens,
+            completionTokens: generated.completionTokens,
+            estimatedCostKurus: generated.estimatedCostKurus,
+            createdBy: user.sub,
+          },
+        });
+
+        const totalTokens = generated.promptTokens + generated.completionTokens;
+        await tx.aiUsageLedger.upsert({
+          where: { tenantId_period: { tenantId, period } },
+          create: {
+            tenantId,
+            period,
+            requestsCount: 1,
+            totalTokens,
+            totalCostKurus: generated.estimatedCostKurus,
+          },
+          update: {
+            requestsCount: { increment: 1 },
+            totalTokens: { increment: totalTokens },
+            totalCostKurus: { increment: generated.estimatedCostKurus },
+          },
+        });
+
+        return suggestion;
+      });
+
+      if (!created) {
+        stoppedByQuota = true;
+        currentCount = limit;
+        skippedProductIds.push(product.id);
+        continue;
+      }
+
+      currentCount++;
+      suggestions.push(this.serializeSuggestion(created));
+    }
+
+    await this.audit.record({
+      action: 'CREATE',
+      module: MODULE,
+      entityType: 'AiBulkEnrich',
+      entityId: companyId,
+      actorUserId: user.sub,
+      after: {
+        channel: dto.channel,
+        totalTargeted: products.length,
+        processedCount: suggestions.length,
+        skippedQuotaCount: skippedProductIds.length,
+        stoppedByQuota,
+      },
+    });
+
+    return {
+      data: {
+        channel: dto.channel,
+        totalTargeted: products.length,
+        processedCount: suggestions.length,
+        skippedQuotaCount: skippedProductIds.length,
+        stoppedByQuota,
+        remainingQuota: Math.max(0, limit - currentCount),
+        suggestions,
+        skippedProductIds,
+      },
+    };
   }
 
   async list(
