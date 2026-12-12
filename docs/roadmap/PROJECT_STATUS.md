@@ -11,7 +11,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
-| Açık PR | #218 (AIE-01 + AIU-02, bağımsız inceleme APPROVE). 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
+| Açık PR | 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `45b8d18` (2026-12-11; #194 EFT-03 merge, dev DB 30/30 güncel) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -27,7 +27,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M02 — Kullanıcılar, firmalar, roller (USR) | 29 / 30 | 97 | USR-18 (2026-12-06) ve USR-20 2FA (2026-12-12) dev'de; kalan 1 PLANNED |
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
-| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de; AIU-02 DONE-PR (#218, arayüz yok); AIE-01 DONE-PR (#218) |
+| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de; AIE-01 ve AIU-02 merge edildi, deploy edilmedi (#218); AIU-02 arayüzü yok (R-37) |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | IMG-02 DONE-NOT-DEPLOYED (#219); IMG-03 PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
@@ -49,6 +49,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
+| #218 | AIE-01 `ai-engine` çekirdeği + AIU-02 görselden özellik çıkarma (API) | `1be9c7f` (2026-12-12) | Yok |
 | #219 | IMG-02 Trendyol görsel kontrolü ve türevi | `75d4ea2` (2026-12-12) | Yok |
 
 Önceki: #164, #162, #165, #166, #167, #168 2026-12-08'de dev `fef8c16`'ya deploy edildi. Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
@@ -390,6 +391,9 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-34 | Orta | INF-11 açık riskleri: yedek aynı sunucuda ve PITR yok; MinIO root anahtarı = uygulama anahtarı; imaj/Actions digest sabitlenmemiş; secret'lar servis bazında ayrılmamış (`docs/DEPLOY.md` §8) | Kabul edildi (bağımsız inceleme LOW/Orta) | OPS-03 kurulumu |
 | R-35 | Orta | Yerel backend e2e testleri dev DB'sine (`ticaret_merkezi`) karşı koşuyor: `e_invoices` migration'ı 2026-12-07 EFT geliştirmesi sırasında onaysız dev'e uygulandı ve test tenant'ları (`ein-a-*`, `fkc01-*`, smoke) dev'de birikiyor. Gerçek fatura yok | Kapandı (2026-12-08) | e2e global setup yerelde `tm_e2e`'ye yönlendirir, `tm_e2e*`/`tm_ci*` dışı veritabanında durur; `database/scripts/prepare-e2e-db.sh`. Tam e2e 571/572 (1 atlandı) koşusunda dev tenant sayısı değişmedi (331) |
 | R-36 | Düşük | FKC-05 inceleme (engelleyici değil): (1) kotanın ayrılıp ayrılmayacağına karar veren hesap `mode` değeri transaction dışında okunuyor; tam o arada test→live değişirse canlı fatura kotaya sayılmayabilir. (2) `quota_period` boş bir fatura `resolve` ile `sent` işaretlenirse `used` artmaz | Açık | Mode'u kimlik bilgisi yüklemesiyle aynı okumadan al veya uyuşmazlıkta durdur; `resolve`'da eksik dönemi o ayın kullanımı say |
+| R-37 | Orta | AIU-02 arayüzü yok: öznitelik çıkarma ve onaylı uygulama yalnız API; son kullanıcı kullanamaz | Açık (#218). `PARALLEL_WORK.md` ekranları AIU-02'ye atamıştı | AIU-02 |
+| R-38 | Orta | #218 inceleme kalanları: `rule` sağlayıcısı beyaz/çok açık üründe gölge veya logo rengini yüksek güvenle önerebilir (onaysız yazılmaz); görsel kota kontrolünden önce okunur ve ayrı hız sınırı yok; yeni modellerde `max_tokens`/`temperature` uyumu denenmedi; mimari testi `as any` ve `select: { tenant: true }` biçimini yakalamaz | Açık (engelleyici değil) | AIU-02, AIE-01 |
+| R-39 | Yüksek (aktivasyonda) | `AI_PROVIDER=openai-compatible` görsel ve ürün metnini dış sağlayıcıya gönderir; KVKK yurt dışı aktarım koşulu karşılanmadan ve canlı deneme yapılmadan prod'da açılmamalı (`SECURITY.md`) | Açık; varsayılan `rule`, etkin değil | OPS, AIE-01 |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
@@ -544,3 +548,4 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | 2026-12-12 | IMG-02 → DONE-PR: Trendyol görsel uygunluk kontrolü ve istek üzerine 1200x1800 türev (migration yok) | [#219](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/219) | unit 1104/1104, e2e 612/613 (1 skip, 2 worker), frontend 313/313 | yok |
 | 2026-12-12 | IMG-02 → DONE-NOT-DEPLOYED: #219 kullanıcı onayıyla merge | [#219](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/219) `75d4ea2` | PR CI ✓ | yok |
 | 2026-12-12 | AIE-01, AIU-02 → DONE-PR: `ai-engine` çekirdeği, görselden özellik çıkarma; Gemini tamamlayamadığı için düzeltmeleri Claude yaptı; bağımsız inceleme 3 tur, APPROVE | [#218](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/218) | unit 1157/1157, e2e 618/619 (1 skip), frontend 315/316 (`xlsx-to-csv` zaman aşımı) | yok |
+| 2026-12-12 | AIE-01, AIU-02 → DONE-NOT-DEPLOYED: #218 kullanıcı onayıyla merge; deploy ve canlı sağlayıcı aktivasyonu yapılmadı | [#218](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/218) `1be9c7f` | PR CI ✓ (`ce0143c`) | yok |
