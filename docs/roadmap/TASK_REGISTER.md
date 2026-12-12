@@ -161,7 +161,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği; `/ai-upload` UI + BFF + gerçek oturum kabul testleri tamamlandı | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11, UI 2026-12-12) |
-| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | PLANNED | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
+| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | DONE-PR (PR #218; arayüz yok, yalnız API) | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | DONE-MERGED | Kota aşımında iş durur, kısmi sonuç raporlanır (`POST /companies/:companyId/ai-upload/bulk-enrich`, kota dolunca kalanlar atlanır ve kısmi rapor döner) | E | Orta | Tamamlandı (2026-12-12) |
 
 ## M06 — Toplu içe aktarma: Excel/CSV ve URL (`IMP`)
@@ -370,7 +370,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | IN-PROGRESS (kısmen var: kota defteri ve injection temizliği `ai-upload` içinde; eksikler `PARALLEL_WORK.md`) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
+| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | DONE-PR (PR #218) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | P2 | AIE-01, RPT-01 | 5 | CRITICAL | C | PLANNED | Asistan kullanıcının göremediği veriyi döndüremez | S, E | Yüksek | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | P2 | AIE-01, INT-TY-02 | 5 | STANDARD | C | PLANNED | Onaysız değişiklik yok; her uygulama audit'li | U, E | Orta | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | P3 | AIE-01, RPT-02 | 5 | STANDARD | C | PLANNED | Geri test (backtest) metrikleri raporlanır | U | Düşük | Öneri (onay bekliyor) |
@@ -551,7 +551,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Durum | Tahmin | Mod | Kaynak |
 |---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
-| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | DONE-PR (PR #218; arayüz yok, yalnız API) | 3 | STANDARD | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-12) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
@@ -567,7 +567,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |
-| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | IN-PROGRESS (kısmen var: kota defteri ve injection temizliği `ai-upload` içinde; eksikler `PARALLEL_WORK.md`) | 5 | CRITICAL | Öneri (onay bekliyor) |
+| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-PR (PR #218) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
