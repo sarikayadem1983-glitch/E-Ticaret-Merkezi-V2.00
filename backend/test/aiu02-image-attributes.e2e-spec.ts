@@ -84,7 +84,11 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
       password: PASSWORD,
     });
     tokenB = regB.body.data.accessToken as string;
-    tenantBId = regB.body.data.tenant.id as string;
+    tenantBId = (
+      JSON.parse(
+        Buffer.from(tokenB.split('.')[1], 'base64url').toString('utf8'),
+      ) as { tid: string }
+    ).tid;
 
     const head = `${String(Date.now() % 1e8).padStart(8, '0')}4`;
     const taxNumber = '0123456789'
