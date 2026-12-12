@@ -22,11 +22,11 @@ WORKDIR /app/frontend
 COPY --from=deps /app/frontend/node_modules ./node_modules
 COPY --from=build /app/frontend/.next ./.next
 COPY --from=build /app/frontend/public ./public
-COPY frontend/package.json frontend/server.mjs frontend/next.config.ts ./
+COPY frontend/package.json frontend/server.mjs frontend/proxy-config.mjs frontend/next.config.ts ./
 RUN mkdir -p .next/cache && chown node:node .next/cache
 USER node
 EXPOSE 3000
-# Plain HTTP from loopback gets the production HTTPS redirect (308): any non-5xx answer is healthy.
+# Plain HTTP from loopback gets 308 (allowlisted host) or 421 (loopback host): any non-5xx answer is healthy.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
   CMD node -e "fetch('http://127.0.0.1:3000/login',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"
 CMD ["node", "server.mjs"]

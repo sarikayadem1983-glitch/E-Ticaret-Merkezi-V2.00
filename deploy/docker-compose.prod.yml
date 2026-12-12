@@ -108,7 +108,7 @@ services:
     # Redis holds the BFF sessions: "session" network only (no Postgres/MinIO access).
     networks: [edge, session]
     # Same as the image's HEALTHCHECK (kept here so older images behave the same): plain HTTP from
-    # loopback gets the production HTTPS redirect, so any non-5xx answer means the server is up.
+    # loopback gets 308/421 in production, so any non-5xx answer means the server is up.
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
       interval: 10s
