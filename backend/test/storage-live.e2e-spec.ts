@@ -75,6 +75,22 @@ describe.skipIf(!storage?.endpoint)('Object storage (live, INF-12)', () => {
     expect((await fetch(url)).status).toBe(403);
   });
 
+  it('reads back and overwrites its own key only (IMG-02)', async () => {
+    const key = await svc.put(A, ['products'], body, 'image/png', 'png');
+    try {
+      expect(new Uint8Array(await svc.get(A, key))).toEqual(body);
+      const next = new TextEncoder().encode('yeni içerik');
+      await svc.putAt(A, key, next, 'image/png');
+      expect(new Uint8Array(await svc.get(A, key))).toEqual(next);
+      await expect(svc.get(B, key)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(svc.putAt(B, key, body, 'image/png')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    } finally {
+      await svc.remove(A, key);
+    }
+  });
+
   it('is gone after removal', async () => {
     const key = await svc.put(A, ['products'], body, 'image/png', 'png');
     const url = await svc.signedUrl(A, key);
