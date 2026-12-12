@@ -182,7 +182,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | IMG-01 | Görsel yükleme, sıralama, ürün/varyanta bağlama | P0 | INF-12, CAT-02 | 3 | CRITICAL | A | DONE-MERGED (PR #86; dev `ceee47e`, 2026-11-22) | MIME içerikten doğrulanır, boyut sınırı, EXIF temizlenir | U, E, S | Orta (dosya yükleme) | Öneri (onay bekliyor) |
-| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | P1 | IMG-01, INF-09 | 2 | STANDARD | B | PLANNED | Kural ihlali listeleme öncesi gösterilir | U | Düşük | Öneri (onay bekliyor) |
+| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | P1 | IMG-01, INF-09 | 2 | STANDARD | B | DONE-PR (PR #219) | Kural ihlali listeleme öncesi gösterilir | U | Düşük | Öneri (onay bekliyor) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | P3 | IMG-02, AIE-01 | 2 | FAST | C | PLANNED | Orijinal korunur | U | Düşük | Öneri (onay bekliyor) |
 
 ## M08 — Pazaryeri API entegrasyonları (`INT`)
@@ -499,7 +499,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | DONE-MERGED (PR #117, dev `c0d13f9`) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
-| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
+| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-PR (PR #219) | 2 | STANDARD | Öneri (onay bekliyor) |
 | INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
