@@ -1,6 +1,6 @@
 # Proje Durumu
 
-Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları TASK_REGISTER.md.
+Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kaynak görev durumları TASK_REGISTER.md.
 
 ## 1. Özet
 
@@ -27,7 +27,7 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M02 — Kullanıcılar, firmalar, roller (USR) | 28 / 30 | 93 | USR-18 dev'de (2026-12-06), 2 PLANNED |
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
-| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de (2026-12-12); AIU-02 AIE-01'i bekliyor |
+| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de + `/ai-upload` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); AIU-02 AIE-01'i bekliyor |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
@@ -36,14 +36,14 @@ Son güncelleme: 2026-11-22 (dev deploy `ceee47e`) · Kaynak görev durumları T
 | M11 — Kargo, iptal ve iade (SHP) | 3 / 3 | 100 | Tamamı dev'de (SHP-01, SHP-02, SHP-03 — 2026-12-11) |
 | M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Motor #161 merge; EFT-02 DONE-NOT-DEPLOYED (#164 `94850e8`), EFT-01 IN-PROGRESS (stage denemesi kaldı) |
 | M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
-| M14 — Kampanya ve reklam (CMP) | 1 / 3 | 33 | CMP-01 dev'de (2026-12-11); kalanlar PLANNED |
+| M14 — Kampanya ve reklam (CMP) | 1 / 3 | 33 | CMP-01 dev'de + `/campaigns` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); kalanlar PLANNED |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 3 / 3 | 100 | PRF-01 (#189/#190), PRF-02 (#191), PRF-03 (#192) dev'de (`073ca70`) |
 | M16 — Hakediş ve mutabakat (STL) | 3 / 3 | 100 | Tamamı dev'de (STL-01, STL-02, STL-03 — 2026-12-11) |
 | M17 — Raporlama (RPT) | 4 / 4 | 100 | Tamamı dev'de (RPT-01..04 — 2026-12-12) |
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
-| M19 — Abonelik ve ödeme (SUB) | 2 / 4 | 50 | SUB-01, SUB-04 dev'de; SUB-02 IN-PROGRESS (soyutlama + mock dev'de, `PAYMENT_PROVIDER=none`; iyzico başlanmadı) |
+| M19 — Abonelik ve ödeme (SUB) | 3 / 4 | 75 | SUB-01, SUB-03, SUB-04 dev'de; SUB-02 IN-PROGRESS (iyzico adaptörü + `/plan` BFF/UI + eşzamanlı idempotency E2E tamam; `.env` sandbox anahtarları ve canlı doğrulama bekleniyor) |
 | M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 3 / 8 | 38 | OPS-05 dev'de; OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **80 / 143** | **55,9** | TASK_REGISTER kanonik tablolarından (2026-12-07) |
+| **Toplam** | **98 / 143** | **68,5** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
