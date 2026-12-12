@@ -299,6 +299,16 @@ const ROUTES: readonly BffRoute[] = [
     path: new RegExp(`^companies/${UUID}/ai-upload/bulk-enrich$`),
     body: true,
   },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/ai-upload/image-attributes/extract$`),
+    body: true,
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/ai-upload/image-attributes/apply$`),
+    body: true,
+  },
   { method: 'GET', path: /^ai-upload\/usage$/, query: ['period'] },
   { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/apply$`), body: true },
   { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/reject$`) },

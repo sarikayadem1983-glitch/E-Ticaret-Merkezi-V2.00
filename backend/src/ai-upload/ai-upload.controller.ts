@@ -15,8 +15,10 @@ import {
   RequirePermissions,
 } from '../auth/decorators.js';
 import {
+  ApplyImageAttributesDto,
   ApplySuggestionDto,
   BulkEnrichDto,
+  ExtractImageAttributesDto,
   GenerateSuggestionDto,
   ListSuggestionsQuery,
   UsageQuery,
@@ -48,6 +50,28 @@ export class AiUploadController {
     @Body() dto: BulkEnrichDto,
   ) {
     return this.aiUpload.bulkEnrich(user, companyId, dto);
+  }
+
+  @Post('companies/:companyId/ai-upload/image-attributes/extract')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('products:write')
+  extractImageAttributes(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: ExtractImageAttributesDto,
+  ) {
+    return this.aiUpload.extractImageAttributes(user, companyId, dto);
+  }
+
+  @Post('companies/:companyId/ai-upload/image-attributes/apply')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('products:write')
+  applyImageAttributes(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: ApplyImageAttributesDto,
+  ) {
+    return this.aiUpload.applyImageAttributes(user, companyId, dto);
   }
 
   @Get('companies/:companyId/ai-upload/suggestions')

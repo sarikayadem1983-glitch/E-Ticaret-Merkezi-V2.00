@@ -78,3 +78,49 @@ export class BulkEnrichDto {
   @MaxLength(500)
   hints?: string;
 }
+
+/** AIU-02: Extract color, material and category suggestions from a product image. */
+export class ExtractImageAttributesDto {
+  @IsUUID('4')
+  productId!: string;
+
+  /** Optional specific image belonging to productId; defaults to primary image (position 0). */
+  @IsOptional()
+  @IsUUID('4')
+  imageId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  hints?: string;
+}
+
+/** AIU-02: Apply user-confirmed image attributes to the product. */
+export class ApplyImageAttributesDto {
+  @IsUUID('4')
+  productId!: string;
+
+  /** Explicit human confirmation required before mutating Product. */
+  @IsBoolean()
+  confirm!: boolean;
+
+  @IsOptional()
+  @IsUUID('4')
+  categoryId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  color?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  material?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  appendToDescription?: boolean;
+}

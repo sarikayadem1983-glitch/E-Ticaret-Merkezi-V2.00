@@ -452,6 +452,18 @@ describe('matchBffRoute', () => {
       ok: true,
       body: true,
     });
+    expect(
+      match('POST', `companies/${ID}/ai-upload/image-attributes/extract`),
+    ).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(
+      match('POST', `companies/${ID}/ai-upload/image-attributes/apply`),
+    ).toMatchObject({
+      ok: true,
+      body: true,
+    });
     expect(match('GET', 'ai-upload/usage', 'period=2026-12')).toMatchObject({
       ok: true,
       body: false,

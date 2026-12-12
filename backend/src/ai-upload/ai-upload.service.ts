@@ -1,12 +1,12 @@
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { AccessService } from '../access/access.service.js';
+import { AiEngineService } from '../ai-engine/ai-engine.service.js';
+import { sanitizeAiText } from '../ai-engine/ai-guard.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import {
@@ -14,25 +14,17 @@ import {
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
-import {
-  generateMarketplaceSuggestion,
-  sanitizeAiText,
-} from './ai-prompt.engine.js';
 import type {
+  ApplyImageAttributesDto,
   ApplySuggestionDto,
   BulkEnrichDto,
+  ExtractImageAttributesDto,
   GenerateSuggestionDto,
   ListSuggestionsQuery,
 } from './ai-upload.dto.js';
 
 const MODULE = 'ai-upload';
-const DEFAULT_MONTHLY_LIMIT = 100;
-
-function currentYearMonth(now = new Date()): string {
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
-}
+const MAX_DESCRIPTION_LENGTH = 4000;
 
 @Injectable()
 export class AiUploadService {
@@ -40,16 +32,8 @@ export class AiUploadService {
     @InjectPrisma() private readonly prisma: TenantPrismaClient,
     private readonly access: AccessService,
     private readonly audit: AuditService,
-    private readonly config: ConfigService,
+    private readonly aiEngine: AiEngineService,
   ) {}
-
-  private monthlyRequestLimit(): number {
-    const raw = this.config.get<string>('AI_MONTHLY_REQUEST_LIMIT');
-    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
-    return Number.isFinite(parsed) && parsed > 0
-      ? parsed
-      : DEFAULT_MONTHLY_LIMIT;
-  }
 
   async generate(
     user: AuthUser,
@@ -59,43 +43,32 @@ export class AiUploadService {
     await this.access.assertCompanyPermission(user, companyId, 'products:write');
 
     const tenantId = TenantContext.requireTenantId();
-    const period = currentYearMonth();
-    const limit = this.monthlyRequestLimit();
+    const product = await this.prisma.product.findFirst({
+      where: { id: dto.productId, companyId, deletedAt: null },
+      include: {
+        category: { select: { name: true } },
+        brand: { select: { name: true } },
+      },
+    });
+    if (!product) {
+      throw new NotFoundException({
+        code: 'PRODUCT_NOT_FOUND',
+        message: 'Ürün bulunamadı',
+      });
+    }
+
+    // AiEngineService atomically reserves quota BEFORE calling provider and records usage.
+    const generated = await this.aiEngine.generateMarketplaceSuggestion({
+      tenantId,
+      channel: dto.channel,
+      productName: product.name,
+      currentDescription: product.description,
+      brandName: product.brand?.name,
+      categoryName: product.category?.name,
+      hints: dto.hints,
+    });
 
     return this.prisma.$transaction(async (tx) => {
-      const product = await tx.product.findFirst({
-        where: { id: dto.productId, companyId, deletedAt: null },
-        include: {
-          category: { select: { name: true } },
-          brand: { select: { name: true } },
-        },
-      });
-      if (!product) {
-        throw new NotFoundException({
-          code: 'PRODUCT_NOT_FOUND',
-          message: 'Ürün bulunamadı',
-        });
-      }
-
-      const ledger = await tx.aiUsageLedger.findUnique({
-        where: { tenantId_period: { tenantId, period } },
-      });
-      if (ledger && ledger.requestsCount >= limit) {
-        throw new ForbiddenException({
-          code: 'AI_QUOTA_EXCEEDED',
-          message: `Aylık AI öneri kotası (${limit}) doldu`,
-        });
-      }
-
-      const generated = generateMarketplaceSuggestion({
-        channel: dto.channel,
-        productName: product.name,
-        currentDescription: product.description,
-        brandName: product.brand?.name,
-        categoryName: product.category?.name,
-        hints: dto.hints,
-      });
-
       // Suggestion is ALWAYS saved as 'pending' — Product is never modified without approval.
       const suggestion = await tx.aiProductSuggestion.create({
         data: {
@@ -112,23 +85,6 @@ export class AiUploadService {
           completionTokens: generated.completionTokens,
           estimatedCostKurus: generated.estimatedCostKurus,
           createdBy: user.sub,
-        },
-      });
-
-      const totalTokens = generated.promptTokens + generated.completionTokens;
-      await tx.aiUsageLedger.upsert({
-        where: { tenantId_period: { tenantId, period } },
-        create: {
-          tenantId,
-          period,
-          requestsCount: 1,
-          totalTokens,
-          totalCostKurus: generated.estimatedCostKurus,
-        },
-        update: {
-          requestsCount: { increment: 1 },
-          totalTokens: { increment: totalTokens },
-          totalCostKurus: { increment: generated.estimatedCostKurus },
         },
       });
 
@@ -192,28 +148,20 @@ export class AiUploadService {
     });
 
     const tenantId = TenantContext.requireTenantId();
-    const period = currentYearMonth();
-    const limit = this.monthlyRequestLimit();
-
-    const suggestions: Array<ReturnType<AiUploadService['serializeSuggestion']>> = [];
+    const suggestions: Array<
+      ReturnType<AiUploadService['serializeSuggestion']>
+    > = [];
     const skippedProductIds: string[] = [];
     let stoppedByQuota = false;
-    let currentCount =
-      (
-        await this.prisma.aiUsageLedger.findUnique({
-          where: { tenantId_period: { tenantId, period } },
-          select: { requestsCount: true },
-        })
-      )?.requestsCount ?? 0;
 
     for (const product of products) {
-      if (currentCount >= limit) {
-        stoppedByQuota = true;
+      if (stoppedByQuota) {
         skippedProductIds.push(product.id);
         continue;
       }
 
-      const generated = generateMarketplaceSuggestion({
+      const generated = await this.aiEngine.tryGenerateMarketplaceSuggestion({
+        tenantId,
         channel: dto.channel,
         productName: product.name,
         currentDescription: product.description,
@@ -222,62 +170,34 @@ export class AiUploadService {
         hints: dto.hints,
       });
 
-      const created = await this.prisma.$transaction(async (tx) => {
-        const ledger = await tx.aiUsageLedger.findUnique({
-          where: { tenantId_period: { tenantId, period } },
-        });
-        if (ledger && ledger.requestsCount >= limit) {
-          return null;
-        }
-
-        const suggestion = await tx.aiProductSuggestion.create({
-          data: {
-            tenantId,
-            companyId,
-            productId: product.id,
-            channel: dto.channel,
-            status: 'pending',
-            suggestedTitle: generated.title,
-            suggestedDescription: generated.description,
-            suggestedKeywords: generated.keywords,
-            model: generated.model,
-            promptTokens: generated.promptTokens,
-            completionTokens: generated.completionTokens,
-            estimatedCostKurus: generated.estimatedCostKurus,
-            createdBy: user.sub,
-          },
-        });
-
-        const totalTokens = generated.promptTokens + generated.completionTokens;
-        await tx.aiUsageLedger.upsert({
-          where: { tenantId_period: { tenantId, period } },
-          create: {
-            tenantId,
-            period,
-            requestsCount: 1,
-            totalTokens,
-            totalCostKurus: generated.estimatedCostKurus,
-          },
-          update: {
-            requestsCount: { increment: 1 },
-            totalTokens: { increment: totalTokens },
-            totalCostKurus: { increment: generated.estimatedCostKurus },
-          },
-        });
-
-        return suggestion;
-      });
-
-      if (!created) {
+      if (!generated) {
         stoppedByQuota = true;
-        currentCount = limit;
         skippedProductIds.push(product.id);
         continue;
       }
 
-      currentCount++;
+      const created = await this.prisma.aiProductSuggestion.create({
+        data: {
+          tenantId,
+          companyId,
+          productId: product.id,
+          channel: dto.channel,
+          status: 'pending',
+          suggestedTitle: generated.title,
+          suggestedDescription: generated.description,
+          suggestedKeywords: generated.keywords,
+          model: generated.model,
+          promptTokens: generated.promptTokens,
+          completionTokens: generated.completionTokens,
+          estimatedCostKurus: generated.estimatedCostKurus,
+          createdBy: user.sub,
+        },
+      });
+
       suggestions.push(this.serializeSuggestion(created));
     }
+
+    const finalUsage = await this.aiEngine.getUsage();
 
     await this.audit.record({
       action: 'CREATE',
@@ -301,11 +221,232 @@ export class AiUploadService {
         processedCount: suggestions.length,
         skippedQuotaCount: skippedProductIds.length,
         stoppedByQuota,
-        remainingQuota: Math.max(0, limit - currentCount),
+        remainingQuota: finalUsage.remainingRequests,
         suggestions,
         skippedProductIds,
       },
     };
+  }
+
+  /**
+   * AIU-02: Extracts color, material and category suggestions from a product image.
+   * Never mutates Product; delegates AI analysis & quota tracking to `AiEngineService`.
+   */
+  async extractImageAttributes(
+    user: AuthUser,
+    companyId: string,
+    dto: ExtractImageAttributesDto,
+  ) {
+    await this.access.assertCompanyPermission(user, companyId, 'products:write');
+
+    const tenantId = TenantContext.requireTenantId();
+
+    const product = await this.prisma.product.findFirst({
+      where: { id: dto.productId, companyId, deletedAt: null },
+      include: {
+        brand: { select: { name: true } },
+      },
+    });
+    if (!product) {
+      throw new NotFoundException({
+        code: 'PRODUCT_NOT_FOUND',
+        message: 'Ürün bulunamadı',
+      });
+    }
+
+    const image = await this.prisma.productImage.findFirst({
+      where: {
+        productId: product.id,
+        companyId,
+        deletedAt: null,
+        ...(dto.imageId ? { id: dto.imageId } : {}),
+      },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        storageKey: true,
+        contentType: true,
+        width: true,
+        height: true,
+        byteSize: true,
+      },
+    });
+    if (!image) {
+      throw new NotFoundException({
+        code: 'IMAGE_NOT_FOUND',
+        message: 'Ürün görseli bulunamadı',
+      });
+    }
+
+    const availableCategories = await this.prisma.category.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take: 100,
+    });
+
+    const extracted = await this.aiEngine.extractImageAttributes({
+      tenantId,
+      storageKey: image.storageKey,
+      contentType: image.contentType,
+      width: image.width,
+      height: image.height,
+      byteSize: image.byteSize,
+      productName: product.name,
+      currentDescription: product.description,
+      brandName: product.brand?.name,
+      hints: dto.hints,
+      availableCategories,
+    });
+
+    await this.audit.record({
+      action: 'CREATE',
+      module: MODULE,
+      entityType: 'AiImageAttributeExtraction',
+      entityId: image.id,
+      actorUserId: user.sub,
+      after: {
+        productId: product.id,
+        imageId: image.id,
+        overallConfidence: extracted.overallConfidence,
+        lowConfidence: extracted.lowConfidence,
+        reviewRequired: extracted.reviewRequired,
+        model: extracted.usage.model,
+        estimatedCostKurus: extracted.usage.estimatedCostKurus,
+        injectionDetected: extracted.injectionDetected,
+      },
+    });
+
+    return {
+      data: {
+        productId: product.id,
+        imageId: image.id,
+        ...extracted,
+      },
+    };
+  }
+
+  /**
+   * AIU-02: Applies user-confirmed image attributes (category/color/material) to the product.
+   * Checks company permission first, then requires explicit `confirm: true`.
+   */
+  async applyImageAttributes(
+    user: AuthUser,
+    companyId: string,
+    dto: ApplyImageAttributesDto,
+  ) {
+    await this.access.assertCompanyPermission(user, companyId, 'products:write');
+
+    if (dto.confirm !== true) {
+      throw new UnprocessableEntityException({
+        code: 'CONFIRMATION_REQUIRED',
+        message:
+          'AI görsel özellik önerisini ürüne uygulamak için açık onay (confirm: true) gerekir',
+      });
+    }
+
+    const cleanColor = dto.color ? sanitizeAiText(dto.color).cleaned : '';
+    const cleanMaterial = dto.material
+      ? sanitizeAiText(dto.material).cleaned
+      : '';
+    const shouldAppend = dto.appendToDescription !== false;
+
+    if (!dto.categoryId && !(shouldAppend && (cleanColor || cleanMaterial))) {
+      throw new UnprocessableEntityException({
+        code: 'NO_CHANGES_SPECIFIED',
+        message: 'Uygulanacak en az bir kategori, renk veya materyal belirtilmelidir',
+      });
+    }
+
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id: dto.productId, companyId, deletedAt: null },
+        select: { id: true, categoryId: true, description: true },
+      });
+      if (!product) {
+        throw new NotFoundException({
+          code: 'PRODUCT_NOT_FOUND',
+          message: 'Ürün bulunamadı',
+        });
+      }
+
+      if (dto.categoryId) {
+        const category = await tx.category.findFirst({
+          where: { id: dto.categoryId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!category) {
+          throw new NotFoundException({
+            code: 'CATEGORY_NOT_FOUND',
+            message: 'Kategori bulunamadı',
+          });
+        }
+      }
+
+      const appliedFields: string[] = [];
+      const updateData: { categoryId?: string; description?: string } = {};
+
+      if (dto.categoryId) {
+        updateData.categoryId = dto.categoryId;
+        appliedFields.push('categoryId');
+      }
+
+      if (shouldAppend && (cleanColor || cleanMaterial)) {
+        const parts: string[] = [];
+        if (cleanColor) {
+          parts.push(`Renk: ${cleanColor}`);
+          appliedFields.push('color');
+        }
+        if (cleanMaterial) {
+          parts.push(`Materyal: ${cleanMaterial}`);
+          appliedFields.push('material');
+        }
+        const suffix = `Özellikler: ${parts.join(', ')}`;
+        const base = (product.description ?? '').trim();
+        updateData.description = (base ? `${base}\n\n${suffix}` : suffix).slice(
+          0,
+          MAX_DESCRIPTION_LENGTH,
+        );
+      }
+
+      const updated = await tx.product.update({
+        where: { id: product.id },
+        data: updateData,
+        select: { id: true, categoryId: true, description: true },
+      });
+
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'Product',
+          entityId: product.id,
+          actorUserId: user.sub,
+          before: {
+            categoryId: product.categoryId,
+            description: product.description,
+          },
+          after: {
+            categoryId: updated.categoryId,
+            description: updated.description,
+            appliedFields,
+            appliedAt: now.toISOString(),
+          },
+        },
+        tx,
+      );
+
+      return {
+        data: {
+          productId: updated.id,
+          categoryId: updated.categoryId,
+          description: updated.description,
+          appliedFields,
+          appliedAt: now.toISOString(),
+        },
+      };
+    });
   }
 
   async list(
@@ -329,21 +470,14 @@ export class AiUploadService {
   }
 
   async getUsage(period?: string) {
-    const tenantId = TenantContext.requireTenantId();
-    const targetPeriod = period ?? currentYearMonth();
-    const limit = this.monthlyRequestLimit();
-
-    const row = await this.prisma.aiUsageLedger.findUnique({
-      where: { tenantId_period: { tenantId, period: targetPeriod } },
-    });
-
+    const usage = await this.aiEngine.getUsage(period);
     return {
       data: {
-        period: targetPeriod,
-        limit,
-        requestsCount: row?.requestsCount ?? 0,
-        totalTokens: row?.totalTokens ?? 0,
-        totalCostKurus: row?.totalCostKurus ?? 0,
+        period: usage.period,
+        limit: usage.limit,
+        requestsCount: usage.requestsCount,
+        totalTokens: usage.totalTokens,
+        totalCostKurus: usage.totalCostKurus,
       },
     };
   }
