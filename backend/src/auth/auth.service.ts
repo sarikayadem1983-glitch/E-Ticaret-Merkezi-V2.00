@@ -21,9 +21,15 @@ import { TenantContext } from '../tenancy/tenant-context.js';
 import { TenantsService } from '../tenants/tenants.service.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 import type { AuthUser } from './decorators.js';
+import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { AuthRepository } from './auth.repository.js';
 import { type DisabledReason, disabledReason } from './user-state.js';
-import { TokenService, type TokenPair } from './token.service.js';
+import {
+  type MfaChallengeResult,
+  TokenService,
+  type TokenPair,
+} from './token.service.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 const MODULE = 'auth';
 
@@ -121,6 +127,8 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly memberships: MembershipsRepository,
     private readonly access: AccessService,
+    private readonly twoFactor: TwoFactorService,
+    private readonly limits: AuthRateLimitService,
   ) {}
 
   /**
@@ -260,7 +268,7 @@ export class AuthService {
     );
   }
 
-  async login(dto: LoginDto): Promise<TokenPair> {
+  async login(dto: LoginDto): Promise<TokenPair | MfaChallengeResult> {
     const user = await TenantContext.runAsSystem(() =>
       this.repository.findUserForLogin(dto.email),
     );
@@ -326,6 +334,21 @@ export class AuthService {
         throw invalidCredentials();
       }
 
+      // USR-20: when 2FA is active, return a short-lived single-purpose challenge
+      // token instead of issuing access/refresh tokens.
+      if (user.totpEnabled) {
+        const challengeToken = await this.tokens.signMfaChallenge({
+          sub: user.id,
+          tid: target.tenantId,
+          ver: membership.authVersion,
+        });
+        return {
+          mfaRequired: true,
+          challengeToken,
+          methods: ['totp', 'recovery_code'],
+        };
+      }
+
       await TenantContext.runAsSystem(() =>
         this.repository.touchLastLogin(user.id, target.tenantId),
       );
@@ -339,6 +362,80 @@ export class AuthService {
       return this.startSession({
         tenantId: target.tenantId,
         userId: user.id,
+        ver: membership.authVersion,
+      });
+    });
+  }
+
+  /** USR-20: completes the second step of a 2FA-protected login (single-use challenge + per-challenge rate limit). */
+  async completeTwoFactorLogin(
+    challengeToken: string,
+    code: string,
+    ip?: string,
+  ): Promise<TokenPair> {
+    let challenge;
+    try {
+      challenge = await this.tokens.verifyMfaChallenge(challengeToken);
+    } catch {
+      await this.limits.beforeTwoFactorVerify(ip);
+      throw new UnauthorizedException({
+        code: 'INVALID_TWO_FACTOR_CHALLENGE',
+        message: 'İki adımlı doğrulama oturumu geçersiz veya süresi dolmuş',
+      });
+    }
+
+    await this.limits.beforeTwoFactorVerify(ip, challenge.jti);
+
+    if (await this.limits.isTwoFactorChallengeUsed(challenge.jti)) {
+      throw new UnauthorizedException({
+        code: 'INVALID_TWO_FACTOR_CHALLENGE',
+        message: 'Bu iki adımlı doğrulama oturumu daha önce kullanıldı',
+      });
+    }
+
+    const [account, tenantActive] = await Promise.all([
+      TenantContext.runAsSystem(() =>
+        this.repository.findUserState(challenge.sub),
+      ),
+      TenantContext.runAsSystem(() =>
+        this.tenants.isActive(this.repository.prisma, challenge.tid),
+      ),
+    ]);
+    if (!account || disabledReason(account) || !tenantActive) {
+      throw invalidCredentials();
+    }
+
+    return TenantContext.run(challenge.tid, async () => {
+      const membership = await this.memberships.get(challenge.tid, challenge.sub);
+      if (
+        membership?.status !== 'active' ||
+        membership.authVersion !== challenge.ver
+      ) {
+        throw invalidCredentials();
+      }
+
+      const { method } = await this.twoFactor.verifyAndConsumeCode(
+        challenge.sub,
+        code,
+      );
+
+      await this.limits.markTwoFactorChallengeUsed(challenge.jti);
+
+      await TenantContext.runAsSystem(() =>
+        this.repository.touchLastLogin(challenge.sub, challenge.tid),
+      );
+      await this.audit.record({
+        action: 'LOGIN',
+        module: MODULE,
+        entityType: 'User',
+        entityId: challenge.sub,
+        actorUserId: challenge.sub,
+        after: { twoFactorMethod: method },
+      });
+
+      return this.startSession({
+        tenantId: challenge.tid,
+        userId: challenge.sub,
         ver: membership.authVersion,
       });
     });

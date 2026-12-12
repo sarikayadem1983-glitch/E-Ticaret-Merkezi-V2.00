@@ -17,8 +17,10 @@ model Tenant {
   pazarvisionEnabled Boolean @default(true) @map("pazarvision_enabled")
   faturakesPlan      String? @map("faturakes_plan")
   /// FKC-05: bumped inside a transaction before a company/user limit check; the row lock serialises concurrent additions.
-  limitsLock         Int     @default(0) @map("limits_lock")
-  isActive  Boolean   @default(true) @map("is_active")
+  limitsLock          Int     @default(0) @map("limits_lock")
+  /// USR-20: when true, owners and admins of this tenant must keep 2FA enabled.
+  require2faForAdmins Boolean @default(false) @map("require_2fa_for_admins")
+  isActive            Boolean @default(true) @map("is_active")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz
@@ -91,15 +93,21 @@ model User {
   isActive        Boolean   @default(true) @map("is_active")
   /// Default tenant at login. Not a foreign key.
   lastTenantId    String?   @map("last_tenant_id") @db.Uuid
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
-  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+  emailVerifiedAt     DateTime? @map("email_verified_at") @db.Timestamptz
+  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz
+  /// USR-20: AES-256-GCM encrypted Base32 TOTP secret, active flag, verification timestamp, and replay-protection step.
+  totpSecretEncrypted String?   @map("totp_secret_encrypted")
+  totpEnabled         Boolean   @default(false) @map("totp_enabled")
+  totpVerifiedAt      DateTime? @map("totp_verified_at") @db.Timestamptz
+  totpLastUsedStep    BigInt?   @map("totp_last_used_step")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz
 
   memberships         TenantMembership[]
   acceptedInvitations Invitation[]       @relation("InvitationAcceptedBy")
   tokens              UserToken[]
+  recoveryCodes       UserRecoveryCode[]
 
   @@map("users")
 }
@@ -741,6 +749,21 @@ model UserToken {
 
   @@index([userId, purpose])
   @@map("user_tokens")
+}
+
+/// USR-20: single-use 2FA recovery codes (HMAC-SHA256 hex digest only).
+model UserRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId])
+  @@map("user_recovery_codes")
 }
 
 /// INT-02: one row per marketplace sync job (log + state). The queue job only carries
