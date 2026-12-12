@@ -1,8 +1,10 @@
 import {
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccessService } from '../access/access.service.js';
 import { AiEngineService } from '../ai-engine/ai-engine.service.js';
@@ -10,6 +12,8 @@ import type { AiQuotaService } from '../ai-engine/ai-quota.service.js';
 import { RuleAiProvider } from '../ai-engine/providers/rule-ai.provider.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
+import type { ImagesService } from '../catalog/images.service.js';
+import type { ProductsService } from '../catalog/products.service.js';
 import type { TenantPrismaClient } from '../database/prisma.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { AiUploadService } from './ai-upload.service.js';
@@ -19,7 +23,6 @@ const TENANT_B = '22222222-2222-4222-8222-222222222222';
 const COMPANY_ID = '33333333-3333-4333-8333-333333333333';
 const PRODUCT_ID = '44444444-4444-4444-8444-444444444444';
 const IMAGE_ID = '55555555-5555-4555-8555-555555555555';
-const CATEGORY_ID = '66666666-6666-4666-8666-666666666666';
 
 const USER: AuthUser = {
   sub: '77777777-7777-4777-8777-777777777777',
@@ -29,26 +32,35 @@ const USER: AuthUser = {
 };
 
 function makeHarness() {
-  const product = {
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-    update: vi.fn(),
+  const current = {
+    id: PRODUCT_ID,
+    name: 'Ürün',
+    description: 'İlk açıklama' as string | null,
+    categoryId: null as string | null,
   };
-  const productImage = {
-    findFirst: vi.fn(),
+  const products = {
+    aiContexts: vi.fn(),
+    categoryRefs: vi.fn().mockResolvedValue([]),
+    applyAiContent: vi.fn(),
   };
-  const category = {
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-  };
-  const prisma = {
-    product,
-    productImage,
-    category,
-    $transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) =>
-      fn({ product, productImage, category }),
-    ),
-  };
+  const patches: unknown[] = [];
+  products.applyAiContent.mockImplementation(
+    async (
+      _user: unknown,
+      _companyId: unknown,
+      _productId: unknown,
+      build: (
+        c: typeof current,
+        tx: unknown,
+      ) => Promise<{ patch: unknown; finish: () => Promise<unknown> }>,
+    ) => {
+      const change = await build(current, {});
+      patches.push(change.patch);
+      return change.finish();
+    },
+  );
+  const images = { readForAnalysis: vi.fn() };
+  const prisma = {};
 
   const assertCompanyPermission = vi.fn().mockResolvedValue(undefined);
   const access = { assertCompanyPermission } as unknown as AccessService;
@@ -66,8 +78,8 @@ function makeHarness() {
       totalCostKurus: 0,
       remainingRequests: 100,
     }),
-    reserveSlot: vi.fn().mockResolvedValue(true),
-    reserveSlotOrThrow: vi.fn().mockResolvedValue(undefined),
+    reserveSlot: vi.fn().mockResolvedValue({ reserved: true, period: '2026-12' }),
+    reserveSlotOrThrow: vi.fn().mockResolvedValue('2026-12'),
     releaseSlot: vi.fn().mockResolvedValue(undefined),
     recordUsage: vi.fn().mockResolvedValue(undefined),
   };
@@ -79,96 +91,91 @@ function makeHarness() {
     access,
     audit,
     aiEngine,
+    products as unknown as ProductsService,
+    images as unknown as ImagesService,
   );
 
   return {
     service,
-    product,
-    productImage,
-    category,
+    current,
+    products,
+    images,
+    patches,
+    prisma,
+    aiEngine,
     auditRecord,
     quotaMocks,
     assertCompanyPermission,
   };
 }
 
+const context = (name: string) => ({
+  id: PRODUCT_ID,
+  name,
+  description: null,
+  brandName: undefined,
+  categoryName: undefined,
+});
+const image = async (size: number) => ({
+  id: IMAGE_ID,
+  bytes: await sharp({
+    create: { width: size, height: size, channels: 3, background: '#111111' },
+  })
+    .jpeg()
+    .toBuffer(),
+  contentType: 'image/jpeg',
+  width: size,
+  height: size,
+});
+
 describe('AiUploadService — AIU-02 image attribute extraction & confirmed apply', () => {
-  it('throws 404 when product has no images', async () => {
-    const { service, product, productImage } = makeHarness();
-    product.findFirst.mockResolvedValue({
-      id: PRODUCT_ID,
-      name: 'Siyah Tişört',
-      description: null,
-      brand: null,
-    });
-    productImage.findFirst.mockResolvedValue(null);
+  const apply = (
+    service: AiUploadService,
+    dto: { color?: string; material?: string; confirm?: boolean },
+  ) =>
+    TenantContext.run(TENANT_A, () =>
+      service.applyImageAttributes(USER, COMPANY_ID, {
+        productId: PRODUCT_ID,
+        confirm: true,
+        ...dto,
+      }),
+    );
 
-    await expect(
-      TenantContext.run(TENANT_A, () =>
-        service.extractImageAttributes(USER, COMPANY_ID, {
-          productId: PRODUCT_ID,
-        }),
-      ),
-    ).rejects.toThrow(NotFoundException);
-  });
-
-  it('extracts attributes, flags low confidence, logs audit without storageKey, and never mutates product', async () => {
-    const { service, product, productImage, category, auditRecord, quotaMocks } =
-      makeHarness();
-    product.findFirst.mockResolvedValue({
-      id: PRODUCT_ID,
-      name: 'Özel Seri Ürün',
-      description: 'Yeni',
-      brand: null,
-    });
-    productImage.findFirst.mockResolvedValue({
-      id: IMAGE_ID,
-      storageKey: `tenants/${TENANT_A}/products/${PRODUCT_ID}/thumb.jpg`,
-      contentType: 'image/jpeg',
-      width: 240,
-      height: 240,
-      byteSize: 9000,
-    });
-    category.findMany.mockResolvedValue([{ id: CATEGORY_ID, name: 'Erkek Tişört' }]);
+  it('extracts from the image bytes, audits without internal keys, never writes', async () => {
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue([context('Özel Seri Ürün')]);
+    h.images.readForAnalysis.mockResolvedValue(await image(240));
 
     const res = await TenantContext.run(TENANT_A, () =>
-      service.extractImageAttributes(USER, COMPANY_ID, {
+      h.service.extractImageAttributes(USER, COMPANY_ID, {
         productId: PRODUCT_ID,
         imageId: IMAGE_ID,
       }),
     );
 
-    expect(res.data.lowConfidence).toBe(true);
+    // No color word in the text: it can only come from the pixels.
+    expect(res.data.color.value).toBe('Siyah');
     expect(res.data.reviewRequired).toBe(true);
-    expect(JSON.stringify(res.data)).not.toContain('tenants/');
-    expect(product.update).not.toHaveBeenCalled();
-    expect(quotaMocks.reserveSlotOrThrow).toHaveBeenCalledTimes(1);
-    expect(quotaMocks.recordUsage).toHaveBeenCalledTimes(1);
-    expect(auditRecord).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(auditRecord.mock.calls[0])).not.toContain('tenants/');
+    expect(h.images.readForAnalysis).toHaveBeenCalledWith(
+      USER,
+      PRODUCT_ID,
+      IMAGE_ID,
+    );
+    expect(h.products.applyAiContent).not.toHaveBeenCalled();
+    expect(h.quotaMocks.recordUsage).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(h.auditRecord.mock.calls[0])).not.toContain(
+      'tenants/',
+    );
   });
 
   it('rejects cross-tenant storageKey reference in hints', async () => {
-    const { service, product, productImage, category } = makeHarness();
-    product.findFirst.mockResolvedValue({
-      id: PRODUCT_ID,
-      name: 'Siyah Pamuklu Tişört',
-      description: null,
-      brand: null,
-    });
-    productImage.findFirst.mockResolvedValue({
-      id: IMAGE_ID,
-      storageKey: `tenants/${TENANT_A}/products/${PRODUCT_ID}/img.jpg`,
-      contentType: 'image/jpeg',
-      width: 800,
-      height: 800,
-      byteSize: 50000,
-    });
-    category.findMany.mockResolvedValue([]);
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue([context('Siyah Tişört')]);
+    h.images.readForAnalysis.mockResolvedValue(await image(800));
 
     await expect(
       TenantContext.run(TENANT_A, () =>
-        service.extractImageAttributes(USER, COMPANY_ID, {
+        h.service.extractImageAttributes(USER, COMPANY_ID, {
           productId: PRODUCT_ID,
           hints: `tenants/${TENANT_B}/products/other.jpg`,
         }),
@@ -176,67 +183,91 @@ describe('AiUploadService — AIU-02 image attribute extraction & confirmed appl
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('checks company permission BEFORE confirm:true validation in applyImageAttributes', async () => {
-    const { service, product, assertCompanyPermission } = makeHarness();
-    assertCompanyPermission.mockRejectedValueOnce(new ForbiddenException());
+  it('checks company permission BEFORE confirm:true validation', async () => {
+    const h = makeHarness();
+    h.assertCompanyPermission.mockRejectedValueOnce(new ForbiddenException());
+    const dto = { confirm: false, color: 'Siyah' };
 
-    await expect(
-      TenantContext.run(TENANT_A, () =>
-        service.applyImageAttributes(USER, COMPANY_ID, {
-          productId: PRODUCT_ID,
-          confirm: false,
-          color: 'Siyah',
-        }),
-      ),
-    ).rejects.toThrow(ForbiddenException);
-
-    await expect(
-      TenantContext.run(TENANT_A, () =>
-        service.applyImageAttributes(USER, COMPANY_ID, {
-          productId: PRODUCT_ID,
-          confirm: false,
-          color: 'Siyah',
-        }),
-      ),
-    ).rejects.toThrow(UnprocessableEntityException);
-
-    expect(product.update).not.toHaveBeenCalled();
+    await expect(apply(h.service, dto)).rejects.toThrow(ForbiddenException);
+    await expect(apply(h.service, dto)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    expect(h.products.applyAiContent).not.toHaveBeenCalled();
   });
 
-  it('applies confirmed category, color and material with sanitization and audit', async () => {
-    const { service, product, category, auditRecord } = makeHarness();
-    product.findFirst.mockResolvedValue({
-      id: PRODUCT_ID,
-      categoryId: null,
-      description: 'İlk açıklama',
+  it('is 404 for a product outside the company', async () => {
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue([]);
+
+    await expect(apply(h.service, { color: 'Siyah' })).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(h.products.applyAiContent).not.toHaveBeenCalled();
+  });
+
+  it('never cuts a long description and refuses when the line does not fit', async () => {
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue([context('Ürün')]);
+    h.current.description = 'a'.repeat(9_000);
+    const res = await apply(h.service, { color: 'Siyah' });
+    expect(res.data.description).toBe(
+      `${'a'.repeat(9_000)}\n\nÖzellikler: Renk: Siyah`,
+    );
+
+    h.current.description = 'a'.repeat(9_997);
+    await expect(apply(h.service, { color: 'Siyah' })).rejects.toMatchObject({
+      response: { code: 'DESCRIPTION_TOO_LONG' },
     });
-    category.findFirst.mockResolvedValue({ id: CATEGORY_ID });
-    product.update.mockResolvedValue({
-      id: PRODUCT_ID,
-      categoryId: CATEGORY_ID,
-      description: 'İlk açıklama\n\nÖzellikler: Renk: Siyah, Materyal: Pamuk',
+  });
+
+  it('replaces its own block and keeps the value not sent again', async () => {
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue([context('Ürün')]);
+    h.current.description =
+      'Metin\n\nÖzellikler: Renk: Siyah, Materyal: Pamuk';
+    const res = await apply(h.service, {
+      color: 'Mavi <script>x</script>',
+    });
+    expect(res.data.description).toMatch(
+      /^Metin\n\nÖzellikler: Renk: Mavi.*, Materyal: Pamuk$/,
+    );
+    expect(res.data.description).not.toContain('<script>');
+    expect(res.data.appliedFields).toEqual(['color']);
+  });
+});
+
+describe('AiUploadService — AIU-03 bulk provider failures', () => {
+  it('keeps finished suggestions, stops after three failures and audits', async () => {
+    const h = makeHarness();
+    h.products.aiContexts.mockResolvedValue(
+      Array.from({ length: 6 }, (_, i) => ({ ...context('Ürün'), id: `p${i}` })),
+    );
+    const ok = { title: 't', description: 'd', keywords: [], model: 'm' };
+    const generate = vi
+      .spyOn(h.aiEngine, 'tryGenerateMarketplaceSuggestion')
+      .mockResolvedValueOnce(ok as never)
+      .mockRejectedValue(new ServiceUnavailableException());
+    Object.assign(h.prisma, {
+      company: { findUnique: vi.fn().mockResolvedValue({ id: COMPANY_ID }) },
+      aiProductSuggestion: {
+        create: vi.fn().mockResolvedValue({
+          id: 's1',
+          createdAt: new Date(),
+          appliedAt: null,
+        }),
+      },
     });
 
     const res = await TenantContext.run(TENANT_A, () =>
-      service.applyImageAttributes(USER, COMPANY_ID, {
-        productId: PRODUCT_ID,
-        confirm: true,
-        categoryId: CATEGORY_ID,
-        color: 'Siyah <script>alert(1)</script>',
-        material: 'Pamuk',
-      }),
+      h.service.bulkEnrich(USER, COMPANY_ID, { channel: 'trendyol' }),
     );
 
-    expect(res.data.categoryId).toBe(CATEGORY_ID);
-    expect(res.data.appliedFields).toEqual(['categoryId', 'color', 'material']);
-    expect(product.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          categoryId: CATEGORY_ID,
-          description: expect.not.stringContaining('<script>'),
-        }),
-      }),
-    );
-    expect(auditRecord).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledTimes(4);
+    expect(res.data.processedCount).toBe(1);
+    expect(res.data.failedProductIds).toEqual(['p1', 'p2', 'p3']);
+    expect(res.data.skippedProductIds).toEqual(['p4', 'p5']);
+    expect(res.data.stoppedByProvider).toBe(true);
+    expect(res.data.stoppedByQuota).toBe(false);
+    expect(h.auditRecord).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
@@ -9,6 +10,8 @@ import { AiEngineService } from '../ai-engine/ai-engine.service.js';
 import { sanitizeAiText } from '../ai-engine/ai-guard.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
+import { ImagesService } from '../catalog/images.service.js';
+import { ProductsService } from '../catalog/products.service.js';
 import {
   InjectPrisma,
   type TenantPrismaClient,
@@ -24,7 +27,54 @@ import type {
 } from './ai-upload.dto.js';
 
 const MODULE = 'ai-upload';
-const MAX_DESCRIPTION_LENGTH = 4000;
+/** Same limit as the product API (catalog.dto). */
+const MAX_DESCRIPTION_LENGTH = 10_000;
+const BULK_DEADLINE_MS = 60_000;
+/** A failed upstream call may still be billed, so a broken provider must not be hammered. */
+const BULK_MAX_CONSECUTIVE_FAILURES = 3;
+
+const ATTRIBUTE_BLOCK =
+  /(?:^|\n\n)Özellikler: ((?:Renk|Materyal): [^\n]*)$/;
+
+/**
+ * Adds or replaces the trailing "Özellikler:" line. Existing text is never cut;
+ * a value not given now keeps its earlier one.
+ */
+function withAttributes(
+  description: string | null,
+  color: string,
+  material: string,
+): string {
+  const text = (description ?? '').trim();
+  const block = ATTRIBUTE_BLOCK.exec(text);
+  const previous = (label: string) =>
+    block?.[1].match(
+      new RegExp(`${label}: (.*?)(?=, (?:Renk|Materyal): |$)`),
+    )?.[1] ?? '';
+  const parts = [
+    ['Renk', color || previous('Renk')],
+    ['Materyal', material || previous('Materyal')],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `${label}: ${value}`);
+  const base = block ? text.slice(0, block.index).trim() : text;
+  const suffix = `Özellikler: ${parts.join(', ')}`;
+  const result = base ? `${base}\n\n${suffix}` : suffix;
+  if (result.length > MAX_DESCRIPTION_LENGTH) {
+    throw new UnprocessableEntityException({
+      code: 'DESCRIPTION_TOO_LONG',
+      message:
+        'Özellikler eklenirse ürün açıklaması sınırı aşılır; açıklamayı kısaltın',
+    });
+  }
+  return result;
+}
+
+const productMissing = () =>
+  new NotFoundException({
+    code: 'PRODUCT_NOT_FOUND',
+    message: 'Ürün bulunamadı',
+  });
 
 @Injectable()
 export class AiUploadService {
@@ -33,7 +83,18 @@ export class AiUploadService {
     private readonly access: AccessService,
     private readonly audit: AuditService,
     private readonly aiEngine: AiEngineService,
+    private readonly products: ProductsService,
+    private readonly images: ImagesService,
   ) {}
+
+  private async productContext(companyId: string, productId: string) {
+    const [product] = await this.products.aiContexts(companyId, {
+      ids: [productId],
+      take: 1,
+    });
+    if (!product) throw productMissing();
+    return product;
+  }
 
   async generate(
     user: AuthUser,
@@ -43,19 +104,7 @@ export class AiUploadService {
     await this.access.assertCompanyPermission(user, companyId, 'products:write');
 
     const tenantId = TenantContext.requireTenantId();
-    const product = await this.prisma.product.findFirst({
-      where: { id: dto.productId, companyId, deletedAt: null },
-      include: {
-        category: { select: { name: true } },
-        brand: { select: { name: true } },
-      },
-    });
-    if (!product) {
-      throw new NotFoundException({
-        code: 'PRODUCT_NOT_FOUND',
-        message: 'Ürün bulunamadı',
-      });
-    }
+    const product = await this.productContext(companyId, dto.productId);
 
     // AiEngineService atomically reserves quota BEFORE calling provider and records usage.
     const generated = await this.aiEngine.generateMarketplaceSuggestion({
@@ -63,8 +112,8 @@ export class AiUploadService {
       channel: dto.channel,
       productName: product.name,
       currentDescription: product.description,
-      brandName: product.brand?.name,
-      categoryName: product.category?.name,
+      brandName: product.brandName,
+      categoryName: product.categoryName,
       hints: dto.hints,
     });
 
@@ -133,17 +182,8 @@ export class AiUploadService {
       });
     }
 
-    const products = await this.prisma.product.findMany({
-      where: {
-        companyId,
-        deletedAt: null,
-        ...(dto.productIds ? { id: { in: dto.productIds } } : {}),
-      },
-      include: {
-        category: { select: { name: true } },
-        brand: { select: { name: true } },
-      },
-      orderBy: { createdAt: 'asc' },
+    const products = await this.products.aiContexts(companyId, {
+      ids: dto.productIds,
       take: 50,
     });
 
@@ -152,23 +192,37 @@ export class AiUploadService {
       ReturnType<AiUploadService['serializeSuggestion']>
     > = [];
     const skippedProductIds: string[] = [];
+    const failedProductIds: string[] = [];
     let stoppedByQuota = false;
+    let stoppedByProvider = false;
+    let consecutiveFailures = 0;
+    const deadline = Date.now() + BULK_DEADLINE_MS;
 
     for (const product of products) {
-      if (stoppedByQuota) {
+      if (stoppedByQuota || stoppedByProvider || Date.now() > deadline) {
         skippedProductIds.push(product.id);
         continue;
       }
 
-      const generated = await this.aiEngine.tryGenerateMarketplaceSuggestion({
-        tenantId,
-        channel: dto.channel,
-        productName: product.name,
-        currentDescription: product.description,
-        brandName: product.brand?.name,
-        categoryName: product.category?.name,
-        hints: dto.hints,
-      });
+      let generated;
+      try {
+        generated = await this.aiEngine.tryGenerateMarketplaceSuggestion({
+          tenantId,
+          channel: dto.channel,
+          productName: product.name,
+          currentDescription: product.description,
+          brandName: product.brandName,
+          categoryName: product.categoryName,
+          hints: dto.hints,
+        });
+      } catch (error) {
+        if (!(error instanceof ServiceUnavailableException)) throw error;
+        failedProductIds.push(product.id);
+        stoppedByProvider =
+          ++consecutiveFailures >= BULK_MAX_CONSECUTIVE_FAILURES;
+        continue;
+      }
+      consecutiveFailures = 0;
 
       if (!generated) {
         stoppedByQuota = true;
@@ -209,8 +263,11 @@ export class AiUploadService {
         channel: dto.channel,
         totalTargeted: products.length,
         processedCount: suggestions.length,
-        skippedQuotaCount: skippedProductIds.length,
+        skippedQuotaCount: stoppedByQuota ? skippedProductIds.length : 0,
+        skippedCount: skippedProductIds.length,
+        failedCount: failedProductIds.length,
         stoppedByQuota,
+        stoppedByProvider,
       },
     });
 
@@ -219,8 +276,10 @@ export class AiUploadService {
         channel: dto.channel,
         totalTargeted: products.length,
         processedCount: suggestions.length,
-        skippedQuotaCount: skippedProductIds.length,
+        skippedQuotaCount: stoppedByQuota ? skippedProductIds.length : 0,
         stoppedByQuota,
+        stoppedByProvider,
+        failedProductIds,
         remainingQuota: finalUsage.remainingRequests,
         suggestions,
         skippedProductIds,
@@ -241,60 +300,24 @@ export class AiUploadService {
 
     const tenantId = TenantContext.requireTenantId();
 
-    const product = await this.prisma.product.findFirst({
-      where: { id: dto.productId, companyId, deletedAt: null },
-      include: {
-        brand: { select: { name: true } },
-      },
-    });
-    if (!product) {
-      throw new NotFoundException({
-        code: 'PRODUCT_NOT_FOUND',
-        message: 'Ürün bulunamadı',
-      });
-    }
-
-    const image = await this.prisma.productImage.findFirst({
-      where: {
-        productId: product.id,
-        companyId,
-        deletedAt: null,
-        ...(dto.imageId ? { id: dto.imageId } : {}),
-      },
-      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      select: {
-        id: true,
-        storageKey: true,
-        contentType: true,
-        width: true,
-        height: true,
-        byteSize: true,
-      },
-    });
-    if (!image) {
-      throw new NotFoundException({
-        code: 'IMAGE_NOT_FOUND',
-        message: 'Ürün görseli bulunamadı',
-      });
-    }
-
-    const availableCategories = await this.prisma.category.findMany({
-      where: { deletedAt: null },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-      take: 100,
-    });
+    const product = await this.productContext(companyId, dto.productId);
+    const image = await this.images.readForAnalysis(
+      user,
+      product.id,
+      dto.imageId,
+    );
+    const availableCategories = await this.products.categoryRefs(200);
 
     const extracted = await this.aiEngine.extractImageAttributes({
       tenantId,
-      storageKey: image.storageKey,
+      imageBytes: image.bytes,
       contentType: image.contentType,
       width: image.width,
       height: image.height,
-      byteSize: image.byteSize,
+      byteSize: image.bytes.byteLength,
       productName: product.name,
       currentDescription: product.description,
-      brandName: product.brand?.name,
+      brandName: product.brandName,
       hints: dto.hints,
       availableCategories,
     });
@@ -359,94 +382,65 @@ export class AiUploadService {
     }
 
     const now = new Date();
-    return this.prisma.$transaction(async (tx) => {
-      const product = await tx.product.findFirst({
-        where: { id: dto.productId, companyId, deletedAt: null },
-        select: { id: true, categoryId: true, description: true },
-      });
-      if (!product) {
-        throw new NotFoundException({
-          code: 'PRODUCT_NOT_FOUND',
-          message: 'Ürün bulunamadı',
-        });
-      }
-
-      if (dto.categoryId) {
-        const category = await tx.category.findFirst({
-          where: { id: dto.categoryId, deletedAt: null },
-          select: { id: true },
-        });
-        if (!category) {
-          throw new NotFoundException({
-            code: 'CATEGORY_NOT_FOUND',
-            message: 'Kategori bulunamadı',
-          });
+    await this.productContext(companyId, dto.productId);
+    return this.products.applyAiContent(
+      user,
+      companyId,
+      dto.productId,
+      async (product, tx) => {
+        const appliedFields: string[] = [];
+        const patch: { categoryId?: string; description?: string } = {};
+        if (dto.categoryId) {
+          patch.categoryId = dto.categoryId;
+          appliedFields.push('categoryId');
         }
-      }
-
-      const appliedFields: string[] = [];
-      const updateData: { categoryId?: string; description?: string } = {};
-
-      if (dto.categoryId) {
-        updateData.categoryId = dto.categoryId;
-        appliedFields.push('categoryId');
-      }
-
-      if (shouldAppend && (cleanColor || cleanMaterial)) {
-        const parts: string[] = [];
-        if (cleanColor) {
-          parts.push(`Renk: ${cleanColor}`);
-          appliedFields.push('color');
+        if (shouldAppend && (cleanColor || cleanMaterial)) {
+          patch.description = withAttributes(
+            product.description,
+            cleanColor,
+            cleanMaterial,
+          );
+          if (cleanColor) appliedFields.push('color');
+          if (cleanMaterial) appliedFields.push('material');
         }
-        if (cleanMaterial) {
-          parts.push(`Materyal: ${cleanMaterial}`);
-          appliedFields.push('material');
-        }
-        const suffix = `Özellikler: ${parts.join(', ')}`;
-        const base = (product.description ?? '').trim();
-        updateData.description = (base ? `${base}\n\n${suffix}` : suffix).slice(
-          0,
-          MAX_DESCRIPTION_LENGTH,
-        );
-      }
-
-      const updated = await tx.product.update({
-        where: { id: product.id },
-        data: updateData,
-        select: { id: true, categoryId: true, description: true },
-      });
-
-      await this.audit.record(
-        {
-          action: 'UPDATE',
-          module: MODULE,
-          entityType: 'Product',
-          entityId: product.id,
-          actorUserId: user.sub,
-          before: {
-            categoryId: product.categoryId,
-            description: product.description,
+        const after = {
+          categoryId: patch.categoryId ?? product.categoryId,
+          description: patch.description ?? product.description,
+        };
+        return {
+          patch,
+          finish: async () => {
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: 'Product',
+                entityId: product.id,
+                actorUserId: user.sub,
+                before: {
+                  categoryId: product.categoryId,
+                  description: product.description,
+                },
+                after: {
+                  ...after,
+                  appliedFields,
+                  appliedAt: now.toISOString(),
+                },
+              },
+              tx,
+            );
+            return {
+              data: {
+                productId: product.id,
+                ...after,
+                appliedFields,
+                appliedAt: now.toISOString(),
+              },
+            };
           },
-          after: {
-            categoryId: updated.categoryId,
-            description: updated.description,
-            appliedFields,
-            appliedAt: now.toISOString(),
-          },
-        },
-        tx,
-      );
-
-      return {
-        data: {
-          productId: updated.id,
-          categoryId: updated.categoryId,
-          description: updated.description,
-          appliedFields,
-          appliedAt: now.toISOString(),
-        },
-      };
-    });
+        };
+      },
+    );
   }
 
   async list(
@@ -520,67 +514,56 @@ export class AiUploadService {
     }
 
     const now = new Date();
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const claimed = await tx.aiProductSuggestion.updateMany({
-        where: { id, status: 'pending' },
-        data: {
-          status: 'applied',
-          approvedBy: user.sub,
-          appliedAt: now,
-        },
-      });
-      if (claimed.count === 0) {
-        throw new ConflictException({
-          code: 'SUGGESTION_STATE_CONFLICT',
-          message: 'Yalnızca onay bekleyen (pending) öneriler uygulanabilir',
-        });
-      }
-
-      const productBefore = await tx.product.findFirst({
-        where: {
-          id: existing.productId,
-          companyId: existing.companyId,
-          deletedAt: null,
-        },
-        select: { id: true, name: true, description: true },
-      });
-      if (!productBefore) {
-        throw new NotFoundException({
-          code: 'PRODUCT_NOT_FOUND',
-          message: 'Ürün bulunamadı',
-        });
-      }
-
-      await tx.product.update({
-        where: { id: productBefore.id },
-        data: {
-          name: nextTitle.slice(0, 250),
-          description: nextDescription,
-        },
-      });
-
-      await this.audit.record(
-        {
-          action: 'UPDATE',
-          module: MODULE,
-          entityType: 'AiProductSuggestion',
-          entityId: id,
-          actorUserId: user.sub,
-          before: {
-            status: 'pending',
-            productName: productBefore.name,
-          },
-          after: {
+    await this.productContext(existing.companyId, existing.productId);
+    const updated = await this.products.applyAiContent(
+      user,
+      existing.companyId,
+      existing.productId,
+      async (productBefore, tx) => {
+        const claimed = await tx.aiProductSuggestion.updateMany({
+          where: { id, status: 'pending' },
+          data: {
             status: 'applied',
-            productName: nextTitle.slice(0, 250),
-            appliedAt: now.toISOString(),
+            approvedBy: user.sub,
+            appliedAt: now,
           },
-        },
-        tx,
-      );
-
-      return tx.aiProductSuggestion.findUniqueOrThrow({ where: { id } });
-    });
+        });
+        if (claimed.count === 0) {
+          throw new ConflictException({
+            code: 'SUGGESTION_STATE_CONFLICT',
+            message: 'Yalnızca onay bekleyen (pending) öneriler uygulanabilir',
+          });
+        }
+        return {
+          patch: {
+            name: nextTitle.slice(0, 250),
+            description: nextDescription,
+          },
+          finish: async () => {
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: 'AiProductSuggestion',
+                entityId: id,
+                actorUserId: user.sub,
+                before: {
+                  status: 'pending',
+                  productName: productBefore.name,
+                },
+                after: {
+                  status: 'applied',
+                  productName: nextTitle.slice(0, 250),
+                  appliedAt: now.toISOString(),
+                },
+              },
+              tx,
+            );
+            return tx.aiProductSuggestion.findUniqueOrThrow({ where: { id } });
+          },
+        };
+      },
+    );
 
     return { data: this.serializeSuggestion(updated) };
   }

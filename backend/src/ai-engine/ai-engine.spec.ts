@@ -1,3 +1,5 @@
+import type { AiProviderCallError } from './providers/ai-provider.interface.js';
+import sharp from 'sharp';
 import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TenantContext } from '../tenancy/tenant-context.js';
@@ -32,8 +34,8 @@ function makeMockQuota(overrides: Partial<AiQuotaService> = {}) {
       totalCostKurus: 0,
       remainingRequests: 100,
     }),
-    reserveSlot: vi.fn().mockResolvedValue(true),
-    reserveSlotOrThrow: vi.fn().mockResolvedValue(undefined),
+    reserveSlot: vi.fn().mockResolvedValue({ reserved: true, period: '2026-12' }),
+    reserveSlotOrThrow: vi.fn().mockResolvedValue('2026-12'),
     releaseSlot: vi.fn().mockResolvedValue(undefined),
     recordUsage: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -99,6 +101,7 @@ describe('AIE-01 ai-engine config', () => {
     });
     expect(cfg).toEqual({
       provider: 'openai-compatible',
+      maxOutputTokens: 1024,
       apiKey: 'sk-valid-key-1234567890',
       model: 'gpt-4o-mini',
       baseUrl: 'https://api.openai.com/v1',
@@ -208,7 +211,8 @@ describe('AIE-01 & AIU-02 AiEngineService + RuleAiProvider', () => {
     expect(result.category.lowConfidence).toBe(false);
     expect(result.lowConfidence).toBe(false);
     expect(result.reviewRequired).toBe(false);
-    expect(result.warnings).toHaveLength(0);
+    // Only the standing note that the rule provider reads color alone.
+    expect(result.warnings).toEqual([expect.stringContaining('yalnız rengi')]);
     expect(quota.mocks.reserveSlotOrThrow).toHaveBeenCalledTimes(1);
     expect(quota.mocks.recordUsage).toHaveBeenCalledTimes(1);
   });
@@ -261,7 +265,7 @@ describe('AIE-01 & AIU-02 AiEngineService + RuleAiProvider', () => {
     expect(quota.mocks.recordUsage).not.toHaveBeenCalled();
   });
 
-  it('releases reserved quota slot if provider fails and enforces output DLP/category allowlist centrally', async () => {
+  it('keeps the slot on an unclassified provider failure and enforces output DLP/category allowlist centrally', async () => {
     const quota = makeMockQuota();
     const failingProvider: AiProvider = {
       code: 'rule',
@@ -296,7 +300,8 @@ describe('AIE-01 & AIU-02 AiEngineService + RuleAiProvider', () => {
         }),
       ),
     ).rejects.toThrow('upstream down');
-    expect(quota.mocks.releaseSlot).toHaveBeenCalledTimes(1);
+    // An unclassified failure may have been billed: the slot stays used.
+    expect(quota.mocks.releaseSlot).not.toHaveBeenCalled();
 
     const extracted = await TenantContext.run(TENANT_A, () =>
       service.extractImageAttributes({
@@ -358,6 +363,11 @@ describe('OpenAiCompatibleAiProvider', () => {
     });
 
     const out = await provider.extractImageAttributes({
+      imageBytes: await sharp({
+        create: { width: 8, height: 8, channels: 3, background: '#000080' },
+      })
+        .jpeg()
+        .toBuffer(),
       contentType: 'image/jpeg',
       width: 1000,
       height: 1000,
@@ -453,5 +463,81 @@ describe('OpenAiCompatibleAiProvider', () => {
       }),
     ).rejects.toThrow(ServiceUnavailableException);
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OpenAiCompatibleAiProvider accounting & vision', () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const provider = () =>
+    new OpenAiCompatibleAiProvider({
+      apiKey: 'k'.repeat(32),
+      model: 'm',
+      baseUrl: 'https://ai.example.com/v1',
+      timeoutMs: 1000,
+    });
+  const input = (imageBytes?: Buffer) => ({
+    imageBytes,
+    contentType: 'image/png',
+    width: 900,
+    height: 900,
+    productName: 'Ürün',
+    currentDescription: '',
+    brandName: '',
+    hints: '',
+    availableCategories: [],
+  });
+  const png = () =>
+    sharp({
+      create: { width: 900, height: 900, channels: 3, background: '#cc0000' },
+    })
+      .withExif({ IFD0: { Artist: 'gizli-kisi' } })
+      .png()
+      .toBuffer();
+  const failure = async (error: unknown) => {
+    globalThis.fetch = vi.fn().mockRejectedValue(error);
+    return provider()
+      .extractImageAttributes(input(await png()))
+      .catch((e: unknown) => e) as Promise<AiProviderCallError>;
+  };
+
+  it('refunds only a request that certainly never arrived', async () => {
+    const refused = Object.assign(new TypeError('fetch failed'), {
+      cause: { code: 'ECONNREFUSED' },
+    });
+    expect((await failure(refused)).refundable).toBe(true);
+    const reset = Object.assign(new TypeError('fetch failed'), {
+      cause: { code: 'ECONNRESET' },
+    });
+    expect((await failure(reset)).refundable).toBe(false);
+  });
+
+  it('sends a small metadata-free JPEG, and nothing without a readable image', async () => {
+    const send = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: '{}' } }] }),
+      ),
+    );
+    globalThis.fetch = send;
+    await provider().extractImageAttributes(input(await png()));
+    const body = JSON.parse((send.mock.calls[0][1] as { body: string }).body) as {
+      max_tokens: number;
+      messages: { content: { image_url?: { url: string } }[] }[];
+    };
+    const url = body.messages[1].content[1].image_url!.url;
+    const sent = Buffer.from(url.split(',')[1], 'base64');
+    const meta = await sharp(sent).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect(meta.width).toBeLessThanOrEqual(512);
+    expect(meta.exif).toBeUndefined();
+    expect(body.max_tokens).toBeGreaterThan(0);
+
+    send.mockClear();
+    await expect(
+      provider().extractImageAttributes(input(Buffer.from('not an image'))),
+    ).rejects.toMatchObject({ refundable: true });
+    expect(send).not.toHaveBeenCalled();
   });
 });

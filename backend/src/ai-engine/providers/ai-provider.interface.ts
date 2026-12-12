@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import type {
   AiChannel,
   AiProviderCode,
@@ -24,6 +25,7 @@ export interface ProviderCopyOutput {
 }
 
 export interface SanitizedImageAttributeInput {
+  imageBytes?: Buffer;
   contentType: string;
   width: number;
   height: number;
@@ -45,6 +47,25 @@ export interface ProviderImageAttributeOutput {
   };
   extraAttributes: Array<{ name: string; value: string; confidence: number }>;
   usage: AiUsageMetrics;
+}
+
+/**
+ * Provider error carrying whether the reserved quota slot may be refunded.
+ * Only definitely-unreached calls (connection refused/DNS, 401, 403, 429) set
+ * `refundable: true`. Timeouts, 5xx and malformed 2xx responses stay charged.
+ */
+export class AiProviderCallError extends ServiceUnavailableException {
+  constructor(
+    message: string,
+    readonly refundable: boolean,
+    readonly fallbackUsage?: {
+      promptTokens: number;
+      completionTokens: number;
+      estimatedCostKurus: number;
+    },
+  ) {
+    super({ code: 'AI_PROVIDER_UNAVAILABLE', message });
+  }
 }
 
 export interface AiProvider {

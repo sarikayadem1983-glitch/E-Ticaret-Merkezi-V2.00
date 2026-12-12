@@ -5,6 +5,9 @@ export const DEFAULT_AI_MONTHLY_LIMIT = 100;
 export const DEFAULT_AI_TIMEOUT_MS = 15_000;
 export const MIN_AI_TIMEOUT_MS = 1_000;
 export const MAX_AI_TIMEOUT_MS = 60_000;
+export const DEFAULT_AI_MAX_OUTPUT_TOKENS = 1024;
+export const MIN_AI_MAX_OUTPUT_TOKENS = 64;
+export const MAX_AI_MAX_OUTPUT_TOKENS = 4096;
 
 export type AiEngineConfig =
   | {
@@ -16,6 +19,7 @@ export type AiEngineConfig =
       provider: 'openai-compatible';
       monthlyRequestLimit: number;
       timeoutMs: number;
+      maxOutputTokens: number;
       apiKey: string;
       model: string;
       baseUrl: string;
@@ -23,7 +27,10 @@ export type AiEngineConfig =
 
 function isPrivateOrReservedIpv4(ip: string): boolean {
   const parts = ip.split('.').map((p) => Number.parseInt(p, 10));
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+  if (
+    parts.length !== 4 ||
+    parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+  ) {
     return true;
   }
   const [a, b] = parts;
@@ -128,9 +135,17 @@ export function loadAiEngineConfig(env: NodeJS.ProcessEnv): AiEngineConfig {
   if (provider === 'openai-compatible') {
     const apiKey = (env.AI_API_KEY ?? '').trim();
     const model = (env.AI_MODEL ?? '').trim();
-    const rawBaseUrl = (
-      env.AI_API_BASE_URL ?? 'https://api.openai.com/v1'
-    ).trim();
+    const rawBaseUrl =
+      (env.AI_API_BASE_URL ?? '').trim() || 'https://api.openai.com/v1';
+    const rawMaxTokens = env.AI_MAX_OUTPUT_TOKENS
+      ? Number.parseInt(env.AI_MAX_OUTPUT_TOKENS.trim(), 10)
+      : DEFAULT_AI_MAX_OUTPUT_TOKENS;
+    const maxOutputTokens =
+      Number.isFinite(rawMaxTokens) &&
+      rawMaxTokens >= MIN_AI_MAX_OUTPUT_TOKENS &&
+      rawMaxTokens <= MAX_AI_MAX_OUTPUT_TOKENS
+        ? rawMaxTokens
+        : DEFAULT_AI_MAX_OUTPUT_TOKENS;
 
     if (apiKey.length < 16) {
       throw new Error('AI_API_KEY en az 16 karakter olmalıdır');
@@ -143,6 +158,7 @@ export function loadAiEngineConfig(env: NodeJS.ProcessEnv): AiEngineConfig {
       provider: 'openai-compatible',
       monthlyRequestLimit,
       timeoutMs,
+      maxOutputTokens,
       apiKey,
       model,
       baseUrl,

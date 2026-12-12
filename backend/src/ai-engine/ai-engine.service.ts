@@ -1,6 +1,12 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import {
+  AI_INPUT_LIMITS,
   LOW_CONFIDENCE_THRESHOLD,
   type AiQuotaSnapshot,
   type ExtractedAttributeItem,
@@ -17,6 +23,7 @@ import {
 import { AiQuotaService } from './ai-quota.service.js';
 import {
   AI_PROVIDER,
+  AiProviderCallError,
   type AiProvider,
 } from './providers/ai-provider.interface.js';
 
@@ -25,11 +32,17 @@ function roundConfidence(value: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+function capText(raw: string | null | undefined, max: number): string {
+  if (!raw) return '';
+  return raw.length > max ? raw.slice(0, max) : raw;
+}
+
 /**
  * AIE-01 core facade:
- * - Provider-agnostic LLM execution
- * - Cross-tenant payload isolation + prompt injection + DLP protection (input & output)
+ * - Provider-agnostic LLM execution with strict input length bounds
+ * - Cross-tenant payload isolation + prompt injection + input/output DLP & marketplace filtering
  * - Atomic pre-call tenant quota reservation & cost accounting (`ai_usage_ledger`)
+ *   with month-boundary period pinning and refundable vs non-refundable failure accounting
  * - Strictly zero access to other modules' tables; outputs are suggestions only.
  */
 @Injectable()
@@ -45,6 +58,23 @@ export class AiEngineService {
 
   getMonthlyLimit(): number {
     return this.quota.getMonthlyLimit();
+  }
+
+  private async handleProviderError(
+    period: string,
+    err: unknown,
+  ): Promise<never> {
+    if (err instanceof AiProviderCallError) {
+      if (err.refundable) {
+        await this.quota.releaseSlot(period).catch(() => {});
+      } else if (err.fallbackUsage) {
+        await this.quota
+          .recordUsage(period, err.fallbackUsage)
+          .catch(() => {});
+      }
+    }
+    // Unknown/unclassified errors keep the slot reserved (fail-closed against free retries).
+    throw err;
   }
 
   /**
@@ -85,14 +115,24 @@ export class AiEngineService {
       ],
     });
 
-    const reserved = await this.quota.reserveSlot();
+    const { reserved, period } = await this.quota.reserveSlot();
     if (!reserved) return null;
 
-    const sName = sanitizeAiText(input.productName);
-    const sDesc = sanitizeAiText(input.currentDescription);
-    const sBrand = sanitizeAiText(input.brandName);
-    const sCat = sanitizeAiText(input.categoryName);
-    const sHints = sanitizeAiText(input.hints);
+    const sName = sanitizeAiText(
+      capText(input.productName, AI_INPUT_LIMITS.maxProductName),
+    );
+    const sDesc = sanitizeAiText(
+      capText(input.currentDescription, AI_INPUT_LIMITS.maxDescription),
+    );
+    const sBrand = sanitizeAiText(
+      capText(input.brandName, AI_INPUT_LIMITS.maxBrandName),
+    );
+    const sCat = sanitizeAiText(
+      capText(input.categoryName, AI_INPUT_LIMITS.maxCategoryName),
+    );
+    const sHints = sanitizeAiText(
+      capText(input.hints, AI_INPUT_LIMITS.maxHints),
+    );
 
     const injectionDetected =
       sName.injectionDetected ||
@@ -119,8 +159,7 @@ export class AiEngineService {
         hints: sHints.cleaned,
       });
     } catch (err) {
-      await this.quota.releaseSlot().catch(() => {});
-      throw err;
+      return await this.handleProviderError(period, err);
     }
 
     const outTitle = sanitizeAiOutput(output.title);
@@ -134,7 +173,7 @@ export class AiEngineService {
       if (sanitizedKw.cleaned) keywords.push(sanitizedKw.cleaned);
     }
 
-    await this.quota.recordUsage({
+    await this.quota.recordUsage(period, {
       promptTokens: output.usage.promptTokens,
       completionTokens: output.usage.completionTokens,
       estimatedCostKurus: output.usage.estimatedCostKurus,
@@ -155,8 +194,8 @@ export class AiEngineService {
   }
 
   /**
-   * AIU-02: Extracts color, material and category suggestions from product image
-   * metadata and context. Flags low-confidence fields clearly for human review.
+   * AIU-02: Extracts color, material and category suggestions from real product
+   * image bytes and context. Flags low-confidence fields clearly for human review.
    */
   async extractImageAttributes(
     input: ImageAttributeExtractionInput,
@@ -173,12 +212,30 @@ export class AiEngineService {
       ],
     });
 
-    await this.quota.reserveSlotOrThrow();
+    if (
+      input.imageBytes &&
+      input.imageBytes.byteLength > AI_INPUT_LIMITS.maxImageBytes
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'AI_IMAGE_TOO_LARGE',
+        message: 'Görsel boyutu AI analiz sınırını aşıyor',
+      });
+    }
 
-    const sName = sanitizeAiText(input.productName);
-    const sDesc = sanitizeAiText(input.currentDescription);
-    const sBrand = sanitizeAiText(input.brandName);
-    const sHints = sanitizeAiText(input.hints);
+    const period = await this.quota.reserveSlotOrThrow();
+
+    const sName = sanitizeAiText(
+      capText(input.productName, AI_INPUT_LIMITS.maxProductName),
+    );
+    const sDesc = sanitizeAiText(
+      capText(input.currentDescription, AI_INPUT_LIMITS.maxDescription),
+    );
+    const sBrand = sanitizeAiText(
+      capText(input.brandName, AI_INPUT_LIMITS.maxBrandName),
+    );
+    const sHints = sanitizeAiText(
+      capText(input.hints, AI_INPUT_LIMITS.maxHints),
+    );
 
     const injectionDetected =
       sName.injectionDetected ||
@@ -193,17 +250,21 @@ export class AiEngineService {
       sHints.redactedCount;
 
     const sanitizedCategories = (input.availableCategories ?? [])
-      .slice(0, 100)
+      .slice(0, AI_INPUT_LIMITS.maxCategories)
       .map((c) => ({
         id: c.id,
-        name: sanitizeAiText(c.name).cleaned,
+        name: sanitizeAiText(capText(c.name, AI_INPUT_LIMITS.maxCategoryName))
+          .cleaned,
       }))
       .filter((c) => c.name.length > 0);
-    const allowedCategoryIds = new Set(sanitizedCategories.map((c) => c.id));
+    const categoryNameById = new Map(
+      sanitizedCategories.map((c) => [c.id, c.name]),
+    );
 
     let raw;
     try {
       raw = await this.provider.extractImageAttributes({
+        imageBytes: input.imageBytes,
         contentType: input.contentType,
         width: input.width,
         height: input.height,
@@ -215,8 +276,7 @@ export class AiEngineService {
         availableCategories: sanitizedCategories,
       });
     } catch (err) {
-      await this.quota.releaseSlot().catch(() => {});
-      throw err;
+      return await this.handleProviderError(period, err);
     }
 
     const cleanColor = raw.color.value ? sanitizeAiOutput(raw.color.value) : null;
@@ -232,6 +292,17 @@ export class AiEngineService {
       (cleanMaterial?.redactedCount ?? 0) +
       (cleanCatName?.redactedCount ?? 0);
 
+    // Provider-independent allowlist & consistency enforcement on matchedCategoryId:
+    // if matchedCategoryId is valid, align suggestedName to the authoritative catalog category name.
+    const verifiedCategoryId =
+      raw.category.matchedCategoryId &&
+      categoryNameById.has(raw.category.matchedCategoryId)
+        ? raw.category.matchedCategoryId
+        : null;
+    const authoritativeCatName = verifiedCategoryId
+      ? (categoryNameById.get(verifiedCategoryId) ?? null)
+      : cleanCatName?.cleaned || null;
+
     const colorConf = roundConfidence(raw.color.confidence);
     const materialConf = roundConfidence(raw.material.confidence);
     const categoryConf = roundConfidence(raw.category.confidence);
@@ -241,14 +312,7 @@ export class AiEngineService {
     const materialLow =
       !cleanMaterial?.cleaned || materialConf < LOW_CONFIDENCE_THRESHOLD;
     const categoryLow =
-      !cleanCatName?.cleaned || categoryConf < LOW_CONFIDENCE_THRESHOLD;
-
-    // Provider-independent allowlist enforcement on matchedCategoryId
-    const verifiedCategoryId =
-      raw.category.matchedCategoryId &&
-      allowedCategoryIds.has(raw.category.matchedCategoryId)
-        ? raw.category.matchedCategoryId
-        : null;
+      !authoritativeCatName || categoryConf < LOW_CONFIDENCE_THRESHOLD;
 
     const attributes: ExtractedAttributeItem[] = [];
     if (cleanColor?.cleaned) {
@@ -267,10 +331,10 @@ export class AiEngineService {
         lowConfidence: materialLow,
       });
     }
-    if (cleanCatName?.cleaned) {
+    if (authoritativeCatName) {
       attributes.push({
         name: 'Kategori',
-        value: cleanCatName.cleaned,
+        value: authoritativeCatName,
         confidence: categoryConf,
         lowConfidence: categoryLow,
       });
@@ -299,6 +363,11 @@ export class AiEngineService {
       categoryLow;
 
     const warnings: string[] = [];
+    if (this.provider.code === 'rule') {
+      warnings.push(
+        'Kural sağlayıcısı görselden yalnız rengi okur; materyal ve kategori ürün metninden tahmin edilir.',
+      );
+    }
     if (colorLow) {
       warnings.push(
         cleanColor?.cleaned
@@ -315,7 +384,7 @@ export class AiEngineService {
     }
     if (categoryLow) {
       warnings.push(
-        cleanCatName?.cleaned
+        authoritativeCatName
           ? 'Kategori önerisinin güven skoru düşük; uygulamadan önce kontrol edin.'
           : 'Katalog kategorileriyle eşleşen bir kategori tespit edilemedi.',
       );
@@ -326,7 +395,7 @@ export class AiEngineService {
       );
     }
 
-    await this.quota.recordUsage({
+    await this.quota.recordUsage(period, {
       promptTokens: raw.usage.promptTokens,
       completionTokens: raw.usage.completionTokens,
       estimatedCostKurus: raw.usage.estimatedCostKurus,
@@ -344,7 +413,7 @@ export class AiEngineService {
         lowConfidence: materialLow,
       },
       category: {
-        suggestedName: cleanCatName?.cleaned || null,
+        suggestedName: authoritativeCatName,
         matchedCategoryId: verifiedCategoryId,
         confidence: categoryConf,
         lowConfidence: categoryLow,

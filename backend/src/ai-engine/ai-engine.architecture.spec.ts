@@ -1,116 +1,188 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * AIE-01 architectural boundary test (AGENTS.md & TASK_REGISTER.md):
- * `ai-engine` MUST remain completely independent from other domain modules
- * and MUST NEVER access any Prisma table other than `aiUsageLedger`.
- *
- * Uses a strict ALLOWLIST of internal backend/src directories (not a blacklist),
- * resolving every static and dynamic relative import from any subdirectory depth.
+ * AIE-01 boundary (AGENTS.md): `ai-engine` imports only itself, database and
+ * tenancy and reads only `aiUsageLedger`; `ai-upload` reads only its own
+ * `aiProductSuggestion`. Checked on the syntax tree, so line breaks, aliases,
+ * destructuring and element access cannot hide a table.
  */
-const AI_ENGINE_DIR = import.meta.dirname;
-const SRC_ROOT = resolve(AI_ENGINE_DIR, '..');
+const SRC_ROOT = resolve(import.meta.dirname, '..');
+const ENGINE_IMPORTS = new Set(['ai-engine', 'database', 'tenancy']);
+const PRISMA_TYPES = /\b(TenantPrismaClient|PrismaTx|PrismaClient)\b/;
 
-const ALLOWED_INTERNAL_MODULES = new Set(['ai-engine', 'database', 'tenancy']);
-const ALLOWED_PRISMA_MEMBERS = new Set(['aiUsageLedger', '$transaction']);
+function parse(code: string) {
+  return ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
+}
 
-function productionSourceFiles(dir: string): string[] {
+function walk(node: ts.Node, visit: (n: ts.Node) => void): void {
+  visit(node);
+  node.forEachChild((child) => walk(child, visit));
+}
+
+/** Members used on anything that holds a Prisma client, minus the allowed ones. */
+function tableViolations(code: string, allowed: string[]): string[] {
+  const file = parse(code);
+  const clients = new Set<string>(['this.prisma']);
+  const isClient = (e: ts.Expression): boolean => {
+    if (ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e)) {
+      return isClient(e.expression);
+    }
+    if (ts.isAsExpression(e)) return isClient(e.expression);
+    if (ts.isBinaryExpression(e)) return isClient(e.left) || isClient(e.right);
+    if (ts.isConditionalExpression(e)) {
+      return isClient(e.whenTrue) || isClient(e.whenFalse);
+    }
+    return clients.has(e.getText(file));
+  };
+
+  // Seeds (typed names, $transaction callbacks) and aliases, until stable.
+  let size = -1;
+  while (size !== clients.size) {
+    size = clients.size;
+    walk(file, (n) => {
+      if (
+        (ts.isParameter(n) || ts.isVariableDeclaration(n)) &&
+        ts.isIdentifier(n.name) &&
+        ((n.type && PRISMA_TYPES.test(n.type.getText(file))) ||
+          (n.initializer && isClient(n.initializer)))
+      ) {
+        clients.add(n.name.text);
+      }
+      if (
+        ts.isCallExpression(n) &&
+        n.expression.getText(file).endsWith('$transaction')
+      ) {
+        for (const arg of n.arguments) {
+          if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
+            const [tx] = arg.parameters;
+            if (tx) clients.add(tx.name.getText(file));
+          }
+        }
+      }
+    });
+  }
+
+  const found: string[] = [];
+  const check = (member: string) => {
+    if (!allowed.includes(member)) found.push(member);
+  };
+  walk(file, (n) => {
+    if (ts.isPropertyAccessExpression(n) && isClient(n.expression)) {
+      check(n.name.text);
+    }
+    if (ts.isElementAccessExpression(n) && isClient(n.expression)) {
+      const key = n.argumentExpression;
+      check(ts.isStringLiteralLike(key) ? key.text : `[${key.getText(file)}]`);
+    }
+    if (
+      ts.isVariableDeclaration(n) &&
+      ts.isObjectBindingPattern(n.name) &&
+      n.initializer &&
+      isClient(n.initializer)
+    ) {
+      for (const el of n.name.elements) {
+        check((el.propertyName ?? el.name).getText(file));
+      }
+    }
+  });
+  return found;
+}
+
+/** Every relative module a file pulls in, whatever the syntax. */
+function relativeImports(code: string): string[] {
+  const found: string[] = [];
+  walk(parse(code), (n) => {
+    let spec: ts.Node | undefined;
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
+      spec = n.moduleSpecifier;
+    } else if (
+      ts.isCallExpression(n) &&
+      (n.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        n.expression.getText() === 'require')
+    ) {
+      spec = n.arguments[0];
+    } else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) {
+      spec = n.argument.literal;
+    }
+    if (spec && ts.isStringLiteralLike(spec) && spec.text.startsWith('.')) {
+      found.push(spec.text);
+    }
+  });
+  return found;
+}
+
+function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) return productionSourceFiles(full);
+    if (entry.isDirectory()) return sources(full);
     return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
       ? [full]
       : [];
   });
 }
 
-function extractRelativeImportSpecifiers(content: string): string[] {
-  const specifiers: string[] = [];
-  const patterns = [
-    /\b(?:import|export)\b[\s\S]*?\bfrom\s*['"]([^'"]+)['"]/g,
-    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-    /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-  ];
-  for (const re of patterns) {
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(content)) !== null) {
-      if (match[1].startsWith('.')) {
-        specifiers.push(match[1]);
-      }
-    }
-    re.lastIndex = 0;
-  }
-  return specifiers;
-}
+const read = (module: string) =>
+  sources(join(SRC_ROOT, module)).map((path) => ({
+    path,
+    rel: relative(SRC_ROOT, path).replaceAll('\\', '/'),
+    code: readFileSync(path, 'utf8'),
+  }));
 
-describe('AIE-01 ai-engine architectural isolation', () => {
-  const files = productionSourceFiles(AI_ENGINE_DIR);
+describe('AIE-01 architectural isolation', () => {
+  it.each([
+    'class A { f() { return this.prisma\n  .product.findMany(); } }',
+    'class A { f() { const client = this.prisma; return client.product; } }',
+    'class A { f() { const { product } = this.prisma; return product; } }',
+    'class A { f() { return this.prisma["product"]; } }',
+    'class A { f(k: string) { return this.prisma[k]; } }',
+    'const f = (anyName: PrismaTx) => anyName.product.findMany();',
+    'class A { f() { return this.prisma.$transaction((q) => q.product); } }',
+    'class A { f() { return this.prisma.$queryRawUnsafe("x"); } }',
+  ])('detects a foreign table in %j', (code) => {
+    expect(tableViolations(code, ['aiUsageLedger', '$transaction'])).not.toEqual(
+      [],
+    );
+  });
 
-  it('contains production source files to inspect', () => {
+  it('sees side-effect, dynamic and type imports', () => {
+    expect(
+      relativeImports(
+        "import '../a.js'; await import('../b.js'); let c: import('../c.js').C;",
+      ),
+    ).toEqual(['../a.js', '../b.js', '../c.js']);
+  });
+
+  it('ai-engine imports only ai-engine, database and tenancy', () => {
+    const files = read('ai-engine');
     expect(files.length).toBeGreaterThanOrEqual(5);
-  });
-
-  it('only imports from allowlisted internal directories (ai-engine, database, tenancy)', () => {
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const content = readFileSync(file, 'utf8');
-      const relFile = relative(AI_ENGINE_DIR, file).replaceAll('\\', '/');
-      const specifiers = extractRelativeImportSpecifiers(content);
-
-      for (const spec of specifiers) {
-        const target = resolve(dirname(file), spec);
-        const relFromSrc = relative(SRC_ROOT, target).replaceAll('\\', '/');
-        const topDir = relFromSrc.split('/')[0];
-        if (!topDir || topDir === '..' || !ALLOWED_INTERNAL_MODULES.has(topDir)) {
-          violations.push(`${relFile} imports disallowed target ${spec} (resolved: ${relFromSrc})`);
-        }
-      }
-    }
-
+    const violations = files.flatMap(({ path, rel, code }) =>
+      relativeImports(code)
+        .filter((spec) => {
+          const target = relative(SRC_ROOT, resolve(dirname(path), spec));
+          return !ENGINE_IMPORTS.has(target.split(/[\\/]/)[0]);
+        })
+        .map((spec) => `${rel} imports ${spec}`),
+    );
     expect(violations).toEqual([]);
   });
 
-  it('only accesses aiUsageLedger on Prisma clients (never other module tables)', () => {
-    const violations: string[] = [];
-    const prismaAccessRe =
-      /\b(?:this\.prisma|prisma|db|tx|innerTx)\.(\$?[A-Za-z_][A-Za-z0-9_]*)\b/g;
-
-    for (const file of files) {
-      const content = readFileSync(file, 'utf8').replace(
-        /'[^'\n]*'|"[^"\n]*"/g,
-        "''",
-      );
-      const rel = relative(AI_ENGINE_DIR, file).replaceAll('\\', '/');
-      let match: RegExpExecArray | null;
-      while ((match = prismaAccessRe.exec(content)) !== null) {
-        const member = match[1];
-        if (!ALLOWED_PRISMA_MEMBERS.has(member)) {
-          violations.push(`${rel} accesses .${member}`);
-        }
-      }
-      prismaAccessRe.lastIndex = 0;
-    }
-
+  it.each([
+    ['ai-engine', ['aiUsageLedger', '$transaction']],
+    // `company` is an existence check left over from AIU-03.
+    ['ai-upload', ['aiProductSuggestion', '$transaction', 'company']],
+  ])('%s touches only its own tables', (module, allowed) => {
+    const violations = read(module).flatMap(({ rel, code }) =>
+      tableViolations(code, allowed).map((m) => `${rel}: ${m}`),
+    );
     expect(violations).toEqual([]);
   });
 
-  it('never calls TenantContext.runAsSystem or raw SQL', () => {
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const content = readFileSync(file, 'utf8');
-      const rel = relative(AI_ENGINE_DIR, file).replaceAll('\\', '/');
-      if (content.includes('runAsSystem(')) {
-        violations.push(`${rel} calls runAsSystem`);
-      }
-      if (content.includes('$queryRaw') || content.includes('$executeRaw')) {
-        violations.push(`${rel} uses raw SQL`);
-      }
+  it('ai-engine never runs as system', () => {
+    for (const { code } of read('ai-engine')) {
+      expect(code).not.toContain('runAsSystem(');
     }
-
-    expect(violations).toEqual([]);
   });
 });

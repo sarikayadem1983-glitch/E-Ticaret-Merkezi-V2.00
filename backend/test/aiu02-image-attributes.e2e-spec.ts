@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 import type { INestApplication } from '@nestjs/common';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -38,6 +42,12 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
       }
       if (cmd instanceof DeleteObjectCommand) {
         objects.delete(cmd.input.Key!);
+      }
+      if (cmd instanceof GetObjectCommand) {
+        const body = objects.get(cmd.input.Key!)!;
+        return Promise.resolve({
+          Body: { transformToByteArray: () => Promise.resolve(body) },
+        });
       }
       return Promise.resolve({});
     },
@@ -328,5 +338,82 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
     ).body.data;
     expect(usage.requestsCount).toBe(2);
     expect(usage.totalCostKurus).toBeGreaterThanOrEqual(2);
+  });
+
+  it('grants every parallel first request of a month, and never sends a foreign image', async () => {
+    const head = `${String((Date.now() + 7) % 1e8).padStart(8, '0')}4`;
+    const taxNumber = '0123456789'
+      .split('')
+      .map((d) => head + d)
+      .find(isValidVkn);
+    const companyB = (
+      await http()
+        .post('/api/v1/companies')
+        .set(auth(tokenB))
+        .send({
+          legalName: 'AI Eşzamanlı A.Ş.',
+          taxNumber,
+          taxOffice: 'Kadıköy',
+          addressLine: 'Moda Cad.',
+          district: 'Kadıköy',
+          city: 'İstanbul',
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const productB = (
+      await http()
+        .post('/api/v1/products')
+        .set(auth(tokenB))
+        .send({
+          companyId: companyB,
+          name: 'Mavi Tişört',
+          variants: [{ sku: `AIU2-B-${run}` }],
+        })
+        .expect(201)
+    ).body.data.id as string;
+
+    await http()
+      .post(`/api/v1/companies/${companyB}/ai-upload/image-attributes/extract`)
+      .set(auth(tokenB))
+      .send({ productId: productB, imageId: clearImageId })
+      .expect(404);
+
+    const statuses = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        http()
+          .post(`/api/v1/companies/${companyB}/ai-upload/suggestions`)
+          .set(auth(tokenB))
+          .send({ productId: productB, channel: 'trendyol' })
+          .then((r) => r.status),
+      ),
+    );
+    expect(statuses).toEqual(Array(8).fill(201));
+    const usage = (
+      await http().get('/api/v1/ai-upload/usage').set(auth(tokenB)).expect(200)
+    ).body.data;
+    expect(usage.requestsCount).toBe(8);
+  });
+
+  it('keeps a long description whole and refuses what does not fit', async () => {
+    const url = `/api/v1/products/${noImageProductId}`;
+    const apply = () =>
+      http()
+        .post(`/api/v1/companies/${companyId}/ai-upload/image-attributes/apply`)
+        .set(auth())
+        .send({ productId: noImageProductId, confirm: true, color: 'Siyah' });
+    const long = 'a'.repeat(9_000);
+    await http().patch(url).set(auth()).send({ description: long }).expect(200);
+    await apply().expect(200);
+    await apply().expect(200);
+    const stored = (await http().get(url).set(auth()).expect(200)).body.data;
+    expect(stored.description).toBe(`${long}\n\nÖzellikler: Renk: Siyah`);
+
+    await http()
+      .patch(url)
+      .set(auth())
+      .send({ description: 'b'.repeat(9_995) })
+      .expect(200);
+    const refused = await apply().expect(422);
+    expect(refused.body.error.code).toBe('DESCRIPTION_TOO_LONG');
   });
 });

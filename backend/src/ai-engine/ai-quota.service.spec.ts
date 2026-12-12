@@ -10,7 +10,7 @@ const TENANT_A = '11111111-1111-4111-8111-111111111111';
 function makeQuotaService(limitRaw = '2') {
   const aiUsageLedger = {
     findUnique: vi.fn(),
-    upsert: vi.fn().mockResolvedValue({}),
+    createMany: vi.fn().mockResolvedValue({ count: 1 }),
     updateMany: vi.fn(),
   };
   const prisma = {
@@ -37,13 +37,13 @@ describe('AiQuotaService (AIE-01)', () => {
     expect(currentYearMonth(new Date('2026-12-31T23:59:59Z'))).toBe('2026-12');
   });
 
-  it('reserveSlot performs atomic upsert + conditional updateMany under requestsCount < limit', async () => {
+  it('reserveSlot performs insert-if-missing + conditional updateMany under requestsCount < limit', async () => {
     const { aiUsageLedger, service } = makeQuotaService('2');
     aiUsageLedger.updateMany.mockResolvedValueOnce({ count: 1 });
     aiUsageLedger.updateMany.mockResolvedValueOnce({ count: 0 });
 
     const first = await TenantContext.run(TENANT_A, () => service.reserveSlot());
-    expect(first).toBe(true);
+    expect(first.reserved).toBe(true);
     expect(aiUsageLedger.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -57,7 +57,7 @@ describe('AiQuotaService (AIE-01)', () => {
     );
 
     const second = await TenantContext.run(TENANT_A, () => service.reserveSlot());
-    expect(second).toBe(false);
+    expect(second.reserved).toBe(false);
   });
 
   it('reserveSlotOrThrow throws 403 AI_QUOTA_EXCEEDED when atomic claim returns 0', async () => {
@@ -73,11 +73,12 @@ describe('AiQuotaService (AIE-01)', () => {
     const { aiUsageLedger, service } = makeQuotaService('2');
     aiUsageLedger.updateMany.mockResolvedValue({ count: 1 });
 
-    await TenantContext.run(TENANT_A, () => service.releaseSlot());
+    await TenantContext.run(TENANT_A, () => service.releaseSlot('2026-11'));
     expect(aiUsageLedger.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           tenantId: TENANT_A,
+          period: '2026-11',
           requestsCount: { gt: 0 },
         }),
         data: { requestsCount: { decrement: 1 } },
@@ -90,7 +91,7 @@ describe('AiQuotaService (AIE-01)', () => {
     aiUsageLedger.updateMany.mockResolvedValue({ count: 1 });
 
     await TenantContext.run(TENANT_A, () =>
-      service.recordUsage({
+      service.recordUsage('2026-12', {
         promptTokens: Number.NaN,
         completionTokens: Infinity,
         estimatedCostKurus: -5,

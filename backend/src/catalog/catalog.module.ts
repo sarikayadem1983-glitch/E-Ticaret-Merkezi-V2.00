@@ -46,6 +46,6 @@ import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
     ChannelMappingService,
     VariantCostsService,
   ],
-  exports: [ProductsService],
+  exports: [ProductsService, ImagesService],
 })
 export class CatalogModule {}

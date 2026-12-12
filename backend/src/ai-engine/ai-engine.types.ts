@@ -49,6 +49,17 @@ export type AiProviderCode = 'rule' | 'openai-compatible';
  */
 export const LOW_CONFIDENCE_THRESHOLD = 0.7;
 
+/** Input length bounds enforced centrally by AiEngineService to cap upstream token spend. */
+export const AI_INPUT_LIMITS = {
+  maxProductName: 300,
+  maxDescription: 4000,
+  maxBrandName: 150,
+  maxCategoryName: 150,
+  maxHints: 500,
+  maxCategories: 200,
+  maxImageBytes: 10 * 1024 * 1024,
+} as const;
+
 export interface AiUsageMetrics {
   provider: AiProviderCode;
   model: string;
@@ -103,6 +114,11 @@ export interface ImageAttributeExtractionInput {
    * Never sent to external LLM providers and never echoed in output.
    */
   storageKey?: string;
+  /**
+   * Raw image bytes read by the caller module (e.g. via StorageService) so
+   * `ai-engine` can perform real visual/pixel analysis without touching StorageService.
+   */
+  imageBytes?: Buffer;
   contentType: string;
   width: number;
   height: number;

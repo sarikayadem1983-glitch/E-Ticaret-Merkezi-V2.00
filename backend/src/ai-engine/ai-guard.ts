@@ -97,6 +97,15 @@ export function redactSensitiveData(raw: string): {
   return { text, redactedCount };
 }
 
+function stripProhibitedMarketplaceContent(raw: string): string {
+  let text = raw;
+  for (const pattern of PROHIBITED_MARKETPLACE_PATTERNS) {
+    text = text.replace(pattern, ' ');
+    pattern.lastIndex = 0;
+  }
+  return text;
+}
+
 /**
  * Strips control characters, prompt-injection directives, PII/secrets,
  * HTML tags, external URLs and marketplace-prohibited promotional phrases.
@@ -119,19 +128,16 @@ export function sanitizeAiText(raw: string | null | undefined): SanitizeResult {
   }
 
   const dlp = redactSensitiveData(text);
-  text = dlp.text;
-
-  for (const pattern of PROHIBITED_MARKETPLACE_PATTERNS) {
-    text = text.replace(pattern, ' ');
-    pattern.lastIndex = 0;
-  }
+  text = stripProhibitedMarketplaceContent(dlp.text);
 
   const cleaned = text.replace(/\s+/g, ' ').trim();
   return { cleaned, injectionDetected, redactedCount: dlp.redactedCount };
 }
 
 /**
- * Scans LLM output to prevent secret/PII/internal-path leakage back to callers.
+ * Scans LLM output to prevent secret/PII/internal-path leakage AND strips
+ * HTML tags, external URLs, phone numbers and marketplace-prohibited phrases
+ * while preserving paragraph newlines.
  */
 export function sanitizeAiOutput(raw: string): {
   cleaned: string;
@@ -144,7 +150,15 @@ export function sanitizeAiOutput(raw: string): {
   }).join('');
 
   const { text, redactedCount } = redactSensitiveData(withoutControls);
-  return { cleaned: text.trim(), redactedCount };
+  const stripped = stripProhibitedMarketplaceContent(text);
+  const cleaned = stripped
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return { cleaned, redactedCount };
 }
 
 export function truncateAtWord(text: string, maxLength: number): string {

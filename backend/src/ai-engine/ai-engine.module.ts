@@ -26,6 +26,7 @@ import { RuleAiProvider } from './providers/rule-ai.provider.js';
             model: config.model,
             baseUrl: config.baseUrl,
             timeoutMs: config.timeoutMs,
+            maxOutputTokens: config.maxOutputTokens,
           });
         }
         return new RuleAiProvider();
