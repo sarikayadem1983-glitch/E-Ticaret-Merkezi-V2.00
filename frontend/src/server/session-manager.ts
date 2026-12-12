@@ -114,14 +114,25 @@ export class SessionManager {
   ): Promise<SendResult> {
     const first = await call(session.accessToken);
     if (first.status !== 401) return { kind: 'ok', response: first };
-    if ((await errorCode(first)) !== 'TOKEN_STALE') {
+    const code = await errorCode(first);
+    // USR-20: wrong TOTP/password on authenticated 2FA actions is a step-up error, not a lost session.
+    if (code === 'INVALID_TWO_FACTOR_CODE' || code === 'INVALID_CREDENTIALS') {
+      return { kind: 'ok', response: first };
+    }
+    if (code !== 'TOKEN_STALE') {
       return this.signOut(sid);
     }
 
     const refreshed = await this.forceRefresh(sid, session);
     if (!refreshed) return this.signOut(sid);
     const retry = await call(refreshed.accessToken);
-    if (retry.status === 401) return this.signOut(sid);
+    if (retry.status === 401) {
+      const retryCode = await errorCode(retry);
+      if (retryCode === 'INVALID_TWO_FACTOR_CODE' || retryCode === 'INVALID_CREDENTIALS') {
+        return { kind: 'ok', response: retry };
+      }
+      return this.signOut(sid);
+    }
     return { kind: 'ok', response: retry };
   }
 

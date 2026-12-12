@@ -466,4 +466,18 @@ describe('matchBffRoute', () => {
     });
     expect(match('GET', 'ai-upload/usage', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
   });
+
+  it('allows USR-20 2FA management routes and refuses public login/2fa through BFF proxy', () => {
+    expect(match('GET', 'auth/2fa/status')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'auth/2fa/setup')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'auth/2fa/confirm')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'auth/2fa/disable')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'auth/2fa/recovery-codes/regenerate')).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('PATCH', 'auth/2fa/policy')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'auth/login/2fa')).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'auth/2fa/status', 'userId=x')).toEqual({ ok: false, status: 400 });
+  });
 });

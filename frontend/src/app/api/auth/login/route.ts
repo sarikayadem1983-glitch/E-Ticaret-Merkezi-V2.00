@@ -13,6 +13,22 @@ import { startSession, withSessionErrors } from '@/server/session';
 const isString = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.length > 0 && v.length <= max;
 
+interface MfaChallengeResponse {
+  mfaRequired: true;
+  challengeToken: string;
+  methods: string[];
+}
+
+function isMfaChallenge(v: unknown): v is MfaChallengeResponse {
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    (v as Record<string, unknown>).mfaRequired === true &&
+    typeof (v as Record<string, unknown>).challengeToken === 'string' &&
+    ((v as Record<string, unknown>).challengeToken as string).length > 0
+  );
+}
+
 /** Signs in through the backend and keeps the tokens server-side; the browser only gets a session cookie. */
 export async function POST(req: Request) {
   return withSessionErrors(async () => {
@@ -35,7 +51,24 @@ export async function POST(req: Request) {
     });
     if (!res.ok) return relay(res);
 
-    const { data } = (await res.json()) as { data: TokenPair };
+    const { data } = (await res.json()) as {
+      data: TokenPair | MfaChallengeResponse;
+    };
+
+    // USR-20: 2FA required — do not create a session cookie yet; return single-purpose challenge.
+    if (isMfaChallenge(data)) {
+      return Response.json(
+        {
+          data: {
+            mfaRequired: true,
+            challengeToken: data.challengeToken,
+            methods: data.methods,
+          },
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+
     const failed = await startSession(data, client);
     return (
       failed ??

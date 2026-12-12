@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 99 / 143 tekil görev ID'si (%69,2) — `DONE-MERGED` (2026-12-12: +INF-17, +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 39, C 3) |
+| Tamamlanan | 100 / 143 tekil görev ID'si (%69,9) — `DONE-MERGED` (2026-12-12: +USR-20, +INF-17, +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 40, C 3) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
@@ -24,7 +24,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | Modül | Tamamlanan / Toplam | % | Not |
 |---|---|---|---|
 | M01 — SaaS altyapısı ve güvenlik (INF) | 20 / 21 | 95 | INF-15 (#209), INF-16 (#210), INF-17 (2026-12-12) dev'de; kalan: INF-14 (Redis HA) |
-| M02 — Kullanıcılar, firmalar, roller (USR) | 28 / 30 | 93 | USR-18 dev'de (2026-12-06), 2 PLANNED |
+| M02 — Kullanıcılar, firmalar, roller (USR) | 29 / 30 | 97 | USR-18 (2026-12-06) ve USR-20 2FA (2026-12-12) dev'de; kalan 1 PLANNED |
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
 | M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de + `/ai-upload` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); AIU-02 AIE-01'i bekliyor |
@@ -43,7 +43,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
 | M19 — Abonelik ve ödeme (SUB) | 3 / 4 | 75 | SUB-01, SUB-03, SUB-04 dev'de; SUB-02 IN-PROGRESS (iyzico adaptörü + `/plan` BFF/UI + eşzamanlı idempotency E2E tamam; `.env` sandbox anahtarları ve canlı doğrulama bekleniyor) |
 | M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 3 / 8 | 38 | OPS-05 dev'de; OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **99 / 143** | **69,2** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
+| **Toplam** | **100 / 143** | **69,9** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
