@@ -65,8 +65,8 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | P0 | INF-11 | 3 | STANDARD | B | PLANNED | Birincil Redis düşünce login/oturum < 1 dk içinde döner | Kaos testi | Yüksek (fail-closed kesinti) | Öneri (onay bekliyor) |
-| INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | P1 | — | 2 | STANDARD | B | PLANNED | `SECURITY.md` §4 maddeleri kapanır | U, E | Orta | Öneri (onay bekliyor) |
-| INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | P1 | — | 2 | STANDARD | B | PLANNED | `script-src` nonce'lu; sayfalar çalışır | F, P | Orta (XSS) | Öneri (onay bekliyor) |
+| INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | P1 | — | 2 | STANDARD | B | DONE-MERGED (PR #209 `78732d4`, 2026-12-11) | `SECURITY.md` §4 maddeleri kapanır | U, E | Orta | Tamamlandı (2026-12-11) |
+| INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | P1 | — | 2 | STANDARD | B | DONE-MERGED (PR #210 `fd0e376`, 2026-12-11) | `script-src` nonce'lu; sayfalar çalışır | F, P | Orta (XSS) | Tamamlandı (2026-12-11) |
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | P0 | INF-11 | 2 | CRITICAL | B | PLANNED | `req.ip` gerçek istemci IP'si; backend internetten erişilemez | Smoke, S | Yüksek | Öneri (onay bekliyor) |
 | INF-18 | Mağaza değiştirmede Redis hatası: sahte "token hırsızlığı" audit'i ve tüm cihazlardan çıkışın önlenmesi | P0 | PR #6 merge | 2 | CRITICAL | A | DONE-MERGED (PR #10, merge `113b522`; dev `f010233`, 2026-10-30) | Switch sırasında Redis hatası → istek 503, refresh zinciri bozulmaz, `REFRESH_REUSE` audit'i yazılmaz | U, E (Redis hata enjeksiyonu) | Yüksek | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | P1 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | Eşzamanlı iki istek tek refresh yapar, oturum açık kalır | F, P | Orta | Öneri (onay bekliyor) |
@@ -162,7 +162,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | PLANNED | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
-| AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | PLANNED | Kota aşımında iş durur, kısmi sonuç raporlanır | E | Orta | Öneri (onay bekliyor) |
+| AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | DONE-MERGED | Kota aşımında iş durur, kısmi sonuç raporlanır (`POST /companies/:companyId/ai-upload/bulk-enrich`, kota dolunca kalanlar atlanır ve kısmi rapor döner) | E | Orta | Tamamlandı (2026-12-12) |
 
 ## M06 — Toplu içe aktarma: Excel/CSV ve URL (`IMP`)
 
@@ -382,7 +382,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | SUB-01 | Plan/paket ve limit modeli (kanal sayısı, ürün, kullanıcı) | P0 | PR #6 merge | 2 | CRITICAL | B | DONE-MERGED (PR #142, merge `575627c`; dev `575627c`, 2026-12-03; CRITICAL: bağımsız inceleme engel yok, 9 düşük bulgunun 7'si düzeltildi, 2'si SUB-04 notu. 2026-12-03 kullanıcı seçimi; katalog kodda, migration yok; plan/kullanım okuma, operatör CLI ile audit'li değişiklik; limit uygulama SUB-04) | Plan değişikliği audit'li | U, E | Orta | Öneri (onay bekliyor) |
-| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | IN-PROGRESS (arayüz + mock #146 merge `5c2028a`; iyzico Checkout Form adaptörü + IYZWSv2 + v3 webhook doğrulama + fail-closed config eklendi, bağımsız inceleme APPROVE; kalan: iyzico sandbox canlı anahtarlarla doğrulama + checkout/webhook HTTP uçları SUB-03 ile) | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
+| SUB-02 | Ödeme sağlayıcı entegrasyonu (ör. iyzico/PayTR; kart saklama sağlayıcıda, tokenization) | P0 | SUB-01 | 5 | CRITICAL | B | IN-PROGRESS (arayüz + mock #146 merge `5c2028a`; iyzico adaptörü #197 `bc6c07b` + billing döngüsü #199 `55994af` + self-servis `/plan` UI & BFF + idempotency sertleştirmesi #207 `c146d47`, tümü bağımsız CRITICAL inceleme APPROVE; kalan: iyzico sandbox/canlı anahtar doğrulaması) | Kart verisi sistemimize girmez (PCI kapsamı dışı); webhook imzalı | U, E, S | Kritik (ödeme) | Öneri (onay bekliyor) |
 | SUB-03 | Faturalama döngüsü: deneme süresi, yenileme, başarısız ödeme takibi (dunning), abonelik faturası | P0 | SUB-02, EFT-02 | 4 | CRITICAL | B | DONE-MERGED (migration `20261211180000_sub03_subscriptions` dev DB 31/31 güncel `verify.sql` 4/4; `GET /billing/subscription`, `POST /billing/checkout` idempotent, `POST /billing/subscription/cancel`, `POST /billing/webhooks/:provider` imzalı `rawBody` + `eventId` PK tekilleştirme + atomik `PlansService.changePlanInTx` + dunning 1/3/7 gün; bağımsız CRITICAL inceleme APPROVE) | Çift tahsilat olmaz (idempotent) | U, E | Yüksek | Öneri (onay bekliyor) |
 | SUB-04 | Limit uygulama (feature gating) ve plan aşımı uyarısı | P1 | SUB-01 | 3 | STANDARD | B | DONE-MERGED (PR #144, merge `6029902`; dev `6029902`, 2026-12-03; dev'de mevcut mağaza `aya` ve 2 smoke mağazası operatör CLI ile `business` paketine alındı (audit'li); 2026-12-03; kararlar: kullanıcı koltuğu = aktif üye + bekleyen süresi dolmamış davet; ürün = silinmemiş tüm ürünler (taslak/arşiv dahil); yumuşak limit, kilitsiz. SUB-01 inceleme notu: kullanıcı limitinde bekleyen davetler ve pasif üyeler sayılacak mı, ürün limitinde taslak/arşiv sayılacak mı kararlaştırılmalı; aksi halde davetle limit aşılır. Ödeme ile `billing:read` izni düşünülmeli) | Limit hem API'de hem UI'da uygulanır | E | Orta | Öneri (onay bekliyor) |
 
@@ -479,8 +479,8 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | DONE-MERGED (PR #159) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | DONE-MERGED (PR #157) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
-| INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
+| INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-11) |
+| INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-11) |
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-19 | BFF `forceRefresh` yarışı (`stillNeeded`) nedeniyle oturum kapanması | DONE-MERGED (PR #78; dev `804886c`, 2026-11-22) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INF-20 | Kayıtta `409` ile hesap varlığının sızması (kullanıcı numaralandırma) | DONE-MERGED (PR #81) | 1 | CRITICAL | Öneri (onaylandı) |
@@ -552,7 +552,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | PLANNED | 2 | STANDARD | Öneri (onay bekliyor) |
+| AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-12) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-PZR-02 | Pazarama stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |

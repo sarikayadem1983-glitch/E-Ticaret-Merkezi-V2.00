@@ -1,4 +1,8 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsOptional,
@@ -54,4 +58,23 @@ export class UsageQuery {
   @IsOptional()
   @Matches(/^[0-9]{4}-(0[1-9]|1[0-2])$/)
   period?: string;
+}
+
+export class BulkEnrichDto {
+  @IsIn(AI_CHANNELS)
+  channel!: AiChannel;
+
+  /** Target product IDs (max 50). If omitted, enriches up to 50 company products. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  productIds?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  hints?: string;
 }
