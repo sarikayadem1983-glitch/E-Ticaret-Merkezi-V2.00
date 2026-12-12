@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BarChart3, Boxes, Scale, TrendingUp } from 'lucide-react';
+import { BarChart3, Boxes, Download, LineChart, Scale, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
@@ -107,6 +107,24 @@ export default function ReportsPage() {
                 <Scale className="size-4" aria-hidden />
                 Hakediş &amp; mutabakat
               </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10">
+              <Link href="/reports/analytics">
+                <LineChart className="size-4" aria-hidden />
+                Gelişmiş analitik
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10">
+              <a href={`/api/bff/reports/sales/export?${params}&format=xlsx`}>
+                <Download className="size-4" aria-hidden />
+                Excel
+              </a>
+            </Button>
+            <Button asChild variant="outline" className="h-10">
+              <a href={`/api/bff/reports/sales/export?${params}&format=pdf`}>
+                <Download className="size-4" aria-hidden />
+                PDF
+              </a>
             </Button>
             <Button asChild variant="outline" className="h-10">
               <Link href="/reports/stock">

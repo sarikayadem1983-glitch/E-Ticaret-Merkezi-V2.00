@@ -247,6 +247,27 @@ const ROUTES: readonly BffRoute[] = [
   },
   { method: 'POST', path: new RegExp(`^companies/${UUID}/settlements/import$`), body: true },
   { method: 'POST', path: new RegExp(`^companies/${UUID}/settlements/sync$`), body: true },
+  // RPT-03/RPT-04: Excel/PDF report exports, scheduled email reports, and advanced analytics.
+  {
+    method: 'GET',
+    path: /^reports\/analytics$/,
+    query: ['from', 'to', 'granularity', 'company_id'],
+  },
+  {
+    method: 'GET',
+    path: /^reports\/sales\/export$/,
+    query: ['from', 'to', 'group_by', 'company_id', 'channel', 'format'],
+    file: true,
+  },
+  {
+    method: 'GET',
+    path: /^reports\/stock\/export$/,
+    query: ['days', 'company_id', 'format'],
+    file: true,
+  },
+  { method: 'GET', path: /^reports\/schedules$/ },
+  { method: 'POST', path: /^reports\/schedules$/, body: true },
+  { method: 'POST', path: new RegExp(`^reports/schedules/${UUID}/(deactivate|send-now)$`) },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;

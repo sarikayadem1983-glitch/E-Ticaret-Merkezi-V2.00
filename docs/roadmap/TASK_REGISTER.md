@@ -360,7 +360,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | RPT-01 | Satış raporları (dönem, kanal, ürün) | P1 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #53, merge `633f250`; dev `633f250`, 2026-11-14) | Firma rolüne göre filtreli | E | Düşük | Öneri (onay bekliyor) |
 | RPT-02 | Stok raporları (değer, devir, stoksuz kalma) | P1 | INV-02 | 2 | CRITICAL | B | DONE-MERGED (PR #103 merge `3e85af3`, PR #105 merge `b6f2f2f`; dev `e87ae50`, 2026-11-27; migration uygulandı) | — | E | Düşük | Öneri (onay bekliyor) |
 | RPT-03 | Excel/PDF dışa aktarma ve zamanlanmış e-posta raporu | P2 | RPT-01, INF-09, USR-T9 | 3 | STANDARD | B | DONE-MERGED | Rapor yalnızca yetkili alıcıya (`report_schedules` migration `20261211230000_rpt03_report_schedules`; `/reports/sales/export`, `/reports/stock/export` xlsx/pdf; alıcı aktif+yetkili üye kontrolü, formül enjeksiyonu koruması) | E | Düşük | Tamamlandı (2026-12-11) |
-| RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | P3 | RPT-01, PRF-02 | 5 | STANDARD | C | PLANNED | Ağır sorgular okuma replikasında/ön-hesaplı | E, L | Düşük | Öneri (onay bekliyor) |
+| RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | P3 | RPT-01, PRF-02 | 5 | STANDARD | C | DONE-MERGED | `analytics.engine.ts` + `GET /reports/analytics` + `/reports/analytics` UI + RPT-03 Excel/PDF indirme butonları (`MAX_ORDERS` üst sınırlı, minimal kolon okuma) | E, L | Düşük | Tamamlandı (2026-12-12) |
 
 ## M18 — AI asistan ve otomasyonlar (`AIE`)
 
@@ -566,7 +566,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |

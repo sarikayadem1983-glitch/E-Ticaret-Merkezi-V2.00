@@ -26,6 +26,7 @@ import {
 } from './report-schedules.dto.js';
 import { ReportSchedulesService } from './report-schedules.service.js';
 import {
+  AnalyticsReportQuery,
   READ,
   ReportsService,
   SalesReportQuery,
@@ -69,6 +70,12 @@ export class ReportsController {
   @RequirePermissions(READ)
   sales(@CurrentUser() user: AuthUser, @Query() q: SalesReportQuery) {
     return this.reports.sales(user, q);
+  }
+
+  @Get('analytics')
+  @RequirePermissions(READ)
+  analytics(@CurrentUser() user: AuthUser, @Query() q: AnalyticsReportQuery) {
+    return this.reports.analytics(user, q);
   }
 
   @Get('sales/export')

@@ -395,4 +395,22 @@ describe('matchBffRoute', () => {
     ).toEqual({ ok: false, status: 400 });
     expect(match('DELETE', `companies/${ID}/settlements`)).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows RPT-03/RPT-04 export, schedules, and advanced analytics routes', () => {
+    expect(
+      match('GET', 'reports/analytics', 'from=2026-10-01&to=2026-11-30&granularity=month'),
+    ).toMatchObject({ ok: true, body: false, file: false });
+    expect(
+      match('GET', 'reports/sales/export', 'from=2026-12-01&to=2026-12-10&format=xlsx'),
+    ).toMatchObject({ ok: true, file: true });
+    expect(match('GET', 'reports/stock/export', 'days=30&format=pdf')).toMatchObject({
+      ok: true,
+      file: true,
+    });
+    expect(match('GET', 'reports/schedules')).toMatchObject({ ok: true });
+    expect(match('POST', 'reports/schedules')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `reports/schedules/${ID}/send-now`)).toMatchObject({ ok: true });
+    expect(match('POST', `reports/schedules/${ID}/deactivate`)).toMatchObject({ ok: true });
+    expect(match('GET', 'reports/analytics', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+  });
 });
