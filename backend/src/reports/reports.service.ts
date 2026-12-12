@@ -17,6 +17,10 @@ import {
   InjectPrisma,
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
+import {
+  type AnalyticsGranularity,
+  buildAdvancedAnalytics,
+} from './analytics.engine.js';
 import { buildStockReport, SALE_REASONS } from './stock-report.js';
 import {
   buildSalesReport,
@@ -68,6 +72,22 @@ export class StockReportQuery {
   @Min(1)
   @Max(MAX_DAYS)
   days: number = 30;
+
+  @IsOptional()
+  @IsUUID()
+  company_id?: string;
+}
+
+export class AnalyticsReportQuery {
+  @Matches(DAY, { message: 'Tarih YYYY-AA-GG biçiminde olmalı' })
+  from: string;
+
+  @Matches(DAY, { message: 'Tarih YYYY-AA-GG biçiminde olmalı' })
+  to: string;
+
+  @IsOptional()
+  @IsIn(['day', 'month'])
+  granularity: AnalyticsGranularity = 'day';
 
   @IsOptional()
   @IsUUID()
@@ -160,6 +180,66 @@ export class ReportsService {
         groupBy: q.group_by,
         totals: report.totals,
         excludedStatuses: EXCLUDED_STATUSES,
+      },
+    };
+  }
+
+  /** RPT-04: advanced analytics (channel comparison, period trend, customer cohorts). */
+  async analytics(user: AuthUser, q: AnalyticsReportQuery) {
+    const from = istanbulStart(q.from);
+    const toExclusive = istanbulStart(q.to);
+    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(toExclusive.getTime())) {
+      throw this.invalid('from', 'Geçersiz tarih');
+    }
+    const days = (toExclusive.getTime() - from.getTime()) / 86_400_000;
+    if (days < 1) {
+      throw this.invalid('to', 'Bitiş tarihi başlangıçtan önce olamaz');
+    }
+    if (days > MAX_DAYS) {
+      throw this.invalid('to', `En çok ${MAX_DAYS} günlük rapor alınabilir`);
+    }
+
+    const scope = await this.access.companyScope(user, READ);
+    let companyIds: string[] | undefined;
+    if (scope === null) companyIds = q.company_id ? [q.company_id] : undefined;
+    else
+      companyIds = q.company_id
+        ? scope.filter((id) => id === q.company_id)
+        : scope;
+
+    const orders = await this.prisma.order.findMany({
+      where: {
+        ...(companyIds ? { companyId: { in: companyIds } } : {}),
+        orderedAt: { gte: from, lt: toExclusive },
+        status: { notIn: [...EXCLUDED_STATUSES] },
+      },
+      select: {
+        id: true,
+        channel: true,
+        status: true,
+        currency: true,
+        total: true,
+        orderedAt: true,
+        customerId: true,
+      },
+      orderBy: { orderedAt: 'asc' },
+      take: MAX_ORDERS + 1,
+    });
+    if (orders.length > MAX_ORDERS) {
+      throw new UnprocessableEntityException({
+        code: 'REPORT_TOO_LARGE',
+        message: `Dönemde ${MAX_ORDERS}'den fazla sipariş var; aralığı daraltın`,
+      });
+    }
+
+    const report = buildAdvancedAnalytics(orders, q.granularity);
+    return {
+      data: report,
+      meta: {
+        from: q.from,
+        to: q.to,
+        granularity: q.granularity,
       },
     };
   }
