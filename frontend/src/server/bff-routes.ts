@@ -95,6 +95,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PUT', path: new RegExp(`^${VARIANT}/cost$`), body: true },
   // Images (IMG-01). The upload forwards raw bytes; everything else is JSON.
   { method: 'GET', path: new RegExp(`^${PRODUCT}/images$`) },
+  { method: 'GET', path: new RegExp(`^${PRODUCT}/images/compliance$`) },
+  { method: 'POST', path: new RegExp(`^${PRODUCT}/images/${UUID}/derivative$`) },
   {
     method: 'POST',
     path: new RegExp(`^${PRODUCT}/images$`),

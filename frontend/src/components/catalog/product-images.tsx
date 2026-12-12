@@ -10,8 +10,10 @@ import {
   IMAGE_MAX_BYTES,
   useBindImage,
   useDeleteImage,
+  useImageCompliance,
   useOrderImages,
   useProductImages,
+  useTrendyolDerivative,
   useUploadImage,
 } from '@/hooks/product-images';
 import { errorMessage } from '@/lib/api';
@@ -27,6 +29,8 @@ export function ProductImages({ product, readOnly }: { product: Product; readOnl
   const order = useOrderImages(product.id);
   const bind = useBindImage(product.id);
   const remove = useDeleteImage(product.id);
+  const compliance = useImageCompliance(product.id);
+  const derivative = useTrendyolDerivative(product.id);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const list = images.data ?? [];
   const busy = upload.isPending || order.isPending || bind.isPending || remove.isPending;
@@ -45,6 +49,22 @@ export function ProductImages({ product, readOnly }: { product: Product; readOnl
       }
     }
     if (input.current) input.current.value = '';
+  };
+
+  const openDerivative = (imageId: string) => {
+    // Opened on the click itself: a window opened after the request would be blocked.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    derivative.mutate(imageId, {
+      onSuccess: (r) => {
+        if (tab) tab.location.replace(r.data.url);
+        else toast.error('Tarayıcı yeni sekmeyi engelledi');
+      },
+      onError: (e) => {
+        tab?.close();
+        toast.error(errorMessage(e));
+      },
+    });
   };
 
   const move = (index: number, by: -1 | 1) => {
@@ -85,6 +105,24 @@ export function ProductImages({ product, readOnly }: { product: Product; readOnl
           </>
         )}
       </div>
+      {compliance.data && (
+        <div aria-label="Trendyol uygunluk" role="region" className="space-y-1 text-sm">
+          {compliance.data.issues.length === 0 ? (
+            <p className="text-muted-foreground">Trendyol görsel kurallarına uygun.</p>
+          ) : (
+            <>
+              <p className="font-medium">Trendyol görsel kontrolü</p>
+              <ul className="space-y-1">
+                {compliance.data.issues.map((issue, i) => (
+                  <li key={i} className={issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'}>
+                    {issue.severity === 'error' ? 'Hata' : 'Uyarı'}: {issue.message}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {images.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage(images.error)}</AlertDescription>
@@ -127,6 +165,15 @@ export function ProductImages({ product, readOnly }: { product: Product; readOnl
                       </option>
                     ))}
                   </select>
+                  <Button
+                    variant="outline"
+                    className="h-10 w-full"
+                    aria-label={`Görsel ${i + 1} Trendyol sürümü`}
+                    disabled={derivative.isPending}
+                    onClick={() => openDerivative(img.id)}
+                  >
+                    Trendyol sürümü
+                  </Button>
                   {confirmId === img.id ? (
                     <div className="flex gap-2">
                       <Button

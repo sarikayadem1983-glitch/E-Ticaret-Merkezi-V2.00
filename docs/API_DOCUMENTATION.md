@@ -672,6 +672,11 @@ Hepsi üyenin firma rollerine göre süzülür.
 - `=`, `+`, `-`, `@`, sekme veya CR ile başlayan her hücrenin başına `'` eklenir (CSV/formül enjeksiyonu); `;`, `"` veya satır sonu içeren hücreler tırnaklanır.
 - En çok 20 000 satır (fazlası 422 `EXPORT_TOO_LARGE`; firma seçerek daraltın).
 
+### Trendyol görsel kontrolü ve türevi (IMG-02)
+
+- `GET /products/:id/images/compliance` (`products:read`): `{ data: { channel: "trendyol", ready, issues: [{ code, severity, message, imageId?, variantId? }] } }`. Kodlar: `IMAGE_MISSING` (error), `IMAGE_LOW_RESOLUTION`, `IMAGE_COUNT_EXCEEDED` (warning). `ready`, error yoksa `true`.
+- `POST /products/:id/images/:imageId/derivative` (`products:write`, 201): 1200x1800, 96 dpi, beyaz zeminli JPEG üretir; `{ data: { url, width, height } }` (imzalı, kısa ömürlü URL). Tekrarı aynı nesnenin üzerine yazar. Görsel silinince türev de silinir. Kullanıcı başına 60/dk.
+
 ### Ürün görselleri (IMG-01)
 
 `/api/v1/products/:id/images` — yetkiler ürünle aynı (firma rolü yok 404, salt okuma 403, firma pasif 409).
