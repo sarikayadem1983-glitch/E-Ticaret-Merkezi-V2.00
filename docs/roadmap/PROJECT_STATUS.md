@@ -27,7 +27,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M02 — Kullanıcılar, firmalar, roller (USR) | 29 / 30 | 97 | USR-18 (2026-12-06) ve USR-20 2FA (2026-12-12) dev'de; kalan 1 PLANNED |
 | M03 — Dashboard (DSH) | 2 / 3 | 67 | Kalanlar PLANNED |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
-| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de + `/ai-upload` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); AIU-02 AIE-01'i bekliyor |
+| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de + `/ai-upload` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); AIE-01 kısmen var, sürüyor; AIU-02 onu bekliyor (`PARALLEL_WORK.md`) |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | Kalanlar PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
@@ -371,7 +371,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-16 | Kritik (gelecek) | Ödeme: çift tahsilat, kart verisinin sisteme girmesi | Henüz kod yok | SUB-02, SUB-03 |
 | R-17 | Yüksek (gelecek) | KVKK: pazaryeri müşteri kişisel verileri (ad, adres, telefon) | Henüz kod yok | CRM-01, INT-AMZ-03, OPS-05 |
 | R-18 | Yüksek (gelecek) | URL içe aktarmada SSRF | Henüz kod yok | IMP-03 |
-| R-19 | Yüksek (gelecek) | ai-engine: prompt injection, tenant arası veri sızıntısı, kontrolsüz maliyet | Henüz kod yok | AIE-01, AIE-02 |
+| R-19 | Yüksek (gelecek) | ai-engine: prompt injection, tenant arası veri sızıntısı, kontrolsüz maliyet | Kural motoru ve kota var (`ai-upload`); `ai-engine` çekirdeği, sağlayıcı soyutlaması ve sızıntı testleri yok | AIE-01, AIE-02 |
 | R-20 | Orta (takvim) | Dış API/sandbox erişimi ve entegratör sözleşmelerinin gecikmesi | Bekleniyor | Kullanıcı (bkz. `RELEASE_PLAN.md`) |
 | R-21 | Orta (takvim) | Tek insan onaylayıcı darboğazı (merge, migration, deploy kapıları) | Yapısal | Toplu onay pencereleri |
 | R-23 | Yüksek (takvim) | 2026-10-29 kontrolü: `apigw.trendyol.com` 401 (erişilebilir, kimlik yok), `stageapigw.trendyol.com` 403 (IP whitelist yok); projede Trendyol kimlik bilgisi yok. Trendyol API / stage erişimi gelmezse INT-TY-01…03 ve SHP-02 `BLOCKED`, MVP hedefi kayar. Stage taban URL'i ve başvuru süreci doğrulanmadı; IP whitelist yalnızca IPv4, en fazla 7 IP, süreli | Bekleniyor | Kullanıcı başvurusu (M1'den önce) |
