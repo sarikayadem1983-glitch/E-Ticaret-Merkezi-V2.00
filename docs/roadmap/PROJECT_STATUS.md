@@ -11,7 +11,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
-| Açık PR | #219 (IMG-02), #218 (AIE-01 + AIU-02, inceleme bekliyor). 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
+| Açık PR | #218 (AIE-01 + AIU-02, inceleme bekliyor). 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `45b8d18` (2026-12-11; #194 EFT-03 merge, dev DB 30/30 güncel) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -29,7 +29,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
 | M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de + `/ai-upload` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); AIE-01 kısmen var, sürüyor; AIU-02 onu bekliyor (`PARALLEL_WORK.md`) |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
-| M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | IMG-02 DONE-PR (#219); IMG-03 PLANNED |
+| M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | IMG-02 DONE-NOT-DEPLOYED (#219); IMG-03 PLANNED |
 | M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
@@ -49,6 +49,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
+| #219 | IMG-02 Trendyol görsel kontrolü ve türevi | `75d4ea2` (2026-12-12) | Yok |
 
 Önceki: #164, #162, #165, #166, #167, #168 2026-12-08'de dev `fef8c16`'ya deploy edildi. Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -541,3 +542,4 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | 2026-11-30 | CRM-02 → DONE-NOT-DEPLOYED: #115 merge (kullanıcının genel merge onayıyla) | [#115](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/115) `a143a97` | CI ✓ backend/frontend/integration | yok |
 | 2026-11-30 | IMP-02 → DONE-PR: kuyruklu ürün içe aktarma (10.000 satır), `import_jobs` + lease/fence, kullanıcı adına yazan worker (her üründe rol + üyelik kontrolü), kaldığı yerden devam, CSV hata raporu, UI. Mod CRITICAL'e yükseltildi; bağımsız inceleme 1 HIGH + 6 MED kapatıldı, LOW 4/6/7 kabul | [#117](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/pull/117) | backend unit imports 22/22, e2e tam 528/529 (1 skip) + import/queue 24/24 son commit; frontend 232/232; prova 12/12 | migration dev DB'ye uygulanmadı (onay bekliyor) |
 | 2026-12-12 | IMG-02 → DONE-PR: Trendyol görsel uygunluk kontrolü ve istek üzerine 1200x1800 türev (migration yok) | [#219](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/219) | unit 1104/1104, e2e 612/613 (1 skip, 2 worker), frontend 313/313 | yok |
+| 2026-12-12 | IMG-02 → DONE-NOT-DEPLOYED: #219 kullanıcı onayıyla merge | [#219](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/219) `75d4ea2` | PR CI ✓ | yok |
