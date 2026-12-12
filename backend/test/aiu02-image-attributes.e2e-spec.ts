@@ -115,7 +115,7 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
       await http()
         .post('/api/v1/categories')
         .set(auth())
-        .send({ name: 'Erkek Tişört' })
+        .send({ name: 'Erkek Tişört', slug: 'erkek-tisort' })
         .expect(201)
     ).body.data.id as string;
 
@@ -233,7 +233,7 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
       })
       .expect(403);
 
-    expect(res.body.code).toBe('CROSS_TENANT_DATA_REJECTED');
+    expect(res.body.error.code).toBe('CROSS_TENANT_DATA_REJECTED');
   });
 
   it('extracts high-confidence attributes without mutating product, updates quota, and applies only with confirm:true', async () => {
