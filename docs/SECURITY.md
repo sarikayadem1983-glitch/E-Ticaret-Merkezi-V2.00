@@ -160,8 +160,8 @@ Ayrıntı: [ARCHITECTURE.md → Kuyruk](ARCHITECTURE.md#kuyruk-arka-plan-işleri
 Production'a çıkmadan önce her madde tamamlanmış ve doğrulanmış olmalıdır.
 
 - [ ] **Redis yedekliliği:** Rate limiting Redis'e bağlıdır ve Redis kesintisinde giriş kapanır (fail-closed, bkz. §3). Replika + otomatik failover (ör. Redis Sentinel veya yönetilen Redis) kurulmalı, erişilebilirlik izlenmeli ve alarm tanımlanmalı.
-- [ ] **CAPTCHA:** Kayıt ve tekrarlanan başarısız girişlerden sonra login için CAPTCHA (ör. Cloudflare Turnstile, hCaptcha) eklenmeli.
-- [ ] **Sızmış şifre kontrolü:** Kayıt ve şifre değişikliğinde şifre, sızmış şifre listelerine karşı kontrol edilmeli (ör. HIBP Pwned Passwords k-anonymity API). Şifrenin kendisi dışarı gönderilmez.
+- [x] **CAPTCHA (`INF-15`):** Kayıt (`POST /auth/register`) ve tekrarlanan başarısız girişlerden sonra login (`POST /auth/login`, varsayılan eşik `CAPTCHA_LOGIN_THRESHOLD=3`) için sunucu tarafı CAPTCHA doğrulaması (`CaptchaService`: `CAPTCHA_PROVIDER=none|turnstile|hcaptcha`, `CAPTCHA_SECRET_KEY`). Aktifken fail-closed (`400 CAPTCHA_REQUIRED/CAPTCHA_INVALID`, servis kesintisinde `503 CAPTCHA_UNAVAILABLE`).
+- [x] **Sızmış şifre kontrolü (`INF-15`):** Kayıt (`POST /auth/register`) ve şifre sıfırlamada (`RecoveryService.resetPassword`) HIBP Pwned Passwords k-anonymity range API (`PasswordBreachService`, `Add-Padding: true`, yalnızca ilk 5 SHA-1 karakteri gönderilir; `HIBP_CHECK_ENABLED=true`, `HIBP_FAIL_OPEN`). Sızmış şifre `422 PASSWORD_COMPROMISED` ile reddedilir.
 - [ ] **`TRUST_PROXY`:** Production'daki load balancer / reverse proxy adresleriyle ayarlanmalı. Yanlış ayarda tüm istemciler proxy IP'sini paylaşır ve IP bazlı sınırlar herkesi birlikte engeller. Çıkıştan sonra `req.ip`'nin gerçek istemci IP'si olduğu doğrulanmalı.
 - [ ] **Kuyruk Redis'i:** Kuyruk işleri Redis'te durur. AOF kalıcılığı açık olmalı, `maxmemory-policy noeviction` olmalı (aksi halde Redis iş anahtarlarını silebilir), `/health` içindeki `queue: "down"` için alarm tanımlanmalı.
 - [ ] **BFF Redis'i:** Oturumlar Redis'te tutulur; Redis kesintisinde kimse giriş yapamaz ve açık oturumlar çalışmaz. Rate limiting ile aynı yedeklilik gerekir (§5).
@@ -170,7 +170,7 @@ Production'a çıkmadan önce her madde tamamlanmış ve doğrulanmış olmalıd
 - [ ] **Backend'e ağ erişimi:** Backend yalnızca BFF sunucularından erişilebilir olmalı (internal network / güvenlik grubu); internete açık olmamalı.
 - [ ] **Rate limit değerleri:** Mevcut varsayılanlar (§3) korunur. Canlı trafik izlendikten sonra (ör. ortak NAT arkasındaki ofisler) gözden geçirilmeli.
 - [ ] **SMTP:** `MAIL_TRANSPORT=smtp`, `MAIL_FROM` ve TLS (`SMTP_SECURE=true` veya STARTTLS zorunlu) ayarlı; SMTP kullanıcı/şifresi secret manager'dan. Gönderen alan adı için SPF, DKIM ve DMARC kayıtları yapılmalı (§6).
-- [ ] **Nonce tabanlı CSP:** `script-src 'unsafe-inline'` yerine `proxy.ts`'te istek başına nonce üretilmeli (§5 Güvenlik başlıkları).
+- [x] **Nonce tabanlı CSP (`INF-16`):** `frontend/src/proxy.ts` (`frontend/src/lib/csp.ts`) her sayfa isteğinde 128-bit kriptografik nonce üretir; `script-src` içinden `'unsafe-inline'` kaldırılıp `'nonce-<val>' 'strict-dynamic'` uygulanır. API rotaları `/api/*` için `default-src 'none'; frame-ancestors 'none'` taşır.
 
 ## 5. Frontend (BFF) oturum güvenliği
 

@@ -123,3 +123,78 @@ export function generateCheckoutIdempotencyKey(planCode: PaidPlanCode): string {
       : `${Date.now()}${Math.floor(Math.random() * 1e9)}`;
   return `chk_${planCode}_${rand}`.slice(0, 64);
 }
+
+const IDEMPOTENCY_STORAGE_PREFIX = 'tm_checkout_idem_';
+const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
+export const CHECKOUT_IDEMPOTENCY_TTL_MS = 20 * 60 * 1000;
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+function defaultSessionStorage(): StorageLike | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reuses a persisted idempotency key per plan for up to 20 minutes across retries
+ * and page reloads so network failures or double-clicks never open a second charge session.
+ */
+export function getOrCreateCheckoutIdempotencyKey(
+  planCode: PaidPlanCode,
+  storage: StorageLike | null = defaultSessionStorage(),
+  now = Date.now(),
+): string {
+  const storageKey = `${IDEMPOTENCY_STORAGE_PREFIX}${planCode}`;
+  if (storage) {
+    try {
+      const raw = storage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { key?: unknown; createdAt?: unknown };
+        if (
+          typeof parsed.key === 'string' &&
+          IDEMPOTENCY_KEY_RE.test(parsed.key) &&
+          typeof parsed.createdAt === 'number' &&
+          now - parsed.createdAt >= 0 &&
+          now - parsed.createdAt < CHECKOUT_IDEMPOTENCY_TTL_MS
+        ) {
+          return parsed.key;
+        }
+      }
+    } catch {
+      // Ignore corrupt storage entry and mint a fresh key.
+    }
+  }
+
+  const key = generateCheckoutIdempotencyKey(planCode);
+  if (storage) {
+    try {
+      storage.setItem(storageKey, JSON.stringify({ key, createdAt: now }));
+    } catch {
+      // Storage quota or private browsing restriction — fall back to in-memory key.
+    }
+  }
+  return key;
+}
+
+/** Clears cached idempotency key(s) on checkout return or after a terminal session status. */
+export function clearCheckoutIdempotencyKey(
+  planCode?: PaidPlanCode,
+  storage: StorageLike | null = defaultSessionStorage(),
+): void {
+  if (!storage) return;
+  const targets: PaidPlanCode[] = planCode ? [planCode] : ['starter', 'pro', 'business'];
+  for (const code of targets) {
+    try {
+      storage.removeItem(`${IDEMPOTENCY_STORAGE_PREFIX}${code}`);
+    } catch {
+      // Ignore storage errors on cleanup.
+    }
+  }
+}

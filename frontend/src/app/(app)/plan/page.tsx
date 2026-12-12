@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, CreditCard, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -17,8 +18,9 @@ import {
 import { errorMessage } from '@/lib/api';
 import {
   buildCheckoutReturnUrl,
+  clearCheckoutIdempotencyKey,
   formatKurusTry,
-  generateCheckoutIdempotencyKey,
+  getOrCreateCheckoutIdempotencyKey,
   isSafeCheckoutRedirectUrl,
   PAID_PLAN_OFFERS,
   type PaidPlanCode,
@@ -43,7 +45,8 @@ function formatDateTr(iso: string | null | undefined): string {
  * SUB-01 / SUB-02 / SUB-03: store plan, usage limits, subscription lifecycle,
  * and self-service iyzico Hosted Checkout upgrade flow.
  */
-export default function PlanPage() {
+function PlanPageContent() {
+  const searchParams = useSearchParams();
   const session = useSession();
   const canManage = session.data?.user.canManageUsers === true;
   const plan = usePlan(canManage);
@@ -51,15 +54,18 @@ export default function PlanPage() {
   const createCheckout = useCreateCheckout();
   const cancelSubscription = useCancelSubscription();
 
-  const [checkoutReturnNotice] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('checkout') === 'return',
-  );
+  const checkoutReturnNotice = searchParams.get('checkout') === 'return';
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [pendingPlan, setPendingPlan] = useState<PaidPlanCode | null>(null);
   const [redirecting, setRedirecting] = useState(false);
+  const checkoutInFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (checkoutReturnNotice) {
+      clearCheckoutIdempotencyKey();
+    }
+  }, [checkoutReturnNotice]);
 
   if (session.isSuccess && !canManage) {
     return (
@@ -79,29 +85,47 @@ export default function PlanPage() {
   const activePlanCode = plan.data?.plan ?? sub?.planCode ?? 'free';
 
   async function handleStartCheckout(planCode: PaidPlanCode) {
+    if (checkoutInFlightRef.current) return;
+    checkoutInFlightRef.current = true;
     setCheckoutError(null);
     setPendingPlan(planCode);
+    let didRedirect = false;
     try {
       const returnUrl = buildCheckoutReturnUrl(
         typeof window !== 'undefined' ? window.location.origin : '',
       );
-      const idempotencyKey = generateCheckoutIdempotencyKey(planCode);
-      const result = await createCheckout.mutateAsync({
+      const idempotencyKey = getOrCreateCheckoutIdempotencyKey(planCode);
+      let result = await createCheckout.mutateAsync({
         planCode,
         idempotencyKey,
         returnUrl,
       });
+      // If a previously cached key resolved to a terminal session (succeeded/failed/expired),
+      // rotate the key once so the user gets a fresh pending checkout session.
+      if (result.status !== 'pending') {
+        clearCheckoutIdempotencyKey(planCode);
+        const freshKey = getOrCreateCheckoutIdempotencyKey(planCode);
+        result = await createCheckout.mutateAsync({
+          planCode,
+          idempotencyKey: freshKey,
+          returnUrl,
+        });
+      }
       if (!isSafeCheckoutRedirectUrl(result.redirectUrl, result.provider)) {
         setCheckoutError('Ödeme yönlendirme adresi doğrulanamadı. Lütfen destek ile iletişime geçin.');
         return;
       }
+      didRedirect = true;
       setRedirecting(true);
       window.location.assign(result.redirectUrl);
     } catch (err) {
       setRedirecting(false);
       setCheckoutError(errorMessage(err));
     } finally {
-      setPendingPlan(null);
+      if (!didRedirect) {
+        checkoutInFlightRef.current = false;
+        setPendingPlan(null);
+      }
     }
   }
 
@@ -343,7 +367,7 @@ export default function PlanPage() {
             <div className="grid gap-4 md:grid-cols-3">
               {PAID_PLAN_OFFERS.map((offer) => {
                 const isCurrent = activePlanCode === offer.code;
-                const isBusy = pendingPlan === offer.code && createCheckout.isPending;
+                const isBusy = pendingPlan === offer.code && (createCheckout.isPending || redirecting);
                 return (
                   <div
                     key={offer.code}
@@ -439,5 +463,13 @@ export default function PlanPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function PlanPage() {
+  return (
+    <Suspense>
+      <PlanPageContent />
+    </Suspense>
   );
 }

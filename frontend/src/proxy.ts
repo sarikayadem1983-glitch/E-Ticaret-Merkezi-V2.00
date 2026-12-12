@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { buildCspHeader, generateCspNonce } from '@/lib/csp';
 import { isPageInScope, SCOPE_HOME, scopeForRequestHost } from '@/lib/product-scope';
 
 const PUBLIC_PAGES = new Set([
@@ -12,13 +13,20 @@ const PUBLIC_PAGES = new Set([
 const PUBLIC_PREFIXES = ['/invite/', '/reset-password/', '/verify-email/'];
 
 /**
- * Page-level redirect only: no session cookie means the sign-in page. The
- * cookie is not validated here; every data request is checked by the BFF and
- * the backend, so a forged cookie only shows an empty shell.
+ * Page-level redirect + per-request nonce-based CSP (INF-16).
+ * No session cookie means the sign-in page; every data request is still checked
+ * by the BFF and the backend, so a forged cookie only shows an empty shell.
  */
 export function proxy(req: NextRequest) {
-  const name =
-    process.env.NODE_ENV === 'production' ? '__Host-tm_sid' : 'tm_sid';
+  const isDev = process.env.NODE_ENV !== 'production';
+  const nonce = generateCspNonce();
+  const csp = buildCspHeader({
+    nonce,
+    isDev,
+    storageEndpoint: process.env.STORAGE_ENDPOINT,
+  });
+
+  const name = isDev ? 'tm_sid' : '__Host-tm_sid';
   const hasSession = req.cookies.has(name);
   const { pathname } = req.nextUrl;
   // Token links work without a session; a token never goes into ?next=.
@@ -29,14 +37,27 @@ export function proxy(req: NextRequest) {
   if (!hasSession && !isPublic) {
     const url = new URL('/login', req.url);
     if (pathname !== '/') url.searchParams.set('next', pathname);
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    res.headers.set('Content-Security-Policy', csp);
+    return res;
   }
   // FKC-03: the host picks the product view; the backend still checks the subscription.
   const scope = scopeForRequestHost(req.headers.get('host') ?? req.nextUrl.host);
   if (pathname === '/' || (!isPublic && !isPageInScope(scope, pathname))) {
-    return NextResponse.redirect(new URL(SCOPE_HOME[scope], req.url));
+    const res = NextResponse.redirect(new URL(SCOPE_HOME[scope], req.url));
+    res.headers.set('Content-Security-Policy', csp);
+    return res;
   }
-  return NextResponse.next();
+
+  // Forward nonce + CSP on request headers so Next.js automatically attaches the nonce
+  // to its generated inline bootstrap scripts during SSR.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set('Content-Security-Policy', csp);
+  return res;
 }
 
 export const config = {

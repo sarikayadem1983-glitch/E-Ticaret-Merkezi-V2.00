@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCheckoutReturnUrl,
+  CHECKOUT_IDEMPOTENCY_TTL_MS,
+  clearCheckoutIdempotencyKey,
   formatKurusTry,
   generateCheckoutIdempotencyKey,
+  getOrCreateCheckoutIdempotencyKey,
   isSafeCheckoutRedirectUrl,
 } from './billing';
 
@@ -49,5 +52,39 @@ describe('billing helpers (SUB-02/SUB-03)', () => {
     expect(k1).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
     expect(k2).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
     expect(k1).not.toBe(k2);
+  });
+
+  it('persists and reuses checkout idempotency key within TTL and resets on expiry or clear', () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+    };
+    const t0 = 1_700_000_000_000;
+    const first = getOrCreateCheckoutIdempotencyKey('pro', storage, t0);
+    const retry = getOrCreateCheckoutIdempotencyKey('pro', storage, t0 + 60_000);
+    expect(retry).toBe(first);
+
+    // Different plan gets its own independent key
+    const otherPlan = getOrCreateCheckoutIdempotencyKey('business', storage, t0 + 60_000);
+    expect(otherPlan).not.toBe(first);
+
+    // Expired TTL mints a fresh key
+    const afterTtl = getOrCreateCheckoutIdempotencyKey(
+      'pro',
+      storage,
+      t0 + CHECKOUT_IDEMPOTENCY_TTL_MS + 1,
+    );
+    expect(afterTtl).not.toBe(first);
+
+    // Explicit clear resets all keys
+    clearCheckoutIdempotencyKey(undefined, storage);
+    const afterClear = getOrCreateCheckoutIdempotencyKey('business', storage, t0 + 120_000);
+    expect(afterClear).not.toBe(otherPlan);
   });
 });

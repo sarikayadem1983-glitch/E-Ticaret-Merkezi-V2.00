@@ -508,7 +508,7 @@ export interface CreatedCheckoutResult {
   currency: string;
   status: string;
   redirectUrl: string;
-  duplicate: boolean;
+  duplicate?: boolean;
 }
 
 export function useSubscription(enabled: boolean) {
@@ -533,11 +533,16 @@ export function useCreateCheckout() {
   });
 }
 
+export type CancelSubscriptionResult = Pick<
+  SubscriptionSummary,
+  'planCode' | 'status' | 'currentPeriodEnd' | 'cancelAtPeriodEnd'
+>;
+
 export function useCancelSubscription() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      bff<{ data: SubscriptionSummary }>('billing/subscription/cancel', {
+      bff<{ data: CancelSubscriptionResult }>('billing/subscription/cancel', {
         method: 'POST',
       }).then((r) => r.data),
     onSuccess: () =>

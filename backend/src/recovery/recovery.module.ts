@@ -6,6 +6,7 @@ import {
 import { MailModule } from '../mail/mail.module.js';
 import { MembershipsModule } from '../memberships/memberships.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
+import { PasswordBreachService } from '../auth/password-breach.service.js';
 import { RecoveryController } from './recovery.controller.js';
 import { RecoveryService } from './recovery.service.js';
 
@@ -14,6 +15,7 @@ import { RecoveryService } from './recovery.service.js';
   imports: [MailModule, MembershipsModule, RateLimitModule],
   controllers: [RecoveryController],
   providers: [
+    PasswordBreachService,
     RecoveryService,
     {
       provide: INVITATIONS_CONFIG,

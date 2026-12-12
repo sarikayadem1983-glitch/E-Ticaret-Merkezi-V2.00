@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
 import { AuditService } from '../audit/audit.service.js';
@@ -25,6 +26,7 @@ import {
   emailVerifyMail,
   passwordResetMail,
 } from '../auth/recovery-mail.js';
+import { PasswordBreachService } from '../auth/password-breach.service.js';
 
 export type TokenPurpose = 'password_reset' | 'email_verify';
 
@@ -61,6 +63,7 @@ export class RecoveryService {
     private readonly memberships: MembershipsRepository,
     private readonly audit: AuditService,
     @Inject(INVITATIONS_CONFIG) private readonly config: InvitationsConfig,
+    @Optional() private readonly passwordBreach?: PasswordBreachService,
   ) {}
 
   private sys<T>(fn: () => Promise<T>): Promise<T> {
@@ -195,6 +198,7 @@ export class RecoveryService {
    * and ends every session in every tenant, in one transaction.
    */
   async resetPassword(token: string, password: string): Promise<void> {
+    await this.passwordBreach?.assertNotCompromised(password);
     const passwordHash = await hash(password);
     const { userId, tenants, revoked } = await this.sys(() =>
       this.prisma.$transaction(async (tx) => {

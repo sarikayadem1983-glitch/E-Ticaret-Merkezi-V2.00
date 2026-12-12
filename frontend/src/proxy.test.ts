@@ -69,4 +69,20 @@ describe('proxy', () => {
       expect(visit('/products', SID).headers.get('location')).toBeNull();
     });
   });
+
+  describe('nonce-based CSP (INF-16)', () => {
+    it('attaches a fresh nonce-based CSP without script unsafe-inline on every response', () => {
+      const r1 = visit('/login');
+      const r2 = visit('/login');
+      const csp1 = r1.headers.get('content-security-policy') ?? '';
+      const csp2 = r2.headers.get('content-security-policy') ?? '';
+      const script1 = csp1.split('; ').find((d) => d.startsWith('script-src ')) ?? '';
+      const script2 = csp2.split('; ').find((d) => d.startsWith('script-src ')) ?? '';
+      expect(script1).toContain("'nonce-");
+      expect(script1).toContain("'strict-dynamic'");
+      expect(script1).not.toContain('unsafe-inline');
+      expect(script1).not.toBe(script2);
+      expect(r1.headers.get('x-nonce')).toBeNull();
+    });
+  });
 });

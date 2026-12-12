@@ -23,6 +23,13 @@ export class AuthRateLimitService {
    * Call before checking the password. The attempt is counted up front, so
    * parallel requests cannot all pass; a successful login clears it again.
    */
+  /** INF-15: number of recent failed login attempts for this (account, ip) pair. */
+  async loginFailureCount(ip: string | undefined, email: string): Promise<number> {
+    const client = ipBucket(ip);
+    const account = accountKey(email);
+    return this.limiter.attemptCount(`login:acct-ip:${account}:${client}`);
+  }
+
   async beforeLogin(ip: string | undefined, email: string): Promise<void> {
     const client = ipBucket(ip);
     const account = accountKey(email);

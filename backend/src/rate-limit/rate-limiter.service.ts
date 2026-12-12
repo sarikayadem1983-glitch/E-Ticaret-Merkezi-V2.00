@@ -105,6 +105,13 @@ export class RateLimiterService {
     return (await this.run(() => this.redis.exists(PREFIX + key))) === 1;
   }
 
+  /** INF-15: reads the current backoff attempt counter without modifying it. */
+  async attemptCount(key: string): Promise<number> {
+    const raw = await this.run(() => this.redis.hget(PREFIX + key, 'c'));
+    const n = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
   private async run<T>(command: () => Promise<T>): Promise<T> {
     try {
       return await command();
