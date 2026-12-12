@@ -454,6 +454,18 @@ describe('matchBffRoute', () => {
       ok: true,
       body: true,
     });
+    expect(
+      match('POST', `companies/${ID}/ai-upload/image-attributes/extract`),
+    ).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(
+      match('POST', `companies/${ID}/ai-upload/image-attributes/apply`),
+    ).toMatchObject({
+      ok: true,
+      body: true,
+    });
     expect(match('GET', 'ai-upload/usage', 'period=2026-12')).toMatchObject({
       ok: true,
       body: false,
@@ -481,5 +493,13 @@ describe('matchBffRoute', () => {
     expect(match('PATCH', 'auth/2fa/policy')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'auth/login/2fa')).toEqual({ ok: false, status: 404 });
     expect(match('GET', 'auth/2fa/status', 'userId=x')).toEqual({ ok: false, status: 400 });
+  });
+});
+
+describe('AI routes', () => {
+  const id = '00000000-0000-4000-8000-000000000000';
+  it.each(['suggestions', 'bulk-enrich', 'image-attributes/extract'])('POST %s waits for the provider', (tail) => {
+    const match = matchBffRoute('POST', `companies/${id}/ai-upload/${tail}`.split('/'), new URLSearchParams());
+    expect(match).toMatchObject({ ok: true, slow: true });
   });
 });

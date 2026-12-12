@@ -298,6 +298,97 @@ export class ProductsService {
   }
 
   /**
+   * For ai-upload (AIU-01/03): the text context of one company's products. The
+   * caller checks the member's company permission first.
+   */
+  async aiContexts(
+    companyId: string,
+    options: { ids?: string[]; take: number },
+  ) {
+    const rows = await this.repository.prisma.product.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        ...(options.ids ? { id: { in: options.ids } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: { select: { name: true } },
+        brand: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: options.take,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      categoryName: r.category?.name,
+      brandName: r.brand?.name,
+    }));
+  }
+
+  /** For ai-upload (AIU-02): active categories a suggestion may point to. */
+  categoryRefs(take: number): Promise<{ id: string; name: string }[]> {
+    return this.repository.prisma.category.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take,
+    });
+  }
+
+  /**
+   * For ai-upload: applies human-approved AI content. `build` reads the current
+   * values and returns the change inside the same SERIALIZABLE transaction, so a
+   * concurrent edit cannot be lost. Same 404/403/409 rules as a product PATCH.
+   */
+  applyAiContent<T>(
+    user: AuthUser,
+    companyId: string,
+    productId: string,
+    build: (
+      current: {
+        id: string;
+        name: string;
+        description: string | null;
+        categoryId: string | null;
+      },
+      tx: PrismaTx,
+    ) => Promise<{
+      patch: { name?: string; description?: string; categoryId?: string };
+      finish: () => Promise<T>;
+    }>,
+  ): Promise<T> {
+    return catalogWrite(this.repository.prisma, async (tx) => {
+      const before = await this.loadForWrite(user, productId, tx);
+      if (before.companyId !== companyId) throw missing();
+      const { patch, finish } = await build(
+        {
+          id: before.id,
+          name: before.name,
+          description: before.description,
+          categoryId: before.categoryId,
+        },
+        tx,
+      );
+      if (
+        patch.categoryId &&
+        !(await this.repository.findCategory(patch.categoryId, tx))
+      ) {
+        throw new NotFoundException({
+          code: 'CATEGORY_NOT_FOUND',
+          message: 'Kategori bulunamadı',
+        });
+      }
+      await this.repository.updateProduct(tx, productId, patch);
+      return finish();
+    });
+  }
+
+  /**
    * For orders (ORD-02): active variants of one company with the snapshot fields an
    * order line keeps (sku, product name, VAT rate). Unknown, deleted or other-company
    * variants are simply absent. The caller checks the member's order permission.

@@ -17,6 +17,8 @@ export interface ClientContext {
 const TIMEOUT_MS = 10_000;
 /** Image uploads: decoding, re-encoding and storing take longer. */
 const RAW_TIMEOUT_MS = 60_000;
+/** AI generation waits for a model (max 60 s per call, bulk stops after 45 s). */
+const SLOW_TIMEOUT_MS = 120_000;
 
 /**
  * Calls the backend API. The URL is always built from BACKEND_URL plus a
@@ -29,6 +31,8 @@ export async function backendFetch(
     body?: unknown;
     /** Raw bytes sent instead of JSON. */
     raw?: Uint8Array<ArrayBuffer>;
+    /** Waits longer: the backend calls an AI provider. */
+    slow?: boolean;
     accessToken?: string;
     client: ClientContext;
     search?: URLSearchParams;
@@ -59,7 +63,9 @@ export async function backendFetch(
     body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     redirect: 'error',
     cache: 'no-store',
-    signal: AbortSignal.timeout(init.raw ? RAW_TIMEOUT_MS : TIMEOUT_MS),
+    signal: AbortSignal.timeout(
+      init.slow ? SLOW_TIMEOUT_MS : init.raw ? RAW_TIMEOUT_MS : TIMEOUT_MS,
+    ),
   });
 }
 

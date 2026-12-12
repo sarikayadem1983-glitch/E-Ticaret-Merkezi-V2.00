@@ -142,6 +142,27 @@ export class ImagesService {
     };
   }
 
+  /**
+   * For ai-upload (AIU-02): the bytes of one image of a product the member may
+   * change. The storage key never leaves this module.
+   */
+  async readForAnalysis(user: AuthUser, productId: string, imageId?: string) {
+    this.storage.assertEnabled();
+    const row = await catalogWrite(this.repository.prisma, async (tx) => {
+      await this.products.accessible(user, productId, true, tx);
+      if (imageId) return this.find(productId, imageId, tx);
+      const [primary] = await this.rows(productId, tx);
+      if (!primary) throw notFound('Ürün görseli bulunamadı');
+      return primary;
+    });
+    const bytes = await this.storage.get(
+      TenantContext.requireTenantId(),
+      row.storageKey,
+    );
+    const { id, contentType, width, height } = row;
+    return { id, bytes, contentType, width, height };
+  }
+
   private async assertVariant(
     productId: string,
     variantId: string | null | undefined,

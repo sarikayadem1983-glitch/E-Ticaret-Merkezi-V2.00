@@ -386,3 +386,9 @@ Kaynak `backend/src/legal/retention.ts`; kullanıcıya dışa aktarmada gösteri
 - Açık risk: `returnUrl` yalnız `https` kontrol edilir; gerçek sağlayıcıyla birlikte panel alan adı allowlist’i eklenecek.
 - `PAYMENT_PROVIDER` varsayılanı `none`. `mock` yalnız `NODE_ENV` `development` veya `test` iken açılır; başka her değerde (boş dahil) açılış hatası (fail-closed). `PAYMENT_WEBHOOK_SECRET` en az 32 karakter, commit edilmez.
 - Hata yanıtları yalnız kod taşır; sağlayıcı metinleri ve sırlar dışarı verilmez.
+
+## AI sağlayıcısı (AIE-01, AIU-02)
+
+- Varsayılan `AI_PROVIDER=rule`: hiçbir veri dışarı çıkmaz.
+- `openai-compatible` açılırsa ürün metni ve görselin küçültülmüş, meta verisiz kopyası üçüncü taraf sağlayıcıya gönderilir. Sağlayıcı yurt dışındaysa bu KVKK kapsamında yurt dışına aktarımdır; prod'da açılmadan önce aydınlatma metni ve sağlayıcı sözleşmesi tamamlanmalıdır (görselde kişi bulunabilir).
+- Metinlerde sır/kişisel veri maskelenir; görsel içeriği maskelenmez.
