@@ -29,12 +29,13 @@ import type {
 const MODULE = 'ai-upload';
 /** Same limit as the product API (catalog.dto). */
 const MAX_DESCRIPTION_LENGTH = 10_000;
-const BULK_DEADLINE_MS = 60_000;
+/** Plus one provider call (max 60 s) this stays under the BFF's 120 s. */
+const BULK_DEADLINE_MS = 45_000;
 /** A failed upstream call may still be billed, so a broken provider must not be hammered. */
 const BULK_MAX_CONSECUTIVE_FAILURES = 3;
 
 const ATTRIBUTE_BLOCK =
-  /(?:^|\n\n)Özellikler: ((?:Renk|Materyal): [^\n]*)$/;
+  /(?:^|\n\n)Özellikler: ((?:Renk: [^,\n]+(?:, Materyal: [^,\n]+)?)|Materyal: [^,\n]+)$/;
 
 /**
  * Adds or replaces the trailing "Özellikler:" line. Existing text is never cut;
@@ -195,11 +196,14 @@ export class AiUploadService {
     const failedProductIds: string[] = [];
     let stoppedByQuota = false;
     let stoppedByProvider = false;
+    let stoppedByDeadline = false;
     let consecutiveFailures = 0;
     const deadline = Date.now() + BULK_DEADLINE_MS;
 
     for (const product of products) {
-      if (stoppedByQuota || stoppedByProvider || Date.now() > deadline) {
+      stoppedByDeadline ||=
+        !stoppedByQuota && !stoppedByProvider && Date.now() > deadline;
+      if (stoppedByQuota || stoppedByProvider || stoppedByDeadline) {
         skippedProductIds.push(product.id);
         continue;
       }
@@ -268,6 +272,7 @@ export class AiUploadService {
         failedCount: failedProductIds.length,
         stoppedByQuota,
         stoppedByProvider,
+        stoppedByDeadline,
       },
     });
 
@@ -279,6 +284,7 @@ export class AiUploadService {
         skippedQuotaCount: stoppedByQuota ? skippedProductIds.length : 0,
         stoppedByQuota,
         stoppedByProvider,
+        stoppedByDeadline,
         failedProductIds,
         remainingQuota: finalUsage.remainingRequests,
         suggestions,
@@ -368,10 +374,13 @@ export class AiUploadService {
       });
     }
 
-    const cleanColor = dto.color ? sanitizeAiText(dto.color).cleaned : '';
-    const cleanMaterial = dto.material
-      ? sanitizeAiText(dto.material).cleaned
-      : '';
+    // Commas separate the values in the description line.
+    const clean = (value?: string) =>
+      value
+        ? sanitizeAiText(value).cleaned.replaceAll(',', ' /').trim()
+        : '';
+    const cleanColor = clean(dto.color);
+    const cleanMaterial = clean(dto.material);
     const shouldAppend = dto.appendToDescription !== false;
 
     if (!dto.categoryId && !(shouldAppend && (cleanColor || cleanMaterial))) {

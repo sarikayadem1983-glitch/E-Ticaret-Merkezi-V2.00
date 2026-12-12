@@ -172,18 +172,25 @@ async function analyzeImagePixels(
     const brightBackground = borderTotal > 0 && borderLight / borderTotal > 0.75;
 
     // Sample center 60% foreground region
-    const counts = new Map<string, number>();
-    let sampled = 0;
     const start = Math.floor(size * 0.2);
     const end = Math.ceil(size * 0.8);
+    const center: number[] = [];
     for (let y = start; y < end; y++) {
-      for (let x = start; x < end; x++) {
-        const idx = (y * size + x) * 3;
-        const color = rgbToTurkishColor(raw[idx], raw[idx + 1], raw[idx + 2]);
-        counts.set(color, (counts.get(color) ?? 0) + 1);
-        sampled++;
-      }
+      for (let x = start; x < end; x++) center.push((y * size + x) * 3);
     }
+    // On a studio background, count only what is not the background. If almost
+    // nothing is left the product itself may be white: keep everything.
+    const foreground = brightBackground
+      ? center.filter((i) => Math.min(raw[i], raw[i + 1], raw[i + 2]) <= 235)
+      : center;
+    const pixels =
+      foreground.length >= center.length * 0.03 ? foreground : center;
+    const counts = new Map<string, number>();
+    for (const i of pixels) {
+      const color = rgbToTurkishColor(raw[i], raw[i + 1], raw[i + 2]);
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+    const sampled = pixels.length;
 
     if (sampled === 0) return null;
     let dominantColor = 'Gri';
@@ -368,6 +375,16 @@ export class RuleAiProvider implements AiProvider {
       };
     } else {
       color = { value: null, confidence: roundConfidence(0.2 * resolutionFactor) };
+    }
+
+    // White on a bright background may be the background itself: without the
+    // text saying so, it always needs a human look.
+    if (
+      visual?.brightBackground &&
+      color.value === 'Beyaz' &&
+      !textColorMatches.includes('Beyaz')
+    ) {
+      color.confidence = Math.min(color.confidence, 0.55);
     }
 
     const materialMatches = findDictionaryMatches(corpus, MATERIAL_DICTIONARY);

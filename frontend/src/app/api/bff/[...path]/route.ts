@@ -65,6 +65,7 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
         method: req.method,
         body,
         raw,
+        slow: route.slow,
         accessToken,
         client,
         search: route.search,

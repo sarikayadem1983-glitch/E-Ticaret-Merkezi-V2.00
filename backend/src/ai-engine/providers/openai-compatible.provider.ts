@@ -227,8 +227,8 @@ export class OpenAiCompatibleAiProvider implements AiProvider {
       await response.body?.cancel().catch(() => {});
       const status = response.status;
       this.logger.warn(`AI sağlayıcısı hata döndürdü (status=${status})`);
-      // Only 401/403/429 are guaranteed unbilled rejections; 5xx/other stay charged.
-      const refundable = status === 401 || status === 403 || status === 429;
+      // Rejected before the model ran, so unbilled; 5xx and the rest stay charged.
+      const refundable = [400, 401, 403, 404, 429].includes(status);
       throw new AiProviderCallError(
         'AI sağlayıcısı geçerli bir yanıt döndürmedi',
         refundable,

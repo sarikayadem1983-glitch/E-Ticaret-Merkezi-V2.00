@@ -495,3 +495,11 @@ describe('matchBffRoute', () => {
     expect(match('GET', 'auth/2fa/status', 'userId=x')).toEqual({ ok: false, status: 400 });
   });
 });
+
+describe('AI routes', () => {
+  const id = '00000000-0000-4000-8000-000000000000';
+  it.each(['suggestions', 'bulk-enrich', 'image-attributes/extract'])('POST %s waits for the provider', (tail) => {
+    const match = matchBffRoute('POST', `companies/${id}/ai-upload/${tail}`.split('/'), new URLSearchParams());
+    expect(match).toMatchObject({ ok: true, slow: true });
+  });
+});

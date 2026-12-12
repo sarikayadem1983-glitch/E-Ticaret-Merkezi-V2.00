@@ -13,10 +13,11 @@ const INJECTION_PATTERNS: RegExp[] = [
 ];
 
 const PROHIBITED_MARKETPLACE_PATTERNS: RegExp[] = [
-  /\b(?:en\s+ucuz|şok\s+fiyat|bedava\s+kargo|whatsapp)\b/gi,
-  /https?:\/\/\S+/gi,
-  /\b0?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b/g,
-  /<[^>]+>/g,
+  // Tags first (also unclosed ones): the URL pass would eat their closing '>'.
+  /<\/?[a-zA-Z!][^<>\n]*>?/g,
+  /(?<![\p{L}\p{N}])(?:en\s+ucuz|[şŞ]ok\s+f[iİ]yat|bedava\s+kargo|whatsapp)(?![\p{L}\p{N}])/giu,
+  /(?:https?:\/\/|www\.)[^\s<>"']+/gi,
+  /(?<!\d)(?:\+?90[\s-]?)?\(?0?\s?\(?5\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/g,
 ];
 
 /**

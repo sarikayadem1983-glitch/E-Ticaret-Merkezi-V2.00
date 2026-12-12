@@ -14,6 +14,8 @@ interface BffRoute {
   body?: boolean;
   /** Whether raw bytes are forwarded instead (image upload only). */
   raw?: boolean;
+  /** The backend waits for an AI provider: use the long timeout. */
+  slow?: boolean;
   /** Whether a file response (cargo label) is relayed instead of JSON. */
   file?: boolean;
   /**
@@ -292,17 +294,17 @@ const ROUTES: readonly BffRoute[] = [
     query: ['productId', 'status'],
   },
   {
-    method: 'POST',
+    method: 'POST', slow: true,
     path: new RegExp(`^companies/${UUID}/ai-upload/suggestions$`),
     body: true,
   },
   {
-    method: 'POST',
+    method: 'POST', slow: true,
     path: new RegExp(`^companies/${UUID}/ai-upload/bulk-enrich$`),
     body: true,
   },
   {
-    method: 'POST',
+    method: 'POST', slow: true,
     path: new RegExp(`^companies/${UUID}/ai-upload/image-attributes/extract$`),
     body: true,
   },
@@ -334,6 +336,7 @@ export type BffMatch =
       body: boolean;
       raw: boolean;
       file: boolean;
+      slow?: boolean;
       bodyLimit?: number;
     }
   | { ok: false; status: 404 | 400 };
@@ -366,5 +369,6 @@ export function matchBffRoute(
     raw: route.raw ?? false,
     file: route.file ?? false,
     ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
+    ...(route.slow ? { slow: true } : {}),
   };
 }

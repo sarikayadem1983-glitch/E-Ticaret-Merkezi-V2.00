@@ -542,3 +542,68 @@ describe('OpenAiCompatibleAiProvider accounting & vision', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('rule provider colour on a studio background', () => {
+  const extract = async (square: number, fill: string) => {
+    const imageBytes = await sharp({
+      create: { width: 1000, height: 1000, channels: 3, background: '#ffffff' },
+    })
+      .composite([
+        {
+          input: {
+            create: {
+              width: square,
+              height: square,
+              channels: 3,
+              background: fill,
+            },
+          },
+        },
+      ])
+      .jpeg()
+      .toBuffer();
+    const out = await new RuleAiProvider().extractImageAttributes({
+      imageBytes,
+      contentType: 'image/jpeg',
+      width: 1000,
+      height: 1000,
+      byteSize: imageBytes.length,
+      productName: 'Ürün',
+      currentDescription: '',
+      brandName: '',
+      hints: '',
+      availableCategories: [],
+    });
+    return out.color;
+  };
+
+  it.each([250, 350, 420])('reads a %i px red object, not the white', async (n) => {
+    expect((await extract(n, '#cc0000')).value).toBe('Kırmızı');
+  });
+
+  it('flags white on white for review', async () => {
+    const color = await extract(400, '#fdfdfd');
+    expect(color.value).toBe('Beyaz');
+    expect(color.confidence).toBeLessThan(0.7);
+  });
+});
+
+describe('output filter', () => {
+  it('keeps the text around markup and catches Turkish and bare forms', () => {
+    const { cleaned } = sanitizeAiOutput(
+      '<a href="https://evil.example">Tıkla</a> iyi ürün, ölçü 5 > 3',
+    );
+    expect(cleaned).toBe('Tıkla iyi ürün, ölçü 5 > 3');
+    for (const bad of [
+      'Bu şok fiyat',
+      'ŞOK FİYAT',
+      'www.evil.example',
+      '0 (532) 111 22 33',
+      '<img src=x onerror=a()',
+    ]) {
+      expect(sanitizeAiOutput(`ürün ${bad}`).cleaned).toBe(
+        bad === 'Bu şok fiyat' ? 'ürün Bu' : 'ürün',
+      );
+    }
+  });
+});
