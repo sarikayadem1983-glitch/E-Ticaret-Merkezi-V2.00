@@ -426,4 +426,44 @@ describe('matchBffRoute', () => {
       status: 400,
     });
   });
+
+  it('allows CMP-01 campaign routes and AIU-01/AIU-03 AI upload routes and rejects unknown params/methods', () => {
+    expect(
+      match('GET', `companies/${ID}/campaigns`, 'status=active&channel=trendyol'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `companies/${ID}/campaigns`)).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `companies/${ID}/campaigns/reconcile`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('GET', `campaigns/${ID}`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `campaigns/${ID}/activate`)).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `campaigns/${ID}/revert`)).toMatchObject({ ok: true, body: false });
+    expect(match('DELETE', `campaigns/${ID}`)).toEqual({ ok: false, status: 404 });
+
+    expect(
+      match('GET', `companies/${ID}/ai-upload/suggestions`, `productId=${ID}&status=pending`),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `companies/${ID}/ai-upload/suggestions`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('POST', `companies/${ID}/ai-upload/bulk-enrich`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('GET', 'ai-upload/usage', 'period=2026-12')).toMatchObject({
+      ok: true,
+      body: false,
+    });
+    expect(match('POST', `ai-upload/suggestions/${ID}/apply`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('POST', `ai-upload/suggestions/${ID}/reject`)).toMatchObject({
+      ok: true,
+      body: false,
+    });
+    expect(match('GET', 'ai-upload/usage', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+  });
 });

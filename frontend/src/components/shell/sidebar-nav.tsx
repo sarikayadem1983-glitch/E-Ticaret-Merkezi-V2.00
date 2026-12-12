@@ -10,7 +10,9 @@ import {
   LayoutDashboard,
   Package,
   ShoppingCart,
+  Sparkles,
   Store,
+  Tag,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -29,6 +31,8 @@ const NAV = [
   { href: '/orders', label: 'Siparişler', icon: ShoppingCart },
   { href: '/customers', label: 'Müşteriler', icon: Contact },
   { href: '/stock', label: 'Stok', icon: Boxes },
+  { href: '/campaigns', label: 'Kampanyalar', icon: Tag },
+  { href: '/ai-upload', label: 'AI Ürün Önerisi', icon: Sparkles },
   { href: '/reports', label: 'Raporlar', icon: BarChart3 },
   { href: '/profile', label: 'Profil', icon: UserRound },
 ];

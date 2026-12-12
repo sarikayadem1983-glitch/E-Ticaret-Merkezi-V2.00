@@ -273,6 +273,35 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^reports\/schedules$/ },
   { method: 'POST', path: /^reports\/schedules$/, body: true },
   { method: 'POST', path: new RegExp(`^reports/schedules/${UUID}/(deactivate|send-now)$`) },
+  // CMP-01: channel campaigns (products:read / products:write, checked by backend).
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/campaigns$`),
+    query: ['status', 'channel'],
+  },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/campaigns$`), body: true },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/campaigns/reconcile$`), body: true },
+  { method: 'GET', path: new RegExp(`^campaigns/${UUID}$`) },
+  { method: 'POST', path: new RegExp(`^campaigns/${UUID}/(activate|revert)$`) },
+  // AIU-01 / AIU-03: AI product suggestions, approval gate, tenant quota & bulk enrichment.
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/ai-upload/suggestions$`),
+    query: ['productId', 'status'],
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/ai-upload/suggestions$`),
+    body: true,
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^companies/${UUID}/ai-upload/bulk-enrich$`),
+    body: true,
+  },
+  { method: 'GET', path: /^ai-upload\/usage$/, query: ['period'] },
+  { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/apply$`), body: true },
+  { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/reject$`) },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;

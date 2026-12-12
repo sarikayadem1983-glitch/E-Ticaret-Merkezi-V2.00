@@ -160,7 +160,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11) |
+| AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği; `/ai-upload` UI + BFF + gerçek oturum kabul testleri tamamlandı | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11, UI 2026-12-12) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | PLANNED | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | DONE-MERGED | Kota aşımında iş durur, kısmi sonuç raporlanır (`POST /companies/:companyId/ai-upload/bulk-enrich`, kota dolunca kalanlar atlanır ve kısmi rapor döner) | E | Orta | Tamamlandı (2026-12-12) |
 
@@ -327,7 +327,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | P2 | CAT-05, INT-TY-02 | 4 | STANDARD | B | DONE-MERGED | Kampanya bitince fiyat otomatik geri döner (`campaigns`/`campaign_items` migration `20261211200000_cmp01_campaigns`, çakışma kontrolü 409, atomik activate/revert/reconcile) | U, E | Orta (yanlış fiyat) | Tamamlandı (2026-12-11) |
+| CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | P2 | CAT-05, INT-TY-02 | 4 | STANDARD | B | DONE-MERGED | Kampanya bitince fiyat otomatik geri döner (`campaigns`/`campaign_items` migration `20261211200000_cmp01_campaigns`, çakışma kontrolü 409, atomik activate/revert/reconcile); `/campaigns` UI + BFF + gerçek oturum kabul testleri tamamlandı | U, E | Orta (yanlış fiyat) | Tamamlandı (2026-12-11, UI 2026-12-12) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | P3 | INT-02 | 3 | STANDARD | C | PLANNED | Harcama ürün/kampanyaya bağlanır | U | Düşük | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | P3 | CMP-02, PRF-02, AIE-01 | 4 | STANDARD | C | PLANNED | Yalnızca öneri; onaysız uygulanmaz | U | Orta | Öneri (onay bekliyor) |
 

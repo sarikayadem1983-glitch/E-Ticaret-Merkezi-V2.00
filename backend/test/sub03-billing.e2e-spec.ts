@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { vi } from 'vitest';
 import { MockPaymentProvider } from '../src/payments/mock-payment.provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/payment-provider.js';
 import { createTestApp, ownerPool, purgeTenants, registerOwner } from './helpers.js';
@@ -217,5 +218,80 @@ describe('SUB-03 subscription billing cycle & webhooks (e2e)', () => {
       .post('/api/v1/billing/subscription/cancel')
       .set(bearer(tokenB))
       .expect(409);
+  });
+
+  it('prevents duplicate provider sessions under concurrent double-click and deduplicates concurrent webhook replays', async () => {
+    const spy = vi.spyOn(mockProvider, 'createCheckout');
+    const idemKey = `sub3-race-${run}`;
+
+    try {
+      // Simulate 3 concurrent clicks / network retries with the same idempotencyKey
+      const results = await Promise.all([
+        http()
+          .post('/api/v1/billing/checkout')
+          .set(bearer(tokenA))
+          .send({
+            planCode: 'business',
+            idempotencyKey: idemKey,
+            returnUrl: 'https://panel.pazarvision.com.tr/plan',
+          }),
+        http()
+          .post('/api/v1/billing/checkout')
+          .set(bearer(tokenA))
+          .send({
+            planCode: 'business',
+            idempotencyKey: idemKey,
+            returnUrl: 'https://panel.pazarvision.com.tr/plan',
+          }),
+        http()
+          .post('/api/v1/billing/checkout')
+          .set(bearer(tokenA))
+          .send({
+            planCode: 'business',
+            idempotencyKey: idemKey,
+            returnUrl: 'https://panel.pazarvision.com.tr/plan',
+          }),
+      ]);
+
+      for (const r of results) {
+        expect(r.status).toBe(201);
+      }
+      const uniqueSessionIds = new Set(
+        results.map((r) => r.body.data.sessionId as string),
+      );
+      expect(uniqueSessionIds.size).toBe(1);
+      // Provider must be invoked exactly ONCE across all concurrent retries
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      const sessionId = results[0].body.data.sessionId as string;
+      const signed = mockProvider.complete(sessionId, 'succeeded');
+
+      // Concurrent duplicate webhook deliveries must process exactly once
+      const [w1, w2] = await Promise.all([
+        http()
+          .post('/api/v1/billing/webhooks/mock')
+          .set('Content-Type', 'application/json')
+          .set(signed.headers)
+          .send(signed.body.toString('utf8')),
+        http()
+          .post('/api/v1/billing/webhooks/mock')
+          .set('Content-Type', 'application/json')
+          .set(signed.headers)
+          .send(signed.body.toString('utf8')),
+      ]);
+
+      expect(w1.status).toBe(200);
+      expect(w2.status).toBe(200);
+      const processedCount = [w1.body.data.processed, w2.body.data.processed].filter(
+        Boolean,
+      ).length;
+      const dedupCount = [w1.body.data.deduplicated, w2.body.data.deduplicated].filter(
+        Boolean,
+      ).length;
+      expect(processedCount).toBe(1);
+      expect(dedupCount).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
