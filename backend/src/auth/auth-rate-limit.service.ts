@@ -103,6 +103,37 @@ export class AuthRateLimitService {
       this.limits.refreshPerIp,
     );
   }
+
+  /** USR-20: limits 2FA code verification attempts per IP and per challenge token. */
+  async beforeTwoFactorVerify(
+    ip: string | undefined,
+    challengeJti?: string,
+  ): Promise<void> {
+    await this.limiter.hit(
+      `2fa:ip:${ipBucket(ip)}`,
+      this.limits.tokenUsePerIp,
+    );
+    if (challengeJti) {
+      await this.limiter.hit(`2fa:challenge:${challengeJti}`, {
+        limit: 5,
+        windowMs: 5 * 60_000,
+      });
+    }
+  }
+
+  /** USR-20: single-use tracking for 2FA login challenges (5m TTL matches JWT exp). */
+  async isTwoFactorChallengeUsed(jti: string): Promise<boolean> {
+    return this.limiter.isMarked(`2fa:used:${jti}`);
+  }
+
+  async markTwoFactorChallengeUsed(jti: string): Promise<void> {
+    await this.limiter.mark(`2fa:used:${jti}`, 5 * 60_000);
+  }
+
+  /** USR-20: per-user rate limit on authenticated 2FA management endpoints. */
+  async beforeTwoFactorAction(userId: string): Promise<void> {
+    await this.limiter.hit(`2fa:user:${userId}`, this.limits.erasePerUser);
+  }
 }
 
 function trustedKey(account: string, client: string): string {

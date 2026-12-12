@@ -64,7 +64,10 @@ export class AuthController {
     }
     await this.limits.beforeLogin(ip, dto.email);
     const data = await this.auth.login(dto);
-    await this.limits.loginSucceeded(ip, dto.email);
+    // USR-20: do not mark IP as trusted until 2FA is actually completed.
+    if (!('mfaRequired' in data)) {
+      await this.limits.loginSucceeded(ip, dto.email);
+    }
     return { data };
   }
 

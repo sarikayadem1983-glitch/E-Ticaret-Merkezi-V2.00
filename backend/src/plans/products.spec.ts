@@ -84,6 +84,7 @@ describe('product writes and scope (FKC-01)', () => {
     expect(shared).toEqual([
       'audit/audit.controller.ts',
       'auth/auth.controller.ts',
+      'auth/two-factor.controller.ts',
       'channels/channels.controller.ts',
       'companies/companies.controller.ts',
       'e-invoice/e-invoice.controller.ts',

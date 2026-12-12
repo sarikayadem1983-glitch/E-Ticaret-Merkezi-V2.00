@@ -18,6 +18,8 @@ import { CaptchaService } from './captcha.service.js';
 import { JwtAuthGuard, PermissionsGuard, ProductGuard } from './guards.js';
 import { PasswordBreachService } from './password-breach.service.js';
 import { TokenService } from './token.service.js';
+import { TwoFactorController } from './two-factor.controller.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 @Module({
   imports: [
@@ -45,7 +47,7 @@ import { TokenService } from './token.service.js';
       },
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, TwoFactorController],
   providers: [
     AccountPrivacyService,
     AccountsService,
@@ -55,6 +57,7 @@ import { TokenService } from './token.service.js';
     CaptchaService,
     PasswordBreachService,
     TokenService,
+    TwoFactorService,
     // Order matters: authenticate (and bind tenant) before checking permissions.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },

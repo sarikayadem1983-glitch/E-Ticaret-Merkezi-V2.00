@@ -29,6 +29,7 @@ export class AuthRepository {
         lastTenantId: true,
         isActive: true,
         deletedAt: true,
+        totpEnabled: true,
       },
     });
   }

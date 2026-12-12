@@ -11,6 +11,8 @@ const ALLOWED = new Set([
   'auth/account-privacy.service.ts',
   'auth/accounts.service.ts',
   'auth/auth.service.ts',
+  // USR-20: global User 2FA fields, recovery codes and cross-tenant admin 2FA policy lookup (all filtered by user id).
+  'auth/two-factor.service.ts',
   'database/database-role.check.ts',
   // R-31: one constant SET LOCAL enable_seqscan = off; reads and writes no rows.
   'database/prefer-index-scans.ts',

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -19,6 +19,20 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+}
+
+export interface MfaChallengePayload {
+  sub: string;
+  tid: string;
+  ver: number;
+  jti: string;
+  purpose: '2fa_challenge';
+}
+
+export interface MfaChallengeResult {
+  mfaRequired: true;
+  challengeToken: string;
+  methods: ['totp', 'recovery_code'];
 }
 
 @Injectable()
@@ -43,13 +57,48 @@ export class TokenService {
 
   async verifyAccess(token: string): Promise<AccessTokenPayload> {
     const payload = await this.jwt.verifyAsync<
-      Omit<AccessTokenPayload, 'ver'> & { ver?: unknown }
+      Omit<AccessTokenPayload, 'ver'> & { ver?: unknown; purpose?: unknown }
     >(token);
+    // USR-20: single-purpose tokens (e.g. 2fa_challenge) must never be accepted as access tokens.
+    if (payload.purpose !== undefined) {
+      throw new Error('Geçersiz erişim belirteci');
+    }
     const { ver } = payload;
     if (ver !== undefined && !Number.isInteger(ver)) {
       throw new Error('Geçersiz token sürümü');
     }
     return { ...payload, ver: (ver as number | undefined) ?? 0 };
+  }
+
+  /** USR-20: short-lived (5m), single-purpose challenge token with unique jti. */
+  async signMfaChallenge(
+    payload: Omit<MfaChallengePayload, 'purpose' | 'jti'>,
+  ): Promise<string> {
+    return this.jwt.signAsync(
+      { ...payload, jti: randomUUID(), purpose: '2fa_challenge' as const },
+      { expiresIn: '5m' },
+    );
+  }
+
+  async verifyMfaChallenge(token: string): Promise<MfaChallengePayload> {
+    const payload = await this.jwt.verifyAsync<Partial<MfaChallengePayload>>(token);
+    if (
+      payload.purpose !== '2fa_challenge' ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.tid !== 'string' ||
+      typeof payload.jti !== 'string' ||
+      payload.jti.length < 16 ||
+      !Number.isInteger(payload.ver)
+    ) {
+      throw new Error('Geçersiz 2FA doğrulama belirteci');
+    }
+    return {
+      sub: payload.sub,
+      tid: payload.tid,
+      ver: payload.ver as number,
+      jti: payload.jti,
+      purpose: '2fa_challenge',
+    };
   }
 
   /** Opaque refresh token; only its SHA-256 hash is stored. */
