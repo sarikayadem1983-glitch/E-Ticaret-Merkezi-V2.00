@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import { TwoFactorSection } from '@/components/profile/two-factor-section';
 import { initials } from '@/components/shell/user-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -96,6 +97,13 @@ export default function ProfilePage() {
             güvenlik için sonlandırılır.
           </p>
         </section>
+        <TwoFactorSection
+          canManageUsers={Boolean(
+            user?.canManageUsers ||
+              user?.permissions.includes('users:manage') ||
+              user?.permissions.includes('*'),
+          )}
+        />
         <PrivacySection />
       </div>
     </>

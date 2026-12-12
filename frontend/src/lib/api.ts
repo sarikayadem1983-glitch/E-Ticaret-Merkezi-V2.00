@@ -57,15 +57,20 @@ export async function request<T>(
     body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     cache: 'no-store',
   });
-  if (res.status === 401 && typeof window !== 'undefined') {
-    const onAuthPage = ['/login', '/register'].includes(window.location.pathname);
-    // Session-less invitation calls answer 401 for a wrong password, not for a lost session.
-    const sessionless = url.startsWith('/api/auth/') || url.startsWith('/api/invitations/');
-    if (!onAuthPage && !sessionless) {
-      hardNavigate(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  if (!res.ok) {
+    const err = await toError(res);
+    if (res.status === 401 && typeof window !== 'undefined') {
+      const onAuthPage = ['/login', '/register'].includes(window.location.pathname);
+      // Session-less auth/invitation calls and step-up 2FA/password errors do not mean a lost session.
+      const sessionless = url.startsWith('/api/auth/') || url.startsWith('/api/invitations/');
+      const stepUpError =
+        err.code === 'INVALID_TWO_FACTOR_CODE' || err.code === 'INVALID_CREDENTIALS';
+      if (!onAuthPage && !sessionless && !stepUpError) {
+        hardNavigate(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      }
     }
+    throw err;
   }
-  if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

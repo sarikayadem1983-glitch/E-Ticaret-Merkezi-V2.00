@@ -302,6 +302,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^ai-upload\/usage$/, query: ['period'] },
   { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/apply$`), body: true },
   { method: 'POST', path: new RegExp(`^ai-upload/suggestions/${UUID}/reject$`) },
+  // USR-20: two-factor authentication (TOTP) management & tenant admin policy.
+  { method: 'GET', path: /^auth\/2fa\/status$/ },
+  { method: 'POST', path: /^auth\/2fa\/setup$/ },
+  { method: 'POST', path: /^auth\/2fa\/confirm$/, body: true },
+  { method: 'POST', path: /^auth\/2fa\/disable$/, body: true },
+  { method: 'POST', path: /^auth\/2fa\/recovery-codes\/regenerate$/, body: true },
+  { method: 'PATCH', path: /^auth\/2fa\/policy$/, body: true },
 ];
 
 const SEGMENT = /^[a-z0-9-]{1,64}$/;
