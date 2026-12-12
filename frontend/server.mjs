@@ -5,6 +5,13 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import nextEnv from '@next/env';
 import proxyaddr from 'proxy-addr';
+import {
+  parseAllowedRedirectHosts,
+  parseTrustedProxies,
+  resolveClientMeta,
+  resolveSafeHttpsRedirect,
+  SPOOFABLE_HEADERS,
+} from './proxy-config.mjs';
 
 const dev = process.argv.includes('--dev');
 // Must be set before Next.js loads; `node server.mjs` without --dev is production.
@@ -16,61 +23,47 @@ nextEnv.loadEnvConfig(import.meta.dirname, dev);
 const production = process.env.NODE_ENV === 'production';
 const port = Number.parseInt(process.env.FRONTEND_PORT ?? '3000', 10);
 
-/** Same rules as the backend's TRUST_PROXY: explicit addresses only, never `true` or hop counts. */
-function trustedProxies(value) {
-  const entries = (value ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const entry of entries) {
-    if (entry === 'true' || /^\d+$/.test(entry)) {
-      throw new Error(
-        `BFF_TRUST_PROXY='${entry}' güvenli değil; proxy IP/CIDR listesi veya loopback/linklocal/uniquelocal kullanın`,
-      );
-    }
-  }
-  return entries;
-}
-
-const trust = proxyaddr.compile(trustedProxies(process.env.BFF_TRUST_PROXY));
-
-/** Headers a client must never be able to set; they are rebuilt below. */
-const SPOOFABLE = [
-  'x-forwarded-for',
-  'x-forwarded-proto',
-  'x-forwarded-host',
-  'x-real-ip',
-  'forwarded',
-  'x-tm-client-ip',
-  'x-tm-proto',
-];
+const trust = proxyaddr.compile(
+  parseTrustedProxies(process.env.BFF_TRUST_PROXY, { production }),
+);
+const allowedRedirectHosts = parseAllowedRedirectHosts(process.env);
 
 const app = next({ dev });
 const handle = app.getRequestHandler();
 await app.prepare();
 
 createServer((req, res) => {
-  const clientIp = proxyaddr(req, trust);
-  const fromTrustedProxy = trust(req.socket.remoteAddress ?? '', 0);
-  const forwardedProto = String(req.headers['x-forwarded-proto'] ?? '')
-    .split(',')[0]
-    .trim();
-  const proto = req.socket.encrypted
-    ? 'https'
-    : fromTrustedProxy && forwardedProto === 'https'
-      ? 'https'
-      : 'http';
+  const { clientIp, proto } = resolveClientMeta(req, trust);
 
-  for (const name of SPOOFABLE) delete req.headers[name];
+  for (const name of SPOOFABLE_HEADERS) delete req.headers[name];
   req.headers['x-tm-client-ip'] = clientIp;
   req.headers['x-tm-proto'] = proto;
 
   if (production) {
     if (proto !== 'https') {
-      // Plain HTTP is never served in production: redirect reads, refuse writes.
-      const host = req.headers.host ?? '';
+      // Plain HTTP is never served in production: redirect allowlisted hosts, refuse writes & unknown hosts.
       if (req.method === 'GET' || req.method === 'HEAD') {
-        res.writeHead(308, { Location: `https://${host}${req.url ?? '/'}` });
+        const location = resolveSafeHttpsRedirect(
+          req.headers.host,
+          req.url,
+          allowedRedirectHosts,
+        );
+        if (location) {
+          res.writeHead(308, { Location: location });
+        } else {
+          res.writeHead(421, { 'Content-Type': 'application/json' });
+          if (req.method !== 'HEAD') {
+            res.write(
+              JSON.stringify({
+                error: {
+                  code: 'MISDIRECTED_HOST',
+                  message: 'Geçersiz veya izin verilmeyen alan adı',
+                  details: [],
+                },
+              }),
+            );
+          }
+        }
       } else {
         res.writeHead(426, { 'Content-Type': 'application/json' });
         res.write(

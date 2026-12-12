@@ -79,13 +79,15 @@ wait_for() {
 wait_for "$BACKEND_URL/api/v1/health"
 wait_for "$APP_ORIGIN/login"
 
-# The protection under test must be on: plain HTTP is redirected (reads) and refused (writes).
+# The protection under test must be on: allowlisted plain HTTP is redirected (308),
+# unknown Host headers are refused (421), and plain HTTP writes are refused (426).
 PLAIN="http://127.0.0.1:$FRONTEND_PORT"
-[ "$(curl -s -o /dev/null -w '%{http_code}' "$PLAIN/login")" = 308 ] || { echo "HATA: HTTP okuma yönlendirilmedi" >&2; exit 1; }
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: localhost:$APP_TLS" "$PLAIN/login")" = 308 ] || { echo "HATA: İzinli HTTP okuma yönlendirilmedi" >&2; exit 1; }
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: evil.example" "$PLAIN/login")" = 421 ] || { echo "HATA: Bilinmeyen Host reddedilmedi" >&2; exit 1; }
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$PLAIN/api/session")" = 426 ] || { echo "HATA: HTTP yazma reddedilmedi" >&2; exit 1; }
 HEADERS="$(curl -s --cacert "$CERT" -D - -o /dev/null "$APP_ORIGIN/login")"
 grep -qi '^strict-transport-security:' <<< "$HEADERS" || { echo "HATA: HSTS yok" >&2; exit 1; }
-echo "ok: HTTP 308/426, HSTS"
+echo "ok: HTTP 308/421/426, HSTS"
 
 cd "$FE"
 E2E_BASE_URL="$APP_ORIGIN" npx playwright test "$@"

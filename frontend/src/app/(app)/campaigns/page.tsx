@@ -64,8 +64,8 @@ interface CampaignRow {
 }
 
 interface ReconcileResult {
-  activatedCount: number;
-  revertedCount: number;
+  activatedIds: string[];
+  revertedIds: string[];
   asOf: string;
 }
 
@@ -277,7 +277,7 @@ export default function CampaignsPage() {
     onSuccess: ({ data }) => {
       setActionError(null);
       setNotice(
-        `Zamanlayıcı senkronizasyonu tamamlandı: ${data.activatedCount} aktifleştirildi, ${data.revertedCount} geri alındı.`,
+        `Zamanlayıcı senkronizasyonu tamamlandı: ${data.activatedIds.length} aktifleştirildi, ${data.revertedIds.length} geri alındı.`,
       );
       void qc.invalidateQueries({ queryKey: ['campaigns'] });
       void qc.invalidateQueries({ queryKey: ['products'] });
