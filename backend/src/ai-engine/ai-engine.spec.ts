@@ -483,6 +483,7 @@ describe('OpenAiCompatibleAiProvider accounting & vision', () => {
     contentType: 'image/png',
     width: 900,
     height: 900,
+    byteSize: 1,
     productName: 'Ürün',
     currentDescription: '',
     brandName: '',
