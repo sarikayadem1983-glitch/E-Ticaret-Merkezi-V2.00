@@ -10,9 +10,19 @@ import { conflict, notFound, unavailable } from './catalog.errors.js';
 import { CatalogRepository } from './catalog.repository.js';
 import { catalogWrite, MODULE } from './catalog.tx.js';
 import { MAX_IMAGES_PER_PRODUCT, processImage } from './image-processing.js';
+import {
+  checkTrendyolImages,
+  TRENDYOL_IMAGE,
+  toTrendyolDerivative,
+} from './image-rules.js';
 import { ProductsService } from './products.service.js';
 
 const UPLOADS_PER_USER = { limit: 60, windowMs: 60_000 };
+const DERIVATIVES_PER_USER = { limit: 60, windowMs: 60_000 };
+
+/** `…/<uuid>.<ext>` → `…/trendyol/<uuid>.jpg` (IMG-02). */
+const derivativeKey = (key: string) =>
+  key.replace(/\/([^/.]+)(\.[^/.]+)?$/, '/trendyol/$1.jpg');
 
 const FIELDS = {
   id: true,
@@ -79,6 +89,57 @@ export class ImagesService {
   async list(user: AuthUser, productId: string) {
     await this.products.get(user, productId);
     return this.listed(productId);
+  }
+
+  /** IMG-02: what Trendyol would refuse or degrade, shown before listing. */
+  async compliance(user: AuthUser, productId: string) {
+    const { data: product } = await this.products.get(user, productId);
+    const issues = checkTrendyolImages(
+      await this.rows(productId),
+      product.variants,
+    );
+    return {
+      data: {
+        channel: 'trendyol',
+        ready: !issues.some((i) => i.severity === 'error'),
+        issues,
+      },
+    };
+  }
+
+  /** IMG-02: checks before any decoding work. */
+  async derivativeSource(
+    user: AuthUser,
+    productId: string,
+    imageId: string,
+  ): Promise<string> {
+    this.storage.assertEnabled();
+    await this.limiter.hit(
+      `image-derivative:${user.tid}:${user.sub}`,
+      DERIVATIVES_PER_USER,
+    );
+    return catalogWrite(this.repository.prisma, async (tx) => {
+      await this.products.accessible(user, productId, true, tx);
+      return (await this.find(productId, imageId, tx)).storageKey;
+    });
+  }
+
+  /** IMG-02: built on request under a fixed key, so repeating it overwrites. */
+  async derivative(storageKey: string) {
+    const tenantId = TenantContext.requireTenantId();
+    const body = await toTrendyolDerivative(
+      await this.storage.get(tenantId, storageKey),
+    );
+    const key = derivativeKey(storageKey);
+    await this.storage.putAt(tenantId, key, body, 'image/jpeg');
+    const { width, height } = TRENDYOL_IMAGE;
+    return {
+      data: {
+        url: await this.storage.signedUrl(tenantId, key),
+        width,
+        height,
+      },
+    };
   }
 
   private async assertVariant(
@@ -271,6 +332,7 @@ export class ImagesService {
       return before;
     });
     await this.discard(tenantId, row.storageKey);
+    await this.discard(tenantId, derivativeKey(row.storageKey));
   }
 
   /** Best effort: a left-over object is unreachable (no active row points to it). */

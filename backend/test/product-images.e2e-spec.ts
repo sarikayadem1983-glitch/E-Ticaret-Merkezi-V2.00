@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { type Server, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 import type { INestApplication } from '@nestjs/common';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -40,6 +44,13 @@ const client = {
     if (cmd instanceof DeleteObjectCommand) {
       if (failRemoval) return Promise.reject(new Error('down'));
       objects.delete(cmd.input.Key!);
+    }
+    if (cmd instanceof GetObjectCommand) {
+      const stored = objects.get(cmd.input.Key!);
+      if (!stored) return Promise.reject(new Error('NoSuchKey'));
+      return Promise.resolve({
+        Body: { transformToByteArray: () => Promise.resolve(stored) },
+      });
     }
     return Promise.resolve({});
   },
@@ -321,6 +332,12 @@ describe('Product images API (e2e, IMG-01)', () => {
         .expect(200)
     ).body.data.accessToken as string;
     await http().get(url()).set(bearer(viewer)).expect(200);
+    await http().get(`${url()}/compliance`).set(bearer(viewer)).expect(200);
+    const [seen] = await list();
+    await http()
+      .post(`${url()}/${seen.id}/derivative`)
+      .set(bearer(viewer))
+      .expect(403);
     const before = objects.size;
     await upload(viewer, png).expect(403);
     const [x] = await list();
@@ -352,6 +369,46 @@ describe('Product images API (e2e, IMG-01)', () => {
     await pool.end();
     expect(leaked.rowCount).toBe(0);
     expect(rows.map((r) => r.action)).toEqual(['CREATE', 'DELETE', 'UPDATE']);
+  });
+
+  it('IMG-02: reports Trendyol issues and builds a derivative that is removed with the image', async () => {
+    const p = await newProduct('IMG4');
+    const compliance = async (token = a) =>
+      http().get(`${url(p.id)}/compliance`).set(bearer(token));
+    const empty = await compliance();
+    expect(empty.status).toBe(200);
+    expect(empty.body.data).toMatchObject({
+      channel: 'trendyol',
+      ready: false,
+      issues: [{ code: 'IMAGE_MISSING', variantId: p.variants[0].id }],
+    });
+
+    const image = (await upload(a, png, p.id).expect(201)).body.data as Image;
+    const small = (await compliance()).body.data;
+    expect(small).toMatchObject({
+      ready: true,
+      issues: [{ code: 'IMAGE_LOW_RESOLUTION', imageId: image.id }],
+    });
+
+    const before = objects.size;
+    const derivative = `${url(p.id)}/${image.id}/derivative`;
+    await http().post(derivative).set(bearer(b)).expect(404);
+    await http()
+      .post(`${url(product)}/${image.id}/derivative`)
+      .set(bearer(a))
+      .expect(404);
+    expect(objects.size).toBe(before);
+    await compliance(b).then((r) => expect(r.status).toBe(404));
+
+    const res = await http().post(derivative).set(bearer(a)).expect(201);
+    expect(res.body.data).toMatchObject({ width: 1200, height: 1800 });
+    expect(res.body.data.url).toMatch(/\/trendyol\/[0-9a-f-]{36}\.jpg$/);
+    await http().post(derivative).set(bearer(a)).expect(201);
+    expect(objects.size).toBe(before + 1);
+
+    await http().delete(`${url(p.id)}/${image.id}`).set(bearer(a)).expect(204);
+    expect(objects.size).toBe(before - 1);
+    await http().post(derivative).set(bearer(a)).expect(404);
   });
 
   it('stops at 20 images', async () => {

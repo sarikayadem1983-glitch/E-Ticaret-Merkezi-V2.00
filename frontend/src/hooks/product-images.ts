@@ -30,6 +30,28 @@ export function useProductImages(productId: string) {
   });
 }
 
+export interface ImageIssue {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+}
+
+/** IMG-02. Shares the list's key prefix, so every image change refreshes it. */
+export function useImageCompliance(productId: string) {
+  return useQuery({
+    queryKey: [...key(productId), 'compliance'],
+    queryFn: () => bff<{ data: { ready: boolean; issues: ImageIssue[] } }>(`${path(productId)}/compliance`),
+    select: (r) => r.data,
+    retry: false,
+  });
+}
+
+export const useTrendyolDerivative = (productId: string) =>
+  useMutation({
+    mutationFn: (imageId: string) =>
+      bff<{ data: { url: string } }>(`${path(productId)}/${imageId}/derivative`, { method: 'POST' }),
+  });
+
 function useImageMutation<T>(productId: string, fn: (input: T) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({

@@ -89,6 +89,23 @@ export class ImagesController {
     return this.images.list(user, id);
   }
 
+  @Get('compliance')
+  @RequirePermissions('products:read')
+  compliance(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    return this.images.compliance(user, id);
+  }
+
+  @Post(':imageId/derivative')
+  @RequirePermissions('products:write')
+  async derivative(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Param('imageId', uuid) imageId: string,
+  ) {
+    const key = await this.images.derivativeSource(user, id, imageId);
+    return decodeGate.run(user.tid, () => this.images.derivative(key));
+  }
+
   @Post()
   @RequirePermissions('products:write')
   async upload(

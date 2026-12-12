@@ -50,6 +50,8 @@ describe('matchBffRoute', () => {
     ['PUT', `products/${ID}/images/order`, ''],
     ['PATCH', `products/${ID}/images/${ID}`, ''],
     ['DELETE', `products/${ID}/images/${ID}`, ''],
+    ['GET', `products/${ID}/images/compliance`, ''],
+    ['POST', `products/${ID}/images/${ID}/derivative`, ''],
     ['GET', 'categories', 'search=a'],
     ['GET', 'brands', 'page=2'],
     ['GET', 'attributes', 'per_page=100'],

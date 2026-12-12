@@ -113,6 +113,36 @@ export class StorageService {
     return key;
   }
 
+  /** Stores bytes at a key derived from one of the tenant's own keys (overwrites). */
+  async putAt(
+    tenantId: string,
+    key: string,
+    body: Uint8Array,
+    contentType: string,
+  ): Promise<void> {
+    const { config, client } = this.ready();
+    this.checkKey(tenantId, key);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ContentLength: body.byteLength,
+      }),
+    );
+  }
+
+  /** Bytes of one of the tenant's own objects. */
+  async get(tenantId: string, key: string): Promise<Buffer> {
+    const { config, client } = this.ready();
+    this.checkKey(tenantId, key);
+    const res = await client.send(
+      new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+    );
+    return Buffer.from(await res.Body!.transformToByteArray());
+  }
+
   /** Short-lived GET URL for one of the tenant's own objects. */
   async signedUrl(tenantId: string, key: string): Promise<string> {
     const { config, client } = this.ready();
