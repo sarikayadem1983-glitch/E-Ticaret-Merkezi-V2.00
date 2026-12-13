@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -34,6 +36,9 @@ const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const MIN_PASSWORD = 16;
 const IP_LIMIT = { limit: 30, windowMs: 60_000 };
+const MAX_PASSWORD = 128; // same cap as the login DTO
+/** Every refusal takes at least this long, so timing does not reveal accounts. */
+const FAILURE_MS = 500;
 
 /** One answer for every reason, so the endpoint tells an attacker nothing. */
 const failed = () =>
@@ -52,7 +57,7 @@ const noSession = () =>
  * short sessions, mandatory TOTP, created only from the server (CLI).
  */
 @Injectable()
-export class PlatformAdminService {
+export class PlatformAdminService implements OnModuleInit {
   private readonly logger = new Logger('Platform');
   private readonly jwt = new JwtService();
   private dummyHash: Promise<string> | undefined;
@@ -62,6 +67,12 @@ export class PlatformAdminService {
     private readonly config: ConfigService,
     private readonly limiter: RateLimiterService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    // Built at start-up so the first unknown e-mail is not slower than the rest.
+    this.dummyHash = hash(randomUUID());
+    await this.dummyHash;
+  }
 
   /** The signing secret, or 404: without it the platform surface does not exist. */
   secret(): string {
@@ -85,6 +96,23 @@ export class PlatformAdminService {
       `platform-login:${ipBucket(RequestContext.get().ipAddress)}`,
       IP_LIMIT,
     );
+    const started = Date.now();
+    try {
+      return await this.signIn(secret, email, password, code);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        await setTimeout(Math.max(0, FAILURE_MS - (Date.now() - started)));
+      }
+      throw error;
+    }
+  }
+
+  private signIn(
+    secret: string,
+    email: string,
+    password: string,
+    code: string,
+  ) {
     return TenantContext.runAsSystem(async () => {
       const admin = await this.prisma.platformAdmin.findUnique({
         where: { email: email.trim().toLowerCase() },
@@ -111,11 +139,7 @@ export class PlatformAdminService {
         attempt.lockedUntil !== null || attempt.failedLoginCount > MAX_FAILURES;
 
       const passwordOk = await verify(admin.passwordHash, password);
-      const step = verifyTotpCode(
-        decryptTotpSecret(admin.totpSecretEncrypted, this.totpKey()),
-        code,
-        { lastUsedStep: admin.totpLastUsedStep },
-      );
+      const step = this.totpStep(admin, code);
       // Replay guard: only one request can claim a time step.
       const claimed =
         !locked && passwordOk && step !== null
@@ -136,11 +160,17 @@ export class PlatformAdminService {
             })
           : { count: 0 };
       if (claimed.count !== 1) {
-        if (!locked && attempt.failedLoginCount >= MAX_FAILURES) {
+        // Also repairs a count left without a lock (crash between the two writes).
+        if (
+          attempt.lockedUntil === null &&
+          attempt.failedLoginCount >= MAX_FAILURES
+        ) {
+          this.logger.warn(`Platform yöneticisi kilitlendi: ${admin.id}`);
           await this.prisma.platformAdmin.update({
             where: { id: admin.id },
             data: { lockedUntil: new Date(now.getTime() + LOCK_MS) },
           });
+          await this.audit('locked', admin.id);
         }
         await this.audit('login_failed', admin.id);
         throw failed();
@@ -204,8 +234,8 @@ export class PlatformAdminService {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       throw new Error('Geçersiz e-posta');
     }
-    if (password.length < MIN_PASSWORD) {
-      throw new Error(`Parola en az ${MIN_PASSWORD} karakter olmalı`);
+    if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
+      throw new Error(`Parola ${MIN_PASSWORD}-${MAX_PASSWORD} karakter olmalı`);
     }
     const secret = generateTotpSecret();
     const passwordHash = await hash(password);
@@ -256,6 +286,29 @@ export class PlatformAdminService {
       });
       await this.audit(action, admin.id);
     });
+  }
+
+  /** Null when the code is wrong or the stored secret cannot be read. */
+  private totpStep(
+    admin: {
+      id: string;
+      totpSecretEncrypted: string;
+      totpLastUsedStep: bigint | null;
+    },
+    code: string,
+  ): bigint | null {
+    try {
+      return verifyTotpCode(
+        decryptTotpSecret(admin.totpSecretEncrypted, this.totpKey()),
+        code,
+        { lastUsedStep: admin.totpLastUsedStep },
+      );
+    } catch {
+      this.logger.error(
+        `TOTP sırrı çözülemedi (TOTP_ENCRYPTION_KEY?): ${admin.id}`,
+      );
+      return null;
+    }
   }
 
   private totpKey(): string {

@@ -33,16 +33,26 @@ CREATE TABLE "platform_audit_logs" (
 CREATE INDEX "platform_audit_logs_created_at_idx" ON "platform_audit_logs"("created_at" DESC);
 CREATE INDEX "platform_audit_logs_admin_id_idx" ON "platform_audit_logs"("admin_id");
 
--- Append-only, like audit_logs.
-CREATE FUNCTION "platform_audit_logs_immutable"() RETURNS trigger AS $$
+-- Append-only, like audit_logs: only the table owner's session may purge.
+CREATE FUNCTION "platform_audit_logs_immutable"() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND current_setting('app.allow_audit_purge', true) = 'on' THEN
+  IF TG_OP = 'DELETE'
+     AND current_setting('app.allow_audit_purge', true) = 'on'
+     AND pg_has_role(
+           current_user,
+           (SELECT relowner FROM pg_class WHERE oid = TG_RELID),
+           'MEMBER') THEN
     RETURN OLD;
   END IF;
   RAISE EXCEPTION 'platform_audit_logs is append-only (% rejected)', TG_OP
     USING ERRCODE = 'insufficient_privilege';
 END;
-$$ LANGUAGE plpgsql;
+$$;
+
+REVOKE ALL ON FUNCTION "platform_audit_logs_immutable"() FROM PUBLIC;
 
 CREATE TRIGGER "platform_audit_logs_no_update_delete"
   BEFORE UPDATE OR DELETE ON "platform_audit_logs"

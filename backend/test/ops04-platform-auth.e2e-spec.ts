@@ -111,6 +111,31 @@ describe('OPS-04 platform admin sign-in (e2e)', () => {
     await login(a.email, PASSWORD, code(a.secret)).expect(401);
   });
 
+  // A crash between counting the fifth failure and locking must not lock for good.
+  it('turns a count without a lock into a lock that expires', async () => {
+    const a = await newAdmin('stuck');
+    const pool = ownerPool();
+    try {
+      await pool.query(
+        'UPDATE platform_admins SET failed_login_count = 6, locked_until = NULL WHERE email = $1',
+        [a.email],
+      );
+      await login(a.email, PASSWORD, code(a.secret)).expect(401);
+      const { rows } = await pool.query<{ locked_until: Date | null }>(
+        'SELECT locked_until FROM platform_admins WHERE email = $1',
+        [a.email],
+      );
+      expect(rows[0].locked_until).not.toBeNull();
+      await pool.query(
+        `UPDATE platform_admins SET locked_until = now() - interval '1 minute' WHERE email = $1`,
+        [a.email],
+      );
+      await login(a.email, PASSWORD, code(a.secret)).expect(200);
+    } finally {
+      await pool.end();
+    }
+  });
+
   it('a disabled or signed-out admin loses the session at once', async () => {
     const a = await newAdmin('off');
     const first = (

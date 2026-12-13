@@ -146,6 +146,16 @@ export function validateEnv<T extends Env>(env: T): T {
     if (reason) problems.push(`SMTP_PASSWORD zayıf veya yok: ${reason}`);
   }
 
+  if (production && env.PLATFORM_JWT_SECRET) {
+    const reason = weakSecretReason(env.PLATFORM_JWT_SECRET);
+    if (reason) problems.push(`PLATFORM_JWT_SECRET zayıf: ${reason}`);
+    const totp = weakSecretReason(env.TOTP_ENCRYPTION_KEY ?? '');
+    if (totp) problems.push(`TOTP_ENCRYPTION_KEY zayıf veya yok: ${totp}`);
+    if (env.TOTP_ENCRYPTION_KEY === env.PLATFORM_JWT_SECRET) {
+      problems.push('TOTP_ENCRYPTION_KEY ve PLATFORM_JWT_SECRET aynı olamaz');
+    }
+  }
+
   if (problems.length > 0) throw new EnvValidationError(problems);
   return env;
 }

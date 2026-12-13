@@ -8,7 +8,8 @@
  * `create` reads the password from stdin (never from the arguments, which other
  * processes can see) and prints the authenticator setup link once.
  */
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
 import { buildOtpAuthUrl } from '../auth/totp.engine.js';
@@ -17,14 +18,18 @@ import { PlatformAdminService } from './platform-admin.service.js';
 const ISSUER = 'PazarVision Platform';
 
 async function readPassword(): Promise<string> {
+  const tty = process.stdin.isTTY === true;
+  process.stderr.write('Parola (en az 16 karakter): ');
+  // On a terminal the typed characters must not be shown: readline writes its
+  // echo to `output`, which swallows everything.
   const lines = createInterface({
     input: process.stdin,
-    output: process.stderr,
-    terminal: false,
+    output: new Writable({ write: (_chunk, _encoding, done) => done() }),
+    terminal: tty,
   });
-  process.stderr.write('Parola (en az 16 karakter): ');
   for await (const line of lines) {
     lines.close();
+    if (tty) process.stderr.write('\n');
     return line;
   }
   return '';
