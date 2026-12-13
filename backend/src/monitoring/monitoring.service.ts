@@ -31,7 +31,8 @@ export class MonitoringService implements OnModuleInit, OnApplicationShutdown {
   private readonly recipient: string | undefined;
   private readonly limits: Limits;
   private readonly intervalMs: number;
-  private readonly active = new Set<string>();
+  /** Open alerts: key to the message that was mailed. */
+  private readonly active = new Map<string, string>();
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
@@ -91,15 +92,18 @@ export class MonitoringService implements OnModuleInit, OnApplicationShutdown {
     this.running = true;
     try {
       const now = evaluate(await this.snapshot(), this.limits);
-      const { raised, resolved } = transitions(this.active, now);
+      const { raised, resolved } = transitions(
+        new Set(this.active.keys()),
+        now,
+      );
       if (raised.length > 0) {
         await this.notify('Alarm', raised);
-        for (const a of raised) this.active.add(a.key);
+        for (const a of raised) this.active.set(a.key, a.message);
       }
       if (resolved.length > 0) {
         await this.notify(
           'Alarm düzeldi',
-          resolved.map((key) => ({ key, message: key })),
+          resolved.map((key) => ({ key, message: this.active.get(key)! })),
         );
         for (const key of resolved) this.active.delete(key);
       }
