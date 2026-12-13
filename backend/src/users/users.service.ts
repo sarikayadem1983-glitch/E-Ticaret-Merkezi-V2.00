@@ -4,7 +4,10 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
+import { TwoFactorService } from '../auth/two-factor.service.js';
 import {
   assertNotLastOwner,
   assertNotSelf,
@@ -22,7 +25,7 @@ import {
 } from '../database/prisma.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
-import type { UpdateAccessDto } from './users.dto.js';
+import type { TransferOwnershipDto, UpdateAccessDto } from './users.dto.js';
 import { InvitationsService } from '../invitations/invitations.service.js';
 import { PlanLimitsService } from '../plan-limits/plan-limits.service.js';
 
@@ -56,7 +59,7 @@ const sameRole = (a: CompanyRole, b: CompanyRole) =>
  * the last-owner check, and a JWT with stale permissions cannot act.
  *
  * Owner policy: an owner's role and access never change here (ownership
- * transfer is USR-21); an owner can be deactivated by another owner while at
+ * transfer is transferOwnership, USR-21); an owner can be deactivated by another owner while at
  * least one other owner stays active.
  */
 @Injectable()
@@ -70,6 +73,8 @@ export class UsersService {
     private readonly audit: AuditService,
     private readonly invitations: InvitationsService,
     private readonly limits: PlanLimitsService,
+    private readonly rateLimit: AuthRateLimitService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   async list() {
@@ -156,6 +161,47 @@ export class UsersService {
   }
 
   /**
+   * USR-21: the target becomes owner and the acting owner becomes admin in one
+   * transaction, so the store never lacks an owner. The same row locks as the
+   * other changes serialise it against concurrent transfers and deactivations.
+   * The password (and 2FA code) is checked first, so no lock waits on argon2.
+   * Both members' sessions in this tenant end.
+   */
+  async transferOwnership(
+    actor: AuthUser,
+    userId: string,
+    dto: TransferOwnershipDto,
+  ) {
+    assertNotSelf(actor.sub, userId);
+    await this.reauthenticate(actor, dto);
+    await this.prisma.$transaction(async (tx) => {
+      const { actorKey, locked } = await this.lockAndCheck(tx, actor, userId);
+      if (actorKey !== 'owner') throw notGrantable();
+      if (locked.get(userId) !== 'active') {
+        throw new ConflictException({
+          code: 'TARGET_NOT_ACTIVE',
+          message: 'Sahiplik yalnızca aktif bir üyeye devredilebilir',
+        });
+      }
+      const roleIds = await this.access.systemRoleIds(tx);
+      for (const [id, role] of [
+        [userId, 'owner'],
+        [actor.sub, 'admin'],
+      ] as const) {
+        const before = (await this.access.accessOf([id], tx)).get(id)!;
+        await this.access.replaceAccess(tx, id, {
+          tenantRoleId: this.roleId(roleIds, role),
+        });
+        const next = (await this.access.accessOf([id], tx)).get(id)!;
+        await this.memberships.bumpAuthVersion(tx, actor.tid, id);
+        await this.accounts.revokeRefreshTokensInTenant(tx, id);
+        await this.recordAccessChange(tx, id, before, next);
+      }
+    });
+    return { userId, previousOwnerId: actor.sub };
+  }
+
+  /**
    * Deactivate keeps every role and company assignment and ends the member's
    * sessions in this tenant only (auth_version + refresh tokens). Activate
    * restores them; old refresh tokens stay revoked, so a fresh login is
@@ -171,7 +217,9 @@ export class UsersService {
       const current = locked.get(userId)!;
       if (current === status) return;
       if (status === 'active') {
-        await this.limits.assertCanAdd(tx, 'users', () => this.invitations.seatsInUse(tx));
+        await this.limits.assertCanAdd(tx, 'users', () =>
+          this.invitations.seatsInUse(tx),
+        );
       }
       if (status === 'inactive') {
         // Defence in depth: an active owner other than the target always acts here, so
@@ -203,6 +251,33 @@ export class UsersService {
   }
 
   // ---- Internals --------------------------------------------------------
+
+  /** 403, not 401: a wrong answer must not look like an expired session. */
+  private async reauthenticate(actor: AuthUser, dto: TransferOwnershipDto) {
+    await this.rateLimit.beforeTwoFactorAction(actor.sub);
+    const failed = () =>
+      new ForbiddenException({
+        code: 'REAUTH_FAILED',
+        message: 'Parola veya doğrulama kodu hatalı',
+      });
+    const account = await this.accounts.findById(actor.sub);
+    if (!(await this.accounts.verifyPassword(account, dto.password))) {
+      throw failed();
+    }
+    if (!(await this.twoFactor.getStatus(actor)).enabled) return;
+    if (!dto.code) {
+      throw new ForbiddenException({
+        code: 'TWO_FACTOR_CODE_REQUIRED',
+        message: 'İki adımlı doğrulama kodu gerekli',
+      });
+    }
+    try {
+      await this.twoFactor.verifyAndConsumeCode(actor.sub, dto.code);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) throw failed();
+      throw error;
+    }
+  }
 
   /**
    * Locks the memberships of the actor, the target and every owner, then

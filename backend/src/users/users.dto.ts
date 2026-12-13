@@ -4,6 +4,9 @@ import {
   IsArray,
   IsIn,
   IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { CompanyRoleDto } from '../invitations/invitations.dto.js';
@@ -24,4 +27,18 @@ export class UpdateAccessDto {
   @ValidateNested({ each: true })
   @Type(() => CompanyRoleDto)
   companyRoles?: CompanyRoleDto[];
+}
+
+/** USR-21: the owner proves who they are again before giving the store away. */
+export class TransferOwnershipDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+
+  /** TOTP or recovery code; required when the owner uses 2FA. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  code?: string;
 }

@@ -15,7 +15,7 @@ import {
   RequirePermissions,
   Products,
 } from '../auth/decorators.js';
-import { UpdateAccessDto } from './users.dto.js';
+import { TransferOwnershipDto, UpdateAccessDto } from './users.dto.js';
 import { UsersService } from './users.service.js';
 
 /** FKC-01: shared by PazarVision and FaturaKes Cloud. */
@@ -52,6 +52,18 @@ export class UsersController {
     @Body() dto: UpdateAccessDto,
   ) {
     return { data: await this.users.updateAccess(user, userId, dto) };
+  }
+
+  /** USR-21: owner only, with password (and 2FA code) again. */
+  @Post(':userId/transfer-ownership')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('users:manage')
+  async transferOwnership(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: TransferOwnershipDto,
+  ) {
+    return { data: await this.users.transferOwnership(user, userId, dto) };
   }
 
   @Post(':userId/deactivate')

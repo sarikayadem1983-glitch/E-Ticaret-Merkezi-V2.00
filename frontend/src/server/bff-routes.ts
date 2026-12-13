@@ -62,6 +62,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^users$/ },
   { method: 'PUT', path: new RegExp(`^users/${UUID}/access$`), body: true },
   { method: 'POST', path: new RegExp(`^users/${UUID}/(de)?activate$`) },
+  // USR-21: password (and 2FA code) travel in the body.
+  { method: 'POST', path: new RegExp(`^users/${UUID}/transfer-ownership$`), body: true },
   // USR-T12b: status filter and resend (new token, rate limited by the backend).
   { method: 'GET', path: /^invitations$/, query: ['status'] },
   { method: 'POST', path: /^invitations$/, body: true },

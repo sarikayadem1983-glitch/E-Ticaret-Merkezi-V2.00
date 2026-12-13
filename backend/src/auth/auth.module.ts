@@ -63,6 +63,6 @@ import { TwoFactorService } from './two-factor.service.js';
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: ProductGuard },
   ],
-  exports: [AccountsService, AuthRateLimitService, CaptchaService, PasswordBreachService],
+  exports: [AccountsService, AuthRateLimitService, CaptchaService, PasswordBreachService, TwoFactorService],
 })
 export class AuthModule {}
