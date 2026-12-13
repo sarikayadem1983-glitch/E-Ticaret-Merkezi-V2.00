@@ -9,6 +9,7 @@ import { NativeSelect } from '@/components/catalog/common';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useProducts } from '@/hooks/catalog';
@@ -35,6 +36,17 @@ function listPrice(p: Product, variantId: string, currency: string): string {
   );
 }
 
+const EMPTY_CALLER = { firstName: '', lastName: '', phone: '', city: '', district: '', address: '' };
+
+const CALLER_FIELDS = [
+  ['firstName', 'Ad', 100],
+  ['lastName', 'Soyad', 100],
+  ['phone', 'Telefon', 30],
+  ['city', 'İl', 100],
+  ['district', 'İlçe', 100],
+  ['address', 'Adres', 500],
+] as const;
+
 export default function NewOrderPage() {
   const router = useRouter();
   const create = useCreateOrder();
@@ -47,6 +59,8 @@ export default function NewOrderPage() {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [caller, setCaller] = useState(EMPTY_CALLER);
+  const [reserveStock, setReserveStock] = useState(true);
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(input.trim()), 300);
@@ -107,8 +121,25 @@ export default function NewOrderPage() {
     const discountTotal = discount.trim() ? parseAmount(discount) : '0';
     if (shippingTotal === null) return setError('Kargo tutarı geçersiz.');
     if (discountTotal === null) return setError('İndirim tutarı geçersiz.');
+    const filled = Object.fromEntries(
+      Object.entries(caller)
+        .map(([k, v]) => [k, v.trim()])
+        .filter(([, v]) => v),
+    );
+    const hasCaller = Object.keys(filled).length > 0;
+    if (hasCaller && (!filled.firstName || (filled.phone?.length ?? 0) < 5)) {
+      return setError('Müşteri için ad ve telefon birlikte girilmeli.');
+    }
     create.mutate(
-      { companyId, currency, items, shippingTotal, discountTotal },
+      {
+        companyId,
+        currency,
+        items,
+        shippingTotal,
+        discountTotal,
+        reserveStock,
+        ...(hasCaller ? { customer: filled } : {}),
+      },
       {
         onSuccess: (res) => {
           toast.success('Sipariş oluşturuldu');
@@ -291,6 +322,31 @@ export default function NewOrderPage() {
           </p>
         </section>
       )}
+
+      <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+        <legend className="px-1 text-sm font-semibold">Müşteri (isteğe bağlı, telefon siparişi)</legend>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {CALLER_FIELDS.map(([key, label, max]) => (
+            <div key={key} className={key === 'address' ? 'space-y-1 sm:col-span-3' : 'space-y-1'}>
+              <Label htmlFor={`caller-${key}`}>{label}</Label>
+              <Input
+                id={`caller-${key}`}
+                value={caller[key]}
+                maxLength={max}
+                inputMode={key === 'phone' ? 'tel' : undefined}
+                autoComplete="off"
+                onChange={(e) => setCaller({ ...caller, [key]: e.target.value })}
+                className="h-10"
+              />
+            </div>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="flex min-h-10 items-center gap-2 text-sm">
+        <Checkbox checked={reserveStock} onCheckedChange={(v) => setReserveStock(v === true)} />
+        Stoğu hemen ayır (yetersizse sipariş oluşturulmaz)
+      </label>
 
       {error && (
         <Alert variant="destructive">
