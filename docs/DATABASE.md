@@ -276,3 +276,11 @@ Migration `20261213120000_dsh03_notifications`. Yalnız ekleme; dev veritabanın
 - `notification_preferences`: PK `(tenant_id, user_id, type)`, `email` (varsayılan `false`).
 - `tm_app` için `DELETE` kapalı. Geri dönüş: `down.sql` (tablolarda satır varsa durur).
 - Saklama süresi henüz tanımlı değil; satırlar birikir.
+
+## CRM-03 satın alma (2026-12-13)
+
+Migration `20261213140000_crm03_purchasing`. Dev veritabanına uygulanması kullanıcı onayı bekler.
+
+- `suppliers`, `purchase_orders` (firma bazında tekil `number`), `purchase_order_lines` (`0 ≤ received_quantity ≤ quantity`), `purchase_receipts` (tekil `(tenant_id, order_id, receipt_key)`).
+- `stock_movements.reference_type` listesine `purchase_receipt` eklendi.
+- `tm_app` için `DELETE` kapalı; `purchase_receipts` yalnız eklenir. Geri dönüş: `down.sql` (tablolarda veya bu referansta hareket varsa durur).

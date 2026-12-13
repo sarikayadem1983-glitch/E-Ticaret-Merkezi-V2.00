@@ -79,6 +79,11 @@ model Tenant {
   reportSchedules           ReportSchedule[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
+  suppliers Supplier[]
+  purchaseOrders PurchaseOrder[]
+  purchaseOrderLines PurchaseOrderLine[]
+  purchaseReceipts PurchaseReceipt[]
+
 
 
   @@map("tenants")
@@ -219,6 +224,9 @@ model Company {
   settlementItems SettlementItem[]
   reportSchedules ReportSchedule[]
   notifications Notification[]
+  suppliers Supplier[]
+  purchaseOrders PurchaseOrder[]
+
 
 
   @@unique([tenantId, taxNumber])
@@ -507,6 +515,8 @@ model ProductVariant {
   images            ProductImage[]
   listingCostOverrides ListingCostOverride[]
   campaignItems     CampaignItem[]
+  purchaseOrderLines PurchaseOrderLine[]
+
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -965,6 +975,8 @@ model Warehouse {
   stockLevels       StockLevel[]
   stockMovements    StockMovement[]
   stockReservations StockReservation[]
+  purchaseOrders PurchaseOrder[]
+
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -1719,3 +1731,82 @@ model NotificationPreference {
   @@id([tenantId, userId, type])
   @@map("notification_preferences")
 }
+
+/// CRM-03
+model Supplier {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  name String @db.VarChar(200)
+  taxNumber String? @map("tax_number") @db.VarChar(20)
+  email String? @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  note String? @db.VarChar(500)
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  orders PurchaseOrder[]
+  @@unique([tenantId, companyId, id])
+  @@index([tenantId, companyId, name])
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  supplierId String @map("supplier_id") @db.Uuid
+  warehouseId String @map("warehouse_id") @db.Uuid
+  number Int
+  status String @default("ordered") @db.VarChar(20)
+  note String? @db.VarChar(500)
+  expectedAt DateTime? @map("expected_at") @db.Date
+  createdBy String @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [tenantId, companyId, supplierId], references: [tenantId, companyId, id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [tenantId, companyId, warehouseId], references: [tenantId, companyId, id], onDelete: Restrict)
+  lines PurchaseOrderLine[]
+  receipts PurchaseReceipt[]
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, number])
+  @@index([tenantId, createdAt])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  orderId String @map("order_id") @db.Uuid
+  variantId String @map("variant_id") @db.Uuid
+  position Int
+  quantity Int
+  receivedQuantity Int @default(0) @map("received_quantity")
+  unitCost Decimal? @map("unit_cost") @db.Decimal(14, 2)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order PurchaseOrder @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [tenantId, companyId, variantId], references: [tenantId, companyId, id], onDelete: Restrict)
+  @@unique([tenantId, orderId, variantId])
+  @@map("purchase_order_lines")
+}
+
+model PurchaseReceipt {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  orderId String @map("order_id") @db.Uuid
+  receiptKey String @map("receipt_key") @db.Uuid
+  lines Json
+  createdBy String @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order PurchaseOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  @@unique([tenantId, orderId, receiptKey])
+  @@map("purchase_receipts")
+}
+
