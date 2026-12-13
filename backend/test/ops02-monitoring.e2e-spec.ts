@@ -76,5 +76,6 @@ describe('OPS-02 metrics and alerts (e2e)', () => {
     await monitoring.check();
     expect(redisMails()).toHaveLength(2);
     expect(redisMails()[1].subject).toContain('düzeldi');
+    expect(redisMails()[1].text).toContain('ulaşılamıyor');
   });
 });
