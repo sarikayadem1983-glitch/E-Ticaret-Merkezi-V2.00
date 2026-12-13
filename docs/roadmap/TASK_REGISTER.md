@@ -298,7 +298,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | P0 | EFT-01 | 3,5 | CRITICAL | B | DONE-MERGED (PR #164; dev `fef8c16`) | Aynı sipariş için çift fatura kesilemez; tutarlar siparişle birebir | U, E | Yüksek | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 2,5 | CRITICAL | B | DONE-MERGED (PR #194 merge `45b8d18`; dev DB 30/30 güncel, `verify.sql` 4/4, yedek `tm-backups/pre-eft03-20261211/`; canlı iptal `EINVOICE_LIVE_CANCEL` ve canlı iade faturası `EINVOICE_LIVE_CREDIT_NOTE` kapalı) | Yasal süre kuralları uygulanır | U, E, M | Yüksek | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 1 | STANDARD | B | DONE-MERGED (`POST /e-invoices/:id/send-link`, Trendyol + Hepsiburada adaptörleri, `EINVOICE_LIVE_SEND_LINK=false` fail-closed, 409 idempotent, SSRF/HTTPS link doğrulaması, migration yok) | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
-| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 3 | STANDARD | C | PLANNED | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
+| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | P3 | EFT-02 | 3 | STANDARD | C | DONE-PR | En az 1 format | U | Düşük | Öneri (onay bekliyor) |
 
 ### FKC-E1 FaturaKes Cloud (bağımsız ürün, ortak motor; plan: `docs/FATURAKES_CLOUD.md`)
 
@@ -563,7 +563,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | PLANNED | 6 | STANDARD | Öneri (onay bekliyor) |
 | INT-TEMU-02 | Temu stok ve fiyat senkronu | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | DONE-PR | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |

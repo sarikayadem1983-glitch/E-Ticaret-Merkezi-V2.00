@@ -240,6 +240,30 @@ function PendingOrders({ companyId }: { companyId: string }) {
 }
 
 /** All invoices of the company: drafts, issued, unknown outcome, cancelled. */
+/** EFT-05: the month's sent and cancelled invoices as a spreadsheet. */
+function MonthlyExport({ companyId }: { companyId: string }) {
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b p-4">
+      <Input
+        type="month"
+        aria-label="Muhasebe dökümü ayı"
+        value={month}
+        onChange={(e) => setMonth(e.target.value)}
+        className="h-10 w-44"
+      />
+      {month && (
+        <a
+          className="inline-flex h-10 items-center rounded-md border px-3 text-sm hover:bg-muted"
+          href={`/api/bff/companies/${companyId}/e-invoices/export?month=${month}`}
+        >
+          Muhasebe dökümü (Excel)
+        </a>
+      )}
+    </div>
+  );
+}
+
 function Invoices({ companyId }: { companyId: string }) {
   const [filter, setFilter] = useState('all');
   const [from, setFrom] = useState('');
@@ -250,6 +274,7 @@ function Invoices({ companyId }: { companyId: string }) {
 
   return (
     <>
+      <MonthlyExport companyId={companyId} />
       <div className="grid gap-3 border-b p-4 sm:grid-cols-3">
         <NativeSelect
           aria-label="Fatura durumu"

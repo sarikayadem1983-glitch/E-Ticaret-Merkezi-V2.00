@@ -243,6 +243,13 @@ const ROUTES: readonly BffRoute[] = [
     path: new RegExp(`^companies/${UUID}/e-invoices/pending-orders$`),
     query: [...LIST_QUERY, 'status', 'channel'],
   },
+  // EFT-05: monthly accounting export.
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/e-invoices/export$`),
+    query: ['month'],
+    file: true,
+  },
   { method: 'POST', path: /^e-invoices$/, body: true },
   { method: 'GET', path: new RegExp(`^e-invoices/${UUID}$`) },
   { method: 'POST', path: new RegExp(`^e-invoices/${UUID}/(issue|cancel-draft)$`) },

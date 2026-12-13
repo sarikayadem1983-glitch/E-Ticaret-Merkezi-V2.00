@@ -1,3 +1,4 @@
+import { buildXlsxBuffer } from '../reports/report-export.engine.js';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -198,6 +199,9 @@ export function buyerParty(pii: CustomerPii): Party {
  * with one conditional UPDATE, so two concurrent requests cannot both send.
  * No real invoice is sent unless the account is `live` and EINVOICE_LIVE_CALLS=true.
  */
+/** Rows in one accounting export. */
+const MAX_EXPORT = 10_000;
+
 @Injectable()
 export class EInvoiceService {
   private readonly logger = new Logger(EInvoiceService.name);
@@ -447,6 +451,59 @@ export class EInvoiceService {
       this.prisma.eInvoice.count({ where }),
     ]);
     return { data: rows.map(invoiceView), meta: { page: q.page, per_page: q.per_page, total } };
+  }
+
+  /**
+   * EFT-05: sent and cancelled invoices of one Istanbul month, by send date. Amounts
+   * and identifiers only; buyer data stays out of the file.
+   */
+  async exportMonth(user: AuthUser, companyId: string, month: string) {
+    await this.assertCompany(user, companyId);
+    const [year, m] = month.split('-').map(Number);
+    const start = (y: number, mm: number) =>
+      new Date(`${y}-${String(mm).padStart(2, '0')}-01T00:00:00+03:00`);
+    const rows = await this.prisma.eInvoice.findMany({
+      where: {
+        companyId,
+        status: { in: ['sent', 'cancelled'] },
+        sentAt: {
+          gte: start(year, m),
+          lt: m === 12 ? start(year + 1, 1) : start(year, m + 1),
+        },
+      },
+      orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+      take: MAX_EXPORT + 1,
+    });
+    if (rows.length > MAX_EXPORT) {
+      throw new UnprocessableEntityException({
+        code: 'REPORT_TOO_LARGE',
+        message: `Ayda ${MAX_EXPORT}'den fazla fatura var`,
+      });
+    }
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' });
+    return buildXlsxBuffer({
+      title: 'Fatura dökümü',
+      subtitle: month,
+      headers: [
+        'Tarih', 'Tür', 'Senaryo', 'ETTN', 'Belge no', 'Sipariş', 'Durum', 'Mod',
+        'Para birimi', 'Matrah', 'KDV', 'Toplam', 'İskonto',
+      ],
+      rows: rows.map((r) => [
+        day.format(r.sentAt!),
+        r.invoiceType,
+        r.profile,
+        r.ettn,
+        r.providerInvoiceId ?? '',
+        r.orderId,
+        r.status === 'sent' ? 'Gönderildi' : 'İptal',
+        r.issueMode ?? '',
+        r.currency,
+        r.netTotal.toNumber(),
+        r.vatTotal.toNumber(),
+        r.grossTotal.toNumber(),
+        r.discountTotal.toNumber(),
+      ]),
+    });
   }
 
   /**

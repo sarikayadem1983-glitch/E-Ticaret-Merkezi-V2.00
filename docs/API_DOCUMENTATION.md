@@ -777,3 +777,7 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 ## Stok yenileme önerisi (AIE-04)
 
 `GET /api/v1/reports/restock?lead_days=7&cover_days=30&company_id=` — `inventory:read`, firma kapsamı uygulanır. LLM kullanılmaz: günlük satış = son 28 günün net satış hareketleri (satış − iptal − iade) ortalaması; önerilen adet = hız × (tedarik + hedef gün) − satılabilir − açık satın alma siparişlerinde bekleyen. Yalnız adet gereken varyantlar döner, en az günü kalan önce. `meta.backtest`: aynı yöntemin son 14 gündeki hatası (`mae`, `wape`; satış yoksa `null`). Mevsimsellik ve kampanya etkisi hesaba katılmaz.
+
+## Fatura muhasebe dökümü (EFT-05)
+
+`GET /api/v1/companies/:companyId/e-invoices/export?month=YYYY-MM` — e-fatura yönetim yetkisi. Gönderim tarihi (İstanbul) o ayda olan `sent` ve `cancelled` faturalar XLSX olarak: tarih, tür, senaryo, ETTN, belge no, sipariş kimliği, durum, mod, para birimi, matrah, KDV, toplam, iskonto. Alıcı kişisel verisi yoktur. 10.000 satır üstü 422 `REPORT_TOO_LARGE`. Logo/Mikro/Paraşüt'e özel içe aktarma biçimi yoktur.

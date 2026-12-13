@@ -1,3 +1,4 @@
+import type { Response } from 'express';
 import {
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   type AuthUser,
@@ -26,6 +28,7 @@ import {
   SendInvoiceLinkDto,
   CreateEInvoiceAccountDto,
   CreateEInvoiceDto,
+  ExportEInvoicesQuery,
   ListEInvoicesQuery,
   ResolveEInvoiceDto,
   UpdateEInvoiceAccountDto,
@@ -45,7 +48,10 @@ export class EInvoiceAccountsController {
 
   @Get()
   @RequirePermissions(MANAGE)
-  list(@CurrentUser() user: AuthUser, @Param('companyId', uuid) companyId: string) {
+  list(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+  ) {
     return this.service.listAccounts(user, companyId);
   }
 
@@ -149,6 +155,27 @@ export class EInvoicesController {
     return this.service.list(user, companyId, q);
   }
 
+  /** EFT-05: one month's sent and cancelled invoices for the accountant (XLSX). */
+  @Get('companies/:companyId/e-invoices/export')
+  @RequirePermissions(MANAGE)
+  async export(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Query() q: ExportEInvoicesQuery,
+    @Res() res: Response,
+  ) {
+    const file = await this.service.exportMonth(user, companyId, q.month);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="faturalar-${q.month}.xlsx"`,
+    );
+    res.send(file);
+  }
+
   /** FKC-02: orders of the company that have no not-cancelled invoice. */
   @Get('companies/:companyId/e-invoices/pending-orders')
   @RequirePermissions(MANAGE)
@@ -224,7 +251,11 @@ export class EInvoicesController {
   @Post('e-invoices/:id/resolve')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(MANAGE)
-  resolve(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: ResolveEInvoiceDto) {
+  resolve(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: ResolveEInvoiceDto,
+  ) {
     return this.service.resolve(user, id, dto);
   }
 }
