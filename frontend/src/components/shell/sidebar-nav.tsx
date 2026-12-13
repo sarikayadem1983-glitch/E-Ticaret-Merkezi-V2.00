@@ -3,6 +3,7 @@
 import {
   BarChart3,
   BadgeCheck,
+  Bell,
   Boxes,
   Building2,
   Contact,
@@ -19,8 +20,10 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandLogo } from '@/components/brand-logo';
+import { useUnreadCount } from '@/hooks/notifications';
 import { useProductScope } from '@/components/product-scope-provider';
 import { usePlan, useSession } from '@/hooks/queries';
+import { unreadLabel } from '@/lib/notifications';
 import { BRANDS, menuScope } from '@/lib/product-scope';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +37,7 @@ const NAV = [
   { href: '/campaigns', label: 'Kampanyalar', icon: Tag },
   { href: '/ai-upload', label: 'AI Ürün Önerisi', icon: Sparkles },
   { href: '/reports', label: 'Raporlar', icon: BarChart3 },
+  { href: '/notifications', label: 'Bildirimler', icon: Bell },
   { href: '/profile', label: 'Profil', icon: UserRound },
 ];
 
@@ -64,6 +68,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   // FKC-03: host view, narrowed by the subscription; the backend checks every request.
   const faturakes = menuScope(hostScope, plan.data?.products) === 'faturakes';
   const manage = !!user?.canManageUsers;
+  const unread = useUnreadCount(!!user && !faturakes);
+  const badge = unreadLabel(unread.data ?? 0);
   let items;
   if (faturakes) {
     items = [
@@ -100,6 +106,12 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 >
                   <Icon className="size-4.5" aria-hidden />
                   {label}
+                  {href === '/notifications' && badge && (
+                    <span className="ml-auto rounded-full bg-white/90 px-1.5 text-xs font-semibold text-brand-navy">
+                      {badge}
+                      <span className="sr-only"> okunmamış</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             );

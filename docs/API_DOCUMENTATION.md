@@ -732,3 +732,15 @@ Yetki: `products:write` (firma bazlı erişim kontrolü zorunludur; erişim yoks
 - Görsel analizi: `openai-compatible` sağlayıcısına görselin en çok 512 px, meta verisiz JPEG kopyası gider (depolama anahtarı veya imzalı URL gitmez). `rule` sağlayıcısı görselden yalnız rengi okur; materyal ve kategori ürün metninden tahmin edilir.
 - `bulk-enrich` yanıtında ayrıca `failedProductIds` ve `stoppedByProvider` vardır: art arda 3 sağlayıcı hatasında veya 60 sn dolunca kalan ürünler `skippedProductIds` ile döner.
 - Kota: istek modele kesin ulaşmadıysa (bağlantı kurulamadı, 401/403/429) hak iade edilir; zaman aşımı, 5xx ve bozuk yanıt kotadan düşer.
+
+### Bildirim merkezi (`DSH-03`)
+
+Yetki: oturum yeterli; her uç yalnızca çağıranın kendi bildirimlerini işler. Bildirim türünün gerektirdiği izin (bugün yalnız `sync.failed` → `channels:manage`) hem üretirken hem okurken veritabanından denetlenir: izni kalkan üye eski bildirimi de göremez.
+
+- `GET /api/v1/notifications?unread=true|false&limit=1..100&cursor=<id>` → `200 { data: [{ id, type, companyId, title, body, link, readAt, createdAt }], meta: { unreadCount, nextCursor } }`. Varsayılan `limit` 20, en yeni önce.
+- `POST /api/v1/notifications/:id/read` → `200 { data: { id } }`. Başkasına veya başka tenant'a ait, ya da artık görülemeyen kayıt `404`.
+- `POST /api/v1/notifications/read-all` → `200 { data: { updated } }`.
+- `GET /api/v1/notifications/preferences` → `200 { data: [{ type, label, email }] }`; yalnız üyenin alabileceği türler listelenir.
+- `PUT /api/v1/notifications/preferences` `{ type, email }` → `200`. Alınamayan tür `404`, bilinmeyen tür `422`. E-posta varsayılan kapalıdır.
+
+E-posta kuyrukta (`notifications.email`) gönderilir; gönderim anında üyelik, izin ve tercih yeniden denetlenir. Diğer modüller yalnız `NotificationsService.publish` çağırır; aynı `dedupeKey` bir üyeye ikinci kez bildirim üretmez.

@@ -146,6 +146,20 @@ export class AccessRepository {
     return { tenant, company };
   }
 
+  /** Tenant roles of every member, plus the company roles held in `companyId`. */
+  async findMemberRoles(
+    companyId: string | null,
+  ): Promise<(AssignedRole & { userId: string })[]> {
+    const select = { userId: true, ...roleSelect };
+    const [tenant, company] = await Promise.all([
+      this.prisma.userRole.findMany({ select }),
+      companyId
+        ? this.prisma.userCompanyRole.findMany({ where: { companyId }, select })
+        : [],
+    ]);
+    return [...tenant, ...company].map((r) => ({ userId: r.userId, ...resolve(r) }));
+  }
+
   /** Users holding the role with this catalog key in the current tenant. */
   async findUserIdsWithRoleKey(key: string, db: PrismaTx): Promise<string[]> {
     const rows = await db.userRole.findMany({

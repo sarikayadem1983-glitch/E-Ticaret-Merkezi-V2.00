@@ -8,6 +8,11 @@ const match = (method: string, path: string, query = '') =>
 describe('matchBffRoute', () => {
   it.each([
     ['GET', 'companies', 'page=2&per_page=20&search=abc&status=active'],
+    ['GET', 'notifications', 'unread=true&limit=20&cursor=x'],
+    ['GET', 'notifications/preferences', ''],
+    ['PUT', 'notifications/preferences', ''],
+    ['POST', 'notifications/read-all', ''],
+    ['POST', `notifications/${ID}/read`, ''],
     ['GET', 'companies/summary', ''],
     ['GET', `companies/${ID}`, ''],
     ['POST', 'companies', ''],
