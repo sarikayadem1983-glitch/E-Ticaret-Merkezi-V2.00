@@ -132,7 +132,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DSH-01 | Uygulama kabuğu ve dashboard iskeleti | P1 | INF-07 | — | FAST | A | DONE-MERGED (PR #4) | — | P | Düşük | Onaylı plan |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | P1 | ORD-02, INV-01, INT-03 | 3 | STANDARD | B | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | Değerler rapor sorgularıyla aynı; firma rolüne göre filtreli | E, P | Düşük | Öneri (onay bekliyor) |
-| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | P2 | INF-09, USR-T9 | 3 | STANDARD | B | DONE-PR (PR #222) | Bildirim yalnızca yetkili kullanıcıya | E | Düşük | Öneri (onay bekliyor) |
+| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | P2 | INF-09, USR-T9 | 3 | STANDARD | B | DONE-NOT-DEPLOYED (PR #222, merge be55c14) | Bildirim yalnızca yetkili kullanıcıya | E | Düşük | Öneri (onay bekliyor) |
 
 ## M04 — Ürün kataloğu (`CAT`)
 
@@ -265,7 +265,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ORD-01 | Sipariş şeması: sipariş, kalem, durum geçmişi, kanal referansı (tekil `channel + external_id`) | P0 | CAT-01 | 2 | CRITICAL | A | DONE-MERGED (PR #42, merge `93c03b1`; dev `93c03b1`, 2026-11-14) | Tutarlar `decimal`; kanal sipariş no tenant içinde tekil; migration provası | M, E | Yüksek | Öneri (onay bekliyor) |
 | ORD-02 | Sipariş API ve durum makinesi (geçersiz geçiş reddi, audit) | P0 | ORD-01 | 4 | STANDARD | A | DONE-MERGED (PR #47, merge `9062bb6`; dev `9062bb6`, 2026-11-14) | Tüm geçişler test edilmiş tabloyla | U, E | Orta | Öneri (onay bekliyor) |
 | ORD-03 | Sipariş UI: liste, filtre, detay, toplu işlem (etiket yazdır, durum) | P0 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #49, merge `75ce1de`; dev `75ce1de`, 2026-11-14) | Mobilde kart görünümü | F, P | Düşük | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | DONE-PR (PR #224) | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | DONE-NOT-DEPLOYED (PR #224, merge 1019090) | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
 
 ## M10 — Stok ve depo (`INV`)
 
@@ -319,7 +319,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | DONE-MERGED (PR #114, merge 02ca571; dev `c0d13f9`, 2026-11-30; CRITICAL: bağımsız inceleme temiz, migration `20261129200000_customers` provası 12/12, dev DB'ye uygulandı 2026-11-30, verify 4/4) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | P2 | CRM-01 | 2 | FAST | B | DONE-MERGED (PR #115, merge a143a97; dev `c0d13f9`, 2026-11-30) | — | F | Düşük | Kullanıcı onayıyla başlandı (2026-11-30) |
-| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | DONE-PR (PR #223) | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
+| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | DONE-NOT-DEPLOYED (PR #223, merge 8daad7d) | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
 
 ## M14 — Kampanya ve reklam (`CMP`)
 
@@ -495,7 +495,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | USR-20 | İki adımlı doğrulama (TOTP) ve kurtarma kodları | DONE-MERGED | 3 | CRITICAL | Tamamlandı (2026-12-12) |
 | USR-21 | Sahiplik devri (owner rolünü devretme) | PLANNED | 1,5 | CRITICAL | Kullanıcı kararı (2026-10-30) |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
-| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-PR (PR #222) | 3 | STANDARD | Öneri (onay bekliyor) |
+| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-NOT-DEPLOYED (PR #222, merge be55c14) | 3 | STANDARD | Öneri (onay bekliyor) |
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | DONE-MERGED (PR #117, dev `c0d13f9`) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
@@ -510,7 +510,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | DONE-PR (PR #224) | 1,5 | FAST | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | DONE-NOT-DEPLOYED (PR #224, merge 1019090) | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
@@ -520,7 +520,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | DONE-MERGED | 1 | STANDARD | Öneri (onay bekliyor) |
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-MERGED (PR #114; dev `c0d13f9`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
-| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | DONE-PR (PR #223) | 4 | STANDARD | Öneri (onay bekliyor) |
+| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | DONE-NOT-DEPLOYED (PR #223, merge 8daad7d) | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | IN-PROGRESS | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
