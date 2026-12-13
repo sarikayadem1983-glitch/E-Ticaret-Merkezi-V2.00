@@ -12,7 +12,13 @@ const TENANT_ROOT_MODEL = 'Tenant';
  * Global models have no tenant column (one identity across tenants). They are only
  * reachable in system context; inside a tenant, read them through TenantMembership.
  */
-export const GLOBAL_MODELS = new Set(['User', 'UserToken', 'UserRecoveryCode']);
+export const GLOBAL_MODELS = new Set([
+  'User',
+  'UserToken',
+  'UserRecoveryCode',
+  'PlatformAdmin',
+  'PlatformAuditLog',
+]);
 
 /**
  * Relation fields (on any model) whose target is a global model. Kept in sync
@@ -66,6 +72,7 @@ const WHERE_OPERATIONS = new Set([
 /** Append-only models: only create and read operations are ever allowed, even in system context. */
 const APPEND_ONLY_MODELS = new Set([
   'AuditLog',
+  'PlatformAuditLog',
   'OrderStatusHistory',
   'StockMovement',
 ]);
