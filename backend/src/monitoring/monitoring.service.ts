@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HealthService } from '../health/health.service.js';
+import { MailDeliveryError } from '../mail/mail.errors.js';
 import { MailService } from '../mail/mail.service.js';
 import { QueueService } from '../queue/queue.service.js';
 import { SyncStatsService } from '../sync/sync-stats.service.js';
@@ -109,7 +110,11 @@ export class MonitoringService implements OnModuleInit, OnApplicationShutdown {
       }
     } catch (error) {
       // Not marked as sent: the next round tries again.
-      this.logger.error(`Alarm denetimi başarısız: ${(error as Error).name}`);
+      // Only the name and the short delivery code: messages may carry details.
+      const code = error instanceof MailDeliveryError ? ` (${error.code})` : '';
+      this.logger.error(
+        `Alarm denetimi başarısız: ${(error as Error).name}${code}`,
+      );
     } finally {
       this.running = false;
     }
