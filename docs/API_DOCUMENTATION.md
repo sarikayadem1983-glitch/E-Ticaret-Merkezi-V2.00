@@ -773,3 +773,7 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 `ALERT_EMAIL` tanımlıysa backend dakikada bir denetler; sorun başlayınca ve düzelince birer e-posta gönderir: veritabanı veya kuyruk Redis erişilemiyor, kuyrukta `ALERT_QUEUE_FAILED` (10) üstü başarısız ya da `ALERT_QUEUE_WAITING` (100) üstü bekleyen iş, son 1 saatte en az 5 senkronun yarısı başarısız. Durum süreç belleğindedir: yeniden başlatmada açık alarm yeniden gönderilir, çok örnekte her örnek ayrı gönderir.
 
 Çöken uygulama kendini bildiremez: prod'da `/health` için ayrıca dış uptime denetimi kurulmalıdır. Kamuya açık proxy `/api/v1/metrics` yolunu yayınlamamalıdır.
+
+## Stok yenileme önerisi (AIE-04)
+
+`GET /api/v1/reports/restock?lead_days=7&cover_days=30&company_id=` — `inventory:read`, firma kapsamı uygulanır. LLM kullanılmaz: günlük satış = son 28 günün net satış hareketleri (satış − iptal − iade) ortalaması; önerilen adet = hız × (tedarik + hedef gün) − satılabilir − açık satın alma siparişlerinde bekleyen. Yalnız adet gereken varyantlar döner, en az günü kalan önce. `meta.backtest`: aynı yöntemin son 14 gündeki hatası (`mae`, `wape`; satış yoksa `null`). Mevsimsellik ve kampanya etkisi hesaba katılmaz.

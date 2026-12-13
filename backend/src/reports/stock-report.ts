@@ -64,8 +64,7 @@ export interface StockReport {
 /** Sales lower stock with reason `order`; cancellations and returns give it back. */
 export const SALE_REASONS = ['order', 'order_cancel', 'return'] as const;
 const SALE = new Set<string>(SALE_REASONS);
-const fixed = (d: Prisma.Decimal) =>
-  d.toFixed(2, Prisma.Decimal.ROUND_HALF_UP);
+const fixed = (d: Prisma.Decimal) => d.toFixed(2, Prisma.Decimal.ROUND_HALF_UP);
 
 export function buildStockReport(
   variants: VariantInput[],

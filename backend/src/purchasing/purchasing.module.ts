@@ -11,5 +11,6 @@ import { PurchasingService } from './purchasing.service.js';
   imports: [AccessModule, CatalogModule, CompaniesModule, InventoryModule],
   controllers: [PurchasingController],
   providers: [PurchasingService],
+  exports: [PurchasingService],
 })
 export class PurchasingModule {}

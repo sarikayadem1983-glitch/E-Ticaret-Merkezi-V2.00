@@ -77,7 +77,10 @@ function round2(d: Prisma.Decimal): Prisma.Decimal {
   return d.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
-function pct(part: Prisma.Decimal | number, total: Prisma.Decimal | number): string {
+function pct(
+  part: Prisma.Decimal | number,
+  total: Prisma.Decimal | number,
+): string {
   const t = new Prisma.Decimal(total);
   if (t.lte(ZERO)) return '0.00';
   return round2(new Prisma.Decimal(part).mul(HUNDRED).div(t)).toFixed(2);
@@ -128,7 +131,12 @@ export function buildAdvancedAnalytics(
   >();
   const trendBuckets = new Map<
     string,
-    { period: string; currency: string; orders: number; revenue: Prisma.Decimal }
+    {
+      period: string;
+      currency: string;
+      orders: number;
+      revenue: Prisma.Decimal;
+    }
   >();
 
   // Customer -> set of active YYYY-MM months & order count
@@ -186,7 +194,10 @@ export function buildAdvancedAnalytics(
   }
 
   const channels: ChannelComparisonRow[] = Array.from(channelBuckets.values())
-    .sort((a, b) => b.revenue.comparedTo(a.revenue) || a.channel.localeCompare(b.channel))
+    .sort(
+      (a, b) =>
+        b.revenue.comparedTo(a.revenue) || a.channel.localeCompare(b.channel),
+    )
     .map((ch) => {
       const currRev = currencyTotals.get(ch.currency)?.revenue ?? ZERO;
       const aov =

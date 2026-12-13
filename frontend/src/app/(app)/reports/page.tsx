@@ -132,6 +132,12 @@ export default function ReportsPage() {
                 Stok raporu
               </Link>
             </Button>
+            <Button asChild variant="outline" className="h-10">
+              <Link href="/reports/restock">
+                <Boxes className="size-4" aria-hidden />
+                Stok yenileme
+              </Link>
+            </Button>
           </div>
         }
       />

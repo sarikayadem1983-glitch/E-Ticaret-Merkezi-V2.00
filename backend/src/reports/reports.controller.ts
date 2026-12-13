@@ -32,6 +32,7 @@ import {
   SalesReportQuery,
   STOCK_READ,
   StockReportQuery,
+  RestockQuery,
 } from './reports.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
@@ -90,7 +91,15 @@ export class ReportsController {
     const table = {
       title: 'Satış Raporu',
       subtitle: `${report.meta.from} - ${report.meta.to} (${report.meta.groupBy})`,
-      headers: ['Anahtar', 'Etiket', 'Para Birimi', 'Sipariş', 'Adet', 'Ciro', 'İade'],
+      headers: [
+        'Anahtar',
+        'Etiket',
+        'Para Birimi',
+        'Sipariş',
+        'Adet',
+        'Ciro',
+        'İade',
+      ],
       rows: report.data.map((r) => [
         r.key,
         r.label,
@@ -120,6 +129,12 @@ export class ReportsController {
   @RequirePermissions(STOCK_READ)
   stock(@CurrentUser() user: AuthUser, @Query() q: StockReportQuery) {
     return this.reports.stock(user, q);
+  }
+
+  @Get('restock')
+  @RequirePermissions(STOCK_READ)
+  restock(@CurrentUser() user: AuthUser, @Query() q: RestockQuery) {
+    return this.reports.restock(user, q);
   }
 
   @Get('stock/export')
