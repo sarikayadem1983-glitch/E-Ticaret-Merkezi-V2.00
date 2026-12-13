@@ -34,7 +34,10 @@ describe('OPS-06 reports over many orders (e2e)', () => {
       password: 'Correct-Horse-9',
     });
     token = reg.body.data.accessToken as string;
-    const tax = '0123456789'.split('').map((d) => `123456789${d}`).find(isValidVkn)!;
+    const tax = '0123456789'
+      .split('')
+      .map((d) => `123456789${d}`)
+      .find(isValidVkn)!;
     const company = await http()
       .post('/api/v1/companies')
       .set({ Authorization: `Bearer ${token}` })

@@ -30,6 +30,17 @@ Yerel geliştirme makinesi, Docker PostgreSQL 16, tek Node süreci. 50.000 sipar
 
 Tek kullanıcı hedefleri karşılandı.
 
+## Sipariş içeri alma: 2026-12-13
+
+`backend/test/ops06-order-import.e2e-spec.ts`: 2 kalemli paketler, kalemler çapraz sırada, aynı stok satırları. Normal e2e'de 40 paket; ölçüm için `IMPORT_N=1000 IMPORT_PARALLEL=8`. Kanal sunucusu yok, paketler doğrudan `applyChannelPackage`'a verilir.
+
+| 1.000 paket | İlk alış (oluştur + stok ayır) | Tekrar (değişiklik yok) |
+|---|---|---|
+| 8 paralel | 22,9 s (44/s) | 3,2 s (310/s) |
+| 16 paralel | 20,3 s (49/s) | 3,4 s (296/s) |
+
+Kilitlenme görülmedi. İlk koşuda (40 paket, yüklü makine) rezervasyon transaction'ı 5 s sınırını bir kez aştı; tekrarlanmadı. Bu hata siparişi kalıcı olarak ayrılmamış ve sayaçsız bırakıyordu; artık `unreserved` sayılır ve günlüğe yazılır ("Stok ayır" ile elle ayrılır).
+
 ## Bu ölçümde düzeltilenler
 
 - `profit/report` ~16.000 siparişin üstünde 500 veriyordu (PostgreSQL parametre sınırı); siparişler artık 5.000'lik sayfalarla okunuyor.
@@ -39,5 +50,5 @@ Tek kullanıcı hedefleri karşılandı.
 ## Açık kalanlar
 
 - Raporlar Node sürecinde hesaplanıyor: eşzamanlı ağır raporlar birbirini ve diğer istekleri bekletir (10 eşzamanlı `profit/report` = 35 s). Gerekirse SQL tarafında toplama veya işçiye taşıma.
-- Senkron ve pazaryeri sipariş içeri alma yükü ölçülmedi (sahte kanal sunucusu gerekir).
+- Senkron işinin kendisi (sayfa okuma, istek sınırı, kuyruk) yük altında ölçülmedi; yalnız veritabanına içeri alma ölçüldü.
 - Prod benzeri ortamda ölçüm yapılmadı (INF-11 sonrası).

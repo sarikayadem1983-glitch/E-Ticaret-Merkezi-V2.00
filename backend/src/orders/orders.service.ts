@@ -2,6 +2,7 @@ import {
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -137,6 +138,8 @@ const MAX_AMOUNT = D('9999999999.99');
  */
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectPrisma() private readonly prisma: TenantPrismaClient,
     private readonly access: AccessService,
@@ -655,7 +658,7 @@ export class OrdersService {
    * variant refs). Status changes go through `transition` (stock follows the status).
    *
    * Stock: an order first seen BEFORE shipping is reserved in the default warehouse
-   * afterwards, in its own transaction (a shortage only leaves it unreserved). An order
+   * afterwards, in its own transaction (a shortage or failure only leaves it unreserved). An order
    * first seen already shipped or later does not touch stock: the channel's stock read
    * (INT-TY-02a) already reflects it.
    */
@@ -764,7 +767,7 @@ export class OrdersService {
     });
   }
 
-  /** Reserves matched lines in the default warehouse; false when it could not (no warehouse, shortage). */
+  /** Reserves matched lines in the default warehouse; false when it could not. */
   private async reserveForChannel(orderId: string): Promise<boolean> {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -794,8 +797,14 @@ export class OrdersService {
         return true;
       });
     } catch (error) {
-      if (error instanceof HttpException) return false;
-      throw error;
+      // The order is already committed and a retry would see it as unchanged: any
+      // failure is reported as unreserved instead of being lost with the sync job.
+      if (!(error instanceof HttpException)) {
+        this.logger.warn(
+          `Channel order ${orderId} left unreserved: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return false;
     }
   }
 
