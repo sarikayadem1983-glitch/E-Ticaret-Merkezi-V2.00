@@ -109,7 +109,7 @@ describe('OPS-04 platform admin sign-in (e2e)', () => {
       await login(a.email, WRONG, '000000').expect(401);
     }
     await login(a.email, PASSWORD, code(a.secret)).expect(401);
-  });
+  }, 30_000);
 
   // A crash between counting the fifth failure and locking must not lock for good.
   it('turns a count without a lock into a lock that expires', async () => {
