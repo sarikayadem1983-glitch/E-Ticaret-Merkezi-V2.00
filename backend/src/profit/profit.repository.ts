@@ -191,6 +191,15 @@ export class ProfitRepository {
     });
   }
 
+  /** Every active version, newest first: the report picks per order date in memory. */
+  listProfileVersions(companyId: string, channel: string) {
+    return this.prisma.costProfile.findMany({
+      where: { companyId, channel, ...ACTIVE },
+      select: PROFILE_FIELDS,
+      orderBy: [{ validFrom: 'desc' }, { id: 'desc' }],
+    });
+  }
+
   async createProfile(
     tx: PrismaTx,
     data: Omit<Prisma.CostProfileUncheckedCreateInput, 'tenantId' | 'shippingBrackets'>,
@@ -273,6 +282,15 @@ export class ProfitRepository {
     return db.categoryCommission.findFirst({
       where: { id, ...ACTIVE },
       select: COMMISSION_FIELDS,
+    });
+  }
+
+  /** Every active version, newest first: the report picks per order date in memory. */
+  listCommissionVersions(channel: string, categoryId: string) {
+    return this.prisma.categoryCommission.findMany({
+      where: { channel, categoryId, ...ACTIVE },
+      select: COMMISSION_FIELDS,
+      orderBy: [{ validFrom: 'desc' }, { id: 'desc' }],
     });
   }
 

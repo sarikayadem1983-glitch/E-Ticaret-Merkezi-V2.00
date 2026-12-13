@@ -83,13 +83,16 @@ function pct(part: Prisma.Decimal | number, total: Prisma.Decimal | number): str
   return round2(new Prisma.Decimal(part).mul(HUNDRED).div(t)).toFixed(2);
 }
 
+/** Built once: creating a formatter per order dominated large reports. */
+const ISTANBUL_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Istanbul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function istanbulDateStr(d: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Istanbul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+  return ISTANBUL_DAY.format(d);
 }
 
 function monthDiff(startYm: string, endYm: string): number {

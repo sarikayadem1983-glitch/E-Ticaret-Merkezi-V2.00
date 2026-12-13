@@ -170,8 +170,14 @@ export class OrdersService {
       ...(companyIds ? { companyId: { in: companyIds } } : {}),
       ...(q.customer_id ? { customerId: q.customer_id } : {}),
       ...(q.status ? { status: q.status } : {}),
-      ...(except.statuses?.length && !q.status ? { status: { notIn: except.statuses } } : {}),
-      ...(except.statuses?.length && q.status && except.statuses.includes(q.status) ? { id: { in: [] } } : {}),
+      ...(except.statuses?.length && !q.status
+        ? { status: { notIn: except.statuses } }
+        : {}),
+      ...(except.statuses?.length &&
+      q.status &&
+      except.statuses.includes(q.status)
+        ? { id: { in: [] } }
+        : {}),
       ...(except.ids?.length ? { NOT: { id: { in: except.ids } } } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),
@@ -847,47 +853,59 @@ export class OrdersService {
     toExclusive: Date;
     limit: number;
   }) {
-    const rows = await this.prisma.order.findMany({
-      where: {
-        orderedAt: { gte: filter.from, lt: filter.toExclusive },
-        ...(filter.companyIds ? { companyId: { in: filter.companyIds } } : {}),
-        ...(filter.channel ? { channel: filter.channel } : {}),
-      },
-      select: {
-        id: true,
-        companyId: true,
-        channel: true,
-        status: true,
-        currency: true,
-        subtotal: true,
-        discountTotal: true,
-        shippingTotal: true,
-        total: true,
-        orderedAt: true,
-        items: {
-          select: {
-            id: true,
-            variantId: true,
-            sku: true,
-            name: true,
-            quantity: true,
-            unitPrice: true,
-            discount: true,
-            lineTotal: true,
-          },
-          orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+    // In pages: loading the items of ~16k orders at once exceeds PostgreSQL's parameter limit.
+    const page = (after: string | undefined, take: number) =>
+      this.prisma.order.findMany({
+        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+        where: {
+          orderedAt: { gte: filter.from, lt: filter.toExclusive },
+          ...(filter.companyIds
+            ? { companyId: { in: filter.companyIds } }
+            : {}),
+          ...(filter.channel ? { channel: filter.channel } : {}),
         },
-        returns: {
-          where: { status: 'approved' },
-          select: {
-            id: true,
-            items: { select: { orderItemId: true, quantity: true } },
+        select: {
+          id: true,
+          companyId: true,
+          channel: true,
+          status: true,
+          currency: true,
+          subtotal: true,
+          discountTotal: true,
+          shippingTotal: true,
+          total: true,
+          orderedAt: true,
+          items: {
+            select: {
+              id: true,
+              variantId: true,
+              sku: true,
+              name: true,
+              quantity: true,
+              unitPrice: true,
+              discount: true,
+              lineTotal: true,
+            },
+            orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+          },
+          returns: {
+            where: { status: 'approved' },
+            select: {
+              id: true,
+              items: { select: { orderItemId: true, quantity: true } },
+            },
           },
         },
-      },
-      orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
-      take: filter.limit + 1,
-    });
+        orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+        take,
+      });
+    const rows: Awaited<ReturnType<typeof page>> = [];
+    for (;;) {
+      const take = Math.min(5000, filter.limit + 1 - rows.length);
+      const batch = await page(rows.at(-1)?.id, take);
+      rows.push(...batch);
+      if (batch.length < take || rows.length > filter.limit) break;
+    }
     return rows.map((row) => ({
       ...row,
       subtotal: row.subtotal.toFixed(2),
