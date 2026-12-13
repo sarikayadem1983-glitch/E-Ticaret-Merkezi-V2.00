@@ -17,6 +17,7 @@ import {
   ConnectionTestController,
 } from './connection-test.controller.js';
 import { SyncController } from './sync.controller.js';
+import { SyncStatsService } from './sync-stats.service.js';
 import { SyncService } from './sync.service.js';
 
 /** INT-02 sync engine. Marketplace modules import it and register their kinds. */
@@ -41,7 +42,8 @@ import { SyncService } from './sync.service.js';
     },
     ExternalRefsRepository,
     SyncService,
+    SyncStatsService,
   ],
-  exports: [SyncService, ExternalRefsRepository, ChannelRateLimiter],
+  exports: [SyncStatsService, SyncService, ExternalRefsRepository, ChannelRateLimiter],
 })
 export class SyncModule {}

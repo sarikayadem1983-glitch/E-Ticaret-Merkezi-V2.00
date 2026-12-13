@@ -761,3 +761,11 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 
 - `customer`: `{ firstName, phone, lastName?, email?, address?, city?, district? }`. Müşteri kaydı `manual` kanalıyla açılır; kişisel veri şifreli saklanır, denetim kaydına yazılmaz. `CHANNEL_KEKS` yoksa `503 PII_KEY_MISSING`.
 - `reserveStock: true`: tüm satırlar varsayılan depodan aynı işlemde ayrılır (`inventory:write`). Stok yetmezse `409` döner ve sipariş oluşmaz. Deposu olmayan firma stok tutmaz; alan etkisizdir.
+
+### Metrikler ve alarm (`OPS-02`)
+
+`GET /api/v1/metrics`: Prometheus metni. `Authorization: Bearer <METRICS_TOKEN>` gerekir (en az 32 karakter); tanımlı değilse `404`, yanlışsa `401`. İçerik yalnız sayıdır: veritabanı/Redis durumu, çalışma süresi, kuyruk başına iş sayıları, son 1 saatin senkron sonuçları.
+
+`ALERT_EMAIL` tanımlıysa backend dakikada bir denetler; sorun başlayınca ve düzelince birer e-posta gönderir: veritabanı veya kuyruk Redis erişilemiyor, kuyrukta `ALERT_QUEUE_FAILED` (10) üstü başarısız ya da `ALERT_QUEUE_WAITING` (100) üstü bekleyen iş, son 1 saatte en az 5 senkronun yarısı başarısız. Durum süreç belleğindedir: yeniden başlatmada açık alarm yeniden gönderilir, çok örnekte her örnek ayrı gönderir.
+
+Çöken uygulama kendini bildiremez: prod'da `/health` için ayrıca dış uptime denetimi kurulmalıdır. Kamuya açık proxy `/api/v1/metrics` yolunu yayınlamamalıdır.
