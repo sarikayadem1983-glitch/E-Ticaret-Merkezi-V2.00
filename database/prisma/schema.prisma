@@ -1810,3 +1810,34 @@ model PurchaseReceipt {
   @@map("purchase_receipts")
 }
 
+/// OPS-04: platform operators. Global (no tenant), unrelated to users; created by CLI only.
+model PlatformAdmin {
+  id                  String    @id @default(uuid()) @db.Uuid
+  email               String    @unique @db.VarChar(254)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  totpSecretEncrypted String    @map("totp_secret_encrypted") @db.VarChar(255)
+  totpLastUsedStep    BigInt?   @map("totp_last_used_step")
+  isActive            Boolean   @default(true) @map("is_active")
+  authVersion         Int       @default(0) @map("auth_version")
+  failedLoginCount    Int       @default(0) @map("failed_login_count")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("platform_admins")
+}
+
+/// OPS-04: append-only (SQL trigger). Not a foreign key: history outlives the admin.
+model PlatformAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String?  @map("admin_id") @db.Uuid
+  action    String   @db.VarChar(60)
+  detail    Json?
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  userAgent String?  @map("user_agent") @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt(sort: Desc)])
+  @@index([adminId])
+  @@map("platform_audit_logs")
+}

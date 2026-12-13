@@ -1,0 +1,290 @@
+import { randomUUID } from 'node:crypto';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { hash, verify } from '@node-rs/argon2';
+import {
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
+  verifyTotpCode,
+} from '../auth/totp.engine.js';
+import { RequestContext } from '../common/request-context.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
+import { ipBucket } from '../rate-limit/client-key.js';
+import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
+import { TenantContext } from '../tenancy/tenant-context.js';
+
+export interface PlatformAdminIdentity {
+  id: string;
+  email: string;
+}
+
+const AUDIENCE = 'platform';
+const SESSION_SECONDS = 15 * 60;
+const MAX_FAILURES = 5;
+const LOCK_MS = 15 * 60_000;
+const MIN_PASSWORD = 16;
+const IP_LIMIT = { limit: 30, windowMs: 60_000 };
+
+/** One answer for every reason, so the endpoint tells an attacker nothing. */
+const failed = () =>
+  new UnauthorizedException({
+    code: 'PLATFORM_LOGIN_FAILED',
+    message: 'Giriş yapılamadı',
+  });
+const noSession = () =>
+  new UnauthorizedException({
+    code: 'PLATFORM_SESSION_INVALID',
+    message: 'Oturum geçersiz',
+  });
+
+/**
+ * OPS-04: platform operators. They are not users: own table, own secret, own
+ * short sessions, mandatory TOTP, created only from the server (CLI).
+ */
+@Injectable()
+export class PlatformAdminService {
+  private readonly logger = new Logger('Platform');
+  private readonly jwt = new JwtService();
+  private dummyHash: Promise<string> | undefined;
+
+  constructor(
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
+    private readonly config: ConfigService,
+    private readonly limiter: RateLimiterService,
+  ) {}
+
+  /** The signing secret, or 404: without it the platform surface does not exist. */
+  secret(): string {
+    const secret = this.config.get<string>('PLATFORM_JWT_SECRET') ?? '';
+    if (!secret) throw new NotFoundException();
+    if (
+      secret.length < 32 ||
+      secret === this.config.get<string>('JWT_ACCESS_SECRET')
+    ) {
+      this.logger.error(
+        'PLATFORM_JWT_SECRET en az 32 karakter olmalı ve JWT_ACCESS_SECRET ile aynı olmamalı',
+      );
+      throw new NotFoundException();
+    }
+    return secret;
+  }
+
+  async login(email: string, password: string, code: string) {
+    const secret = this.secret();
+    await this.limiter.hit(
+      `platform-login:${ipBucket(RequestContext.get().ipAddress)}`,
+      IP_LIMIT,
+    );
+    return TenantContext.runAsSystem(async () => {
+      const admin = await this.prisma.platformAdmin.findUnique({
+        where: { email: email.trim().toLowerCase() },
+      });
+      if (!admin || !admin.isActive) {
+        await this.burnPasswordCheck(password);
+        await this.audit('login_failed', admin?.id ?? null);
+        throw failed();
+      }
+
+      // The attempt is counted BEFORE it is checked, so parallel guesses cannot
+      // all pass the lock test.
+      const now = new Date();
+      await this.prisma.platformAdmin.updateMany({
+        where: { id: admin.id, lockedUntil: { lt: now } },
+        data: { failedLoginCount: 0, lockedUntil: null },
+      });
+      const attempt = await this.prisma.platformAdmin.update({
+        where: { id: admin.id },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true, lockedUntil: true },
+      });
+      const locked =
+        attempt.lockedUntil !== null || attempt.failedLoginCount > MAX_FAILURES;
+
+      const passwordOk = await verify(admin.passwordHash, password);
+      const step = verifyTotpCode(
+        decryptTotpSecret(admin.totpSecretEncrypted, this.totpKey()),
+        code,
+        { lastUsedStep: admin.totpLastUsedStep },
+      );
+      // Replay guard: only one request can claim a time step.
+      const claimed =
+        !locked && passwordOk && step !== null
+          ? await this.prisma.platformAdmin.updateMany({
+              where: {
+                id: admin.id,
+                isActive: true,
+                OR: [
+                  { totpLastUsedStep: null },
+                  { totpLastUsedStep: { lt: step } },
+                ],
+              },
+              data: {
+                totpLastUsedStep: step,
+                failedLoginCount: 0,
+                lockedUntil: null,
+              },
+            })
+          : { count: 0 };
+      if (claimed.count !== 1) {
+        if (!locked && attempt.failedLoginCount >= MAX_FAILURES) {
+          await this.prisma.platformAdmin.update({
+            where: { id: admin.id },
+            data: { lockedUntil: new Date(now.getTime() + LOCK_MS) },
+          });
+        }
+        await this.audit('login_failed', admin.id);
+        throw failed();
+      }
+
+      // Written before the token exists: no unrecorded session.
+      await this.audit('login', admin.id);
+      const accessToken = await this.jwt.signAsync(
+        { sub: admin.id, ver: admin.authVersion },
+        {
+          secret,
+          audience: AUDIENCE,
+          expiresIn: SESSION_SECONDS,
+          algorithm: 'HS256',
+        },
+      );
+      return { accessToken, expiresIn: SESSION_SECONDS };
+    });
+  }
+
+  /** The admin behind a platform token; re-read on every request. */
+  async session(token: string): Promise<PlatformAdminIdentity> {
+    const secret = this.secret();
+    let payload: { sub?: unknown; ver?: unknown };
+    try {
+      payload = await this.jwt.verifyAsync(token, {
+        secret,
+        audience: AUDIENCE,
+        algorithms: ['HS256'],
+      });
+    } catch {
+      throw noSession();
+    }
+    const { sub, ver } = payload;
+    if (typeof sub !== 'string' || typeof ver !== 'number') throw noSession();
+    const admin = await TenantContext.runAsSystem(() =>
+      this.prisma.platformAdmin.findUnique({
+        where: { id: sub },
+        select: { id: true, email: true, isActive: true, authVersion: true },
+      }),
+    );
+    if (!admin?.isActive || admin.authVersion !== ver) throw noSession();
+    return { id: admin.id, email: admin.email };
+  }
+
+  /** Ends every open session of the admin. */
+  async logout(adminId: string): Promise<void> {
+    await TenantContext.runAsSystem(async () => {
+      await this.prisma.platformAdmin.update({
+        where: { id: adminId },
+        data: { authVersion: { increment: 1 } },
+      });
+      await this.audit('logout', adminId);
+    });
+  }
+
+  // The methods below are for the server-side CLI; no HTTP route calls them.
+
+  async create(email: string, password: string) {
+    const address = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      throw new Error('Geçersiz e-posta');
+    }
+    if (password.length < MIN_PASSWORD) {
+      throw new Error(`Parola en az ${MIN_PASSWORD} karakter olmalı`);
+    }
+    const secret = generateTotpSecret();
+    const passwordHash = await hash(password);
+    await TenantContext.runAsSystem(async () => {
+      const { id } = await this.prisma.platformAdmin.create({
+        data: {
+          id: randomUUID(),
+          email: address,
+          passwordHash,
+          totpSecretEncrypted: encryptTotpSecret(secret, this.totpKey()),
+        },
+        select: { id: true },
+      });
+      await this.audit('admin_created', id);
+    });
+    return { email: address, secret };
+  }
+
+  async disable(email: string): Promise<void> {
+    await this.change(email, 'admin_disabled', { isActive: false });
+  }
+
+  async resetTotp(email: string) {
+    const secret = generateTotpSecret();
+    await this.change(email, 'admin_totp_reset', {
+      totpSecretEncrypted: encryptTotpSecret(secret, this.totpKey()),
+      totpLastUsedStep: null,
+      failedLoginCount: 0,
+      lockedUntil: null,
+    });
+    return { secret };
+  }
+
+  private async change(
+    email: string,
+    action: string,
+    data: Record<string, string | number | boolean | null>,
+  ): Promise<void> {
+    await TenantContext.runAsSystem(async () => {
+      const admin = await this.prisma.platformAdmin.findUnique({
+        where: { email: email.trim().toLowerCase() },
+        select: { id: true },
+      });
+      if (!admin) throw new Error('Yönetici bulunamadı');
+      await this.prisma.platformAdmin.update({
+        where: { id: admin.id },
+        data: { ...data, authVersion: { increment: 1 } },
+      });
+      await this.audit(action, admin.id);
+    });
+  }
+
+  private totpKey(): string {
+    const dedicated = this.config.get<string>('TOTP_ENCRYPTION_KEY') ?? '';
+    const production = this.config.get<string>('NODE_ENV') === 'production';
+    const key = dedicated || (production ? '' : this.secret());
+    if (key.length < 32) {
+      throw new Error('TOTP_ENCRYPTION_KEY en az 32 karakter olmalı');
+    }
+    return key;
+  }
+
+  /** Unknown accounts cost the same time as known ones. */
+  private async burnPasswordCheck(password: string): Promise<void> {
+    this.dummyHash ??= hash(randomUUID());
+    await verify(await this.dummyHash, password);
+  }
+
+  /** Call inside runAsSystem. Never receives passwords, codes or tokens. */
+  private async audit(action: string, adminId: string | null): Promise<void> {
+    const request = RequestContext.get();
+    await this.prisma.platformAuditLog.create({
+      data: {
+        id: randomUUID(),
+        adminId,
+        action,
+        ipAddress: request.ipAddress?.slice(0, 45) ?? null,
+        userAgent: request.userAgent?.slice(0, 512) ?? null,
+      },
+    });
+  }
+}

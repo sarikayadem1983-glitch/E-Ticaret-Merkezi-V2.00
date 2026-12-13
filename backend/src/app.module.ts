@@ -36,6 +36,7 @@ import { SyncModule } from './sync/sync.module.js';
 import { TrendyolModule } from './trendyol/trendyol.module.js';
 import { UsersModule } from './users/users.module.js';
 import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js';
+import { PlatformModule } from './platform/platform.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { TenantContextMiddleware } from './tenancy/tenant-context.middleware.js'
     DatabaseModule,
     AuditModule,
     AuthModule,
+    PlatformModule,
     CompaniesModule,
     CatalogModule,
     CampaignsModule,

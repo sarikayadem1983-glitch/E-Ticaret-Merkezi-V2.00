@@ -392,3 +392,14 @@ Kaynak `backend/src/legal/retention.ts`; kullanıcıya dışa aktarmada gösteri
 - Varsayılan `AI_PROVIDER=rule`: hiçbir veri dışarı çıkmaz.
 - `openai-compatible` açılırsa ürün metni ve görselin küçültülmüş, meta verisiz kopyası üçüncü taraf sağlayıcıya gönderilir. Sağlayıcı yurt dışındaysa bu KVKK kapsamında yurt dışına aktarımdır; prod'da açılmadan önce aydınlatma metni ve sağlayıcı sözleşmesi tamamlanmalıdır (görselde kişi bulunabilir).
 - Metinlerde sır/kişisel veri maskelenir; görsel içeriği maskelenmez.
+
+## Platform yöneticisi (OPS-04, aşama 1)
+
+Tasarım: `docs/superpowers/specs/2026-12-13-ops04-platform-admin-design.md`.
+
+- Yönetici `users` tablosunda değildir (`platform_admins`); yalnız sunucudaki `dist/platform/create-admin.cli.js` ile oluşturulur, kapatılır, TOTP'si sıfırlanır. Parola stdin'den okunur.
+- `POST /api/v1/platform/auth/login` (e-posta, parola, TOTP), `GET …/me`, `POST …/logout`. Belirteç `PLATFORM_JWT_SECRET` ve `aud=platform` ile 15 dakika; yenileme yoktur. Her istekte `is_active` ve `auth_version` okunur.
+- `PLATFORM_JWT_SECRET` yoksa, 32 karakterden kısaysa veya `JWT_ACCESS_SECRET` ile aynıysa uçlar 404 döner. `PLATFORM_IP_ALLOWLIST` isteğe bağlıdır.
+- Tüm hatalar aynı 401'i döner. Her deneme kontrolden önce sayılır; 5 hatada 15 dakika kilit. IP başına dakikada 30 istek. TOTP adımı tek kullanımlıktır.
+- `platform_audit_logs` yalnız eklemeye açıktır (tetikleyici ve rol yetkisi).
+- Bilinen sınır: e-postayı bilen biri hatalı denemelerle yöneticiyi 15 dakikalığına kilitleyebilir.
