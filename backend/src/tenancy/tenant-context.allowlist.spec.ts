@@ -20,6 +20,8 @@ const ALLOWED = new Set([
   // INV-02: stock_* SQL functions filter by the tenant id passed in.
   'inventory/inventory.repository.ts',
   'invitations/invitations.repository.ts',
+  // OPS-02: platform-wide sync job counts for metrics and alerts; numbers only.
+  'sync/sync-stats.service.ts',
   'memberships/memberships.repository.ts',
   // SUB-03: resolves verified webhook providerSessionId -> tenantId before binding TenantContext.run(tenantId).
   'payments/billing.service.ts',

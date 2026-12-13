@@ -3,6 +3,7 @@ import { HealthController } from './health.controller.js';
 import { HealthService } from './health.service.js';
 
 @Module({
+  exports: [HealthService],
   controllers: [HealthController],
   providers: [HealthService],
 })

@@ -284,6 +284,19 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
     }
   }
 
+  /** OPS-02: job counts of every registered queue (all tenants; numbers only). */
+  async counts(): Promise<
+    Record<string, { waiting: number; active: number; delayed: number; failed: number }>
+  > {
+    const entries = await Promise.all(
+      [...this.workers.keys()].sort().map(async (name) => {
+        const c = await this.queue({ name }).getJobCounts('waiting', 'active', 'delayed', 'failed');
+        return [name, { waiting: c.waiting, active: c.active, delayed: c.delayed, failed: c.failed }] as const;
+      }),
+    );
+    return Object.fromEntries(entries);
+  }
+
   /**
    * Graceful shutdown: refuse new jobs and let active jobs finish, for at most
    * QUEUE_SHUTDOWN_TIMEOUT_MS (default 10 s). After that, or when Redis is
