@@ -283,6 +283,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PUT', path: /^notifications\/preferences$/, body: true },
   { method: 'POST', path: /^notifications\/read-all$/ },
   { method: 'POST', path: new RegExp(`^notifications/${UUID}/read$`) },
+  // CRM-03: suppliers, purchase orders and goods receipts.
+  { method: 'GET', path: /^purchasing\/(suppliers|orders)$/, query: ['company_id'] },
+  { method: 'POST', path: /^purchasing\/(suppliers|orders)$/, body: true },
+  { method: 'PATCH', path: new RegExp(`^purchasing/suppliers/${UUID}$`), body: true },
+  { method: 'GET', path: new RegExp(`^purchasing/orders/${UUID}$`) },
+  { method: 'POST', path: new RegExp(`^purchasing/orders/${UUID}/receipts$`), body: true },
+  { method: 'POST', path: new RegExp(`^purchasing/orders/${UUID}/cancel$`) },
   // CMP-01: channel campaigns (products:read / products:write, checked by backend).
   {
     method: 'GET',

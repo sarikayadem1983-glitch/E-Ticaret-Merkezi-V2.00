@@ -744,3 +744,13 @@ Yetki: oturum yeterli; her uç yalnızca çağıranın kendi bildirimlerini işl
 - `PUT /api/v1/notifications/preferences` `{ type, email }` → `200`. Alınamayan tür `404`, bilinmeyen tür `422`. E-posta varsayılan kapalıdır.
 
 E-posta kuyrukta (`notifications.email`) gönderilir; gönderim anında üyelik, izin ve tercih yeniden denetlenir. Diğer modüller yalnız `NotificationsService.publish` çağırır; aynı `dedupeKey` bir üyeye ikinci kez bildirim üretmez.
+
+### Tedarikçi ve satın alma (`CRM-03`)
+
+Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka tenant veya erişilemeyen firma kaydı `404`.
+
+- `GET /api/v1/purchasing/suppliers?company_id=` · `POST /api/v1/purchasing/suppliers` `{ companyId, name, taxNumber?, email?, phone?, note? }` → `201` · `PATCH /api/v1/purchasing/suppliers/:id` (`isActive` dahil) → `200`.
+- `GET /api/v1/purchasing/orders?company_id=` (son 100) · `GET /api/v1/purchasing/orders/:id`.
+- `POST /api/v1/purchasing/orders` `{ supplierId, warehouseId, note?, expectedAt?, lines: [{ variantId, quantity, unitCost? }] }` → `201`. Numara firma bazında artar. Başka firmanın deposu veya varyantı `404`, pasif tedarikçi `409 SUPPLIER_INACTIVE`.
+- `POST /api/v1/purchasing/orders/:id/receipts` `{ receiptKey, lines: [{ lineId, quantity }] }` → `200`. Her satır için `purchase` stok hareketi yazılır. Aynı `receiptKey` ikinci kez stok artırmaz; farklı satırlarla kullanılırsa `409 RECEIPT_KEY_REUSED`. Kalandan fazla `409 OVER_RECEIPT`, kapalı sipariş `409 PURCHASE_ORDER_CLOSED`.
+- `POST /api/v1/purchasing/orders/:id/cancel` → `200`; gelmiş mal stokta kalır.

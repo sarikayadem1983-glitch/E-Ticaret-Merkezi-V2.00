@@ -303,6 +303,55 @@ export class InventoryService {
     });
   }
 
+  /**
+   * CRM-03 goods receipt, inside the caller's transaction: one `purchase`
+   * movement per line. No user check (the caller checks inventory:write).
+   */
+  async receivePurchase(
+    tx: PrismaTx,
+    input: {
+      companyId: string;
+      warehouseId: string;
+      receiptId: string;
+      actorUserId: string;
+      lines: { variantId: string; quantity: number }[];
+    },
+  ): Promise<void> {
+    const warehouse = await tx.warehouse.findFirst({
+      where: {
+        id: input.warehouseId,
+        companyId: input.companyId,
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    if (!warehouse) {
+      throw new ConflictException({
+        code: 'WAREHOUSE_INACTIVE',
+        message: 'Depo pasif; mal kabul yapılamaz',
+      });
+    }
+    // Stable order: concurrent receipts lock stock rows in the same sequence.
+    const lines = [...input.lines].sort((a, b) =>
+      a.variantId.localeCompare(b.variantId),
+    );
+    for (const line of lines) {
+      await tx.stockMovement.create({
+        data: {
+          tenantId: TenantContext.requireTenantId(),
+          companyId: input.companyId,
+          warehouseId: warehouse.id,
+          variantId: line.variantId,
+          quantity: line.quantity,
+          reason: 'purchase',
+          referenceType: 'purchase_receipt',
+          referenceId: input.receiptId,
+          createdBy: input.actorUserId,
+        },
+      });
+    }
+  }
+
   async createMovement(user: AuthUser, dto: CreateMovementDto) {
     const warehouse = await this.prisma.warehouse.findFirst({
       where: { id: dto.warehouseId },

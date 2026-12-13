@@ -14,6 +14,7 @@ import {
   Sparkles,
   Store,
   Tag,
+  Truck,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ const NAV = [
   { href: '/orders', label: 'Siparişler', icon: ShoppingCart },
   { href: '/customers', label: 'Müşteriler', icon: Contact },
   { href: '/stock', label: 'Stok', icon: Boxes },
+  { href: '/purchasing', label: 'Satın alma', icon: Truck },
   { href: '/campaigns', label: 'Kampanyalar', icon: Tag },
   { href: '/ai-upload', label: 'AI Ürün Önerisi', icon: Sparkles },
   { href: '/reports', label: 'Raporlar', icon: BarChart3 },
