@@ -396,11 +396,15 @@ Yanıt: `200` `{ "data": { "userId", "name", "email", "status", "lastLoginAt", "
 Hatalar: `401`; `403 FORBIDDEN`; `404 NOT_FOUND` (olmayan veya başka tenant'ın kullanıcısı: aynı hata gövdesi); `422 VALIDATION_ERROR` (geçersiz UUID).
 
 ### PUT /api/v1/users/:userId/access
-Açıklama: Üyenin erişiminin **tamamını** değiştirir. Tam olarak biri: `tenantRole: "admin"` (yalnızca Owner verir) veya `companyRoles` (Owner/Admin; en az bir firma, her firma bir kez, bu tenant'ın aktif firmaları). Owner'ın rolü ve erişimi değiştirilemez (sahiplik devri USR-21). Admin, Owner'a veya başka bir Admin'e dokunamaz; kimse kendi erişimini değiştiremez. İşlemi yapanın rolü veritabanından okunur. Değişiklik tek transaction'dadır; üyenin açık access token'ları bir sonraki istekte `TOKEN_STALE` alır. Audit: `ROLE_CHANGED` (tenant rolü önce/sonra), `COMPANY_ACCESS_CHANGED` (firma rolleri önce/sonra, eklenen/çıkarılan).
+Açıklama: Üyenin erişiminin **tamamını** değiştirir. Tam olarak biri: `tenantRole: "admin"` (yalnızca Owner verir) veya `companyRoles` (Owner/Admin; en az bir firma, her firma bir kez, bu tenant'ın aktif firmaları). Owner'ın rolü ve erişimi değiştirilemez (sahiplik devri `POST /users/:userId/transfer-ownership`). Admin, Owner'a veya başka bir Admin'e dokunamaz; kimse kendi erişimini değiştiremez. İşlemi yapanın rolü veritabanından okunur. Değişiklik tek transaction'dadır; üyenin açık access token'ları bir sonraki istekte `TOKEN_STALE` alır. Audit: `ROLE_CHANGED` (tenant rolü önce/sonra), `COMPANY_ACCESS_CHANGED` (firma rolleri önce/sonra, eklenen/çıkarılan).
 Yetki: Bearer token + `users:manage`
 İstek: `{ "tenantRole": "admin" }` veya `{ "companyRoles": [ { "companyId": "<uuid>", "roleKey": "operations" | "accounting" | "viewer" } ] }`
 Yanıt: `200` `{ "data": { "userId", "access": { ... } } }`
 Hatalar: `400` `ROLE_REQUIRED` (ikisi birden veya hiçbiri), `COMPANY_REQUIRED`, `DUPLICATE_COMPANY`; `403` `FORBIDDEN`, `SELF_CHANGE`, `OWNER_IMMUTABLE` (hedef Owner), `ROLE_NOT_GRANTABLE` (Admin → Owner/Admin hedefi veya Admin rolü verme); `404` `NOT_FOUND` (üye yok veya başka tenant'ın — ayrım yapılmaz; firma yok, pasif veya başka tenant'ın); `422` (geçersiz UUID, `roleKey`)
+
+### Sahiplik devri (USR-21)
+
+`POST /api/v1/users/:userId/transfer-ownership` — yalnız Owner (`users:manage` + veritabanındaki rol). Gövde: `password` (zorunlu), `code` (2FA açıksa zorunlu; TOTP veya kurtarma kodu). Hedef bu mağazanın aktif üyesi olmalı. Tek transaction: hedef `owner`, devreden `admin` olur; ikisinin bu mağazadaki oturumları kapanır; iki `ROLE_CHANGED` audit kaydı. Hatalar: 403 `REAUTH_FAILED` / `TWO_FACTOR_CODE_REQUIRED` / `ROLE_NOT_GRANTABLE` / `SELF_CHANGE`, 404 üye yok, 409 `TARGET_NOT_ACTIVE`, 429 deneme sınırı. Başarılı yanıt: `{ userId, previousOwnerId }`.
 
 ### POST /api/v1/users/:userId/deactivate
 ### POST /api/v1/users/:userId/activate

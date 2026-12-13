@@ -202,6 +202,14 @@ export function useUpdateAccess(userId: string) {
   });
 }
 
+/** USR-21. The backend ends both members' sessions, so the caller signs out after it. */
+export function useTransferOwnership(userId: string) {
+  return useMutation({
+    mutationFn: (body: { password: string; code?: string }) =>
+      bff(`users/${userId}/transfer-ownership`, { method: 'POST', body }),
+  });
+}
+
 export function useSetUserActive() {
   const qc = useQueryClient();
   return useMutation({

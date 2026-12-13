@@ -34,6 +34,7 @@ describe('matchBffRoute', () => {
     ['PUT', `users/${ID}/access`, ''],
     ['POST', `users/${ID}/deactivate`, ''],
     ['POST', `users/${ID}/activate`, ''],
+    ['POST', `users/${ID}/transfer-ownership`, ''],
     ['GET', 'invitations', ''],
     ['GET', 'invitations', 'status=revoked'],
     ['POST', 'invitations', ''],

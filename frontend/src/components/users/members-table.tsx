@@ -20,6 +20,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Table,
   TableBody,
@@ -28,7 +30,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useSetUserActive, useUpdateAccess } from '@/hooks/queries';
+import {
+  useLogout,
+  useSetUserActive,
+  useTransferOwnership,
+  useUpdateAccess,
+} from '@/hooks/queries';
 import {
   type AccessValue,
   accessError,
@@ -61,6 +68,7 @@ export function MembersTable({
   actorIsOwner: boolean;
 }) {
   const [editing, setEditing] = useState<Member | null>(null);
+  const [transferring, setTransferring] = useState<Member | null>(null);
   const setActive = useSetUserActive();
 
   const toggle = async (m: Member) => {
@@ -79,7 +87,9 @@ export function MembersTable({
     const isOwner = 'tenantRole' in m.access && m.access.tenantRole === 'owner';
     // An owner who is not the last active owner may be deactivated (backend decides).
     const canToggle = m.userId !== selfId && (canEdit || (isOwner && actorIsOwner));
-    if (!canEdit && !canToggle) return null;
+    const canTransfer =
+      actorIsOwner && !isOwner && m.userId !== selfId && m.status === 'active';
+    if (!canEdit && !canToggle && !canTransfer) return null;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -100,6 +110,11 @@ export function MembersTable({
           {canToggle && (
             <DropdownMenuItem onSelect={() => toggle(m)}>
               {m.status === 'active' ? 'Pasife al' : 'Aktifleştir'}
+            </DropdownMenuItem>
+          )}
+          {canTransfer && (
+            <DropdownMenuItem onSelect={() => setTransferring(m)}>
+              Sahipliği devret
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -179,6 +194,9 @@ export function MembersTable({
           onClose={() => setEditing(null)}
         />
       )}
+      {transferring && (
+        <TransferOwnershipDialog member={transferring} onClose={() => setTransferring(null)} />
+      )}
     </>
   );
 }
@@ -235,6 +253,73 @@ function EditAccessDialog({
             <Button type="submit" variant="brand" disabled={update.isPending}>
               {update.isPending && <Loader2 className="size-4 animate-spin" />}
               Kaydet
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TransferOwnershipDialog({ member, onClose }: { member: Member; onClose: () => void }) {
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const transfer = useTransferOwnership(member.userId);
+  const logout = useLogout();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await transfer.mutateAsync({ password, ...(code.trim() && { code: code.trim() }) });
+      toast.success('Sahiplik devredildi. Yeniden giriş yapın.');
+      logout.mutate();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>Sahipliği devret</DialogTitle>
+            <DialogDescription>
+              {member.name} ({member.email}) mağazanın sahibi olur, siz Admin olursunuz. İkinizin
+              de oturumu kapanır. Geri almak için yeni sahibin size devretmesi gerekir.
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="transfer-password">Parolanız</Label>
+            <Input
+              id="transfer-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="transfer-code">İki adımlı doğrulama kodu (açıksa)</Label>
+            <Input
+              id="transfer-code"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="submit" variant="destructive" disabled={!password || transfer.isPending}>
+              {transfer.isPending && <Loader2 className="size-4 animate-spin" />}
+              Devret
             </Button>
           </DialogFooter>
         </form>
