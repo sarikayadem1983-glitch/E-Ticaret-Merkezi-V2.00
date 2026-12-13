@@ -363,7 +363,7 @@ else
   done
 
   section "5. Eski tablolar ve tekrar çalıştırma"
-  COUNTS_OLD_AFTER="$(psql_admin $DB_REHEARSAL -c "$COUNTS_SQL" | tr ',' '\n' | grep -F -f <(tr ',' '\n' <<< "$COUNTS_BEFORE" | sed 's/=.*/=/') | paste -sd, -)"
+  COUNTS_OLD_AFTER="$(psql_admin $DB_REHEARSAL -c "$COUNTS_SQL" | tr ',' '\n' | grep -f <(tr ',' '\n' <<< "$COUNTS_BEFORE" | sed 's/=.*/=/; s/^/^/') | paste -sd, -)"
   check old_tables_unchanged "$([ "$COUNTS_OLD_AFTER" = "$COUNTS_BEFORE" ] && echo t || echo f)" "tablo=$(tr ',' '\n' <<< "$COUNTS_BEFORE" | grep -c .) satır sayıları eşit=$([ "$COUNTS_OLD_AFTER" = "$COUNTS_BEFORE" ] && echo evet || echo HAYIR)"
   FP1="$(psql_admin $DB_REHEARSAL -c "$FINGERPRINT_SQL")"
   DEPLOY2="$(prisma_deploy $DB_REHEARSAL)" || DEPLOY2=""
@@ -381,6 +381,14 @@ else
   done
   SCHEMA_DOWN="$(psql_admin $DB_DOWN -c "$SCHEMA_SQL")"
   COUNTS_DOWN="$(psql_admin $DB_DOWN -c "$COUNTS_SQL")"
+  # A CHECK written by down.sql can render differently from the same one restored
+  # from a dump; one more dump/restore makes both sides comparable.
+  if [ "$SCHEMA_DOWN" != "$SCHEMA_BEFORE" ]; then
+    create_db $DB_DOWN_STOP
+    docker exec "$CONTAINER" pg_dump -U "$PG_SUPER" --schema-only -d $DB_DOWN | psql_admin $DB_DOWN_STOP >/dev/null
+    SCHEMA_DOWN="$(psql_admin $DB_DOWN_STOP -c "$SCHEMA_SQL")"
+    drop_db $DB_DOWN_STOP
+  fi
   check down_restores_schema "$([ "$DOWN_OK" = t ] && [ "$SCHEMA_DOWN" = "$SCHEMA_BEFORE" ] && [ "$COUNTS_DOWN" = "$COUNTS_BEFORE" ] && echo t || echo f)" "şema eşit=$([ "$SCHEMA_DOWN" = "$SCHEMA_BEFORE" ] && echo evet || echo HAYIR) satır sayıları eşit=$([ "$COUNTS_DOWN" = "$COUNTS_BEFORE" ] && echo evet || echo HAYIR)"
   drop_db $DB_DOWN
 
