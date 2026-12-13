@@ -132,7 +132,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DSH-01 | Uygulama kabuğu ve dashboard iskeleti | P1 | INF-07 | — | FAST | A | DONE-MERGED (PR #4) | — | P | Düşük | Onaylı plan |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | P1 | ORD-02, INV-01, INT-03 | 3 | STANDARD | B | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | Değerler rapor sorgularıyla aynı; firma rolüne göre filtreli | E, P | Düşük | Öneri (onay bekliyor) |
-| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | P2 | INF-09, USR-T9 | 3 | STANDARD | B | DONE-NOT-DEPLOYED (PR #222, merge be55c14) | Bildirim yalnızca yetkili kullanıcıya | E | Düşük | Öneri (onay bekliyor) |
+| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | P2 | INF-09, USR-T9 | 3 | STANDARD | B | DONE-MERGED (PR #222) | Bildirim yalnızca yetkili kullanıcıya | E | Düşük | Öneri (onay bekliyor) |
 
 ## M04 — Ürün kataloğu (`CAT`)
 
@@ -161,7 +161,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | P2 | AIE-01, CAT-04 | 3 | STANDARD | C | DONE-MERGED | Öneri onaysız kaydedilmez (`status=pending`, `confirm:true` kapısı); maliyet `ai_usage_ledger` tenant kotasına yazılır; prompt injection temizliği; `/ai-upload` UI + BFF + gerçek oturum kabul testleri tamamlandı | U, E | Orta (prompt injection) | Tamamlandı (2026-12-11, UI 2026-12-12) |
-| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | DONE-NOT-DEPLOYED (PR #218, merge `1be9c7f`; arayüz yok, yalnız API — R-37) | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
+| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | P3 | AIE-01, IMG-01 | 3 | STANDARD | C | DONE-MERGED (PR #218; arayüz yok, yalnız API — R-37) | Güven skoru düşükse öneri işaretlenir | U | Orta | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | P3 | AIU-01, IMP-02 | 2 | STANDARD | C | DONE-MERGED | Kota aşımında iş durur, kısmi sonuç raporlanır (`POST /companies/:companyId/ai-upload/bulk-enrich`, kota dolunca kalanlar atlanır ve kısmi rapor döner) | E | Orta | Tamamlandı (2026-12-12) |
 
 ## M06 — Toplu içe aktarma: Excel/CSV ve URL (`IMP`)
@@ -182,7 +182,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | IMG-01 | Görsel yükleme, sıralama, ürün/varyanta bağlama | P0 | INF-12, CAT-02 | 3 | CRITICAL | A | DONE-MERGED (PR #86; dev `ceee47e`, 2026-11-22) | MIME içerikten doğrulanır, boyut sınırı, EXIF temizlenir | U, E, S | Orta (dosya yükleme) | Öneri (onay bekliyor) |
-| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | P1 | IMG-01, INF-09 | 2 | STANDARD | B | DONE-NOT-DEPLOYED (PR #219, merge `75d4ea2`) | Kural ihlali listeleme öncesi gösterilir | U | Düşük | Öneri (onay bekliyor) |
+| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | P1 | IMG-01, INF-09 | 2 | STANDARD | B | DONE-MERGED (PR #219) | Kural ihlali listeleme öncesi gösterilir | U | Düşük | Öneri (onay bekliyor) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | P3 | IMG-02, AIE-01 | 2 | FAST | C | PLANNED | Orijinal korunur | U | Düşük | Öneri (onay bekliyor) |
 
 ## M08 — Pazaryeri API entegrasyonları (`INT`)
@@ -265,7 +265,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ORD-01 | Sipariş şeması: sipariş, kalem, durum geçmişi, kanal referansı (tekil `channel + external_id`) | P0 | CAT-01 | 2 | CRITICAL | A | DONE-MERGED (PR #42, merge `93c03b1`; dev `93c03b1`, 2026-11-14) | Tutarlar `decimal`; kanal sipariş no tenant içinde tekil; migration provası | M, E | Yüksek | Öneri (onay bekliyor) |
 | ORD-02 | Sipariş API ve durum makinesi (geçersiz geçiş reddi, audit) | P0 | ORD-01 | 4 | STANDARD | A | DONE-MERGED (PR #47, merge `9062bb6`; dev `9062bb6`, 2026-11-14) | Tüm geçişler test edilmiş tabloyla | U, E | Orta | Öneri (onay bekliyor) |
 | ORD-03 | Sipariş UI: liste, filtre, detay, toplu işlem (etiket yazdır, durum) | P0 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #49, merge `75ce1de`; dev `75ce1de`, 2026-11-14) | Mobilde kart görünümü | F, P | Düşük | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | DONE-NOT-DEPLOYED (PR #224, merge 1019090) | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | DONE-MERGED (PR #224) | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
 
 ## M10 — Stok ve depo (`INV`)
 
@@ -319,7 +319,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | P1 | ORD-01 | 2 | CRITICAL | B | DONE-MERGED (PR #114, merge 02ca571; dev `c0d13f9`, 2026-11-30; CRITICAL: bağımsız inceleme temiz, migration `20261129200000_customers` provası 12/12, dev DB'ye uygulandı 2026-11-30, verify 4/4) | Kişisel veri yetkisiz rollere maskeli; loglara yazılmaz | E, S | Yüksek (KVKK) | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | P2 | CRM-01 | 2 | FAST | B | DONE-MERGED (PR #115, merge a143a97; dev `c0d13f9`, 2026-11-30) | — | F | Düşük | Kullanıcı onayıyla başlandı (2026-11-30) |
-| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | DONE-NOT-DEPLOYED (PR #223, merge 8daad7d) | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
+| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | P2 | INV-01 | 4 | STANDARD | B | DONE-MERGED (PR #223) | Mal kabul stok hareketi üretir | E | Düşük | Öneri (onay bekliyor) |
 
 ## M14 — Kampanya ve reklam (`CMP`)
 
@@ -370,7 +370,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | DONE-NOT-DEPLOYED (PR #218, merge `1be9c7f`) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
+| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | DONE-MERGED (PR #218) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | P2 | AIE-01, RPT-01 | 5 | CRITICAL | C | PLANNED | Asistan kullanıcının göremediği veriyi döndüremez | S, E | Yüksek | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | P2 | AIE-01, INT-TY-02 | 5 | STANDARD | C | PLANNED | Onaysız değişiklik yok; her uygulama audit'li | U, E | Orta | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | P3 | AIE-01, RPT-02 | 5 | STANDARD | C | PLANNED | Geri test (backtest) metrikleri raporlanır | U | Düşük | Öneri (onay bekliyor) |
@@ -495,11 +495,11 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | USR-20 | İki adımlı doğrulama (TOTP) ve kurtarma kodları | DONE-MERGED | 3 | CRITICAL | Tamamlandı (2026-12-12) |
 | USR-21 | Sahiplik devri (owner rolünü devretme) | PLANNED | 1,5 | CRITICAL | Kullanıcı kararı (2026-10-30) |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
-| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-NOT-DEPLOYED (PR #222, merge be55c14) | 3 | STANDARD | Öneri (onay bekliyor) |
+| DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-MERGED (PR #222) | 3 | STANDARD | Öneri (onay bekliyor) |
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | DONE-MERGED (PR #117, dev `c0d13f9`) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
-| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-NOT-DEPLOYED (PR #219, merge `75d4ea2`) | 2 | STANDARD | Öneri (onay bekliyor) |
+| IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-MERGED (PR #219) | 2 | STANDARD | Öneri (onay bekliyor) |
 | INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
@@ -510,7 +510,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | DONE-NOT-DEPLOYED (PR #224, merge 1019090) | 1,5 | FAST | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | DONE-MERGED (PR #224) | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
@@ -520,7 +520,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | DONE-MERGED | 1 | STANDARD | Öneri (onay bekliyor) |
 | CRM-01 | Müşteri modeli (siparişten türetme, adres), KVKK alan maskeleme | DONE-MERGED (PR #114; dev `c0d13f9`) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
-| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | DONE-NOT-DEPLOYED (PR #223, merge 8daad7d) | 4 | STANDARD | Öneri (onay bekliyor) |
+| CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | DONE-MERGED (PR #223) | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | IN-PROGRESS | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
@@ -551,7 +551,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Durum | Tahmin | Mod | Kaynak |
 |---|---|---|---|---|---|
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
-| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | DONE-NOT-DEPLOYED (PR #218, merge `1be9c7f`; arayüz yok, yalnız API — R-37) | 3 | STANDARD | Öneri (onay bekliyor) |
+| AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | DONE-MERGED (PR #218; arayüz yok, yalnız API — R-37) | 3 | STANDARD | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-12) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
 | INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
@@ -567,7 +567,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |
-| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-NOT-DEPLOYED (PR #218, merge `1be9c7f`) | 5 | CRITICAL | Öneri (onay bekliyor) |
+| AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-MERGED (PR #218) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
