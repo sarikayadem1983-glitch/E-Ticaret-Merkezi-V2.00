@@ -265,7 +265,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ORD-01 | Sipariş şeması: sipariş, kalem, durum geçmişi, kanal referansı (tekil `channel + external_id`) | P0 | CAT-01 | 2 | CRITICAL | A | DONE-MERGED (PR #42, merge `93c03b1`; dev `93c03b1`, 2026-11-14) | Tutarlar `decimal`; kanal sipariş no tenant içinde tekil; migration provası | M, E | Yüksek | Öneri (onay bekliyor) |
 | ORD-02 | Sipariş API ve durum makinesi (geçersiz geçiş reddi, audit) | P0 | ORD-01 | 4 | STANDARD | A | DONE-MERGED (PR #47, merge `9062bb6`; dev `9062bb6`, 2026-11-14) | Tüm geçişler test edilmiş tabloyla | U, E | Orta | Öneri (onay bekliyor) |
 | ORD-03 | Sipariş UI: liste, filtre, detay, toplu işlem (etiket yazdır, durum) | P0 | ORD-02 | 3 | STANDARD | A | DONE-MERGED (PR #49, merge `75ce1de`; dev `75ce1de`, 2026-11-14) | Mobilde kart görünümü | F, P | Düşük | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | PLANNED | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | P2 | ORD-02, CRM-01 | 1,5 | FAST | B | DONE-PR (PR #224) | Stok düşümü otomatik | E | Düşük | Öneri (onay bekliyor) |
 
 ## M10 — Stok ve depo (`INV`)
 
@@ -510,7 +510,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| ORD-04 | Manuel / telefonla sipariş girişi | PLANNED | 1,5 | FAST | Öneri (onay bekliyor) |
+| ORD-04 | Manuel / telefonla sipariş girişi | DONE-PR (PR #224) | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |

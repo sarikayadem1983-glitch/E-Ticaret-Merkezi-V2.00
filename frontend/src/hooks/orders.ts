@@ -74,6 +74,9 @@ export interface CreateOrderInput {
   discountTotal?: string;
   shippingTotal?: string;
   items: { variantId: string; quantity: number; unitPrice: string; discount?: string }[];
+  /** ORD-04: caller of a phone order; stored encrypted. */
+  customer?: Record<string, string>;
+  reserveStock?: boolean;
 }
 
 export function useCreateOrder() {

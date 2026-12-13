@@ -360,10 +360,17 @@ export class OrdersService {
           message: 'Sipariş tutarı çok büyük',
         });
       }
+      const customerId = dto.customer
+        ? await this.customers.createManual(tx, {
+            companyId: dto.companyId,
+            pii: manualPii(dto.customer),
+          })
+        : null;
       const order = await tx.order.create({
         data: {
           tenantId: TenantContext.requireTenantId(),
           companyId: dto.companyId,
+          customerId,
           channel: MANUAL_CHANNEL,
           status: 'created',
           currency: dto.currency,
@@ -386,6 +393,9 @@ export class OrdersService {
         },
         select: { id: true },
       });
+      if (dto.reserveStock) {
+        await this.reserveNewOrder(tx, user, order.id, dto.companyId);
+      }
       const created = await tx.order.findFirstOrThrow({
         where: { id: order.id },
         select: DETAIL_FIELDS,
@@ -410,6 +420,28 @@ export class OrdersService {
    * default warehouse). All lines or none: any shortage rolls the whole request back.
    * Local stock only: nothing is sent to a marketplace.
    */
+  /** ORD-04: the new order takes its stock at once, or is not created at all. */
+  private async reserveNewOrder(
+    tx: PrismaTx,
+    user: AuthUser,
+    orderId: string,
+    companyId: string,
+  ) {
+    // A company without any warehouse does not keep stock.
+    if (!(await this.inventory.usesStock(companyId, tx))) return;
+    await this.assertPermission(user, companyId, 'inventory:write');
+    const target = await this.inventory.defaultWarehouse(companyId, tx);
+    if (!target) {
+      throw new ConflictException({
+        code: 'WAREHOUSE_REQUIRED',
+        message: 'Firmanın varsayılan deposu yok; stok ayrılamadı',
+      });
+    }
+    for (const item of await this.matchedLines(tx, orderId)) {
+      await this.reservations.reserve(tx, item.id, target, item.quantity);
+    }
+  }
+
   async reserve(user: AuthUser, id: string, warehouseId?: string) {
     await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
@@ -1009,4 +1041,23 @@ export interface ChannelPackage {
     district: string | null;
     pii: CustomerPii;
   } | null;
+}
+
+/** The caller's data as the customer record keeps it. */
+function manualPii(c: NonNullable<CreateOrderDto['customer']>): CustomerPii {
+  return {
+    firstName: c.firstName,
+    lastName: c.lastName ?? null,
+    email: c.email ?? null,
+    phone: c.phone,
+    shipping: {
+      fullName: [c.firstName, c.lastName].filter(Boolean).join(' '),
+      address: c.address ?? null,
+      city: c.city ?? null,
+      district: c.district ?? null,
+      postalCode: null,
+      phone: c.phone,
+    },
+    invoice: null,
+  };
 }

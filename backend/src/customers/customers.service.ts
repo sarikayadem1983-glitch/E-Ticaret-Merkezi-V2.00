@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
@@ -200,6 +200,35 @@ export class CustomersService {
       },
     });
     return existing.id;
+  }
+
+  /**
+   * ORD-04: a customer typed in for a phone or manual order, inside the order's
+   * transaction. Without a cipher it is refused: the data would be lost.
+   */
+  async createManual(
+    tx: PrismaTx,
+    input: { companyId: string; pii: CustomerPii },
+  ): Promise<string> {
+    if (!this.cipher) {
+      throw new ServiceUnavailableException({
+        code: 'PII_KEY_MISSING',
+        message: 'Müşteri bilgisi saklanamıyor: şifreleme anahtarı tanımlı değil',
+      });
+    }
+    const id = randomUUID();
+    await tx.customer.create({
+      data: {
+        id,
+        tenantId: TenantContext.requireTenantId(),
+        companyId: input.companyId,
+        channel: 'manual',
+        city: input.pii.shipping?.city ?? null,
+        district: input.pii.shipping?.district ?? null,
+        ...this.encrypt(id, input.pii),
+      },
+    });
+    return id;
   }
 
   /**

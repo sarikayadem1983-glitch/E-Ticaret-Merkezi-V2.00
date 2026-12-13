@@ -14,6 +14,10 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  IsBoolean,
+  IsEmail,
+  IsObject,
+  Length,
 } from 'class-validator';
 import { AMOUNT_PATTERN, CURRENCIES } from '../catalog/pricing.js';
 import { ORDER_STATUSES, type OrderStatus } from './order-status.js';
@@ -86,6 +90,45 @@ export class OrderItemInputDto {
   discount?: string;
 }
 
+/** ORD-04: who called. Personal data: stored encrypted on the customer only. */
+export class ManualCustomerDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 100)
+  firstName: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 100)
+  lastName?: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(5, 30)
+  phone: string;
+
+  @IsOptional()
+  @IsEmail()
+  @Length(3, 254)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 500)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  district?: string;
+}
+
 /** A manual order (channel "manual"). Marketplace orders come from INT-TY-03. */
 export class CreateOrderDto {
   @IsUUID()
@@ -114,6 +157,17 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderItemInputDto)
   items: OrderItemInputDto[];
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ManualCustomerDto)
+  customer?: ManualCustomerDto;
+
+  /** Reserves every line in the default warehouse; a shortage rejects the order. */
+  @IsOptional()
+  @IsBoolean()
+  reserveStock?: boolean;
 }
 
 export class ChangeStatusDto {

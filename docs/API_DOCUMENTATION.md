@@ -754,3 +754,10 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 - `POST /api/v1/purchasing/orders` `{ supplierId, warehouseId, note?, expectedAt?, lines: [{ variantId, quantity, unitCost? }] }` → `201`. Numara firma bazında artar. Başka firmanın deposu veya varyantı `404`, pasif tedarikçi `409 SUPPLIER_INACTIVE`.
 - `POST /api/v1/purchasing/orders/:id/receipts` `{ receiptKey, lines: [{ lineId, quantity }] }` → `200`. Her satır için `purchase` stok hareketi yazılır. Aynı `receiptKey` ikinci kez stok artırmaz; farklı satırlarla kullanılırsa `409 RECEIPT_KEY_REUSED`. Kalandan fazla `409 OVER_RECEIPT`, kapalı sipariş `409 PURCHASE_ORDER_CLOSED`.
 - `POST /api/v1/purchasing/orders/:id/cancel` → `200`; gelmiş mal stokta kalır.
+
+### Telefon / manuel sipariş (`ORD-04`)
+
+`POST /api/v1/orders` iki isteğe bağlı alan alır:
+
+- `customer`: `{ firstName, phone, lastName?, email?, address?, city?, district? }`. Müşteri kaydı `manual` kanalıyla açılır; kişisel veri şifreli saklanır, denetim kaydına yazılmaz. `CHANNEL_KEKS` yoksa `503 PII_KEY_MISSING`.
+- `reserveStock: true`: tüm satırlar varsayılan depodan aynı işlemde ayrılır (`inventory:write`). Stok yetmezse `409` döner ve sipariş oluşmaz. Deposu olmayan firma stok tutmaz; alan etkisizdir.
