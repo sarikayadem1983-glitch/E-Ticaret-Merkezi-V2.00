@@ -123,6 +123,17 @@ describe('relayFile (SHP-02)', () => {
     expect(res.headers.get('content-disposition')).toBe('attachment; filename="dosya.zpl"');
   });
 
+  it('passes the XLSX of report and invoice exports', async () => {
+    const res = await relayFile(
+      backend('PK', 200, {
+        'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+      'faturalar-2026-12',
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="faturalar-2026-12.xlsx"');
+  });
+
   it('refuses other content types and relays errors as JSON', async () => {
     const html = await relayFile(backend('<script>', 200, { 'content-type': 'text/html' }), 'x');
     expect(html.status).toBe(502);
