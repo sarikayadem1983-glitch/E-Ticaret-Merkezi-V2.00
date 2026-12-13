@@ -159,6 +159,12 @@ export class CreateCreditNoteDto {
   note?: string;
 }
 
+/** EFT-05: calendar month in Turkish time. */
+export class ExportEInvoicesQuery {
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/, { message: 'Ay YYYY-AA biçiminde olmalı' })
+  month!: string;
+}
+
 /** FKC-02: invoice list filters; page/per_page like the other lists (snake_case). */
 export class ListEInvoicesQuery {
   @IsOptional()

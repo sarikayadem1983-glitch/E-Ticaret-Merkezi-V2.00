@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -33,6 +34,18 @@ class SlowFake extends FakeEInvoiceProvider {
     await this.gate;
     return super.issue(...args);
   }
+}
+
+/** Text of every part of an .xlsx (deflated ZIP entries). */
+function unzipText(zip: Buffer): string {
+  let text = '';
+  for (let at = 0; zip.readUInt32LE(at) === 0x04034b50; ) {
+    const size = zip.readUInt32LE(at + 18);
+    const start = at + 30 + zip.readUInt16LE(at + 26) + zip.readUInt16LE(at + 28);
+    text += inflateRawSync(zip.subarray(start, start + size)).toString('utf8');
+    at = start + size;
+  }
+  return text;
 }
 
 describe('e-invoice (e2e, EFT-01/02)', () => {
@@ -775,5 +788,36 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
         .send({ mode: 'test' })
         .expect(200);
     }
+  });
+
+  it('EFT-05: monthly accounting export holds only that month and that store', async () => {
+    const month = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 7);
+    const get = (q: string, token = tokenA) =>
+      http()
+        .get(`/api/v1/companies/${companyA}/e-invoices/export?${q}`)
+        .set(bearer(token))
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        });
+    const listed = (
+      await http()
+        .get(`/api/v1/companies/${companyA}/e-invoices?status=sent&per_page=100`)
+        .set(bearer(tokenA))
+        .expect(200)
+    ).body.data as { ettn: string }[];
+    expect(listed.length).toBeGreaterThan(0);
+
+    const res = await get(`month=${month}`).expect(200);
+    expect(res.headers['content-disposition']).toContain(`faturalar-${month}.xlsx`);
+    const sheet = unzipText(res.body as Buffer);
+    for (const i of listed) expect(sheet).toContain(i.ettn);
+
+    const empty = await get('month=2020-01').expect(200);
+    expect(unzipText(empty.body as Buffer)).not.toContain(listed[0].ettn);
+    await get(`month=${month}`, tokenB).expect(404);
+    await get('month=2026-13').expect(422);
   });
 });
