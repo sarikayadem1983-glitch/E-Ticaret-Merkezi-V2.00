@@ -219,7 +219,14 @@ export class OrdersService {
     });
     if (!order) throw notFound();
     await this.assertPermission(user, order.companyId, READ);
-    return { data: detail(order) };
+    // True when every line with a known variant already holds (or used) a reservation.
+    const lines = order.items.filter((i) => i.variantId !== null);
+    const covered = await this.reservations.coveredLines(
+      this.prisma,
+      lines.map((i) => i.id),
+    );
+    const stockReserved = lines.length > 0 && covered.size === lines.length;
+    return { data: { ...detail(order), stockReserved } };
   }
 
   /**

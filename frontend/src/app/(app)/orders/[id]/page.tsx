@@ -127,7 +127,12 @@ export default function OrderPage() {
 
       <TrendyolStatusSection order={o} canWrite={canWrite} />
 
-      {canStock && RESERVABLE.includes(o.status) && (
+      {canStock && RESERVABLE.includes(o.status) && o.stockReserved && (
+        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-xs">
+          Stok ayrıldı; kargoya verilince düşülür, iptalde serbest kalır.
+        </p>
+      )}
+      {canStock && RESERVABLE.includes(o.status) && !o.stockReserved && (
         <section aria-label="Stok" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs">
           <p className="text-sm text-muted-foreground">
             Stok, firmanın varsayılan deposundan ayrılır; kargoya verilince düşülür, iptalde serbest kalır.
