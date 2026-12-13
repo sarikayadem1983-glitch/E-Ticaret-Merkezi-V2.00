@@ -214,6 +214,8 @@ export interface OrderHistoryEntry {
 export interface OrderDetail extends Order {
   items: OrderItem[];
   statusHistory: OrderHistoryEntry[];
+  /** Every line with a known variant already holds (or used) a stock reservation. */
+  stockReserved?: boolean;
 }
 
 /** CRM-02: masked customer view; personal data only through an audited reveal. */

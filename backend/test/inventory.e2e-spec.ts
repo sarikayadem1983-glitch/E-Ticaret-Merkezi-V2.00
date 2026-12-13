@@ -186,6 +186,17 @@ describe('Inventory and reservations API (e2e, INV-02)', () => {
     });
     const winner = results[0].status === 200 ? o1 : o2;
     const loser = winner === o1 ? o2 : o1;
+    // The order detail says whether anything is left to reserve.
+    for (const [id, reserved] of [
+      [winner, true],
+      [loser, false],
+    ] as const) {
+      const res = await http()
+        .get(`/api/v1/orders/${id}`)
+        .set(bearer(tokenA))
+        .expect(200);
+      expect(res.body.data.stockReserved).toBe(reserved);
+    }
 
     // Reserved units cannot be adjusted away.
     const cut = await move(-5, 'adjustment').expect(409);
