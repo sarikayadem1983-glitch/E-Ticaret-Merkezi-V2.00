@@ -77,6 +77,9 @@ model Tenant {
   aiUsageLedgers            AiUsageLedger[]
   settlementItems           SettlementItem[]
   reportSchedules           ReportSchedule[]
+  notifications Notification[]
+  notificationPreferences NotificationPreference[]
+
 
   @@map("tenants")
 }
@@ -215,6 +218,8 @@ model Company {
   aiProductSuggestions AiProductSuggestion[]
   settlementItems SettlementItem[]
   reportSchedules ReportSchedule[]
+  notifications Notification[]
+
 
   @@unique([tenantId, taxNumber])
   @@unique([tenantId, id])
@@ -264,6 +269,8 @@ model TenantMembership {
   refreshTokens      RefreshToken[]
   invitationsCreated Invitation[]      @relation("InvitationInvitedBy")
   reportSchedules    ReportSchedule[]
+  notifications      Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@id([tenantId, userId])
   @@index([userId])
@@ -1672,4 +1679,43 @@ model ReportSchedule {
 
   @@index([tenantId, isActive, nextRunAt])
   @@map("report_schedules")
+}
+
+/// DSH-03: one in-app notification of one member.
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  companyId String?   @map("company_id") @db.Uuid
+  /// Key of NOTIFICATION_TYPES; decides who may see the row.
+  type      String    @db.VarChar(60)
+  title     String    @db.VarChar(200)
+  body      String    @db.VarChar(1000)
+  link      String?   @db.VarChar(300)
+  dedupeKey String    @map("dedupe_key") @db.VarChar(200)
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company?         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  member  TenantMembership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@unique([tenantId, userId, dedupeKey])
+  @@index([tenantId, userId, createdAt])
+  @@map("notifications")
+}
+
+/// DSH-03: per member and type; no row means no e-mail.
+model NotificationPreference {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String   @db.VarChar(60)
+  email     Boolean  @default(false)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  member TenantMembership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@id([tenantId, userId, type])
+  @@map("notification_preferences")
 }

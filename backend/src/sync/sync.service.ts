@@ -24,6 +24,7 @@ import {
   type JobDefinition,
 } from '../queue/queue.types.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { ChannelRateLimiter } from './channel-rate-limiter.js';
 import { ExternalRefsRepository } from './external-refs.repository.js';
 import {
@@ -120,6 +121,7 @@ export class SyncService {
     private readonly channels: ChannelsService,
     private readonly limiter: ChannelRateLimiter,
     private readonly refs: ExternalRefsRepository,
+    private readonly notifications: NotificationsService,
     config: ConfigService,
   ) {
     this.liveCallsAllowed = config.get<string>('SYNC_LIVE_CALLS') === 'true';
@@ -371,7 +373,7 @@ export class SyncService {
     const syncJobId = (raw as { syncJobId?: unknown } | null)?.syncJobId;
     if (typeof syncJobId !== 'string' || !UUID.test(syncJobId)) return;
     const code = /^JOB_FAILED:([A-Z][A-Z0-9_]{0,63})$/.exec(errorCode)?.[1];
-    await this.prisma.syncJob.updateMany({
+    const { count } = await this.prisma.syncJob.updateMany({
       where: {
         id: syncJobId,
         runToken: jobId,
@@ -385,6 +387,33 @@ export class SyncService {
         finishedAt: new Date(),
       },
     });
+    if (count > 0) await this.announceFailure(syncJobId);
+  }
+
+  /** DSH-03. A notification problem never changes the job's outcome. */
+  private async announceFailure(syncJobId: string): Promise<void> {
+    try {
+      const job = await this.prisma.syncJob.findFirst({
+        where: { id: syncJobId, status: 'failed' },
+        select: {
+          companyId: true,
+          errorCode: true,
+          runToken: true,
+          channelAccount: { select: { name: true } },
+        },
+      });
+      if (!job) return;
+      await this.notifications.publish({
+        type: 'sync.failed',
+        companyId: job.companyId,
+        title: `Senkron başarısız: ${job.channelAccount.name}`,
+        body: syncErrorMessage(job.errorCode) ?? 'Senkron işi başarısız oldu',
+        link: `/companies/${job.companyId}/integrations`,
+        dedupeKey: `sync:${syncJobId}:${job.runToken}`,
+      });
+    } catch {
+      this.logger.warn(`Sync job ${syncJobId}: notification not sent`);
+    }
   }
 
   /** Queue handler. Runs inside the job's tenant context (QueueService). */
@@ -432,8 +461,11 @@ export class SyncService {
         (job.stats as { rateLimitDeferrals?: unknown }).rateLimitDeferrals,
       ) || 0;
     const stats = emptyStats();
-    const finish = (status: 'succeeded' | 'failed', errorCode: string | null) =>
-      this.prisma.syncJob.updateMany({
+    const finish = async (
+      status: 'succeeded' | 'failed',
+      errorCode: string | null,
+    ) => {
+      const { count } = await this.prisma.syncJob.updateMany({
         where: { ...owned, status: 'running' },
         data: {
           status,
@@ -442,6 +474,8 @@ export class SyncService {
           stats: stats as unknown as Prisma.InputJsonValue,
         },
       });
+      if (count > 0 && status === 'failed') await this.announceFailure(job.id);
+    };
     const fail = async (code: string): Promise<never> => {
       await finish('failed', code);
       throw new UnrecoverableError(code);

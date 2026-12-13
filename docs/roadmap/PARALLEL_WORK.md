@@ -7,7 +7,7 @@ Taban: `origin/main` `94a020c`. Kayıt açılırken açık PR yoktu. Bu kayıt m
 | Akış | Yürüten | Görevler (sırayla) | Worktree | Dal |
 |---|---|---|---|---|
 | A: pilot kapanışı, ortak altyapı, entegrasyon | Claude | IMG-02, sonra pilot açıkları | `C:/Users/xy_yx/E-Ticaret Merkezi V2.0` | `feature/img02-derivatives` |
-| B | Codex | DSH-03 → CRM-03 → ORD-04 | `C:/Users/xy_yx/tm-codex` | `feature/dsh03-notifications`, `feature/crm03-purchasing`, `feature/ord04-manual-order` |
+| B | Claude (2026-12-13, Codex'ten devralındı) | DSH-03 → CRM-03 → ORD-04 | `C:/Users/xy_yx/tm-codex` | `feature/dsh03-notifications`, `feature/crm03-purchasing`, `feature/ord04-manual-order` |
 | C | Gemini | AIE-01 → AIU-02 | `C:/Users/xy_yx/tm-gemini` | `feature/aie01-ai-engine`, `feature/aiu02-image-attributes` |
 
 Her görev ayrı daldır ve güncel `origin/main`'den açılır. `tm-codex` ve `tm-gemini` eski atamanın dallarında duruyor (değişiklik yok); işe başlamadan dal değiştirilir. `feature/ord04-manual-order` şu an `tm-gemini`'de açık olduğu için Codex onu kullanmadan önce Gemini'nin kendi dalına geçmiş olması gerekir. USR-21 şu an kimseye atanmış değil.

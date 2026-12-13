@@ -267,3 +267,12 @@ Migration `20261210190000_einvoice_cancel_credit_note`. İzole provadan (13/13) 
 - `e_invoices.cancel_reason` (`VARCHAR(300) NULL`)
 - Kısmi tekil indeksler: `e_invoices_order_live_key` (`WHERE status <> 'cancelled' AND invoice_type = 'SATIS'`) ve `e_invoices_credit_note_live_key` (`(tenant_id, credit_note_of_id) WHERE credit_note_of_id IS NOT NULL AND status <> 'cancelled'`).
 - `tm_app` için `DELETE` kapalı kalır. Geri dönüş: `down.sql` (herhangi bir `IADE` faturası veya `cancel_reason` varken durur).
+
+## DSH-03 bildirimler (2026-12-13)
+
+Migration `20261213120000_dsh03_notifications`. Yalnız ekleme; dev veritabanına uygulanması kullanıcı onayı bekler.
+
+- `notifications`: `tenant_id`, `user_id` (bileşik FK → `tenant_memberships`), `company_id` (NULL = tenant geneli), `type`, `title`, `body`, `link`, `dedupe_key`, `read_at`, `created_at`. Tekil `(tenant_id, user_id, dedupe_key)`.
+- `notification_preferences`: PK `(tenant_id, user_id, type)`, `email` (varsayılan `false`).
+- `tm_app` için `DELETE` kapalı. Geri dönüş: `down.sql` (tablolarda satır varsa durur).
+- Saklama süresi henüz tanımlı değil; satırlar birikir.

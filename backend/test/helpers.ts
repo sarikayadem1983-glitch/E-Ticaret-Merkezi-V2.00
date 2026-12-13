@@ -65,6 +65,8 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'user_roles',
         'refresh_tokens',
         'report_schedules',
+        'notification_preferences',
+        'notifications',
         'tenant_memberships',
         'product_images',
         'stock_thresholds',

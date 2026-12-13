@@ -119,6 +119,20 @@ export class AccessService {
   }
 
   /**
+   * Tenant context. Members whose role grants `permission`: a tenant role, or
+   * a role in `companyId`. Membership status is not checked here.
+   */
+  async userIdsWithPermission(
+    permission: string,
+    companyId: string | null,
+  ): Promise<string[]> {
+    const roles = await this.repository.findMemberRoles(companyId);
+    return [
+      ...new Set(roles.filter((r) => allows(r, permission)).map((r) => r.userId)),
+    ];
+  }
+
+  /**
    * Tenant context. Each member's access: a tenant role (owner/admin) or
    * company roles. Members without any role get no tenant role and no
    * company roles.
