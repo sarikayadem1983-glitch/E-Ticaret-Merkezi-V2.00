@@ -1,6 +1,6 @@
 # OPS-04: Platform yöneticisi paneli — tasarım
 
-Durum: **onay bekliyor**. Onaylanmadan kod yazılmaz. Mod: CRITICAL.
+Durum: **onaylandı** (kullanıcı, 2026-12-13; portal bazlı satış bölümü dahil). Mod: CRITICAL.
 
 ## Amaç
 
@@ -15,7 +15,7 @@ Platformu işleten kişi, mağaza rollerinden bağımsız bir panelden tüm mağ
 
 ## Hedef olmayanlar
 
-Mağaza adına yazma; kullanıcı kılığına girme (impersonation); mağaza silme; plan ve fatura yönetimi; arayüzden yönetici oluşturma; dosya indirme veya dışa aktarma.
+Mağaza adına yazma; kullanıcı kılığına girme (impersonation); mağaza silme; plan limitlerini düzenleme; arayüzden yönetici oluşturma; dosya indirme veya dışa aktarma.
 
 ## Yaklaşımlar
 
@@ -76,11 +76,22 @@ Veri erişimi:
 
 `platform_admins`, `platform_audit_logs`, `support_access_grants` (tenant, yönetici, gerekçe, süre, durum, onaylayan, `approved_at`, `expires_at`, `revoked_at`). Mevcut tablolar değişmez.
 
-## Aşamalar (her biri ayrı PR, her birinde bağımsız güvenlik incelemesi)
+## Portal bazlı satış ve açma/kapatma
+
+- **Katalog (kodda):** her portal ayrı satılır: `efatura`, `panel` (ürün, stok, sipariş), `trendyol`, `hepsiburada` ve diğer kanallar. Kanal portalları `panel` gerektirir; `efatura` tek başına alınabilir. Giriş, kullanıcı ve firma ekranları en az bir açık portalı olan mağazada açıktır.
+- **Kayıt:** `tenant_modules` (tenant, modül, durum: `pending_payment` / `active` / `disabled` / `ended`, kaynak: satın alma / yönetici, dönem sonu, değiştiren, gerekçe). Mevcut `pazarvision_enabled` ve `faturakes_plan` erişimi aynen taşınır.
+- **Satın alma:** müşteri portalları tek tek veya "tümünü seç" ile işaretler, yalnız seçtiklerinin toplamını öder. Her portalın kendi dönemi vardır.
+- **Açılma:** ödeme doğrulanınca otomatik (kullanıcı kararı). Yönetici sonradan kapatabilir; havale veya hediye için ödemesiz açabilir.
+- **Kapatma:** her istekte sunucuda kontrol edilir, erişim hemen kesilir, o portalın arka plan işleri durur, veri silinmez, otomatik iade yoktur. Yöneticinin kapattığı portal yeni ödemeyle kendiliğinden açılmaz.
+- **Ödeme:** önce test ödemesi (mock sağlayıcı). Gerçek tahsilat ayrı karardır. Fiyatlar kullanıcıdan gelecek; o zamana kadar testte yer tutucu.
+
+## Aşamalar (her biri ayrı PR; CRITICAL olanlarda bağımsız güvenlik incelemesi)
 
 1. Yönetici kimliği, CLI, giriş, TOTP, platform denetim kaydı.
-2. Mağaza listesi, askıya alma, `/platform` ekranları.
-3. Destek erişimi: talep, sahip onayı, okuma görünümleri.
+2. Portal altyapısı: katalog, `tenant_modules`, sunucu kontrolü, mevcut erişimin taşınması.
+3. Yönetici ekranı: mağaza listesi, askıya alma, portal aç/kapat (tek ve toplu).
+4. Satın alma ekranı ve portal bazlı test ödemesi.
+5. Destek erişimi: talep, sahip onayı, okuma görünümleri.
 
 ## Zorunlu testler
 
