@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PrismaTx } from '../database/prisma.types.js';
 
-
 export interface ProductState {
   pazarvisionEnabled: boolean;
   faturakesPlan: string | null;
@@ -46,6 +45,38 @@ export class TenantsRepository {
     });
   }
 
+  /** OPS-04: the stored products together with the portal rows that override them. */
+  findAccess(tx: PrismaTx, id: string) {
+    return tx.tenant.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        pazarvisionEnabled: true,
+        faturakesPlan: true,
+        modules: { select: { module: true, status: true, periodEnd: true } },
+      },
+    });
+  }
+
+  findModule(tx: PrismaTx, tenantId: string, module: string) {
+    return tx.tenantModule.findFirst({
+      where: { tenantId, module },
+      select: { status: true },
+    });
+  }
+
+  saveModule(
+    tx: PrismaTx,
+    tenantId: string,
+    module: string,
+    data: { status: string; reason: string; periodEnd: Date | null },
+  ) {
+    return tx.tenantModule.upsert({
+      where: { tenantId_module: { tenantId, module } },
+      create: { tenantId, module, ...data },
+      update: data,
+    });
+  }
+
   /**
    * Changes FaturaKes plan only if both products are still `from`, so two
    * concurrent changes cannot both pass the "one product stays on" check.
@@ -79,7 +110,12 @@ export class TenantsRepository {
   findLimitInputs(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },
-      select: { plan: true, pazarvisionEnabled: true, faturakesPlan: true },
+      select: {
+        plan: true,
+        pazarvisionEnabled: true,
+        faturakesPlan: true,
+        modules: { select: { module: true, status: true, periodEnd: true } },
+      },
     });
   }
 

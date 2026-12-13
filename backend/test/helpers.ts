@@ -131,6 +131,9 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
          AND NOT EXISTS (SELECT 1 FROM tenant_memberships m WHERE m.user_id = u.id)`,
         [users.rows.map((r) => r.id)],
       );
+      await client.query('DELETE FROM tenant_modules WHERE tenant_id = ANY($1)', [
+        ids,
+      ]);
       await client.query('DELETE FROM tenants WHERE id = ANY($1)', [ids]);
     }
     await client.query('COMMIT');

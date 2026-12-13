@@ -31,6 +31,12 @@ import {
   isProductCode,
   PRODUCTS,
 } from './products.catalog.js';
+import {
+  isModuleCode,
+  MODULE_STATUSES,
+  type ModuleStatus,
+  MODULES,
+} from './modules.catalog.js';
 
 export type PlanUsage = PlanLimits;
 
@@ -97,6 +103,50 @@ export class PlansService {
    * takes a FaturaKes plan code or `none`; `pazarvision` takes `on` or `off`.
    * Same transaction and audit rules as changePlan.
    */
+  /**
+   * OPS-04: opens or closes one portal of the current tenant, with an audit row.
+   * Takes effect on the next request; nothing is deleted.
+   */
+  async setModule(
+    module: string,
+    status: string,
+    reason: string,
+    periodEnd: Date | null = null,
+  ): Promise<void> {
+    if (!isModuleCode(module)) {
+      throw new BadRequestException(
+        `Bilinmeyen portal: geçerli kodlar ${MODULES.join(', ')}`,
+      );
+    }
+    if (!(MODULE_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequestException('Bilinmeyen portal durumu');
+    }
+    const why = reason.trim();
+    if (why.length === 0 || why.length > 200) {
+      throw new BadRequestException('Neden 1–200 karakter olmalı');
+    }
+    const tenantId = TenantContext.requireTenantId();
+    await this.prisma.$transaction(async (tx) => {
+      const from = await this.tenants.setModule(tx, tenantId, module, {
+        status: status as ModuleStatus,
+        reason: why,
+        periodEnd,
+      });
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: 'plans',
+          entityType: 'TenantModule',
+          entityId: tenantId,
+          actorUserId: null,
+          before: { [module]: from ?? 'default' },
+          after: { [module]: status, reason: why },
+        },
+        tx,
+      );
+    });
+  }
+
   async changeProduct(
     product: string,
     value: string,
@@ -113,7 +163,7 @@ export class PlansService {
     }
     const tenantId = TenantContext.requireTenantId();
     return this.prisma.$transaction(async (tx) => {
-      const current = await this.tenants.products(tx, tenantId);
+      const current = await this.tenants.storedProducts(tx, tenantId);
       if (current === null) throw new NotFoundException('Hesap bulunamadı');
       let from: string;
       let to: string;
@@ -130,12 +180,7 @@ export class PlansService {
         to = next ?? 'none';
         changed =
           current.faturakesPlan === next ||
-          (await this.tenants.setFaturakesPlan(
-            tx,
-            tenantId,
-            current,
-            next,
-          ));
+          (await this.tenants.setFaturakesPlan(tx, tenantId, current, next));
       } else {
         if (value !== 'on' && value !== 'off') {
           throw new BadRequestException(
@@ -215,9 +260,7 @@ export class PlansService {
     if (from === null) throw new NotFoundException('Hesap bulunamadı');
     if (from !== code) {
       if (!(await this.tenants.setPlan(tx, tenantId, from, code))) {
-        throw new ConflictException(
-          'Plan aynı anda değişti; yeniden deneyin',
-        );
+        throw new ConflictException('Plan aynı anda değişti; yeniden deneyin');
       }
       await this.audit.record(
         {

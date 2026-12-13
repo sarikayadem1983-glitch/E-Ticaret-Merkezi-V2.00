@@ -1,3 +1,4 @@
+import { RequireModule } from '../auth/decorators.js';
 import { createHash } from 'node:crypto';
 import {
   Body,
@@ -52,6 +53,7 @@ export function pullKey(now: Date = new Date()): string {
 }
 
 /** INT-TY-01a: starts the read-only Trendyol product pull + match. */
+@RequireModule('trendyol')
 @Controller('companies/:companyId/channel-accounts/:accountId/trendyol')
 export class TrendyolController {
   constructor(

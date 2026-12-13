@@ -1,3 +1,4 @@
+import { RequireModule } from '../auth/decorators.js';
 import {
   Controller,
   Inject,
@@ -40,6 +41,7 @@ const refused = (code: string, message: string) =>
  * The label is not stored; each download is one live request, refused while
  * SYNC_LIVE_CALLS is off and taken from the account's shared rate bucket.
  */
+@RequireModule('trendyol')
 @Controller('orders')
 export class TrendyolLabelController {
   constructor(
