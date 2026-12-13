@@ -49,7 +49,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
-| — | Yok (2026-12-13 dev deploy `5ae2836`) | — | — |
+| #242 | OPS-06 sipariş içeri alma yük testi; rezervasyon hatası `unreserved` sayılır | `87c878e` | Yok |
 
 Önceki: #164, #162, #165, #166, #167, #168 2026-12-08'de dev `fef8c16`'ya deploy edildi. Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -557,5 +557,6 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | 2026-12-13 | OPS-02 → DONE-MERGED: metrik ucu ve e-posta alarmı; AIU-02 arayüzü dev'de denendi | [#229](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/229) [#230](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/230) | unit 1163/1163, e2e 636/637 (1 skip), CI yeşil; dev alarm denemesi başarılı | dev deploy edildi |
 | 2026-12-13 | USR-21 → DONE-MERGED: sahiplik devri (uç + diyalog); bağımsız güvenlik incelemesi engelleyici bulgu yok, 4 düşük bulgu PR açıklamasında | [#232](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/232) | unit 1163/1163, e2e 21/21, frontend 335/336 (1 zaman aşımı, tek başına 8/8), CI yeşil; dev'de tarayıcıda denendi | dev deploy edildi |
 | 2026-12-13 | OPS-06 (kısmi, IN-PROGRESS): 50 bin siparişlik yük testi; `profit/report` 500 hatası ve yavaşlığı düzeltildi, hedefler `docs/PERFORMANCE.md` | [#234](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/234) | unit 1163/1163, e2e 642/643 (1 skip), CI yeşil | dev deploy edildi |
+| 2026-12-13 | OPS-06 (kısmi): sipariş içeri alma yük testi (1.000 paket, 8 paralel 22,9 s); geçici hatada siparişin sessizce ayrılmamış kalması düzeltildi | [#242](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/242) | CI: unit 1168/1168, e2e 640/648 (8 skip), frontend 337/337 | merge `87c878e`, dev deploy bekliyor |
 | 2026-12-13 | AIE-04 → DONE-MERGED (stok yenileme önerisi, geri test); sipariş detayında ayırma sonrası düğme hatası düzeltildi | [#236](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/236) [#237](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/237) | unit 1168/1168, e2e aie04 2/2, inventory+orders 34/34, frontend 336/336, CI yeşil; dev'de tarayıcıda denendi | dev deploy edildi |
 | 2026-12-13 | EFT-05 → DONE-MERGED (aylık fatura dökümü); Excel indirmelerinin 502 hatası düzeltildi (satış/stok raporu da etkileniyordu) | [#239](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/239) [#240](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/240) | e-invoice e2e 16/16, unit 1168/1168, frontend 337/337, CI yeşil; dev'de tarayıcıda indirildi | dev deploy edildi |
