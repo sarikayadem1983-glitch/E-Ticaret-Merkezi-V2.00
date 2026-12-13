@@ -122,7 +122,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 | USR-19 | Şifre sıfırlama ve e-posta doğrulama (hash'li tek kullanımlık token) | P0 | USR-T9a | 3 | CRITICAL | A | DONE-MERGED (PR #36, merge `736cb40`; dev `736cb40`, 2026-11-13) | Token tek kullanımlık, süreli; sıfırlama tüm oturumları düşürür; yanıt hesap varlığını sızdırmaz | E, S | Yüksek | Öneri (onay bekliyor) |
 | USR-19b | Şifre sıfırlama / e-posta doğrulama sayfaları (frontend: şifremi unuttum, yeni şifre, e-posta doğrula) | P0 | USR-19 | 1 | STANDARD | A | DONE-MERGED (PR #62, merge `cd83fea`; dev `cd83fea`, 2026-11-14) | Hesap varlığı sızmaz (aynı mesaj); token yalnızca yoldan, yönlendirmeye/referrer'a girmez; tek kullanımlık | F, P | Orta | Eklendi 2026-11-14 (USR-19'un eksik arayüzü) |
 | USR-20 | İki adımlı doğrulama (TOTP) ve kurtarma kodları | P2 | USR-19 | 3 | CRITICAL | B | DONE-MERGED | Owner/admin için zorunlu kılınabilir (`20261212160000_usr20_totp_2fa`, RFC 6238 TOTP, tek kullanımlık kurtarma kodları, `/login` + `/profile` 2FA UI, bağımsız CRITICAL inceleme APPROVE) | U, E | Orta | Tamamlandı (2026-12-12) |
-| USR-21 | Sahiplik devri: owner rolünü başka bir aktif üyeye devretme (devreden onayı, yeniden kimlik doğrulama, audit, son owner koruması) | P2 | USR-T11a | 1,5 | CRITICAL | B | DONE-PR | Devir tek işlemde; devir sırasında mağaza hiçbir an owner'sız kalmaz; eşzamanlı devir/pasife alma güvenli | E, S | Yüksek | Kullanıcı kararı (2026-10-30) |
+| USR-21 | Sahiplik devri: owner rolünü başka bir aktif üyeye devretme (devreden onayı, yeniden kimlik doğrulama, audit, son owner koruması) | P2 | USR-T11a | 1,5 | CRITICAL | B | DONE-MERGED (PR #232) | Devir tek işlemde; devir sırasında mağaza hiçbir an owner'sız kalmaz; eşzamanlı devir/pasife alma güvenli | E, S | Yüksek | Kullanıcı kararı (2026-10-30) |
 
 ## M03 — Dashboard (`DSH`)
 
@@ -493,7 +493,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | USR-T15 | Playwright akışları (davet, erişim, mağaza değiştirme, mobil) | DONE-MERGED (PR #87; dev `ceee47e`, 2026-11-22) | 1 | STANDARD | Onaylı plan |
 | USR-18 | Aşama 2 migration: eski `users.tenant_id` kolonunu (ve iki indeksini) kaldırma. `users.is_active` **korunur**: global hesap anahtarıdır; login, refresh, JwtAuthGuard, kurtarma ve hesap silme okur (karar 2026-12-06). Önce `User.tenantId`'siz kod, sonra migration; geri dönüş `down.sql` ile `_mig_snapshot_users`'tan | DONE-MERGED (PR #154) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | USR-20 | İki adımlı doğrulama (TOTP) ve kurtarma kodları | DONE-MERGED | 3 | CRITICAL | Tamamlandı (2026-12-12) |
-| USR-21 | Sahiplik devri (owner rolünü devretme) | DONE-PR | 1,5 | CRITICAL | Kullanıcı kararı (2026-10-30) |
+| USR-21 | Sahiplik devri (owner rolünü devretme) | DONE-MERGED (PR #232) | 1,5 | CRITICAL | Kullanıcı kararı (2026-10-30) |
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-MERGED (PR #222) | 3 | STANDARD | Öneri (onay bekliyor) |
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | DONE-MERGED (PR #117, dev `c0d13f9`) | 3 | CRITICAL | Öneri (onay bekliyor) |
