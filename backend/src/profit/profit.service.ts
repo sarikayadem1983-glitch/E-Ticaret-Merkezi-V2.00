@@ -63,7 +63,8 @@ function assertUniqueBrackets(brackets: ShippingBracketDto[] | undefined) {
     if (seen.has(key)) {
       throw new UnprocessableEntityException({
         code: 'SHIPPING_BRACKET_DUPLICATE',
-        message: 'Aynı desi üst sınırı bir profilde birden fazla kez tanımlanamaz',
+        message:
+          'Aynı desi üst sınırı bir profilde birden fazla kez tanımlanamaz',
       });
     }
     seen.add(key);
@@ -77,6 +78,16 @@ function assertDateRange(validFrom: Date, validTo: Date | null) {
       message: 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
     });
   }
+}
+
+/** Caches the promise per key, so concurrent asks share one query. */
+function memo<T>(load: (key: string) => PromiseLike<T>) {
+  const cache = new Map<string, Promise<T>>();
+  return (key: string) => {
+    let hit = cache.get(key);
+    if (!hit) cache.set(key, (hit = Promise.resolve(load(key))));
+    return hit;
+  };
 }
 
 @Injectable()
@@ -175,7 +186,9 @@ export class ProfitService {
       asOf,
     );
     if (row) {
-      return { data: { source: 'profile' as const, profile: toCostProfile(row) } };
+      return {
+        data: { source: 'profile' as const, profile: toCostProfile(row) },
+      };
     }
     const d = defaultCostProfile();
     return {
@@ -291,7 +304,9 @@ export class ProfitService {
         const { shippingBrackets, validFrom, ...rest } = dto;
         const data: Prisma.CostProfileUncheckedUpdateInput = {
           ...rest,
-          ...(validFrom !== undefined ? { validFrom: new Date(validFrom) } : {}),
+          ...(validFrom !== undefined
+            ? { validFrom: new Date(validFrom) }
+            : {}),
         };
         const row = await this.repository.updateProfile(
           tx,
@@ -708,8 +723,11 @@ export class ProfitService {
       this.repository.findActiveOverride(variant.id, query.channel),
     ]);
 
-    const { profile, source: profileSource, currency } =
-      this.toEngineProfile(profileRow);
+    const {
+      profile,
+      source: profileSource,
+      currency,
+    } = this.toEngineProfile(profileRow);
     const channelPrice = variant.prices.find(
       (p) => p.channel === query.channel && p.currency === currency,
     );
@@ -782,8 +800,83 @@ export class ProfitService {
     return { data: result };
   }
 
+  /** One query per rule: right for a single order. */
+  private directLookup() {
+    return {
+      profile: async (companyId: string, channel: string, asOf: Date) =>
+        this.repository.findEffectiveProfile(companyId, channel, asOf),
+      commission: async (channel: string, categoryId: string, asOf: Date) =>
+        this.repository.findEffectiveCommission(channel, categoryId, asOf),
+      overrides: async (companyId: string, channel: string) =>
+        this.repository.listOverrides({ companyIds: [companyId], channel }),
+      variants: async (ids: string[]) => this.products.profitVariantsByIds(ids),
+    };
+  }
+
+  /**
+   * OPS-06: for a report over thousands of orders each rule is read once and matched
+   * to the order date in memory; variants are loaded up front.
+   */
+  private async reportLookup(
+    orders: { items: { variantId: string | null }[] }[],
+  ): Promise<ReturnType<ProfitService['directLookup']>> {
+    const all = [
+      ...new Set(
+        orders.flatMap((o) =>
+          o.items.flatMap((i) => (i.variantId === null ? [] : [i.variantId])),
+        ),
+      ),
+    ];
+    const variants: Awaited<
+      ReturnType<ProductsService['profitVariantsByIds']>
+    > = new Map();
+    for (let i = 0; i < all.length; i += 5000) {
+      const batch = await this.products.profitVariantsByIds(
+        all.slice(i, i + 5000),
+      );
+      for (const [id, variant] of batch) variants.set(id, variant);
+    }
+    const profiles = memo((key: string) => {
+      const [companyId, channel] = key.split('|');
+      return this.repository.listProfileVersions(companyId, channel);
+    });
+    const commissions = memo((key: string) => {
+      const [channel, categoryId] = key.split('|');
+      return this.repository.listCommissionVersions(channel, categoryId);
+    });
+    const overrides = memo((key: string) => {
+      const [companyId, channel] = key.split('|');
+      return this.repository.listOverrides({
+        companyIds: [companyId],
+        channel,
+      });
+    });
+    return {
+      profile: async (companyId, channel, asOf) =>
+        (await profiles(`${companyId}|${channel}`)).find(
+          (p) => p.validFrom <= asOf,
+        ) ?? null,
+      commission: async (channel, categoryId, asOf) =>
+        (await commissions(`${channel}|${categoryId}`)).find(
+          (c) =>
+            c.validFrom <= asOf && (c.validTo === null || c.validTo > asOf),
+        ) ?? null,
+      overrides: (companyId, channel) => overrides(`${companyId}|${channel}`),
+      variants: async (ids) =>
+        new Map(
+          ids.flatMap((id) => {
+            const found = variants.get(id);
+            return found ? [[id, found] as const] : [];
+          }),
+        ),
+    };
+  }
+
   private async evaluateOrder(
-    order: NonNullable<Awaited<ReturnType<OrdersService['findOrderForProfit']>>>,
+    order: NonNullable<
+      Awaited<ReturnType<OrdersService['findOrderForProfit']>>
+    >,
+    lookup = this.directLookup(),
   ): Promise<OrderProfitResult> {
     const variantIds = [
       ...new Set(
@@ -793,17 +886,10 @@ export class ProfitService {
       ),
     ];
     const [profileRow, variantCosts, overrideRows] = await Promise.all([
-      this.repository.findEffectiveProfile(
-        order.companyId,
-        order.channel,
-        order.orderedAt,
-      ),
-      this.products.profitVariantsByIds(variantIds),
+      lookup.profile(order.companyId, order.channel, order.orderedAt),
+      lookup.variants(variantIds),
       variantIds.length > 0
-        ? this.repository.listOverrides({
-            companyIds: [order.companyId],
-            channel: order.channel,
-          })
+        ? lookup.overrides(order.companyId, order.channel)
         : Promise.resolve([]),
     ]);
 
@@ -817,7 +903,7 @@ export class ProfitService {
     const catCommissions = new Map<string, string>();
     await Promise.all(
       categoryIds.map(async (catId) => {
-        const row = await this.repository.findEffectiveCommission(
+        const row = await lookup.commission(
           order.channel,
           catId,
           order.orderedAt,
@@ -937,8 +1023,9 @@ export class ProfitService {
     }
 
     const results: OrderProfitResult[] = [];
+    const lookup = await this.reportLookup(orders);
     for (const order of orders) {
-      results.push(await this.evaluateOrder(order));
+      results.push(await this.evaluateOrder(order, lookup));
     }
     const { rows, totals } = buildProfitReport(results, query.group_by);
 

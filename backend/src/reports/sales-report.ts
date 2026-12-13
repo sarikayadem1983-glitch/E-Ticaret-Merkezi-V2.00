@@ -40,14 +40,17 @@ export interface ReportRow {
 const ZERO = new Prisma.Decimal(0);
 const fixed = (d: Prisma.Decimal) => d.toFixed(2, Prisma.Decimal.ROUND_HALF_UP);
 
+/** Built once: creating a formatter per order dominated large reports. */
+const ISTANBUL_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Istanbul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 /** "2026-11-14" in Europe/Istanbul (orders are dated in Turkish local time). */
 export function istanbulDay(date: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Istanbul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  return ISTANBUL_DAY.format(date);
 }
 
 interface Acc {
