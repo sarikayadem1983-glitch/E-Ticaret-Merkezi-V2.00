@@ -76,14 +76,20 @@ async function handle(req: Request, { params }: Context): Promise<Response> {
       return unauthenticated();
     }
     return route.file
-      ? relayFile(
-          result.response,
-          route.path.startsWith('imports/')
-            ? `ice-aktarma-hatalari-${route.path.split('/')[3]}`
-            : `kargo-etiketi-${route.path.split('/')[1]}`,
-        )
+      ? relayFile(result.response, fileName(route.path, route.search))
       : relay(result.response);
   });
+}
+
+/** Download name by route; relayFile rejects anything but letters, digits and hyphens. */
+function fileName(path: string, search: URLSearchParams | string | undefined): string {
+  const parts = path.split('/');
+  if (path.startsWith('imports/')) return `ice-aktarma-hatalari-${parts[3]}`;
+  if (path.startsWith('reports/')) return parts[1] === 'sales' ? 'satis-raporu' : 'stok-raporu';
+  if (path.endsWith('/e-invoices/export')) {
+    return `faturalar-${new URLSearchParams(search).get('month') ?? ''}`;
+  }
+  return `kargo-etiketi-${parts[1]}`;
 }
 
 export { handle as GET, handle as POST, handle as PATCH, handle as PUT, handle as DELETE };

@@ -156,6 +156,8 @@ const FILE_TYPES: Record<string, string> = {
   'text/plain': 'zpl',
   // IMP-02 import error report.
   'text/csv': 'csv',
+  // RPT-03 report exports and the EFT-05 invoice export.
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
 };
 const FILE_NAME = /^[A-Za-z0-9-]{1,100}$/;
 
