@@ -203,6 +203,8 @@ const ROUTES: readonly BffRoute[] = [
   },
   // RPT-02: stock value/turnover/out-of-stock (costs only where products:write).
   { method: 'GET', path: /^reports\/stock$/, query: ['days', 'company_id'] },
+  // AIE-04: restock advice.
+  { method: 'GET', path: /^reports\/restock$/, query: ['lead_days', 'cover_days', 'company_id'] },
   // PRF-02/03: profitability report & profit calculations (products:write + orders:read).
   {
     method: 'GET',

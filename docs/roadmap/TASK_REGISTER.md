@@ -373,7 +373,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | DONE-MERGED (PR #218) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | P2 | AIE-01, RPT-01 | 5 | CRITICAL | C | PLANNED | Asistan kullanıcının göremediği veriyi döndüremez | S, E | Yüksek | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | P2 | AIE-01, INT-TY-02 | 5 | STANDARD | C | PLANNED | Onaysız değişiklik yok; her uygulama audit'li | U, E | Orta | Öneri (onay bekliyor) |
-| AIE-04 | Satış tahmini ve stok yenileme önerisi | P3 | AIE-01, RPT-02 | 5 | STANDARD | C | PLANNED | Geri test (backtest) metrikleri raporlanır | U | Düşük | Öneri (onay bekliyor) |
+| AIE-04 | Satış tahmini ve stok yenileme önerisi | P3 | AIE-01, RPT-02 | 5 | STANDARD | C | DONE-PR | Geri test (backtest) metrikleri raporlanır | U | Düşük | Öneri (onay bekliyor) |
 
 ## M19 — Abonelik ve ödeme (`SUB`)
 
@@ -570,7 +570,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-MERGED (PR #218) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | PLANNED | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| AIE-04 | Satış tahmini ve stok yenileme önerisi | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| AIE-04 | Satış tahmini ve stok yenileme önerisi | DONE-PR | 5 | STANDARD | Öneri (onay bekliyor) |
 
 ---
 

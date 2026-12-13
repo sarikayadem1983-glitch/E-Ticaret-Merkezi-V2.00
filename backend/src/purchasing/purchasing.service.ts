@@ -53,6 +53,24 @@ export class PurchasingService {
     private readonly inventory: InventoryService,
   ) {}
 
+  /** AIE-04: units still to be received per variant, from open purchase orders. */
+  async openQuantities(companyIds?: string[]): Promise<Map<string, number>> {
+    const rows = await this.prisma.purchaseOrderLine.groupBy({
+      by: ['variantId'],
+      where: {
+        ...(companyIds ? { companyId: { in: companyIds } } : {}),
+        order: { status: { in: ['ordered', 'partially_received'] } },
+      },
+      _sum: { quantity: true, receivedQuantity: true },
+    });
+    return new Map(
+      rows.map((r) => [
+        r.variantId,
+        (r._sum.quantity ?? 0) - (r._sum.receivedQuantity ?? 0),
+      ]),
+    );
+  }
+
   private async assertPermission(
     user: AuthUser,
     companyId: string,

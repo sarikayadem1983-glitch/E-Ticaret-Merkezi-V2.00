@@ -5,9 +5,11 @@ import { ReportSchedulesService } from './report-schedules.service.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 
+import { PurchasingModule } from '../purchasing/purchasing.module.js';
+
 /** Read-only reports (RPT-01/02) + Excel/PDF exports & scheduled email delivery (RPT-03). */
 @Module({
-  imports: [AccessModule, MailModule],
+  imports: [AccessModule, MailModule, PurchasingModule],
   controllers: [ReportsController],
   providers: [ReportsService, ReportSchedulesService],
   exports: [ReportsService, ReportSchedulesService],

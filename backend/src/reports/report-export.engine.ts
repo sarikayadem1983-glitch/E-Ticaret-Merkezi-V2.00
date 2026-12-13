@@ -170,11 +170,20 @@ export function buildXlsxBuffer(table: ExportTable): Buffer {
     '</Types>';
 
   return buildZip([
-    { name: '[Content_Types].xml', content: Buffer.from(contentTypesXml, 'utf8') },
+    {
+      name: '[Content_Types].xml',
+      content: Buffer.from(contentTypesXml, 'utf8'),
+    },
     { name: '_rels/.rels', content: Buffer.from(rootRelsXml, 'utf8') },
     { name: 'xl/workbook.xml', content: Buffer.from(workbookXml, 'utf8') },
-    { name: 'xl/_rels/workbook.xml.rels', content: Buffer.from(workbookRelsXml, 'utf8') },
-    { name: 'xl/worksheets/sheet1.xml', content: Buffer.from(sheetXml, 'utf8') },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: Buffer.from(workbookRelsXml, 'utf8'),
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content: Buffer.from(sheetXml, 'utf8'),
+    },
   ]);
 }
 
