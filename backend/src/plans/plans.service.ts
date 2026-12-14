@@ -33,6 +33,7 @@ import {
   PRODUCTS,
 } from './products.catalog.js';
 import {
+  CHANNEL_MODULES,
   isModuleCode,
   MODULE_STATUSES,
   type ModuleStatus,
@@ -152,10 +153,19 @@ export class PlansService {
       // Two closings at once must not both pass the "one portal stays" check.
       await this.tenants.lockForLimits(tx, tenantId);
       for (const module of codes) {
+        // A paid period survives a switch: closing keeps it, and reopening
+        // inside it must not turn it into an open-ended portal.
+        const stored =
+          (await this.tenants.moduleRow(tx, tenantId, module))?.periodEnd ??
+          null;
+        const kept =
+          status !== 'active' || (stored !== null && stored > new Date())
+            ? stored
+            : null;
         const from = await this.tenants.setModule(tx, tenantId, module, {
           status: status as ModuleStatus,
           reason: why,
-          periodEnd,
+          periodEnd: periodEnd ?? kept,
         });
         await this.audit.record(
           {
@@ -220,11 +230,27 @@ export class PlansService {
     const tenantId = TenantContext.requireTenantId();
     await this.tenants.lockForLimits(tx, tenantId);
     const states = await this.portalStates(tx);
+    const stored = await this.tenants.storedProducts(tx, tenantId);
+    // MODULES lists the panel before the marketplaces that need it.
     for (const state of states.filter((s) => modules.includes(s.module))) {
+      let skipped: string | null = state.blocked;
+      if (!skipped && CHANNEL_MODULES.includes(state.module)) {
+        // An invoice-only store uses marketplaces without a panel.
+        const usable =
+          (await this.tenants.hasModule(tx, tenantId, 'panel')) ||
+          (!stored?.pazarvisionEnabled &&
+            (await this.tenants.hasModule(tx, tenantId, 'efatura')));
+        if (!usable) skipped = 'panel_closed';
+      }
+      if (skipped) {
+        this.log.warn(
+          `Paid portal not opened (${skipped}): tenant ${tenantId}, ${state.module}, ${reference}`,
+        );
+      }
       const from =
         state.periodEnd && state.periodEnd > now ? state.periodEnd : now;
       const periodEnd = new Date(from.getTime() + days * 86_400_000);
-      if (!state.blocked) {
+      if (!skipped) {
         await this.tenants.setModule(tx, tenantId, state.module, {
           status: 'active',
           reason: reference.slice(0, 200),
@@ -241,8 +267,8 @@ export class PlansService {
           after: {
             portal: state.module,
             reference,
-            ...(state.blocked
-              ? { skipped: state.blocked }
+            ...(skipped
+              ? { skipped }
               : { status: 'active', periodEnd: periodEnd.toISOString() }),
           },
         },

@@ -136,6 +136,36 @@ describe('OPS-04 portals bought one by one, test payment (e2e)', () => {
     expect(sub.body.data.subscription).toBeNull();
   });
 
+  it('keeps the paid period across an operator switch', async () => {
+    const before = (await panel()).periodEnd;
+    await plans((p) => p.setModule('panel', 'disabled', 'e2e'));
+    await plans((p) => p.setModule('panel', 'active', 'e2e'));
+    expect((await panel()).periodEnd).toBe(before);
+  });
+
+  it('lets a store with nothing left open buy again', async () => {
+    const pool = ownerPool();
+    try {
+      await pool.query(
+        `UPDATE tenant_modules SET period_end = now() - interval '1 day' WHERE tenant_id = $1`,
+        [tenantId],
+      );
+      await pool.query(
+        `INSERT INTO tenant_modules (tenant_id, module, status, reason, updated_at)
+         VALUES ($1, 'efatura', 'disabled', 'e2e', now())`,
+        [tenantId],
+      );
+      await get('billing/subscription').expect(403);
+      await checkout(['panel'], 'locked').expect(201);
+      await pool.query(
+        `DELETE FROM tenant_modules WHERE tenant_id = $1 AND module = 'efatura'`,
+        [tenantId],
+      );
+    } finally {
+      await pool.end();
+    }
+  });
+
   it('never reopens a portal the operator closed', async () => {
     const paid = await checkout(['panel'], 'late').expect(201);
     await plans((p) => p.setModule('panel', 'disabled', 'e2e'));

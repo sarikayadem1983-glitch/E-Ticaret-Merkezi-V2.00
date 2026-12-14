@@ -100,6 +100,18 @@ describe('product writes and scope (FKC-01)', () => {
     ]);
   });
 
+  it('drops the product check only for buying portals', () => {
+    const files = sources().filter(
+      (f) =>
+        f.endsWith('.controller.ts') &&
+        readFileSync(f, 'utf8').includes('@AnyProduct()'),
+    );
+    expect(files.map(rel)).toEqual(['payments/billing.controller.ts']);
+    expect(
+      readFileSync(files[0], 'utf8').match(/@AnyProduct\(\)/g),
+    ).toHaveLength(3);
+  });
+
   it('shares only order reads, never order writes', () => {
     const src = readFileSync(join(root, 'orders/orders.controller.ts'), 'utf8');
     expect(src).not.toMatch(/@Products\([^)]*\)\s*@Controller/);

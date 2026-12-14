@@ -14,6 +14,7 @@ import {
   IS_PUBLIC,
   MODULE_KEY,
   PERMISSIONS,
+  ANY_PRODUCT_KEY,
   PRODUCTS_KEY,
 } from './decorators.js';
 import {
@@ -130,6 +131,8 @@ export class ProductGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
+      return true;
+    if (this.reflector.getAllAndOverride<boolean>(ANY_PRODUCT_KEY, targets))
       return true;
     const allowed = this.reflector.getAllAndOverride<ProductCode[]>(
       PRODUCTS_KEY,
