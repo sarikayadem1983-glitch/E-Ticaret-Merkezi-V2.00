@@ -31,30 +31,40 @@ export interface ModuleRow {
 }
 
 /**
- * The open portals. Without a row a portal follows the tenant's products as
- * before (so nothing changes for existing tenants); a row overrides that, and
- * only an `active` row within its period opens.
+ * The open portals. A row decides its portal: only an `active` one within its
+ * period opens it. Without a row the tenant keeps what it had before:
+ * the panel from `pazarvisionEnabled`; e-invoicing from a FaturaKes plan or as
+ * part of the panel; marketplace accounts from either product.
+ * A marketplace needs the panel, except for an invoice-only store that never had
+ * one (FaturaKes pulls its orders from the marketplace).
  */
 export function effectiveModules(
   legacy: TenantProducts,
   rows: readonly ModuleRow[],
   now = new Date(),
 ): Set<ModuleCode> {
-  const open = new Set<ModuleCode>();
-  if (legacy.pazarvisionEnabled) {
-    open.add('panel');
-    for (const c of CHANNEL_MODULES) open.add(c);
-  }
-  if (faturakesPlanFor(legacy.faturakesPlan)) open.add('efatura');
+  const decided = new Map<ModuleCode, boolean>();
   for (const row of rows) {
     if (!isModuleCode(row.module)) continue;
-    const active =
+    decided.set(
+      row.module,
       row.status === 'active' &&
-      (row.periodEnd === null || row.periodEnd > now);
-    if (active) open.add(row.module);
-    else open.delete(row.module);
+        (row.periodEnd === null || row.periodEnd > now),
+    );
   }
-  if (!open.has('panel')) for (const c of CHANNEL_MODULES) open.delete(c);
+  const invoicePlan = faturakesPlanFor(legacy.faturakesPlan) !== null;
+  const open = new Set<ModuleCode>();
+  if (decided.get('panel') ?? legacy.pazarvisionEnabled) open.add('panel');
+  if (decided.get('efatura') ?? (invoicePlan || open.has('panel'))) {
+    open.add('efatura');
+  }
+  const invoiceOnly =
+    !legacy.pazarvisionEnabled && !open.has('panel') && open.has('efatura');
+  for (const channel of CHANNEL_MODULES) {
+    const wanted =
+      decided.get(channel) ?? (legacy.pazarvisionEnabled || invoicePlan);
+    if (wanted && (open.has('panel') || invoiceOnly)) open.add(channel);
+  }
   return open;
 }
 
@@ -65,10 +75,12 @@ export function effectiveProducts(
   now = new Date(),
 ): TenantProducts {
   const open = effectiveModules(legacy, rows, now);
+  const plan = faturakesPlanFor(legacy.faturakesPlan)?.code ?? null;
   return {
     pazarvisionEnabled: open.has('panel'),
+    // A panel store without a plan stays unlimited; sold alone it is a trial.
     faturakesPlan: open.has('efatura')
-      ? (faturakesPlanFor(legacy.faturakesPlan)?.code ?? 'fk-trial')
+      ? (plan ?? (open.has('panel') ? null : 'fk-trial'))
       : null,
   };
 }

@@ -355,6 +355,8 @@ export class ChannelsService {
     const cipher = this.requireCipher();
     const row = await this.repository.findSecret(companyId, id);
     if (!row) throw notFound();
+    // OPS-04: no caller can reach a marketplace whose portal is closed.
+    await this.assertPortal(row.channel);
     return cipher.decrypt(
       { tenantId: row.tenantId, accountId: row.id, channel: row.channel },
       toEncrypted(row),

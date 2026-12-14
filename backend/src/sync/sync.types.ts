@@ -128,6 +128,7 @@ export const SYNC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'Pazaryeri istek sınırına takıldı; iş daha sonra tekrar denenebilir.',
   CHANNEL_TIMEOUT: 'Pazaryeri zamanında yanıt vermedi.',
   CHANNEL_ACCOUNT_INACTIVE: 'Kanal hesabı pasif veya silinmiş.',
+  CHANNEL_PORTAL_CLOSED: 'Bu pazaryeri portalı hesabınızda kapalı.',
   SYNC_LIVE_CALLS_DISABLED:
     'Canlı pazaryeri çağrıları kapalı (SYNC_LIVE_CALLS). Resmî limit doğrulanınca açılır.',
   SYNC_INVALID_PAYLOAD: 'İş verisi geçersiz.',

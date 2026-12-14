@@ -13,13 +13,22 @@ const row = (
   status,
   periodEnd,
 });
-const open = (legacy: typeof BOTH, rows: ReturnType<typeof row>[] = []) =>
-  [...effectiveModules(legacy, rows, NOW)].sort();
+const open = (
+  legacy: Parameters<typeof effectiveModules>[0],
+  rows: ReturnType<typeof row>[] = [],
+) => [...effectiveModules(legacy, rows, NOW)].sort();
 
 describe('effectiveModules (OPS-04 portals)', () => {
   it('keeps what existing tenants have today when there is no row', () => {
     expect(open(BOTH)).toEqual(['efatura', 'panel', 'trendyol']);
-    expect(open(ONLY_INVOICE)).toEqual(['efatura']);
+    // FaturaKes pulls marketplace orders, so it shares the channel accounts.
+    expect(open(ONLY_INVOICE)).toEqual(['efatura', 'trendyol']);
+    // The panel has always included e-invoicing.
+    expect(open({ pazarvisionEnabled: true, faturakesPlan: null })).toEqual([
+      'efatura',
+      'panel',
+      'trendyol',
+    ]);
   });
 
   it.each(['disabled', 'ended', 'pending_payment', 'nonsense'])(
@@ -33,17 +42,33 @@ describe('effectiveModules (OPS-04 portals)', () => {
   );
 
   it('an active row opens a portal the tenant did not have', () => {
-    expect(open(ONLY_INVOICE, [row('panel', 'active')])).toEqual([
-      'efatura',
-      'panel',
-    ]);
+    expect(open(ONLY_INVOICE, [row('panel', 'active')])).toEqual(
+      ['efatura', 'panel'].concat('trendyol'),
+    );
   });
 
-  it('a channel portal needs the panel', () => {
+  it('a marketplace portal closes with the panel', () => {
     expect(open(BOTH, [row('panel', 'disabled')])).toEqual(['efatura']);
-    expect(open(ONLY_INVOICE, [row('trendyol', 'active')])).toEqual([
-      'efatura',
-    ]);
+    // A closed or unpaid panel row takes nothing from an invoice-only store.
+    for (const status of ['disabled', 'ended', 'pending_payment']) {
+      expect(open(ONLY_INVOICE, [row('panel', status)])).toEqual([
+        'efatura',
+        'trendyol',
+      ]);
+    }
+    expect(
+      open({ pazarvisionEnabled: false, faturakesPlan: null }, [
+        row('trendyol', 'active'),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('e-invoicing included with the panel closes with it', () => {
+    expect(
+      open({ pazarvisionEnabled: true, faturakesPlan: null }, [
+        row('panel', 'disabled'),
+      ]),
+    ).toEqual([]);
   });
 
   it('an active row past its period is closed', () => {
@@ -55,7 +80,10 @@ describe('effectiveModules (OPS-04 portals)', () => {
   });
 
   it('ignores rows of unknown portals', () => {
-    expect(open(ONLY_INVOICE, [row('unknown', 'active')])).toEqual(['efatura']);
+    expect(open(ONLY_INVOICE, [row('unknown', 'active')])).toEqual([
+      'efatura',
+      'trendyol',
+    ]);
   });
 });
 
@@ -68,14 +96,21 @@ describe('effectiveProducts', () => {
     });
   });
 
+  it('does not limit a panel store that has no invoice plan', () => {
+    const panel = { pazarvisionEnabled: true, faturakesPlan: null };
+    expect(effectiveProducts(panel, [row('efatura', 'active')], NOW)).toEqual(
+      panel,
+    );
+  });
+
   // Without a plan there is no invoice quota, which would mean unlimited.
-  it('an e-invoice portal opened without a plan gets the trial limits', () => {
+  it('an e-invoice portal sold alone gets the trial limits', () => {
     expect(
       effectiveProducts(
-        { pazarvisionEnabled: true, faturakesPlan: null },
+        { pazarvisionEnabled: false, faturakesPlan: null },
         [row('efatura', 'active')],
         NOW,
       ),
-    ).toEqual({ pazarvisionEnabled: true, faturakesPlan: 'fk-trial' });
+    ).toEqual({ pazarvisionEnabled: false, faturakesPlan: 'fk-trial' });
   });
 });

@@ -1,3 +1,4 @@
+import type { PrismaTx } from '../database/prisma.types.js';
 import {
   BadRequestException,
   ConflictException,
@@ -98,11 +99,18 @@ export class PlansService {
     };
   }
 
-  /**
-   * FKC-01 operator-only product change (no API until SUB-02/03). `faturakes`
-   * takes a FaturaKes plan code or `none`; `pazarvision` takes `on` or `off`.
-   * Same transaction and audit rules as changePlan.
-   */
+  /** OPS-04: a store is closed by suspending it, not by closing every portal. */
+  private async assertSomethingOpen(tx: PrismaTx, id: string): Promise<void> {
+    const open = await this.tenants.products(tx, id);
+    if (
+      open &&
+      !open.pazarvisionEnabled &&
+      faturakesPlanFor(open.faturakesPlan) === null
+    ) {
+      throw noProductLeft();
+    }
+  }
+
   /**
    * OPS-04: opens or closes one portal of the current tenant, with an audit row.
    * Takes effect on the next request; nothing is deleted.
@@ -127,11 +135,14 @@ export class PlansService {
     }
     const tenantId = TenantContext.requireTenantId();
     await this.prisma.$transaction(async (tx) => {
+      // Two closings at once must not both pass the "one portal stays" check.
+      await this.tenants.lockForLimits(tx, tenantId);
       const from = await this.tenants.setModule(tx, tenantId, module, {
         status: status as ModuleStatus,
         reason: why,
         periodEnd,
       });
+      await this.assertSomethingOpen(tx, tenantId);
       await this.audit.record(
         {
           action: 'UPDATE',
@@ -147,6 +158,11 @@ export class PlansService {
     });
   }
 
+  /**
+   * FKC-01 operator-only product change (no API until SUB-02/03). `faturakes`
+   * takes a FaturaKes plan code or `none`; `pazarvision` takes `on` or `off`.
+   * Same transaction and audit rules as changePlan.
+   */
   async changeProduct(
     product: string,
     value: string,
@@ -163,8 +179,22 @@ export class PlansService {
     }
     const tenantId = TenantContext.requireTenantId();
     return this.prisma.$transaction(async (tx) => {
+      await this.tenants.lockForLimits(tx, tenantId);
       const current = await this.tenants.storedProducts(tx, tenantId);
       if (current === null) throw new NotFoundException('Hesap bulunamadı');
+      // A portal row decides over the stored product: never report a switch
+      // that would have no effect. Changing the invoice plan of an open portal
+      // is still allowed.
+      const module = product === 'faturakes' ? 'efatura' : 'panel';
+      const override = await this.tenants.moduleStatus(tx, tenantId, module);
+      if (
+        override !== null &&
+        !(product === 'faturakes' && override === 'active' && value !== 'none')
+      ) {
+        throw new ConflictException(
+          `${module} portalı ayrıca ayarlanmış; değişikliği portal üzerinden yapın`,
+        );
+      }
       let from: string;
       let to: string;
       let changed: boolean;
@@ -203,6 +233,7 @@ export class PlansService {
       }
       if (!changed)
         throw new ConflictException('Ürün aynı anda değişti; yeniden deneyin');
+      await this.assertSomethingOpen(tx, tenantId);
       if (from !== to) {
         await this.audit.record(
           {

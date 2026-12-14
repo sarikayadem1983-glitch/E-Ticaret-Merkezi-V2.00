@@ -69,6 +69,15 @@ export class TenantsService {
     return t !== null && effectiveModules(t, t.modules).has(module);
   }
 
+  /** OPS-04: status of the portal row, null when the tenant has none. */
+  async moduleStatus(
+    tx: PrismaTx,
+    id: string,
+    module: ModuleCode,
+  ): Promise<string | null> {
+    return (await this.repository.findModule(tx, id, module))?.status ?? null;
+  }
+
   /** OPS-04: only PlansService calls this (audited). Returns the previous status. */
   async setModule(
     tx: PrismaTx,

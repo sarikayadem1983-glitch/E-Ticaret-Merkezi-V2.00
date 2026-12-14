@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { ChannelsService } from './../src/channels/channels.service.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import type {
   ModuleCode,
@@ -119,6 +120,39 @@ describe('OPS-04 portals switched per store (e2e)', () => {
     await get('products').expect(403);
     await get('users').expect(200);
     await get(`companies/${companyId}/e-invoices`).expect(200);
+  });
+
+  it('closing the marketplace portal stops every call to it', async () => {
+    await set('panel', 'active');
+    await set('trendyol', 'disabled');
+    // Every marketplace call takes its credentials from here.
+    await expect(
+      TenantContext.run(tenantId, () =>
+        app.get(ChannelsService).credentialsFor(companyId, accountId),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('closing the e-invoice portal closes e-invoicing only', async () => {
+    await set('efatura', 'disabled');
+    await get(`companies/${companyId}/e-invoices`).expect(403);
+    await get(`companies/${companyId}/e-invoice-accounts`).expect(403);
+    await get('products').expect(200);
+    await set('efatura', 'active');
+  });
+
+  it('refuses to close the last open portal', async () => {
+    await set('efatura', 'disabled');
+    await expect(set('panel', 'disabled')).rejects.toThrow(/en az bir/i);
+    await set('efatura', 'active');
+  });
+
+  it('refuses a product switch that a portal setting would override', async () => {
+    const change = (product: string, value: string) =>
+      TenantContext.run(tenantId, () =>
+        app.get(PlansService).changeProduct(product, value, 'e2e'),
+      );
+    await expect(change('pazarvision', 'off')).rejects.toThrow(/portal/i);
   });
 
   it('opening the portals again restores access', async () => {
