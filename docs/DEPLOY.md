@@ -96,10 +96,12 @@ doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
 1. Kopyayı aç: `age -d -i anahtar.txt backup-….tar.age | tar -xf -`, klasörde `sha256sum -c SHA256SUMS`.
 2. `secrets.env` dosyasını çevrimdışı kopyadan yerine koy. Hiçbir yedekte yoktur; `CHANNEL_KEKS` ve
    `TOTP_ENCRYPTION_KEY` olmadan pazaryeri kimlik bilgileri ve 2FA okunamaz.
-3. Boş kümede `deploy.sh init`; backend kapalıyken
+3. Sunucuda **root** olarak, `/opt/pazarvision` içinde: `set -a; . /etc/pazarvision/deploy.env; set +a; export APP_TAG=<sha>`.
+   Boş kümede `deploy/deploy-host.sh init`; backend kapalıyken
    `docker compose -f deploy/docker-compose.prod.yml exec -T postgres pg_restore -U postgres -d ticaret_merkezi --clean --if-exists < db.dump`.
-4. MinIO durdurulmuşken `objects.tar` içeriğini `minio-data` birimine aç (arşivin kökü `/data`'dır).
-5. `deploy.sh deploy <sha>`, sonra giriş ve bir görselle kontrol.
+4. MinIO durdurulmuşken (arşivin kökü `/data`'dır; birim adı `pazarvision_minio-data`):
+   `docker run --rm -i -v pazarvision_minio-data:/data alpine tar -C /data -xf - < objects.tar`.
+5. `deploy/deploy-host.sh deploy <sha>`, sonra giriş ve bir görselle kontrol.
 
 Bu adımlar sunucuda henüz denenmedi; ilk kurulumda bir kez tatbikat yapılır.
 
