@@ -54,6 +54,13 @@ export function PortalPurchase() {
   });
 
   const data = query.data;
+  if (query.error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{errorMessage(query.error)}</AlertDescription>
+      </Alert>
+    );
+  }
   if (!data) return null;
   const forSale = data.portals.filter((p) => p.blocked === null);
   const chosen = forSale.filter((p) => picked.includes(p.module));
@@ -98,9 +105,9 @@ export function PortalPurchase() {
           </li>
         ))}
       </ul>
-      {(query.error || buy.error) && (
+      {buy.error && (
         <Alert>
-          <AlertDescription>{errorMessage(buy.error ?? query.error)}</AlertDescription>
+          <AlertDescription>{errorMessage(buy.error)}</AlertDescription>
         </Alert>
       )}
       {data.testPayments && forSale.length > 0 && (

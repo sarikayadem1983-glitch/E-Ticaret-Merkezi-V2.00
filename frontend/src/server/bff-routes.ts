@@ -54,6 +54,9 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^billing\/subscription$/ },
   { method: 'POST', path: /^billing\/checkout$/, body: true },
   { method: 'POST', path: /^billing\/subscription\/cancel$/ },
+  // OPS-04: portals bought one by one (test payment only).
+  { method: 'GET', path: /^billing\/portals$/ },
+  { method: 'POST', path: /^billing\/portals\/(checkout|test-payment)$/, body: true },
   { method: 'GET', path: /^auth\/memberships$/ },
   // USR-19: ask for a new verification e-mail (no body; the backend uses the session user).
   { method: 'POST', path: /^auth\/email\/verification$/ },

@@ -165,6 +165,9 @@ function PlanPageContent() {
         </Alert>
       )}
 
+      {/* Outside the plan branch: a store with nothing open cannot load its plan. */}
+      <PortalPurchase />
+
       {session.isError || plan.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage(session.error ?? plan.error)}</AlertDescription>
@@ -428,8 +431,6 @@ function PlanPageContent() {
               })}
             </div>
           </section>
-
-          <PortalPurchase />
 
           {/* Recent checkout sessions */}
           {recentSessions.length > 0 && (
