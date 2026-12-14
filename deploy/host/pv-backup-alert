@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# OPS-03: mails ALERT_EMAIL when the nightly backup fails (root; started by
+# pazarvision-backup-alert.service through OnFailure=).
+set -euo pipefail
+ENV_FILE="${PV_DEPLOY_ENV:-/etc/pazarvision/deploy.env}"
+[ -f "$ENV_FILE" ] || { echo "HATA: $ENV_FILE yok" >&2; exit 2; }
+set -a; . "$ENV_FILE"; set +a
+
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+APP_TAG="$(cat "${STATE_DIR:-/var/lib/pazarvision}/current" 2>/dev/null)" ||
+  { echo "HATA: kurulu sürüm yok (önce deploy)" >&2; exit 2; }
+export APP_TAG
+DC=(docker compose); [ -n "${COMPOSE_FILE:-}" ] || DC+=(-f "$HERE/docker-compose.prod.yml")
+
+# A fresh container, and no dependencies: a broken database must not stop the alert.
+exec "${DC[@]}" run --rm --no-deps -T backend node dist/monitoring/backup-alert.cli.js
