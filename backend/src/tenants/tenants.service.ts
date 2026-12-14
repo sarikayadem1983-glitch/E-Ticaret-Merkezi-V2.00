@@ -126,6 +126,22 @@ export class TenantsService {
     await this.repository.lockForLimits(tx, id);
   }
 
+  /** OPS-04: only the platform module calls this, in system context. */
+  listPage(tx: PrismaTx, search: string, page: number, perPage: number) {
+    return this.repository.findPage(tx, search, page, perPage);
+  }
+
+  /** OPS-04: only PlatformStoresService calls this (audited). */
+  setActive(tx: PrismaTx, id: string, active: boolean): Promise<boolean> {
+    return this.repository.setActive(tx, id, active);
+  }
+
+  /** OPS-04: the portals open right now. */
+  async openModules(tx: PrismaTx, id: string): Promise<ModuleCode[]> {
+    const t = await this.repository.findAccess(tx, id);
+    return t ? [...effectiveModules(t, t.modules)] : [];
+  }
+
   /** Name and slug for display, e.g. the signed-in user's profile. */
   profile(tx: PrismaTx, id: string) {
     return this.repository.findProfile(tx, id);

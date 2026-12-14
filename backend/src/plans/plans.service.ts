@@ -115,17 +115,31 @@ export class PlansService {
    * OPS-04: opens or closes one portal of the current tenant, with an audit row.
    * Takes effect on the next request; nothing is deleted.
    */
-  async setModule(
+  setModule(
     module: string,
     status: string,
     reason: string,
     periodEnd: Date | null = null,
   ): Promise<void> {
-    if (!isModuleCode(module)) {
+    return this.setModules([module], status, reason, null, periodEnd);
+  }
+
+  /** Several portals at once: all of them change, or none does. */
+  async setModules(
+    modules: readonly string[],
+    status: string,
+    reason: string,
+    platformAdminId: string | null = null,
+    periodEnd: Date | null = null,
+    /** Runs last inside the same transaction (the caller's own record of it). */
+    onApplied?: (tx: PrismaTx) => Promise<void>,
+  ): Promise<void> {
+    if (modules.length === 0 || !modules.every(isModuleCode)) {
       throw new BadRequestException(
         `Bilinmeyen portal: geçerli kodlar ${MODULES.join(', ')}`,
       );
     }
+    const codes = modules.filter(isModuleCode);
     if (!(MODULE_STATUSES as readonly string[]).includes(status)) {
       throw new BadRequestException('Bilinmeyen portal durumu');
     }
@@ -137,24 +151,35 @@ export class PlansService {
     await this.prisma.$transaction(async (tx) => {
       // Two closings at once must not both pass the "one portal stays" check.
       await this.tenants.lockForLimits(tx, tenantId);
-      const from = await this.tenants.setModule(tx, tenantId, module, {
-        status: status as ModuleStatus,
-        reason: why,
-        periodEnd,
-      });
+      for (const module of codes) {
+        const from = await this.tenants.setModule(tx, tenantId, module, {
+          status: status as ModuleStatus,
+          reason: why,
+          periodEnd,
+        });
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: 'plans',
+            entityType: 'TenantModule',
+            entityId: tenantId,
+            actorUserId: null,
+            before: { [module]: from ?? 'default' },
+            // `portal` is only here so the diff keeps the name even when
+            // the status did not change.
+            after: {
+              portal: module,
+              [module]: status,
+              reason: why,
+              ...(platformAdminId ? { platformAdminId } : {}),
+            },
+            ...(platformAdminId ? { origin: false } : {}),
+          },
+          tx,
+        );
+      }
       await this.assertSomethingOpen(tx, tenantId);
-      await this.audit.record(
-        {
-          action: 'UPDATE',
-          module: 'plans',
-          entityType: 'TenantModule',
-          entityId: tenantId,
-          actorUserId: null,
-          before: { [module]: from ?? 'default' },
-          after: { [module]: status, reason: why },
-        },
-        tx,
-      );
+      await onApplied?.(tx);
     });
   }
 

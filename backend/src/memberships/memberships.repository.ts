@@ -33,6 +33,19 @@ export interface LoginMembership extends ActiveMembership {
 export class MembershipsRepository {
   constructor(@InjectPrisma() private readonly prisma: TenantPrismaClient) {}
 
+  /** OPS-04, tenant context: e-mails of the store's active owners. */
+  async ownerEmails(): Promise<string[]> {
+    const rows = await this.prisma.tenantMembership.findMany({
+      where: {
+        status: 'active',
+        userRoles: { some: { role: { key: 'owner' } } },
+      },
+      select: { user: { select: { email: true } } },
+      orderBy: { userId: 'asc' },
+    });
+    return rows.map((r) => r.user.email);
+  }
+
   /** SUB-01: active members of the current tenant (plan usage). */
   countActive(db: PrismaTx = this.prisma): Promise<number> {
     return db.tenantMembership.count({ where: { status: 'active' } });

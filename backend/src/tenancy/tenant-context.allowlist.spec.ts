@@ -27,6 +27,8 @@ const ALLOWED = new Set([
   'payments/billing.service.ts',
   // OPS-04: platform tables are global; platform routes never carry a tenant.
   'platform/platform-admin.service.ts',
+  // OPS-04: operator store list (tenants table only); everything else runs per tenant.
+  'platform/platform-stores.service.ts',
   // USR-19: users and tokens are global; every query filters by user id or token hash.
   'recovery/recovery.service.ts',
 ]);
