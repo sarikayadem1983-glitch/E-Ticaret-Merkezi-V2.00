@@ -566,6 +566,10 @@ Yetki `orders:read`. Trendyol siparişinin ortak kargo etiketi Trendyol'dan **sa
 
 Hatalar: 409 `CARGO_LABEL_NOT_SUPPORTED` (Trendyol siparişi değil), 409 `CARGO_TRACKING_MISSING`, 409 `SYNC_LIVE_CALLS_DISABLED`, 409 `CARGO_LABEL_NOT_FOUND` (etiket Trendyol'da oluşturulmamış; `createCommonLabel` canlı yazmadır, yapılmaz), 429 `CHANNEL_RATE_LIMITED`, 502 pazaryeri hatası.
 
+#### POST .../trendyol/categories-pull ve .../category-attributes-pull (INT-TY-01b-2)
+
+Salt okuma. `categories-pull` gövdesiz: Trendyol kategori ağacını `channel_categories` tablosuna alır (tutulan kategorilerin özellikleri korunur). `category-attributes-pull` gövdesi `{ externalId }` (yaprak kategori): özellikleri ve değerleri alır. Yetki: entegrasyon yönetimi + mağaza katalog yazarı. 202 `{ data: { syncJobId, duplicate } }`; bilinmeyen kategori 404, sayı olmayan kimlik 422. `SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile düşer.
+
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/content-push (INT-TY-01b)
 
 Gövde `{ productIds: [1–20 benzersiz uuid] }`. Yetki: entegrasyon yönetimi + firmada `products:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + aynı seçim aynı işi döner. İş Trendyol'a **canlı yazar** (V2 `content-bulk-update`, kısmi): ürünün Trendyol barkoduna bağlı ilk varyantıyla onaylı içerik (`products/approved?barcode=`) bulunur; yalnızca farklı olan ad (≤ 100) ve açıklama (≤ 30000, boşsa gönderilmez) gönderilir. Marka, kategori, özellik, görsel değişmez. Tek koşu, tekrar yok; batch sonucu `pushSucceeded/pushFailed/pushPending`, uzunluk aşımı `tooLong`. `SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter.
