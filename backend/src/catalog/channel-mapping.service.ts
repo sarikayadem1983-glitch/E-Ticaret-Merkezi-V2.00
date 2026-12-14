@@ -726,6 +726,12 @@ export class ChannelMappingService {
     const db = this.prisma as unknown as PrismaTx;
     const product = await this.products.accessible(user, productId, false, db);
     const missing: MissingItem[] = [];
+    // Stored product-level values, so the form can show and resend them.
+    let saved: {
+      channelAttributeId: string;
+      valueExternalId: string | null;
+      value: string;
+    }[] = [];
     const done = (category: { externalId: string; name: string } | null) => ({
       data: {
         productId,
@@ -733,6 +739,7 @@ export class ChannelMappingService {
         ready: missing.length === 0,
         channelCategory: category,
         missing,
+        values: saved,
       },
     });
     if (!product.categoryId) {
@@ -772,7 +779,11 @@ export class ChannelMappingService {
       }),
       db.productChannelAttributeValue.findMany({
         where: { productId },
-        select: { channelCategoryAttributeId: true },
+        select: {
+          channelCategoryAttributeId: true,
+          valueExternalId: true,
+          value: true,
+        },
       }),
       db.productVariant.findMany({
         where: { productId, ...LIVE },
@@ -784,6 +795,11 @@ export class ChannelMappingService {
       }),
     ]);
     const filled = new Set(values.map((v) => v.channelCategoryAttributeId));
+    saved = values.map((v) => ({
+      channelAttributeId: v.channelCategoryAttributeId,
+      valueExternalId: v.valueExternalId,
+      value: v.value,
+    }));
     for (const a of attrs) {
       if (!a.variesByVariant) {
         if (!filled.has(a.id)) {
