@@ -109,6 +109,11 @@ export class SupportAccessService {
       }
       const owners = await this.memberships.ownerEmails();
       const grant = await this.prisma.$transaction(async (tx) => {
+        // Locks the store row, so two parallel requests cannot both find none open.
+        await tx.tenant.updateMany({
+          where: { id: tenantId },
+          data: { isActive: true },
+        });
         const previous = await tx.supportAccessGrant.findMany({
           where: { adminId, status: { in: ['pending', 'approved'] } },
           select: GRANT_FIELDS,
@@ -167,6 +172,7 @@ export class SupportAccessService {
         take: LIST_LIMIT,
       }),
     );
+    await this.admins.record('support_listed', adminId);
     return rows.map((r) => effective(r));
   }
 
@@ -187,11 +193,23 @@ export class SupportAccessService {
         select: { tenantId: true },
       }),
     );
-    if (!found) throw noGrant();
+    if (!found) {
+      await this.admins.record('support_read_refused', adminId, { grantId });
+      throw noGrant();
+    }
     const { tenantId } = found;
 
     return TenantContext.run(tenantId, async () => {
-      await this.assertOpen(this.prisma, grantId, adminId, tenantId);
+      try {
+        await this.assertOpen(this.prisma, grantId, adminId, tenantId);
+      } catch (error) {
+        await this.admins.record('support_read_refused', adminId, {
+          tenantId,
+          grantId,
+          view,
+        });
+        throw error;
+      }
       await this.prisma.$transaction(async (tx) => {
         await this.audit.record(
           {
@@ -243,7 +261,21 @@ export class SupportAccessService {
     code: string | undefined,
   ) {
     await this.assertOwner(user);
-    await this.confirmOwner(user.sub, password, code);
+    try {
+      await this.confirmOwner(user.sub, password, code);
+    } catch (error) {
+      // The owner must be able to see that someone tried with their session.
+      if (error instanceof ForbiddenException) {
+        await this.audit.record({
+          action: 'UPDATE',
+          module: 'platform',
+          entityType: 'SupportAccess',
+          entityId: grantId,
+          after: { approvalRefused: true },
+        });
+      }
+      throw error;
+    }
     const owners = await this.memberships.ownerEmails();
     const grant = await this.prisma.$transaction(async (tx) => {
       const pending = await tx.supportAccessGrant.findFirst({

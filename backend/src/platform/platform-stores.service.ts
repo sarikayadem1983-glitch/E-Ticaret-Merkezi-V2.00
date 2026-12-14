@@ -72,6 +72,15 @@ export class PlatformStoresService {
       const owners = await this.memberships.ownerEmails();
       const changed = await this.prisma.$transaction(async (tx) => {
         if (!(await this.tenants.setActive(tx, tenantId, active))) return false;
+        // Consent given before a suspension does not survive it.
+        const revoked = active
+          ? 0
+          : (
+              await tx.supportAccessGrant.updateMany({
+                where: { status: { in: ['pending', 'approved'] } },
+                data: { status: 'revoked', revokedAt: new Date() },
+              })
+            ).count;
         await this.audit.record(
           {
             action: 'UPDATE',
@@ -81,7 +90,12 @@ export class PlatformStoresService {
             actorUserId: null,
             origin: false,
             before: { active: !active },
-            after: { active, reason, platformAdminId: adminId },
+            after: {
+              active,
+              reason,
+              platformAdminId: adminId,
+              ...(revoked ? { revokedSupportGrants: revoked } : {}),
+            },
           },
           tx,
         );

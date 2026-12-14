@@ -7,6 +7,7 @@ import {
   generateTotpCode,
 } from './../src/auth/totp.engine.js';
 import { PlatformAdminService } from './../src/platform/platform-admin.service.js';
+import { PlatformStoresService } from './../src/platform/platform-stores.service.js';
 import {
   SUPPORT_VIEWS,
   SupportViewsRepository,
@@ -35,6 +36,7 @@ describe('OPS-04 support access (e2e)', () => {
   let other: string;
   const store: { id: string; token: string }[] = [];
   let grantId: string;
+  const secrets: string[] = [];
 
   const http = () => request(app.getHttpServer());
   const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -76,6 +78,7 @@ describe('OPS-04 support access (e2e)', () => {
     const tokens: string[] = [];
     for (const email of emails) {
       const { secret } = await admins.create(email, PASSWORD);
+      secrets.push(secret);
       const res = await http()
         .post('/api/v1/platform/auth/login')
         .send({
@@ -128,6 +131,50 @@ describe('OPS-04 support access (e2e)', () => {
     else process.env.PLATFORM_JWT_SECRET = saved;
   });
 
+  /** One row for every view; the sentinels are what support must never see. */
+  const seed = async (tenantId: string, tag: string) => {
+    const [company, product, variant, account, customer, order] = Array.from(
+      { length: 6 },
+      () => randomUUID(),
+    );
+    await rows(
+      `INSERT INTO companies (id, tenant_id, legal_name, tax_number, tax_office, address_line, district, city, updated_at)
+       VALUES ($1, $2, $3, '1234567890', 'Merkez', 'SIZINTI-adres', 'Merkez', 'Ankara', now())`,
+      [company, tenantId, `Destek ${tag}`],
+    );
+    await rows(
+      `INSERT INTO products (id, tenant_id, company_id, name, updated_at) VALUES ($1, $2, $3, $4, now())`,
+      [product, tenantId, company, `Ürün ${tag}`],
+    );
+    await rows(
+      `INSERT INTO product_variants (id, tenant_id, company_id, product_id, sku, purchase_cost, cost_currency, purchase_cost_updated_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 987.65, 'TRY', now(), now())`,
+      [variant, tenantId, company, product, `SKU-${tag}`],
+    );
+    await rows(
+      `INSERT INTO channel_accounts (id, tenant_id, company_id, channel, name, credentials_ciphertext, credentials_iv,
+         credentials_tag, wrapped_dek, dek_iv, dek_tag, kek_id, credentials_hint, updated_at)
+       VALUES ($1, $2, $3, 'trendyol', $4, 'SIZINTI', decode(repeat('00', 12), 'hex'), decode(repeat('00', 16), 'hex'), decode(repeat('00', 32), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 16), 'hex'), 'k1', '{"apiKey":"SIZINTI-ipucu"}', now())`,
+      [account, tenantId, company, `Kanal ${tag}`],
+    );
+    await rows(
+      `INSERT INTO sync_jobs (id, tenant_id, company_id, channel_account_id, kind, idempotency_key, payload, updated_at)
+       VALUES ($1, $2, $3, $4, 'connection-test', $5, '{"not":"SIZINTI-yuk"}', now())`,
+      [randomUUID(), tenantId, company, account, `k-${tag}`],
+    );
+    await rows(
+      `INSERT INTO customers (id, tenant_id, company_id, channel, external_customer_id, district, updated_at)
+       VALUES ($1, $2, $3, 'trendyol', 'SIZINTI-musteri', 'SIZINTI-ilce', now())`,
+      [customer, tenantId, company],
+    );
+    await rows(
+      `INSERT INTO orders (id, tenant_id, company_id, channel, external_order_no, currency, subtotal, total, ordered_at,
+         tracking_no, customer_id, updated_at)
+       VALUES ($1, $2, $3, 'trendyol', $4, 'TRY', 10, 10, now(), 'SIZINTI-kargo', $5, now())`,
+      [order, tenantId, company, `NO-${tag}`, customer],
+    );
+  };
+
   it('refuses store tokens on every operator route', async () => {
     const id = randomUUID();
     for (const { token } of store) {
@@ -140,7 +187,10 @@ describe('OPS-04 support access (e2e)', () => {
         await read(id, view, token).expect(401);
       }
     }
-    await http().get('/api/v1/support-access').set(bearer(platform)).expect(401);
+    await http()
+      .get('/api/v1/support-access')
+      .set(bearer(platform))
+      .expect(401);
   });
 
   it('gives no data before the owner approves', async () => {
@@ -162,7 +212,9 @@ describe('OPS-04 support access (e2e)', () => {
       .set(bearer(store[1].token))
       .expect(200);
     expect(theirs.body.data).toEqual([]);
-    await owner(`${grantId}/approve`, { password: 'yanlis-parola' }).expect(403);
+    await owner(`${grantId}/approve`, { password: 'yanlis-parola' }).expect(
+      403,
+    );
     await read(grantId, 'overview').expect(403);
     const res = await owner(`${grantId}/approve`, {
       password: OWNER_PASSWORD,
@@ -175,20 +227,22 @@ describe('OPS-04 support access (e2e)', () => {
   });
 
   it('shows the views without any forbidden field, and records each read', async () => {
-    await rows(
-      `INSERT INTO companies (id, tenant_id, legal_name, tax_number, tax_office, address_line, district, city, updated_at)
-       VALUES ($1, $2, 'Destek Ltd', '1234567890', 'Merkez', 'Gizli Sokak 1', 'Merkez', 'Ankara', now())`,
-      [randomUUID(), store[0].id],
-    );
+    await seed(store[0].id, 'AAA');
+    await seed(store[1].id, 'BBB');
     for (const view of SUPPORT_VIEWS) {
       const res = await read(grantId, view).expect(200);
       expect(keys(res.body.data).filter((k) => FORBIDDEN.test(k))).toEqual([]);
-      expect(JSON.stringify(res.body)).not.toContain('Gizli Sokak');
+      const body = JSON.stringify(res.body);
+      expect(body).not.toMatch(/SIZINTI|987\.65|1234567890/);
+      // Nothing of the other store, and every view has something to show.
+      expect(body).not.toContain('BBB');
+      expect(body).not.toContain(store[1].id);
+      if (view !== 'overview') expect(res.body.data.length).toBeGreaterThan(0);
     }
     const users = await read(grantId, 'users').expect(200);
     expect(users.body.data[0].email).toBe(`o***@test.local`);
     const companies = await read(grantId, 'companies').expect(200);
-    expect(companies.body.data[0].legalName).toBe('Destek Ltd');
+    expect(companies.body.data[0].legalName).toBe('Destek AAA');
     await read(grantId, 'credentials').expect(400);
 
     const audit = await rows(
@@ -196,6 +250,7 @@ describe('OPS-04 support access (e2e)', () => {
       [store[0].id],
     );
     expect(audit).toHaveLength(SUPPORT_VIEWS.length + 2);
+
     for (const row of audit) {
       expect(row).toEqual({ ip_address: null, user_agent: null });
     }
@@ -247,6 +302,36 @@ describe('OPS-04 support access (e2e)', () => {
     await read(again, 'overview').expect(403);
   });
 
+  it('does not bring a grant back after a suspension', async () => {
+    const id = (await ask(store[0].id).expect(201)).body.data.id as string;
+    await owner(`${id}/approve`, { password: OWNER_PASSWORD }).expect(200);
+    const stores = app.get(PlatformStoresService);
+    const admin = (
+      await rows('SELECT id FROM platform_admins WHERE email = $1', [emails[0]])
+    )[0].id as string;
+    const next = (ahead: bigint) =>
+      generateTotpCode(secrets[0], currentTotpStep() + ahead);
+    await stores.setActive(admin, store[0].id, false, 'deneme', next(1n));
+    // A later step than the one just used.
+    const used = currentTotpStep() + 1n;
+    while (currentTotpStep() < used) {
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    await stores.setActive(admin, store[0].id, true, 'bitti', next(1n));
+    await read(id, 'overview').expect(403);
+  }, 90_000);
+
+  it('records a refused approval in the store audit log', async () => {
+    const id = (await ask(store[0].id).expect(201)).body.data.id as string;
+    await owner(`${id}/approve`, { password: 'yanlis-parola' }).expect(403);
+    const audit = await rows(
+      "SELECT 1 FROM audit_logs WHERE tenant_id = $1 AND entity_id = $2 AND after->>'approvalRefused' = 'true'",
+      [store[0].id, id],
+    );
+    expect(audit).toHaveLength(1);
+    await owner(`${id}/reject`).expect(200);
+  });
+
   it('lets the owner reject, lapses unanswered requests, and asks 2FA when on', async () => {
     const refused = (await ask(store[1].id).expect(201)).body.data.id as string;
     await owner(`${refused}/reject`, {}, 1).expect(200);
@@ -263,9 +348,10 @@ describe('OPS-04 support access (e2e)', () => {
     await owner(`${late}/approve`, { password: OWNER_PASSWORD }, 1).expect(409);
 
     const guarded = (await ask(store[1].id).expect(201)).body.data.id as string;
-    await rows("UPDATE users SET totp_enabled = true, totp_secret_encrypted = 'test-only' WHERE email = $1", [
-      `${slugs[1]}@test.local`,
-    ]);
+    await rows(
+      "UPDATE users SET totp_enabled = true, totp_secret_encrypted = 'test-only' WHERE email = $1",
+      [`${slugs[1]}@test.local`],
+    );
     const res = await owner(
       `${guarded}/approve`,
       { password: OWNER_PASSWORD },

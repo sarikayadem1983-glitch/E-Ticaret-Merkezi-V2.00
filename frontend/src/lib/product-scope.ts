@@ -41,7 +41,7 @@ export const SCOPE_HOME: Record<ProductScope, string> = {
 };
 
 /** Signed-in pages the FaturaKes view opens; the rest redirect to its home. */
-const FATURAKES_PAGES = ['/e-invoices', '/companies', '/users', '/plan', '/profile'];
+const FATURAKES_PAGES = ['/e-invoices', '/companies', '/users', '/plan', '/profile', '/support-access'];
 
 export function isPageInScope(scope: ProductScope, pathname: string): boolean {
   if (scope === 'pazarvision') return true;

@@ -15,6 +15,15 @@ export function platformCookieName(): string {
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const ROUTES: { method: 'GET' | 'POST'; path: RegExp }[] = [
   { method: 'GET', path: /^stores$/ },
+  // Support access: ask, list, and fixed read-only views.
+  { method: 'GET', path: /^support$/ },
+  { method: 'POST', path: /^support$/ },
+  {
+    method: 'GET',
+    path: new RegExp(
+      `^support/${ID}/(overview|companies|users|products|orders|sync-jobs|channels|audit)$`,
+    ),
+  },
   { method: 'POST', path: /^stores\/portals$/ },
   { method: 'POST', path: new RegExp(`^stores/${ID}/(suspend|resume)$`) },
 ];

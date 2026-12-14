@@ -1,4 +1,6 @@
 -- OPS-04 stage 4 rollback. Refuses to drop what a portal payment bought.
+-- One transaction: a refusal also cancels the statements after it.
+BEGIN;
 DO $$
 BEGIN
   IF EXISTS (
@@ -14,3 +16,4 @@ BEGIN
 END $$;
 
 ALTER TABLE "payment_checkout_sessions" DROP COLUMN IF EXISTS "modules";
+COMMIT;
