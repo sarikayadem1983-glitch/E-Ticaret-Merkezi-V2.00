@@ -785,3 +785,7 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 ## Fatura muhasebe dökümü (EFT-05)
 
 `GET /api/v1/companies/:companyId/e-invoices/export?month=YYYY-MM` — e-fatura yönetim yetkisi. Gönderim tarihi (İstanbul) o ayda olan `sent` ve `cancelled` faturalar XLSX olarak: tarih, tür, senaryo, ETTN, belge no, sipariş kimliği, durum, mod, para birimi, matrah, KDV, toplam, iskonto. Alıcı kişisel verisi yoktur. 10.000 satır üstü 422 `REPORT_TOO_LARGE`. Logo/Mikro/Paraşüt'e özel içe aktarma biçimi yoktur.
+
+## INT-HB-01 Hepsiburada
+
+`POST /api/v1/companies/:companyId/channel-accounts/:accountId/hepsiburada/listings-pull` ve aynı kökte `POST catalog-match` gövdesiz çalışır. Açık Hepsiburada portalı ve `channels:manage` gerekir. 202 senkron işini döndürür. Her iki iş mevcut varyantı satıcı SKU ile eşler. Eşleşmeyen kayıt ürün oluşturmaz. Bağlantı testi ortak `test-connection` ucundadır.

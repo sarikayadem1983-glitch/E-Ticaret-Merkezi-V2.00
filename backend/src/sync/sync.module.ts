@@ -1,3 +1,4 @@
+import { HepsiburadaAdapter } from '../channels/hepsiburada.adapter.js';
 import { Module } from '@nestjs/common';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
@@ -25,6 +26,7 @@ import { SyncService } from './sync.service.js';
   imports: [ChannelsModule, NotificationsModule, RateLimitModule],
   controllers: [SyncController, ConnectionTestController],
   providers: [
+    HepsiburadaAdapter,
     // Parsed once at startup: an invalid SYNC_RATE_* value stops the app.
     {
       provide: CHANNEL_RATE_POLICIES,
@@ -34,7 +36,9 @@ import { SyncService } from './sync.service.js';
     {
       // One adapter per channel; base URL checked at startup (https only, loopback http for tests).
       provide: CHANNEL_ADAPTERS,
-      useFactory: () => ({
+      inject: [HepsiburadaAdapter],
+      useFactory: (hepsiburada: HepsiburadaAdapter) => ({
+        hepsiburada,
         trendyol: new TrendyolAdapter(
           trendyolBaseUrl(process.env.TRENDYOL_API_BASE),
         ),
@@ -44,6 +48,12 @@ import { SyncService } from './sync.service.js';
     SyncService,
     SyncStatsService,
   ],
-  exports: [SyncStatsService, SyncService, ExternalRefsRepository, ChannelRateLimiter],
+  exports: [
+    HepsiburadaAdapter,
+    SyncStatsService,
+    SyncService,
+    ExternalRefsRepository,
+    ChannelRateLimiter,
+  ],
 })
 export class SyncModule {}

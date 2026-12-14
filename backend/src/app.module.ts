@@ -1,3 +1,4 @@
+import { HepsiburadaModule } from './hepsiburada/hepsiburada.module.js';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EnvValidationCheck } from './config/env.validation.js';
@@ -76,6 +77,7 @@ import { PlatformModule } from './platform/platform.module.js';
     StorageModule,
     SyncModule,
     TrendyolModule,
+    HepsiburadaModule,
     UsersModule,
   ],
   // INF-13: invalid or (in production) weak configuration stops the app at startup.

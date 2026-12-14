@@ -33,7 +33,7 @@ export const CHANNEL_ADAPTERS = Symbol('CHANNEL_ADAPTERS');
 const MESSAGES: Record<string, string> = {
   OK: 'Bağlantı başarılı. Pazaryeri kimlik bilgilerini kabul etti.',
   INVALID_CREDENTIALS:
-    'Pazaryeri kimlik bilgilerini reddetti. Satıcı ID, API Key ve API Secret değerlerini kontrol edin.',
+    'Pazaryeri kimlik bilgilerini reddetti. Kanal hesabı bilgilerini kontrol edin.',
   FORBIDDEN:
     'Pazaryeri erişime izin vermedi (IP izni veya hesap yetkisi gerekebilir).',
   UNAVAILABLE: 'Pazaryerine şu an ulaşılamadı. Biraz sonra tekrar deneyin.',
@@ -101,6 +101,9 @@ export class ConnectionTestController {
     @Param('id', uuid) id: string,
   ) {
     const account = await this.channels.get(user, companyId, id);
+    if (account.data.channel === 'hepsiburada') {
+      await this.channels.assertPortal(account.data.channel);
+    }
     const adapter = this.adapters[account.data.channel];
     if (!adapter) return result('NOT_SUPPORTED');
     if (!account.data.isActive) return result('ACCOUNT_INACTIVE');
