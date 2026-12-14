@@ -1,3 +1,4 @@
+import type { ModuleCode } from '../plans/modules.catalog.js';
 import {
   createParamDecorator,
   ExecutionContext,
@@ -23,7 +24,8 @@ export const PRODUCTS_KEY = 'products';
  * FKC-01: the products whose subscription grants this endpoint (any one is
  * enough). Untagged authenticated endpoints require `pazarvision` (fail-closed).
  */
-export const Products = (...products: ProductCode[]) => SetMetadata(PRODUCTS_KEY, products);
+export const Products = (...products: ProductCode[]) =>
+  SetMetadata(PRODUCTS_KEY, products);
 
 export type AuthUser = AccessTokenPayload;
 
@@ -36,3 +38,9 @@ export const CurrentUser = createParamDecorator(
     return user;
   },
 );
+
+export const MODULE_KEY = 'requiredModule';
+
+/** OPS-04: the endpoint also needs this portal to be open (e.g. a marketplace). */
+export const RequireModule = (module: ModuleCode) =>
+  SetMetadata(MODULE_KEY, module);

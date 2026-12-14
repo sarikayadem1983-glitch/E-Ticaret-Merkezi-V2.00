@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -164,7 +165,12 @@ export class SyncService {
 
   /** Starts a job on behalf of a user: requires channels:manage and an active account of the company. */
   async start(user: AuthUser, input: StartInput) {
-    await this.channels.get(user, input.companyId, input.channelAccountId);
+    const { data: account } = await this.channels.get(
+      user,
+      input.companyId,
+      input.channelAccountId,
+    );
+    await this.channels.assertPortal(account.channel);
     try {
       return await this.startForAccount(input, user.sub);
     } catch (error) {
@@ -484,6 +490,15 @@ export class SyncService {
     const account = job.channelAccount;
     if (!account.isActive || account.deletedAt) {
       return fail('CHANNEL_ACCOUNT_INACTIVE');
+    }
+    // OPS-04: closing the portal also stops jobs that were already queued.
+    try {
+      await this.channels.assertPortal(account.channel);
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        return fail('CHANNEL_PORTAL_CLOSED');
+      }
+      throw error;
     }
     if (entry.options.usesLiveApi && !this.liveCallsAllowed) {
       return fail('SYNC_LIVE_CALLS_DISABLED');

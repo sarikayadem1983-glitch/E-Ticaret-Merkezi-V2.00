@@ -1,3 +1,4 @@
+import { RequireModule } from '../auth/decorators.js';
 import {
   Body,
   Controller,
@@ -105,6 +106,7 @@ export function parseChannelStatusBody(raw: unknown): ChannelStatusBody {
  * also releases stock for an unsupplied package. Marketplace error texts are
  * never returned or stored.
  */
+@RequireModule('trendyol')
 @Controller('orders')
 export class TrendyolPackageStatusController {
   private readonly log = new Logger(TrendyolPackageStatusController.name);

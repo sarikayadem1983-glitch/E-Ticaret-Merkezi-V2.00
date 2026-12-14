@@ -26,6 +26,7 @@ model Tenant {
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz
 
   memberships               TenantMembership[]
+  modules                   TenantModule[]
   invitations               Invitation[]
   roles                     Role[]
   userRoles                 UserRole[]
@@ -1840,4 +1841,21 @@ model PlatformAuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([adminId])
   @@map("platform_audit_logs")
+}
+
+/// OPS-04: a portal switched for one store. No row = access follows the tenant's products.
+model TenantModule {
+  tenantId  String    @map("tenant_id") @db.Uuid
+  module    String    @db.VarChar(30)
+  /// pending_payment | active | disabled | ended (SQL CHECK)
+  status    String    @db.VarChar(20)
+  periodEnd DateTime? @map("period_end") @db.Timestamptz
+  reason    String    @db.VarChar(200)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, module])
+  @@map("tenant_modules")
 }

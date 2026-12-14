@@ -1,3 +1,4 @@
+import { TenantsModule } from '../tenants/tenants.module.js';
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
@@ -8,7 +9,7 @@ import { CredentialCipher, parseCipherConfig } from './credential-cipher.js';
 import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 @Module({
-  imports: [AccessModule, CompaniesModule, PlanLimitsModule],
+  imports: [TenantsModule, AccessModule, CompaniesModule, PlanLimitsModule],
   controllers: [ChannelsController],
   providers: [
     ChannelsRepository,

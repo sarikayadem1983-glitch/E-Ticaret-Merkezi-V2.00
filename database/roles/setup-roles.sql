@@ -111,6 +111,9 @@ BEGIN
     REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.platform_admins FROM tm_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.platform_audit_logs FROM tm_app;
   END IF;
+  IF to_regclass('public.tenant_modules') IS NOT NULL THEN
+    REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.tenant_modules FROM tm_app;
+  END IF;
   -- Memberships and invitations are deactivated / revoked, never deleted
   -- (also enforced by migration tenant_memberships).
   IF to_regclass('public.tenant_memberships') IS NOT NULL THEN

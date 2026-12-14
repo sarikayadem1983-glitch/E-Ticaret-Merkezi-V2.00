@@ -1,3 +1,4 @@
+import { RequireModule } from '../auth/decorators.js';
 import type { Response } from 'express';
 import {
   Body,
@@ -42,6 +43,7 @@ const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** EFT-01: integrator accounts of a company. Credentials are write-only; responses masked. */
 @Products('pazarvision', 'faturakes')
+@RequireModule('efatura')
 @Controller('companies/:companyId/e-invoice-accounts')
 export class EInvoiceAccountsController {
   constructor(private readonly service: EInvoiceService) {}
@@ -101,6 +103,7 @@ export class EInvoiceAccountsController {
 
 /** EFT-02: e-invoices. */
 @Products('pazarvision', 'faturakes')
+@RequireModule('efatura')
 @Controller()
 export class EInvoicesController {
   constructor(

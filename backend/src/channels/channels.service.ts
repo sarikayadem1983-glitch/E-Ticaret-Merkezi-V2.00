@@ -1,3 +1,5 @@
+import { CHANNEL_MODULES, type ModuleCode } from '../plans/modules.catalog.js';
+import { TenantsService } from '../tenants/tenants.service.js';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -83,7 +85,27 @@ export class ChannelsService {
     @InjectPrisma() private readonly prisma: TenantPrismaClient,
     @Inject(CREDENTIAL_CIPHER) private readonly cipher: CredentialCipher | null,
     private readonly limits: PlanLimitsService,
+    private readonly tenants: TenantsService,
   ) {}
+
+  /**
+   * OPS-04: a marketplace that is sold as a portal needs that portal open.
+   * Carriers and channels without a portal belong to the panel.
+   */
+  async assertPortal(channel: string): Promise<void> {
+    if (!CHANNEL_MODULES.includes(channel as ModuleCode)) return;
+    const open = await this.tenants.hasModule(
+      this.prisma,
+      TenantContext.requireTenantId(),
+      channel as ModuleCode,
+    );
+    if (!open) {
+      throw new ForbiddenException({
+        code: 'PRODUCT_NOT_SUBSCRIBED',
+        message: 'Bu pazaryeri portalı hesabınızda kapalı',
+      });
+    }
+  }
 
   /** SUB-01: active, not deleted channel accounts of the current tenant (plan usage). */
   countActiveAccounts(): Promise<number> {
@@ -203,6 +225,7 @@ export class ChannelsService {
     dto: CreateChannelAccountDto,
   ) {
     await this.assertManager(user, companyId);
+    await this.assertPortal(dto.channel);
     const cipher = this.requireCipher();
     const { values, hint } = this.credentials(dto.channel, dto.credentials);
     const id = randomUUID();
@@ -212,7 +235,9 @@ export class ChannelsService {
       values,
     );
     const row = await this.write(async (tx) => {
-      await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
+      await this.limits.assertCanAdd(tx, 'channelAccounts', () =>
+        activeAccounts(tx),
+      );
       const created = await this.repository.create(tx, {
         id,
         companyId,
@@ -268,7 +293,9 @@ export class ChannelsService {
       const before = await this.repository.find(companyId, id, tx);
       if (!before) throw notFound();
       if (dto.isActive === true && !before.isActive) {
-        await this.limits.assertCanAdd(tx, 'channelAccounts', () => activeAccounts(tx));
+        await this.limits.assertCanAdd(tx, 'channelAccounts', () =>
+          activeAccounts(tx),
+        );
       }
       const updated = await this.repository.update(tx, companyId, id, {
         name: dto.name,
@@ -328,6 +355,8 @@ export class ChannelsService {
     const cipher = this.requireCipher();
     const row = await this.repository.findSecret(companyId, id);
     if (!row) throw notFound();
+    // OPS-04: no caller can reach a marketplace whose portal is closed.
+    await this.assertPortal(row.channel);
     return cipher.decrypt(
       { tenantId: row.tenantId, accountId: row.id, channel: row.channel },
       toEncrypted(row),

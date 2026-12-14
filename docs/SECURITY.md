@@ -403,3 +403,13 @@ Tasarım: `docs/superpowers/specs/2026-12-13-ops04-platform-admin-design.md`.
 - Tüm hatalar aynı 401'i döner. Her deneme kontrolden önce sayılır; 5 hatada 15 dakika kilit. IP başına dakikada 30 istek. TOTP adımı tek kullanımlıktır.
 - `platform_audit_logs` yalnız eklemeye açıktır (tetikleyici ve rol yetkisi).
 - Bilinen sınır: e-postayı bilen biri hatalı denemelerle yöneticiyi 15 dakikalığına kilitleyebilir.
+
+## Portal erişimi (OPS-04, aşama 2)
+
+- Portallar `efatura`, `panel`, `trendyol`. Mağazada `tenant_modules` satırı yoksa erişim eskisi gibidir: `panel` `pazarvision_enabled`'dan; `efatura` FaturaKes planından veya panele dahil olarak; `trendyol` iki üründen birinden (FaturaKes sipariş çeker).
+- Satır varsa yalnız `active` ve dönemi bitmemiş olan açıktır. `trendyol` `panel` ister (hiç paneli olmamış fatura-only mağaza hariç). Kontrol her istekte sunucudadır; kanal kimlik bilgisi de kapalı portalda çözülmez.
+- Son açık portal kapatılamaz (mağazayı kapatmak askıya almaktır). Portal satırının ezdiği `set-product` değişikliği reddedilir.
+- Aşama 4 notu: varsayılan açık bir portala `pending_payment` satırı yazmak ödeme bitene kadar onu kapatır.
+- Kapalı pazaryeri portalı: uçlar ve yeni kanal hesabı 403, kuyruktaki senkron işi `CHANNEL_PORTAL_CLOSED` ile düşer. Veri silinmez; uygulama rolü satır silemez.
+- Her değişiklik mağazanın denetim kaydına yazılır. Değiştiren uç henüz yoktur (aşama 3).
+- Bilinen sınır: kuyrukta bekleyen içe aktarma işi `panel` kapansa da tamamlanır.

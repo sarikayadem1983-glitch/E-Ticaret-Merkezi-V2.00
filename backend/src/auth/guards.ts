@@ -1,3 +1,4 @@
+import type { ModuleCode } from '../plans/modules.catalog.js';
 import {
   CanActivate,
   ExecutionContext,
@@ -11,6 +12,7 @@ import { TenantContext } from '../tenancy/tenant-context.js';
 import {
   type AuthenticatedRequest,
   IS_PUBLIC,
+  MODULE_KEY,
   PERMISSIONS,
   PRODUCTS_KEY,
 } from './decorators.js';
@@ -136,7 +138,15 @@ export class ProductGuard implements CanActivate {
     const tid = ctx.switchToHttp().getRequest<AuthenticatedRequest>().user?.tid;
     if (!tid) throw new ForbiddenException('Yetki yok');
     const products = await this.tenants.products(this.prisma, tid);
-    if (products && allowed.some((p) => hasProduct(products, p))) return true;
+    if (products && allowed.some((p) => hasProduct(products, p))) {
+      const module = this.reflector.getAllAndOverride<ModuleCode | undefined>(
+        MODULE_KEY,
+        targets,
+      );
+      if (!module || (await this.tenants.hasModule(this.prisma, tid, module))) {
+        return true;
+      }
+    }
     throw new ForbiddenException({
       code: 'PRODUCT_NOT_SUBSCRIBED',
       message: 'Bu özellik hesabınızın aboneliğinde yok',
