@@ -27,7 +27,7 @@ describe('product scope (FKC-03)', () => {
   });
 
   it('keeps FaturaKes pages and sends the rest home', () => {
-    for (const p of ['/e-invoices', '/e-invoices/x', '/companies/1/e-invoice', '/users', '/plan', '/profile']) {
+    for (const p of ['/e-invoices', '/e-invoices/x', '/companies/1/e-invoice', '/users', '/plan', '/profile', '/support-access']) {
       expect(isPageInScope('faturakes', p)).toBe(true);
     }
     for (const p of ['/dashboard', '/products', '/orders/1', '/stock', '/e-invoicesx']) {

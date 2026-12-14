@@ -9,6 +9,7 @@ import {
   Contact,
   FileText,
   LayoutDashboard,
+  LifeBuoy,
   Package,
   ShoppingCart,
   Sparkles,
@@ -49,6 +50,8 @@ const PROFILE_ITEM = NAV[NAV.length - 1];
 /** Shown only to members who manage users; the backend checks again. */
 const USERS_ITEM = { href: '/users', label: 'Kullanıcılar', icon: Users };
 const PLAN_ITEM = { href: '/plan', label: 'Paket', icon: BadgeCheck };
+/** OPS-04: only the owner may answer; the backend checks. */
+const SUPPORT_ITEM = { href: '/support-access', label: 'Destek erişimi', icon: LifeBuoy };
 /** FKC-02: e-invoice screens for members with einvoice:manage; the backend checks again. */
 const EINVOICE_ITEM = {
   href: '/e-invoices',
@@ -77,12 +80,14 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     items = [
       ...(canInvoice ? [EINVOICE_ITEM] : []),
       COMPANIES_ITEM,
-      ...(manage ? [USERS_ITEM, PLAN_ITEM] : []),
+      ...(manage ? [USERS_ITEM, PLAN_ITEM, SUPPORT_ITEM] : []),
       PROFILE_ITEM,
     ];
   } else {
     const base = canInvoice ? [...NAV.slice(0, 4), EINVOICE_ITEM, ...NAV.slice(4)] : NAV;
-    items = manage ? [...base.slice(0, 2), USERS_ITEM, ...base.slice(2), PLAN_ITEM] : base;
+    items = manage
+      ? [...base.slice(0, 2), USERS_ITEM, ...base.slice(2), PLAN_ITEM, SUPPORT_ITEM]
+      : base;
   }
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">

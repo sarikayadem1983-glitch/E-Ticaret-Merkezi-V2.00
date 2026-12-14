@@ -12,6 +12,7 @@ import { PlansService } from '../plans/plans.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { TenantsService } from '../tenants/tenants.service.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import { REQUEST_TTL_MS } from './support-access.service.js';
 
 export const STORES_PER_PAGE = 20;
 
@@ -72,6 +73,26 @@ export class PlatformStoresService {
       const owners = await this.memberships.ownerEmails();
       const changed = await this.prisma.$transaction(async (tx) => {
         if (!(await this.tenants.setActive(tx, tenantId, active))) return false;
+        // Consent given before a suspension does not survive it.
+        const revoked = active
+          ? 0
+          : (
+              await tx.supportAccessGrant.updateMany({
+                // Only what is still open: lapsed history stays as it was.
+                where: {
+                  OR: [
+                    { status: 'approved', expiresAt: { gt: new Date() } },
+                    {
+                      status: 'pending',
+                      createdAt: {
+                        gt: new Date(Date.now() - REQUEST_TTL_MS),
+                      },
+                    },
+                  ],
+                },
+                data: { status: 'revoked', revokedAt: new Date() },
+              })
+            ).count;
         await this.audit.record(
           {
             action: 'UPDATE',
@@ -81,7 +102,12 @@ export class PlatformStoresService {
             actorUserId: null,
             origin: false,
             before: { active: !active },
-            after: { active, reason, platformAdminId: adminId },
+            after: {
+              active,
+              reason,
+              platformAdminId: adminId,
+              ...(revoked ? { revokedSupportGrants: revoked } : {}),
+            },
           },
           tx,
         );

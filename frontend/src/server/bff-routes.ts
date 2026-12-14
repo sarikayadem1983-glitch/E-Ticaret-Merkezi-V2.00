@@ -57,6 +57,10 @@ const ROUTES: readonly BffRoute[] = [
   // OPS-04: portals bought one by one (test payment only).
   { method: 'GET', path: /^billing\/portals$/ },
   { method: 'POST', path: /^billing\/portals\/(checkout|test-payment)$/, body: true },
+  // OPS-04: the owner answers support access requests; password and 2FA code in the body.
+  { method: 'GET', path: /^support-access$/ },
+  { method: 'POST', path: new RegExp(`^support-access/${UUID}/approve$`), body: true },
+  { method: 'POST', path: new RegExp(`^support-access/${UUID}/(reject|revoke)$`) },
   { method: 'GET', path: /^auth\/memberships$/ },
   // USR-19: ask for a new verification e-mail (no body; the backend uses the session user).
   { method: 'POST', path: /^auth\/email\/verification$/ },

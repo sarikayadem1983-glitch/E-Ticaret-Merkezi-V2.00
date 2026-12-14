@@ -244,6 +244,17 @@ export class TwoFactorService {
     };
   }
 
+  /** Whether the account asks for a second factor. */
+  async isEnabled(userId: string): Promise<boolean> {
+    const account = await TenantContext.runAsSystem(() =>
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { totpEnabled: true },
+      }),
+    );
+    return account?.totpEnabled === true;
+  }
+
   /** Verifies a TOTP or single-use recovery code for an active 2FA user (atomic replay/reuse protection). */
   async verifyAndConsumeCode(
     userId: string,

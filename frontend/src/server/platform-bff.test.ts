@@ -57,6 +57,20 @@ describe('platform operator BFF (OPS-04)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('forwards only the fixed support views, and reads only', async () => {
+    fetchMock.mockImplementation(async () => json(200, { data: [] }));
+    const cookie = { cookie: `tm_platform=${TOKEN}` };
+    const get = (path: string) =>
+      GET(new Request(`${APP}/api/platform/${path}?page=2`, { headers: cookie }), ctx(path));
+    expect((await get('support')).status).toBe(200);
+    expect((await get(`support/${ID}/orders`)).status).toBe(200);
+    expect(fetchMock.mock.calls[1][0]).toBe(`platform/support/${ID}/orders`);
+    expect(String(fetchMock.mock.calls[1][1].search)).toBe('page=2');
+    expect((await get(`support/${ID}/credentials`)).status).toBe(404);
+    expect((await post(`support/${ID}/orders`, {}, cookie)).status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('asks for a sign-in without its cookie, even with a store session', async () => {
     const res = await GET(
       new Request(`${APP}/api/platform/stores`, { headers: { cookie: 'tm_sid=abc' } }),

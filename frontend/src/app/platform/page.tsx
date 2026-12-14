@@ -1,7 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { PlatformSupport } from '@/components/platform-support';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,6 +70,7 @@ export default function PlatformPage() {
   const [login, setLogin] = useState({ email: '', password: '', code: '' });
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
 
   const stores = useQuery({
     queryKey: ['platform-stores', search, page],
@@ -171,6 +173,13 @@ export default function PlatformPage() {
         code,
       });
       return store.isActive ? 'Mağaza askıya alındı' : 'Mağaza açıldı';
+    });
+
+  const askSupport = (store: Store) =>
+    run(async () => {
+      await api('support', { tenantId: store.id, reason: reason.trim() });
+      await qc.invalidateQueries({ queryKey: ['platform-support'] });
+      return 'Destek talebi açıldı; mağaza sahibinin onayı bekleniyor';
     });
 
   return (
@@ -283,6 +292,14 @@ export default function PlatformPage() {
             >
               {s.isActive ? 'Askıya al' : 'Geri aç'}
             </Button>
+            <Button
+              variant="outline"
+              className="h-10"
+              disabled={busy || !reason.trim() || !s.isActive}
+              onClick={() => void askSupport(s)}
+            >
+              Destek iste
+            </Button>
           </li>
         ))}
       </ul>
@@ -314,6 +331,8 @@ export default function PlatformPage() {
           Sonraki
         </Button>
       </div>
+
+      <PlatformSupport api={api} />
     </main>
   );
 }
