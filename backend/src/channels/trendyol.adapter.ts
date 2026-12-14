@@ -478,6 +478,42 @@ export class TrendyolAdapter implements ChannelAdapter {
     return [...values].map(([externalId, name]) => ({ externalId, name }));
   }
 
+  /** INT-TY-01b-2: brand id by exact name (the search is case sensitive). */
+  async findBrand(
+    credentials: Readonly<Record<string, string>>,
+    name: string,
+  ): Promise<number | null> {
+    const body = await this.getJson(
+      credentials,
+      () =>
+        `/integration/product/brands/by-name?name=${encodeURIComponent(name)}`,
+    );
+    if (body === null) return null;
+    if (!Array.isArray(body)) throw badShape();
+    const hit = (body as Record<string, unknown>[]).find(
+      (b) => b?.name === name,
+    );
+    return numericId(hit?.id) ? Number(hit?.id) : null;
+  }
+
+  /** INT-TY-01b-2: WRITES new products; the result is a batch to be polled. */
+  async createProducts(
+    credentials: Readonly<Record<string, string>>,
+    items: readonly object[],
+  ): Promise<string> {
+    const body = (await this.request(
+      credentials,
+      (id) => `/integration/product/sellers/${id}/v2/products`,
+      'POST',
+      { items },
+    )) as { batchRequestId?: unknown } | null;
+    const batchId = body?.batchRequestId;
+    if (typeof batchId !== 'string' || !/^[A-Za-z0-9-]{1,100}$/.test(batchId)) {
+      throw badShape();
+    }
+    return batchId;
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,

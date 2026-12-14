@@ -23,6 +23,10 @@ export interface SyncStats {
   stockSeeded?: number;
   /** INT-TY-02a: variants that already had local stock history (kept, not overwritten). */
   stockKept?: number;
+  /** INT-TY-01b-2: products not sent because data is missing. */
+  incomplete?: number;
+  /** INT-TY-01b-2: products not sent because their barcodes were sent recently. */
+  recentlySent?: number;
   /** INT-TY-02b: items written to the channel in one batch request. */
   pushSent?: number;
   /** INT-TY-02b: items the channel confirmed / rejected in the batch result. */
@@ -104,6 +108,13 @@ export interface SyncKindOptions<P> {
   parse: (raw: unknown) => P;
   /** The handler calls the real marketplace API: refused unless SYNC_LIVE_CALLS=true. */
   usesLiveApi: boolean;
+  /**
+   * The handler must never run twice for one job (it creates records on the
+   * marketplace): a stalled redelivery fails the job instead of calling it
+   * again, and the job cannot be retried (start a new one, which re-checks the
+   * caller's permissions).
+   */
+  once?: boolean;
 }
 
 /** Only the row id travels through Redis; payload and credentials stay in Postgres. */
@@ -134,6 +145,10 @@ export const SYNC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   SYNC_LIVE_CALLS_DISABLED:
     'Canlı pazaryeri çağrıları kapalı (SYNC_LIVE_CALLS). Resmî limit doğrulanınca açılır.',
   SYNC_INVALID_PAYLOAD: 'İş verisi geçersiz.',
+  SYNC_OUTCOME_UNKNOWN:
+    'İş yarıda kaldı; pazaryerine gönderim yapılmış olabilir. Satıcı panelinden kontrol edin.',
+  SYNC_PUBLIC_IMAGES_NOT_CONFIGURED:
+    'Ürün görselleri için kalıcı HTTPS adresi ayarlanmamış (alan adı gerekli).',
   SYNC_QUEUE_UNAVAILABLE: 'İş kuyruğa alınamadı; tekrar deneyin.',
   SYNC_RATE_LIMIT_UNAVAILABLE: 'Hız sınırı deposuna ulaşılamadı.',
   SYNC_UNKNOWN_KIND: 'Bu iş türü bu sürümde tanımlı değil.',

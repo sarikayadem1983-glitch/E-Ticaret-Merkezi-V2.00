@@ -27,5 +27,9 @@ CAT-06 kanal kategori/özellik tabloları, eşleştirme ve listeleme hazırlık 
 
 - **A:** ağaç ve kategori özelliklerini senkron işiyle çekme (salt okuma).
 - **B:** eşleştirme ekranı (kategori, özellik, ürün değerleri, hazırlık listesi).
-- **C:** ürün oluşturma işi ve ucu (CRITICAL: canlı mağazaya yazar).
-- **D:** genel görsel ucu ve "Trendyol'da oluştur" düğmesi.
+- **C + D (tek PR, CRITICAL):** ürün oluşturma işi ve ucu (canlı mağazaya yazar), genel görsel ucu, "Trendyol'da oluştur" düğmesi. İş görsel adresi olmadan çalışamadığı için birlikte.
+
+## Uygulamada değişen (2026-12-14)
+
+- Görsel adresi panel alan adındadır (`/api/listing-images/{token}`); panel backend'e iletir. Backend'in internete açılmaması kuralı korunur.
+- İş yerel ref yazmaz: onaydan önce "bağlı" saymak, reddedilen ürünün yeniden gönderilmesini engellerdi. Ürün çekme barkodla bağlar.

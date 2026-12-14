@@ -16,7 +16,7 @@ const SELECT = 'h-10 w-full rounded-md border bg-background px-2 text-sm';
 
 /**
  * INT-TY-01b-2: what a product still needs before it can be listed on Trendyol,
- * and the forms to fill it in. Nothing is sent to Trendyol from here.
+ * the forms to fill it in, and the confirmed "create on Trendyol" action.
  */
 export function TrendyolListingCard({
   companyId,
@@ -35,6 +35,7 @@ export function TrendyolListingCard({
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [confirming, setConfirming] = useState(false);
 
   const readiness = useQuery({
     queryKey: ['trendyol-listing', productId, categoryId],
@@ -88,7 +89,7 @@ export function TrendyolListingCard({
       <CardHeader>
         <CardTitle>Trendyol listeleme hazırlığı</CardTitle>
         <CardDescription>
-          {"Kategori ve özellik eşleştirmesi. Bu karttan Trendyol'a hiçbir şey gönderilmez."}
+          {"Kategori ve özellik eşleştirmesi. Ürün yalnızca onaylarsanız Trendyol'a gönderilir."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -104,6 +105,44 @@ export function TrendyolListingCard({
               <li key={i}>{m.message}</li>
             ))}
           </ul>
+        )}
+
+        {canManage && state?.ready && (
+          <div className="space-y-2">
+            {!confirming ? (
+              <Button className="h-10" onClick={() => setConfirming(true)}>
+                {"Trendyol'da oluştur"}
+              </Button>
+            ) : (
+              <>
+                <p className="text-sm">
+                  {
+                    "Bu ürün Trendyol mağazanızda gerçekten oluşturulacak (satış fiyatı ve satılabilir stokla). Onaylıyor musunuz?"
+                  }
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    className="h-10"
+                    disabled={act.isPending}
+                    onClick={() => {
+                      setConfirming(false);
+                      act.mutate({
+                        path: `${pulls}/products-create`,
+                        method: 'POST',
+                        body: { productIds: [productId] },
+                        done: 'Gönderim başlatıldı; sonucu Entegrasyonlar sayfasındaki işlerden izleyin. Trendyol onayından sonra ürün çekme ile bağlayın.',
+                      });
+                    }}
+                  >
+                    Evet, oluştur
+                  </Button>
+                  <Button variant="outline" className="h-10" onClick={() => setConfirming(false)}>
+                    Vazgeç
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         )}
 
         {categoryId && (

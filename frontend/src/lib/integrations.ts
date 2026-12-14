@@ -109,6 +109,8 @@ export function statsSummary(stats: Record<string, number>): string {
     ['unchanged', 'değişmedi'],
     ['stale', 'eski sürüm'],
     ['skipped', 'atlandı'],
+    ['incomplete', 'ürün eksik bilgili'],
+    ['recentlySent', 'ürün yakın zamanda gönderilmiş'],
     ['pricesSet', 'fiyat yazıldı'],
     ['stockSeeded', 'açılış stoğu girildi'],
     ['stockKept', 'yerel stok korundu'],

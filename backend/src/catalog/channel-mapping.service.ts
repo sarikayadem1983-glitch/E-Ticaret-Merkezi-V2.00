@@ -720,6 +720,66 @@ export class ChannelMappingService {
     return { data: { productId, channel, values: saved } };
   }
 
+  /**
+   * INT-TY-01b-2: the mapped category of a product and its attributes with the
+   * mappings and stored values. Null when the category is not usably mapped.
+   * No user check.
+   */
+  async listingAttributes(
+    productId: string,
+    categoryId: string | null,
+    channelCode: string,
+  ) {
+    const db = this.prisma as unknown as PrismaTx;
+    const target = await this.productTarget(
+      categoryId,
+      this.channel(channelCode),
+      db,
+    );
+    if (!target || target.deletedAt || !target.isLeaf) return null;
+    const [attrs, values] = await Promise.all([
+      db.channelCategoryAttribute.findMany({
+        where: { channelCategoryId: target.id, ...LIVE },
+        select: {
+          id: true,
+          externalId: true,
+          required: true,
+          variesByVariant: true,
+          allowCustom: true,
+          allowedValues: true,
+          attributeMappings: { select: { attributeId: true } },
+        },
+        orderBy: { externalId: 'asc' },
+      }),
+      db.productChannelAttributeValue.findMany({
+        where: { productId },
+        select: {
+          channelCategoryAttributeId: true,
+          valueExternalId: true,
+          value: true,
+        },
+      }),
+    ]);
+    const byAttribute = new Map(
+      values.map((v) => [v.channelCategoryAttributeId, v]),
+    );
+    return {
+      categoryExternalId: target.externalId,
+      attributes: attrs.map((a) => ({
+        externalId: a.externalId,
+        required: a.required,
+        variesByVariant: a.variesByVariant,
+        allowCustom: a.allowCustom,
+        attributeId: a.attributeMappings[0]?.attributeId ?? null,
+        values: a.allowedValues as unknown as {
+          externalId: string;
+          name: string;
+        }[],
+        productValue: byAttribute.get(a.id),
+      })),
+    };
+  }
+
   /** What blocks listing the product on the channel. Empty `missing` = ready. */
   async readiness(user: AuthUser, productId: string, channelCode: string) {
     const channel = this.channel(channelCode);

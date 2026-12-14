@@ -308,6 +308,7 @@ export class SyncService {
       });
     }
     if (row.status === 'succeeded') throw notRetryable('SYNC_JOB_NOT_FAILED');
+    if (kind.options.once) throw notRetryable('SYNC_JOB_NOT_RETRYABLE');
     if (row.status !== 'failed') {
       const state = row.runToken
         ? await this.queue.jobState(kind.definition, row.runToken).catch(() => {
@@ -439,6 +440,7 @@ export class SyncService {
         payload: true,
         stats: true,
         startedAt: true,
+        status: true,
         channelAccount: {
           select: { channel: true, isActive: true, deletedAt: true },
         },
@@ -487,6 +489,9 @@ export class SyncService {
       throw new UnrecoverableError(code);
     };
 
+    if (entry.options.once && job.status === 'running') {
+      return fail('SYNC_OUTCOME_UNKNOWN');
+    }
     const account = job.channelAccount;
     if (!account.isActive || account.deletedAt) {
       return fail('CHANNEL_ACCOUNT_INACTIVE');
@@ -632,13 +637,17 @@ export class SyncService {
   }
 }
 
-function notRetryable(code: 'SYNC_JOB_NOT_FAILED' | 'SYNC_JOB_ACTIVE') {
+function notRetryable(
+  code: 'SYNC_JOB_NOT_FAILED' | 'SYNC_JOB_ACTIVE' | 'SYNC_JOB_NOT_RETRYABLE',
+) {
   return new ConflictException({
     code,
     message:
-      code === 'SYNC_JOB_ACTIVE'
-        ? 'İş hâlâ kuyrukta veya çalışıyor'
-        : 'Yalnızca başarısız işler yeniden denenebilir',
+      code === 'SYNC_JOB_NOT_RETRYABLE'
+        ? 'Bu iş yeniden denenemez; ürün sayfasından yeni gönderim başlatın'
+        : code === 'SYNC_JOB_ACTIVE'
+          ? 'İş hâlâ kuyrukta veya çalışıyor'
+          : 'Yalnızca başarısız işler yeniden denenebilir',
   });
 }
 

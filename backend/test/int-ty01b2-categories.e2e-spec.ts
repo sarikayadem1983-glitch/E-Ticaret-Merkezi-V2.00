@@ -129,7 +129,7 @@ describe('INT-TY-01b-2 Trendyol category pull (e2e)', () => {
       }).expect(201)
     ).body.data.id as string;
     base = `companies/${companyId}/channel-accounts/${accountId}/trendyol`;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app?.close();

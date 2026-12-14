@@ -139,6 +139,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'PUT', path: new RegExp(`^channel-attributes/${UUID}/mapping$`), body: true },
   { method: 'GET', path: new RegExp(`^products/${UUID}/channel-readiness/trendyol$`) },
   { method: 'PUT', path: new RegExp(`^products/${UUID}/channel-values/trendyol$`), body: true },
+  // INT-TY-01b-2: CREATES new products on Trendyol (manual, confirmed).
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-create$`), body: true },
   // INT-TY-02a: Trendyol stock + price into the app (read-only towards Trendyol).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-pull$`) },
   // INT-TY-03a/b: read-only order and return (claim) pulls; local stock follows.
