@@ -54,6 +54,39 @@ export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = [
       { key: 'apiSecret', label: 'API Secret', secret: true, maxLength: 200 },
     ],
   },
+  {
+    code: 'hepsiburada',
+    name: 'Hepsiburada',
+    credentialFields: [
+      {
+        key: 'merchantId',
+        label: 'Mağaza ID',
+        secret: true,
+        maxLength: 36,
+        pattern: /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i,
+      },
+      {
+        key: 'username',
+        label: 'API kullanıcı adı',
+        secret: true,
+        maxLength: 200,
+        pattern: /^[^:\r\n]+$/,
+      },
+      {
+        key: 'password',
+        label: 'API şifresi (servis anahtarı)',
+        secret: true,
+        maxLength: 256,
+      },
+      {
+        key: 'userAgent',
+        label: 'Entegratör User-Agent',
+        secret: true,
+        maxLength: 200,
+        pattern: /^[ -~]+$/,
+      },
+    ],
+  },
 ];
 
 export function channelDefinition(code: string): ChannelDefinition | undefined {

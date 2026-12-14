@@ -174,11 +174,15 @@ export class HepsiburadaSettlementFetcher implements SettlementFetcher {
     url.searchParams.set('endDate', window.endDate.toISOString());
 
     const basic = Buffer.from(`${username}:${password}`, 'utf8').toString('base64');
+    const userAgent = str(credentials.userAgent);
     const res = await this.fetchFn(url.toString(), {
       method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: `Basic ${basic}`,
         Accept: 'application/json',
+        ...(userAgent && { 'User-Agent': userAgent }),
       },
     });
     if (!res.ok) {
