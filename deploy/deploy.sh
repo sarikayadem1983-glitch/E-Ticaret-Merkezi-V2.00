@@ -125,7 +125,7 @@ case "${1:-}" in
     "${DC[@]}" up -d --no-build postgres redis minio
     wait_healthy postgres
     if [ -n "$PREV" ]; then
-      bash ./backup.sh "$BACKUP_DIR"
+      bash ./backup.sh "$BACKUP_DIR" "${BACKUP_KEEP:-14}"
     fi
     MIG_BEFORE="$(migrations)"
     # Old code must not run against the new schema: stop workers/API before migrating.

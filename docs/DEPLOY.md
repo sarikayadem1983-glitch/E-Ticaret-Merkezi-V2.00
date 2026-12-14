@@ -83,11 +83,27 @@ yeni tablo/indeks; eski kodun okumadığı) doğrulandıysa.
 3. MinIO verisi `objects.tar`, `SHA256SUMS`.
 4. Yarım kalan yedek klasörü silinir. Saklama yalnızca kendi `backup-*` klasörlerini temizler; saklama sayısı ≥ 1.
 
-**Kapsam dışı (OPS-03 kurulumunda):** sunucu dışına kopya (`backup-1`) ve zamanlayıcı; WAL arşivi + `pg_basebackup`
+**Zamanlanmış yedek:** `deploy/host/pazarvision-backup.timer` her gece 03:00'te `deploy/host/pv-backup` betiğini çalıştırır:
+`backup.sh` + (ayarlıysa) `backup-1`'e `age` ile şifreli kopya. Kurulum §7 adım 5. Sonuç:
+`journalctl -u pazarvision-backup`; başarısızlık `systemctl --failed` içinde görünür.
+
+**Kapsam dışı (OPS-03 kurulumunda):** başarısız yedek için e-posta uyarısı; WAL arşivi + `pg_basebackup`
 ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
 doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
 
-Yeni bir kümeye tam geri yükleme provası: `database/scripts/restore-rehearsal.sh` (BACKUP.md).
+**Bu yedeklerden geri yükleme** (`restore-rehearsal.sh` yalnız dev yedek biçimini okur, bunlarda kullanılmaz):
+
+1. Kopyayı aç: `age -d -i anahtar.txt backup-….tar.age | tar -xf -`, klasörde `sha256sum -c SHA256SUMS`.
+2. `secrets.env` dosyasını çevrimdışı kopyadan yerine koy. Hiçbir yedekte yoktur; `CHANNEL_KEKS` ve
+   `TOTP_ENCRYPTION_KEY` olmadan pazaryeri kimlik bilgileri ve 2FA okunamaz.
+3. Sunucuda **root** olarak, `/opt/pazarvision` içinde: `set -a; . /etc/pazarvision/deploy.env; set +a; export APP_TAG=<sha>`.
+   Boş kümede `deploy/deploy-host.sh init`; backend kapalıyken
+   `docker compose -f deploy/docker-compose.prod.yml exec -T postgres pg_restore -U postgres -d ticaret_merkezi --clean --if-exists < db.dump`.
+4. MinIO durdurulmuşken (arşivin kökü `/data`'dır; birim adı `pazarvision_minio-data`):
+   `docker run --rm -i -v pazarvision_minio-data:/data alpine tar -C /data -xf - < objects.tar`.
+5. `deploy/deploy-host.sh deploy <sha>`, sonra giriş ve bir görselle kontrol.
+
+Bu adımlar sunucuda henüz denenmedi; ilk kurulumda bir kez tatbikat yapılır.
 
 ## 5. Migration sonrası rollback güvenliği
 
@@ -138,7 +154,21 @@ bash deploy/deploy.sh deploy <etiket>
 4. `deploy-host.sh init`, ardından Actions → Deploy (sha).
    `storage` ağı sabit `172.31.0.0/24` kullanır; sunucuda çakışan bir Docker ağı varsa `deploy.env` içinde
    `STORAGE_SUBNET` / `STORAGE_GATEWAY` ile değiştirilir (Caddy kuralı aynı değişkenleri okur).
-5. Yedeklerin sunucu dışına kopyalanması (`backup-1`, OPS-03) ve zamanlayıcı — OPS-03 kurulum adımı.
+5. Yedek zamanlayıcısı (root):
+   - `apt install age`. Anahtar çifti **kendi bilgisayarınızda** üretilir (`age-keygen`); açık anahtar `deploy.env`
+     içine `BACKUP_AGE_RECIPIENT` olarak yazılır, özel anahtar sunuculara konmaz, çevrimdışı saklanır
+     (kaybı = kopyalar açılamaz).
+   - App sunucusunda root anahtarı (zamanlayıcı parola soramaz): `ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519`.
+   - `backup-1`: ayrı bir kullanıcı (`pvbackup`) ve onun yazabildiği klasör;
+     `install -o root -g root -m 755 pv-receive /usr/local/sbin/`; kullanıcının `authorized_keys` satırı:
+     `command="/usr/local/sbin/pv-receive /srv/pazarvision-backups",restrict <root açık anahtarı>`.
+     Bu anahtar yalnız yeni kopya ekleyebilir; okuyamaz, silemez, ezemez.
+   - `known_hosts` bir kez elle doğrulanır. `deploy.env`: `BACKUP_REMOTE=pvbackup@host`.
+   - Saklama `backup-1` üzerinde (35 gün, KVKK politikası), günlük cron:
+     `find /srv/pazarvision-backups -name 'backup-*.tar.age*' -mtime +35 -delete`.
+   - `cp deploy/host/pazarvision-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload &&
+     systemctl enable --now pazarvision-backup.timer`; ilk koşu elle: `systemctl start pazarvision-backup`.
+   - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
 
@@ -147,5 +177,5 @@ bash deploy/deploy.sh deploy <etiket>
 | MinIO root anahtarı = uygulama anahtarı (en az yetkili servis hesabı yok) | Düşük (yazma yalnız `storage` ağından) | Prod kurulumunda `mc admin user add` + bucket politikası |
 | Taban imajlar ve Actions digest ile sabitlenmemiş | Düşük | Prod öncesi digest sabitleme + Dependabot |
 | Secret'lar servis bazında ayrılmamış (postgres/redis/minio tüm `secrets.env`'i alır) | Düşük | Servis başına env dosyası |
-| Yedekler aynı sunucuda; PITR yok | Orta | OPS-03 kurulumu: `backup-1` kopyası, zamanlayıcı, WAL + taban yedek |
+| PITR yok (en çok 24 saatlik veri kaybı); başarısız yedek e-postayla bildirilmiyor | Orta | OPS-03 kurulumu: WAL + taban yedek, uyarı |
 | Deploy giriş kontrolü sabit adresle başarısız giriş kaydı üretir | Düşük | Kabul (`deploy-check@invalid.example`) |

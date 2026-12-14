@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly PazarVision backup
+
+[Timer]
+# 03:00 server time, with some spread; runs late if the server was off.
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
