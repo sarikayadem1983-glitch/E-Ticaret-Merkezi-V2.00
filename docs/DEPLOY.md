@@ -175,7 +175,7 @@ bash deploy/deploy.sh deploy <etiket>
      systemctl enable --now pazarvision-backup.timer`; ilk koşu elle: `systemctl start pazarvision-backup`.
      Uyarı için `app.env` içinde `ALERT_EMAIL` tek bir adres olmalı. Postayı bir kez dene:
      `systemctl start pazarvision-backup-alert` (gerçek e-posta gider). `OnFailure=` zincirini de dene: `deploy.env`
-     içine geçici `BACKUP_SCRIPT=/bin/false` ekle, `systemctl start pazarvision-backup` çalıştır, sonra satırı sil.
+     içine geçici `BACKUP_SCRIPT=/yok` ekle, `systemctl start pazarvision-backup` çalıştır, sonra satırı sil.
    - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
