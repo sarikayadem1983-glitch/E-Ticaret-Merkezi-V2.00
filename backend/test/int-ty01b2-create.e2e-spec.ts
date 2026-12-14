@@ -324,6 +324,24 @@ describe('INT-TY-01b-2 Trendyol product create (e2e)', () => {
       .expect(404);
   });
 
+  it('does not send the same product twice and cannot be retried', async () => {
+    const job = await finish(
+      post(`${base}/products-create`, {
+        productIds: [full],
+      }),
+    );
+    expect(job.stats).toMatchObject({ recentlySent: 1 });
+    expect(created).toHaveLength(1);
+    const rows = (
+      await get(base.replace('/trendyol', '/sync-jobs')).expect(200)
+    ).body.data as { id: string; kind: string }[];
+    const done = rows.find((r) => r.kind === 'trendyol.products.create')!;
+    const retried = await post(
+      `${base.replace('/trendyol', '/sync-jobs')}/${done.id}/retry`,
+    ).expect(409);
+    expect(JSON.stringify(retried.body)).toContain('SYNC_JOB_');
+  });
+
   it('refuses a bad selection, and sends nothing without a public image address', async () => {
     await post(`${base}/products-create`, { productIds: [] }).expect(422);
     await post(`${base}/products-create`, {
@@ -331,7 +349,7 @@ describe('INT-TY-01b-2 Trendyol product create (e2e)', () => {
     }).expect(422);
     delete process.env.PUBLIC_IMAGE_BASE_URL;
     const job = await finish(
-      post(`${base}/products-create`, { productIds: [full] }),
+      post(`${base}/products-create`, { productIds: [bare] }),
     );
     expect(job.status).toBe('failed');
     expect(created).toHaveLength(1);

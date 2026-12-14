@@ -572,11 +572,11 @@ Salt okuma. `categories-pull` gövdesiz: Trendyol kategori ağacını `channel_c
 
 #### POST .../trendyol/products-create (INT-TY-01b-2, canlı mağazaya YAZAR)
 
-Gövde `{ productIds: uuid[] }` (1–20, benzersiz). Yetki: entegrasyon yönetimi + `products:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı seçim aynı dakikada aynı işi döner. İş tek kez denenir. Eksik verili (barkod, başlık ≤100, açıklama, KDV, desi, Trendyol fiyatı, stok satırı, görsel, marka, kategori, zorunlu özellik) veya zaten Trendyol'a bağlı ürün atlanır (`stats.skipped`, `stats.incomplete`); bir varyantı eksik ürünün hiçbir varyantı gönderilmez. `PUBLIC_IMAGE_BASE_URL` (https) + `LISTING_IMAGE_SECRET` (≥32) yoksa iş `SYNC_PUBLIC_IMAGES_NOT_CONFIGURED` ile düşer, hiçbir şey gönderilmez. Yerel bağlantı (ref) yazılmaz: Trendyol onayından sonra ürün çekme barkodla bağlar.
+Gövde `{ productIds: uuid[] }` (1–20, benzersiz). Yetki: entegrasyon yönetimi + `products:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı seçim aynı dakikada aynı işi döner. İş tek kez çalışır: yeniden denenemez (409 `SYNC_JOB_NOT_RETRYABLE`), yarıda kalıp yeniden teslim edilirse `SYNC_OUTCOME_UNKNOWN` ile düşer. Gönderilen barkodlar 4 saat kilitlenir (`stats.recentlySent`). Her varyanta kendi görselleri + ortak görseller gider; görseller gönderimden önce hazırlanır. Eksik verili (barkod, başlık ≤100, açıklama, KDV, desi, Trendyol fiyatı, stok satırı, görsel, marka, kategori, zorunlu özellik) veya zaten Trendyol'a bağlı ürün atlanır (`stats.skipped`, `stats.incomplete`); bir varyantı eksik ürünün hiçbir varyantı gönderilmez. `PUBLIC_IMAGE_BASE_URL` (https) + `LISTING_IMAGE_SECRET` (≥32) yoksa iş `SYNC_PUBLIC_IMAGES_NOT_CONFIGURED` ile düşer, hiçbir şey gönderilmez. Yerel bağlantı (ref) yazılmaz: Trendyol onayından sonra ürün çekme barkodla bağlar.
 
 #### GET /api/listing-images/{token} (panel adresi, oturumsuz)
 
-Trendyol'un indirdiği 1200×1800 JPEG. Token tenant + görsel kimliğinin HMAC imzasıdır; süresizdir, yalnızca o görseli verir. Panel, backend `GET /api/v1/public/listing-images/{token}` ucuna iletir (backend internete açılmaz). Geçersiz token, silinmiş görsel veya ayar yoksa 404; IP başına dakikada 120.
+Trendyol'un indirdiği 1200×1800 JPEG. Token tenant + görsel kimliğinin HMAC imzasıdır; süresizdir, yalnızca o görseli verir. Panel, backend `GET /api/v1/public/listing-images/{token}` ucuna iletir (backend internete açılmaz). Geçersiz token, silinmiş görsel veya ayar yoksa 404; Askıdaki mağazada 404. IP başına dakikada 3000 (geçersiz imzada 30).
 
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/content-push (INT-TY-01b)
 

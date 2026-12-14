@@ -117,6 +117,12 @@ export function validateEnv<T extends Env>(env: T): T {
     problems.push('REDIS_URL production ortamında zorunlu');
   }
 
+  // INT-TY-01b-2: a guessable key would let anyone sign image addresses.
+  if (production && env.LISTING_IMAGE_SECRET) {
+    const reason = weakSecretReason(String(env.LISTING_IMAGE_SECRET));
+    if (reason) problems.push(`LISTING_IMAGE_SECRET zayıf: ${reason}`);
+  }
+
   for (const name of BOOLEAN_FLAGS) {
     const value = env[name];
     if (

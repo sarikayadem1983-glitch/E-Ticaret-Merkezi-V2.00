@@ -55,6 +55,7 @@ const s = {
   STORAGE_ACCESS_KEY: token(15),
   STORAGE_SECRET_KEY: token(32),
   JWT_ACCESS_SECRET: token(48),
+  LISTING_IMAGE_SECRET: token(48),
   SESSION_SECRET: token(48),
   CHANNEL_KEKS: `${kekId}:${randomBytes(32).toString('base64')}`,
   CHANNEL_KEK_ACTIVE: kekId,

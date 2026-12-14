@@ -12,9 +12,17 @@ import { ImagesService } from '../catalog/images.service.js';
 import { ipBucket } from '../rate-limit/client-key.js';
 import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
+import { TenantsService } from '../tenants/tenants.service.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
 import { listingImageConfig, verifyListingImage } from './listing-image-url.js';
 
-const PER_IP = { limit: 120, windowMs: 60_000 };
+// The marketplace downloads hundreds of pictures from a few addresses, so only
+// requests with a bad signature are limited tightly.
+const VALID_PER_IP = { limit: 3000, windowMs: 60_000 };
+const INVALID_PER_IP = { limit: 30, windowMs: 60_000 };
 
 /**
  * Unauthenticated on purpose: the marketplace fetches listing images. Without
@@ -26,6 +34,8 @@ export class ListingImageController {
   constructor(
     private readonly images: ImagesService,
     private readonly limiter: RateLimiterService,
+    private readonly tenants: TenantsService,
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
   ) {}
 
   @Get(':token')
@@ -36,13 +46,20 @@ export class ListingImageController {
   ) {
     const config = listingImageConfig(process.env);
     if (!config) throw new NotFoundException();
-    await this.limiter.hit(`listing-image:${ipBucket(ip)}`, PER_IP);
     const ref =
       token.length <= 200 ? verifyListingImage(config.secret, token) : null;
-    if (!ref) throw new NotFoundException();
-    const body = await TenantContext.run(ref.tenantId, () =>
-      this.images.listingJpeg(ref.imageId),
+    await this.limiter.hit(
+      `listing-image:${ref ? 'ok' : 'bad'}:${ipBucket(ip)}`,
+      ref ? VALID_PER_IP : INVALID_PER_IP,
     );
+    if (!ref) throw new NotFoundException();
+    const body = await TenantContext.run(ref.tenantId, async () => {
+      // A closed or suspended store's pictures are not served any more.
+      if (!(await this.tenants.isActive(this.prisma, ref.tenantId))) {
+        throw new NotFoundException();
+      }
+      return this.images.listingJpeg(ref.imageId);
+    });
     res
       .set({
         'Content-Type': 'image/jpeg',

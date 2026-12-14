@@ -18,6 +18,8 @@ export interface ListingVariant {
   desi: string | null;
   price: string | null;
   quantity: number | undefined;
+  /** This variant's own pictures and the product-wide ones, never another variant's. */
+  imageUrls: string[];
   attributeValues: { attributeId: string; value: string }[];
 }
 
@@ -28,7 +30,6 @@ export interface ListingProduct {
   vatRate: string | null;
   brandId: number;
   categoryId: number;
-  imageUrls: string[];
   attributes: ListingAttribute[];
   variants: ListingVariant[];
 }
@@ -61,6 +62,19 @@ const MAX_DESCRIPTION = 30_000;
 const MAX_SKU = 100;
 export const MAX_IMAGES = 8;
 
+/** A variant shows its own pictures first, then the product-wide ones. */
+export function variantImageIds(
+  images: readonly { id: string; variantId: string | null }[],
+  variantId: string,
+): string[] {
+  return [
+    ...images.filter((i) => i.variantId === variantId),
+    ...images.filter((i) => i.variantId === null),
+  ]
+    .slice(0, MAX_IMAGES)
+    .map((i) => i.id);
+}
+
 const length = (s: string) => Array.from(s).length;
 const same = (a: string, b: string) =>
   a.trim().toLocaleLowerCase('tr-TR') === b.trim().toLocaleLowerCase('tr-TR');
@@ -80,11 +94,11 @@ export function buildListingItems(p: ListingProduct): {
   if (!description || length(description) > MAX_DESCRIPTION)
     problems.add('DESCRIPTION');
   if (p.vatRate === null) problems.add('VAT');
-  if (p.imageUrls.length === 0) problems.add('IMAGE');
   if (p.variants.length === 0) problems.add('VARIANT');
 
   const items: TrendyolCreateItem[] = [];
   for (const v of p.variants) {
+    if (v.imageUrls.length === 0) problems.add('IMAGE');
     if (!v.barcode || !BARCODE.test(v.barcode)) problems.add('BARCODE');
     if (length(v.sku) > MAX_SKU) problems.add('SKU');
     if (v.desi === null) problems.add('DESI');
@@ -127,7 +141,7 @@ export function buildListingItems(p: ListingProduct): {
       listPrice: Number(v.price),
       salePrice: Number(v.price),
       vatRate: Math.round(Number(p.vatRate)),
-      images: p.imageUrls.slice(0, MAX_IMAGES).map((url) => ({ url })),
+      images: v.imageUrls.slice(0, MAX_IMAGES).map((url) => ({ url })),
       attributes,
     });
   }

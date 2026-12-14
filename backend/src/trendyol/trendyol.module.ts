@@ -23,11 +23,13 @@ import { TrendyolPackageStatusController } from './trendyol-package-status.contr
 import { TrendyolClaimsController } from './trendyol-claims.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
+import { TenantsModule } from '../tenants/tenants.module.js';
 
 import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
 
 import { ListingImageController } from './listing-image.controller.js';
 import { TrendyolProductCreate } from './trendyol-product-create.sync.js';
+import { TrendyolSendLock } from './trendyol-send-lock.js';
 
 /** Trendyol sync kinds (INT-TY-*). Registers them with the INT-02 engine. */
 @Module({
@@ -39,6 +41,7 @@ import { TrendyolProductCreate } from './trendyol-product-create.sync.js';
     OrdersModule,
     ChannelsModule,
     RateLimitModule,
+    TenantsModule,
   ],
   controllers: [
     TrendyolController,
@@ -61,6 +64,7 @@ import { TrendyolProductCreate } from './trendyol-product-create.sync.js';
     TrendyolContentPush,
     TrendyolCategoriesSync,
     TrendyolProductCreate,
+    TrendyolSendLock,
   ],
 })
 export class TrendyolModule {}

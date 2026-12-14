@@ -1,23 +1,24 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ChannelMappingService } from '../catalog/channel-mapping.service.js';
 import { ImagesService } from '../catalog/images.service.js';
 import { ProductsService } from '../catalog/products.service.js';
 import type { TrendyolAdapter } from '../channels/trendyol.adapter.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { ExternalRefsRepository } from '../sync/external-refs.repository.js';
-import { SyncError } from '../sync/sync-errors.js';
+import { classifyFailure, SyncError } from '../sync/sync-errors.js';
 import { SyncService } from '../sync/sync.service.js';
 import type { SyncContext } from '../sync/sync.types.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { listingImageConfig, signListingImage } from './listing-image-url.js';
 import {
   buildListingItems,
-  MAX_IMAGES,
   type TrendyolCreateItem,
+  variantImageIds,
 } from './listing-item.js';
 import { TRENDYOL_ADAPTER } from './trendyol-products.sync.js';
+import { TrendyolSendLock } from './trendyol-send-lock.js';
 import { TRENDYOL_PRICE_CHANNEL } from './trendyol-stock-price.sync.js';
 
 export const TRENDYOL_PRODUCT_CREATE = 'trendyol.products.create';
@@ -50,6 +51,8 @@ export function parseCreatePayload(raw: unknown): CreatePayload {
  */
 @Injectable()
 export class TrendyolProductCreate implements OnModuleInit {
+  private readonly logger = new Logger(TrendyolProductCreate.name);
+
   constructor(
     private readonly sync: SyncService,
     private readonly products: ProductsService,
@@ -57,6 +60,7 @@ export class TrendyolProductCreate implements OnModuleInit {
     private readonly images: ImagesService,
     private readonly inventory: InventoryService,
     private readonly refs: ExternalRefsRepository,
+    private readonly locks: TrendyolSendLock,
     @Inject(TRENDYOL_ADAPTER) private readonly adapter: TrendyolAdapter,
   ) {}
 
@@ -65,7 +69,12 @@ export class TrendyolProductCreate implements OnModuleInit {
       TRENDYOL_PRODUCT_CREATE,
       (payload, ctx) => this.run(ctx, payload.productIds),
       // One attempt: a repeated create is never sent on its own.
-      { parse: parseCreatePayload, usesLiveApi: true, attempts: 1 },
+      {
+        parse: parseCreatePayload,
+        usesLiveApi: true,
+        attempts: 1,
+        once: true,
+      },
     );
   }
 
@@ -101,10 +110,7 @@ export class TrendyolProductCreate implements OnModuleInit {
       'variant',
       variantIds,
     );
-    const pictures = await this.images.listingImageIds(
-      rows.map((r) => r.id),
-      MAX_IMAGES,
-    );
+    const pictures = await this.images.listingImages(rows.map((r) => r.id));
     const tenantId = TenantContext.requireTenantId();
     const brands = new Map<string, number | null>();
     const items: TrendyolCreateItem[] = [];
@@ -136,22 +142,43 @@ export class TrendyolProductCreate implements OnModuleInit {
         stats.skipped += 1;
         continue;
       }
+      const mine = pictures.filter((p) => p.productId === row.id);
+      const imageIds = new Map(
+        row.variants.map((v) => [v.id, variantImageIds(mine, v.id)]),
+      );
+      // Built before anything is listed: a broken picture stops the product here,
+      // and the marketplace downloads a ready file.
+      let readable = true;
+      for (const imageId of new Set([...imageIds.values()].flat())) {
+        try {
+          await this.images.listingJpeg(imageId);
+        } catch {
+          readable = false;
+          break;
+        }
+      }
       const built = buildListingItems({
         ...row,
         brandId,
         categoryId: Number(target.categoryExternalId),
         attributes: target.attributes,
-        imageUrls: (pictures.get(row.id) ?? []).map(
-          (imageId) =>
-            `${images.baseUrl}/api/listing-images/${signListingImage(images.secret, { tenantId, imageId })}`,
-        ),
         variants: row.variants.map((v) => ({
           ...v,
           quantity: stock.get(v.id),
+          imageUrls: (imageIds.get(v.id) ?? []).map(
+            (imageId) =>
+              `${images.baseUrl}/api/listing-images/${signListingImage(images.secret, { tenantId, imageId })}`,
+          ),
         })),
       });
-      if (built.problems.length > 0) {
+      if (!readable || built.problems.length > 0) {
         incomplete += 1;
+        stats.skipped += 1;
+        continue;
+      }
+      const barcodes = built.items.map((i) => i.barcode);
+      if (!(await this.locks.take(ctx.channelAccountId, barcodes))) {
+        stats.recentlySent = (stats.recentlySent ?? 0) + 1;
         stats.skipped += 1;
         continue;
       }
@@ -160,9 +187,25 @@ export class TrendyolProductCreate implements OnModuleInit {
     if (incomplete > 0) stats.incomplete = incomplete;
     if (items.length === 0) return;
 
-    await ctx.takeRate();
-    const batchId = await this.adapter.createProducts(ctx.credentials, items);
+    let batchId: string;
+    try {
+      await ctx.takeRate();
+      batchId = await this.adapter.createProducts(ctx.credentials, items);
+    } catch (error) {
+      // Refused outright (or never sent): the barcodes may be sent again. After a
+      // timeout or a network error the outcome is unknown, so they stay locked.
+      if (classifyFailure(error).kind !== 'transient') {
+        await this.locks.release(
+          ctx.channelAccountId,
+          items.map((i) => i.barcode),
+        );
+      }
+      throw error;
+    }
     stats.pushSent = items.length;
+    this.logger.log(
+      `Sync job ${ctx.syncJobId}: Trendyol create batch ${batchId}, ${items.length} item(s)`,
+    );
 
     // After the write nothing may fail the job (no retry, no second send).
     for (let i = 0; i < BATCH_POLLS; i += 1) {

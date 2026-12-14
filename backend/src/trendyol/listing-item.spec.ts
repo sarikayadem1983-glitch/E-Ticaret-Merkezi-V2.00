@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildListingItems, type ListingProduct } from './listing-item.js';
+import {
+  buildListingItems,
+  type ListingProduct,
+  variantImageIds,
+} from './listing-item.js';
 
 const product = (over: Partial<ListingProduct> = {}): ListingProduct => ({
   id: '11111111-1111-4111-8111-111111111111',
@@ -8,7 +12,6 @@ const product = (over: Partial<ListingProduct> = {}): ListingProduct => ({
   vatRate: '10.00',
   brandId: 77,
   categoryId: 2,
-  imageUrls: ['https://img.example/a.jpg'],
   attributes: [
     {
       externalId: '47',
@@ -37,6 +40,7 @@ const product = (over: Partial<ListingProduct> = {}): ListingProduct => ({
       price: '199.90',
       quantity: 3,
       attributeValues: [{ attributeId: 'color', value: 'KIRMIZI' }],
+      imageUrls: ['https://img.example/a.jpg'],
     },
   ],
   ...over,
@@ -74,7 +78,6 @@ describe('buildListingItems', () => {
       product({
         description: '',
         vatRate: null,
-        imageUrls: [],
         variants: [
           {
             id: 'v1',
@@ -84,6 +87,7 @@ describe('buildListingItems', () => {
             price: null,
             quantity: undefined,
             attributeValues: [],
+            imageUrls: [],
           },
         ],
       }),
@@ -118,5 +122,22 @@ describe('buildListingItems', () => {
       }),
     );
     expect(problems.sort()).toEqual(['ATTRIBUTE:47', 'BARCODE', 'TITLE']);
+  });
+});
+
+describe('variantImageIds', () => {
+  it("never shows another variant's picture, own ones first, at most 8", () => {
+    const images = [
+      { id: 'all', variantId: null },
+      { id: 'red', variantId: 'r' },
+      { id: 'blue', variantId: 'b' },
+    ];
+    expect(variantImageIds(images, 'r')).toEqual(['red', 'all']);
+    expect(variantImageIds(images, 'b')).toEqual(['blue', 'all']);
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      id: `${i}`,
+      variantId: null,
+    }));
+    expect(variantImageIds(many, 'r')).toHaveLength(8);
   });
 });

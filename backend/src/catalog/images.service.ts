@@ -124,22 +124,16 @@ export class ImagesService {
     });
   }
 
-  /** INT-TY-01b-2: image ids per product in display order. No user check. */
-  async listingImageIds(
-    productIds: string[],
-    max: number,
-  ): Promise<Map<string, string[]>> {
-    const rows = await this.repository.prisma.productImage.findMany({
+  /**
+   * INT-TY-01b-2: live images of the products in display order, with the
+   * variant each one belongs to (null = the whole product). No user check.
+   */
+  listingImages(productIds: string[]) {
+    return this.repository.prisma.productImage.findMany({
       where: { productId: { in: productIds }, deletedAt: null },
-      select: { id: true, productId: true },
+      select: { id: true, productId: true, variantId: true },
       orderBy: { position: 'asc' },
     });
-    const out = new Map<string, string[]>();
-    for (const r of rows) {
-      const list = out.get(r.productId) ?? [];
-      if (list.length < max) out.set(r.productId, [...list, r.id]);
-    }
-    return out;
   }
 
   /**
@@ -150,7 +144,11 @@ export class ImagesService {
     this.storage.assertEnabled();
     const tenantId = TenantContext.requireTenantId();
     const row = await this.repository.prisma.productImage.findFirst({
-      where: { id: imageId, deletedAt: null, product: { deletedAt: null } },
+      where: {
+        id: imageId,
+        deletedAt: null,
+        product: { deletedAt: null },
+      },
       select: { storageKey: true },
     });
     if (!row) throw notFound('Görsel bulunamadı');
