@@ -87,10 +87,11 @@ yeni tablo/indeks; eski kodun okumadığı) doğrulandıysa.
 `backup.sh` + (ayarlıysa) `backup-1`'e `age` ile şifreli kopya. Kurulum §7 adım 5. Sonuç:
 `journalctl -u pazarvision-backup`; başarısızlık `systemctl --failed` içinde görünür ve
 `pazarvision-backup-alert.service` `ALERT_EMAIL` adresine e-posta yollar (`app.env`; SMTP ayarları uygulamanınki).
-Posta gitmezse uyarı birimi de `failed` olur.
+Posta gitmezse 10 dakika arayla iki kez daha denenir; yine gitmezse uyarı birimi `failed` kalır.
 
-**Uyarının görmediği durumlar:** sunucu kapalı, zamanlayıcı hiç çalışmadı veya Docker başlamıyor. Bunlar için
-dışarıdan `/health` denetimi gerekir.
+**Uyarının görmediği durumlar:** sunucu kapalı, zamanlayıcı hiç çalışmadı, Docker başlamıyor veya disk tamamen dolu
+(uyarı container'ı açılamaz). Bunlar için dışarıdan `/health` ve disk denetimi gerekir. Bu özellikten eski bir sürüme
+geri dönülürse (§3) uyarı postası gitmez.
 
 **Kapsam dışı (OPS-03 kurulumunda):** WAL arşivi + `pg_basebackup` ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
 doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
@@ -172,7 +173,9 @@ bash deploy/deploy.sh deploy <etiket>
      `find /srv/pazarvision-backups -name 'backup-*.tar.age*' -mtime +35 -delete`.
    - `cp deploy/host/pazarvision-backup{.service,.timer,-alert.service} /etc/systemd/system/ && systemctl daemon-reload &&
      systemctl enable --now pazarvision-backup.timer`; ilk koşu elle: `systemctl start pazarvision-backup`.
-     Uyarı postasını bir kez dene: `systemctl start pazarvision-backup-alert` (gerçek e-posta gider).
+     Uyarı için `app.env` içinde `ALERT_EMAIL` tek bir adres olmalı. Postayı bir kez dene:
+     `systemctl start pazarvision-backup-alert` (gerçek e-posta gider). `OnFailure=` zincirini de dene: `deploy.env`
+     içine geçici `BACKUP_SCRIPT=/bin/false` ekle, `systemctl start pazarvision-backup` çalıştır, sonra satırı sil.
    - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)

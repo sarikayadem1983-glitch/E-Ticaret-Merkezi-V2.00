@@ -419,7 +419,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
-| 2026-12-14 | OPS-03: gecelik yedek başarısız olursa `ALERT_EMAIL` adresine e-posta (`pazarvision-backup-alert.service`). Mailpit ile denendi; Linux/systemd üzerinde denenmedi. İnceleme bekliyor. | (bu PR) | monitoring unit 10/10, tsc 0 | Deploy edilmedi |
+| 2026-12-14 | OPS-03: gecelik yedek başarısız olursa `ALERT_EMAIL` adresine e-posta (`pazarvision-backup-alert.service`). Mailpit ile denendi; Linux/systemd üzerinde denenmedi. Bağımsız inceleme: engelleyici yok, 4 düşük bulgu kapatıldı. | #272 | monitoring unit 10/10, tsc 0 | Deploy edilmedi |
 | 2026-12-14 | R-30: tüm mağazalar için KEK rotasyon komutu (`rewrap-keys.cli.js`); e-fatura hesaplarının yeniden sarımı eksikti, eklendi. CRITICAL; bağımsız inceleme, engelleyici yok. Merge `6d55750` (kullanıcı onayıyla). | #270 | unit 1198/1198, e2e rotasyon+kanal 12/12 | Deploy edilmedi |
 | 2026-12-14 | Prod compose: frontend container'ı artık backend sırlarını almıyor. | #269 | render edilen config denetimi CI'da; CI 7/7 | Prod yok |
 | 2026-12-14 | OPS-03: gece 03:00 yedek zamanlayıcısı, `backup-1`'e `age` ile şifreli ve yalnız-ekleme kopya, geri yükleme adımları. Bağımsız inceleme; 2 engelleyici bulgu kapatıldı. Linux sunucuda denenmedi. Açık: PITR, başarısız yedek uyarısı. | #268 | betikler sahte age/ssh ile denendi | Prod yok |

@@ -2,8 +2,13 @@
 Description=PazarVision backup failure alert mail
 After=docker.service network-online.target
 Wants=network-online.target
+# A mail server that is briefly down at 03:00 gets two more tries.
+StartLimitIntervalSec=1h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/bash /opt/pazarvision/deploy/host/pv-backup-alert
 TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=10min
