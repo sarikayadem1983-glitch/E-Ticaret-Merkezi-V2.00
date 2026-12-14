@@ -176,6 +176,8 @@ bash deploy/deploy.sh deploy <etiket>
      Uyarı için `app.env` içinde `ALERT_EMAIL` tek bir adres olmalı. Postayı bir kez dene:
      `systemctl start pazarvision-backup-alert` (gerçek e-posta gider). `OnFailure=` zincirini de dene: `deploy.env`
      içine geçici `BACKUP_SCRIPT=/yok` ekle, `systemctl start pazarvision-backup` çalıştır, sonra satırı sil.
+     Günlükteki `/yok: No such file or directory` satırı bu denemede beklenir. Uyarı birimi saatte en çok 3 kez
+     başlar; `start-limit-hit` alırsan `systemctl reset-failed pazarvision-backup-alert`.
    - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
