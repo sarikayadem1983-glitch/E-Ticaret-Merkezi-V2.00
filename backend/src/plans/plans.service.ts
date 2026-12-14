@@ -131,6 +131,8 @@ export class PlansService {
     reason: string,
     platformAdminId: string | null = null,
     periodEnd: Date | null = null,
+    /** Runs last inside the same transaction (the caller's own record of it). */
+    onApplied?: (tx: PrismaTx) => Promise<void>,
   ): Promise<void> {
     if (modules.length === 0 || !modules.every(isModuleCode)) {
       throw new BadRequestException(
@@ -163,16 +165,21 @@ export class PlansService {
             entityId: tenantId,
             actorUserId: null,
             before: { [module]: from ?? 'default' },
+            // `portal` is only here so the diff keeps the name even when
+            // the status did not change.
             after: {
+              portal: module,
               [module]: status,
               reason: why,
               ...(platformAdminId ? { platformAdminId } : {}),
             },
+            ...(platformAdminId ? { origin: false } : {}),
           },
           tx,
         );
       }
       await this.assertSomethingOpen(tx, tenantId);
+      await onApplied?.(tx);
     });
   }
 

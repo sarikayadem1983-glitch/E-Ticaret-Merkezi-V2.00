@@ -22,6 +22,7 @@ import {
   InjectPrisma,
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
+import type { PrismaTx } from '../database/prisma.types.js';
 import { ipBucket } from '../rate-limit/client-key.js';
 import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
@@ -235,8 +236,13 @@ export class PlatformAdminService implements OnModuleInit {
       });
       const now = new Date();
       if (!admin?.isActive || (admin.lockedUntil ?? now) > now) {
+        await this.audit('code_refused', admin?.id ?? null);
         throw badCode();
       }
+      await this.prisma.platformAdmin.updateMany({
+        where: { id: adminId, lockedUntil: { lt: now } },
+        data: { failedLoginCount: 0, lockedUntil: null },
+      });
       const attempt = await this.prisma.platformAdmin.update({
         where: { id: adminId },
         data: { failedLoginCount: { increment: 1 } },
@@ -274,13 +280,19 @@ export class PlatformAdminService implements OnModuleInit {
     });
   }
 
-  /** For the other platform services. Never pass passwords, codes or tokens. */
+  /**
+   * For the other platform services. Never pass passwords, codes or tokens.
+   * With `db` the row commits or rolls back together with the change.
+   */
   async record(
     action: string,
     adminId: string,
     detail?: Record<string, string | string[]>,
+    db?: PrismaTx,
   ): Promise<void> {
-    await TenantContext.runAsSystem(() => this.audit(action, adminId, detail));
+    await TenantContext.runAsSystem(() =>
+      this.audit(action, adminId, detail, db),
+    );
   }
 
   /** Ends every open session of the admin. */
@@ -399,9 +411,10 @@ export class PlatformAdminService implements OnModuleInit {
     action: string,
     adminId: string | null,
     detail?: Record<string, string | string[]>,
+    db: PrismaTx = this.prisma,
   ): Promise<void> {
     const request = RequestContext.get();
-    await this.prisma.platformAuditLog.create({
+    await db.platformAuditLog.create({
       data: {
         id: randomUUID(),
         adminId,

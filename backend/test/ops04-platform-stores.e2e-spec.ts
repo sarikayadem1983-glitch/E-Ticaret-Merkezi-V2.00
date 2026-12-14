@@ -193,6 +193,26 @@ describe('OPS-04 platform store list and switches (e2e)', () => {
       [id],
     );
     expect(audit).toHaveLength(2);
+    // The store never sees the operator's address or browser.
+    const origins = await rows(
+      "SELECT ip_address, user_agent FROM audit_logs WHERE tenant_id = $1 AND module = 'platform'",
+      [id],
+    );
+    for (const o of origins) {
+      expect(o).toEqual({ ip_address: null, user_agent: null });
+    }
+    const logged = await rows(
+      "SELECT action FROM platform_audit_logs WHERE detail->>'tenantId' = $1",
+      [id],
+    );
+    expect(logged.map((r) => r.action).sort()).toEqual([
+      'store_resumed',
+      'store_suspended',
+    ]);
+    await post(`stores/${id}/suspend`, {
+      reason: '   ',
+      code: '123456',
+    }).expect(422);
   }, 120_000);
 
   it('switches portals of several stores, each audited, all or nothing per store', async () => {

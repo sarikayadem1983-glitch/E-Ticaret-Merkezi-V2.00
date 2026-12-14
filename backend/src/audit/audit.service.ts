@@ -16,6 +16,11 @@ export interface AuditEvent {
   after?: unknown;
   /** Overrides the request user, e.g. on login before a token exists. */
   actorUserId?: string | null;
+  /**
+   * False for actions of a platform operator: the store reads its audit log and
+   * must not learn the operator's address or browser.
+   */
+  origin?: boolean;
 }
 
 const toJson = (value: unknown) =>
@@ -49,8 +54,8 @@ export class AuditService {
         entityId: event.entityId ?? null,
         before: toJson(before),
         after: toJson(after),
-        ipAddress: request.ipAddress ?? null,
-        userAgent: request.userAgent ?? null,
+        ipAddress: event.origin === false ? null : (request.ipAddress ?? null),
+        userAgent: event.origin === false ? null : (request.userAgent ?? null),
       },
       db,
     );

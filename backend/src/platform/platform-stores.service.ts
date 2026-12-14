@@ -66,7 +66,10 @@ export class PlatformStoresService {
     code: string,
   ): Promise<void> {
     await this.admins.confirmCode(adminId, code);
+    const action = active ? 'store_resumed' : 'store_suspended';
     const { changed, owners } = await this.inStore(tenantId, async () => {
+      // Read first: nothing may stand between the commit and the e-mail.
+      const owners = await this.memberships.ownerEmails();
       const changed = await this.prisma.$transaction(async (tx) => {
         if (!(await this.tenants.setActive(tx, tenantId, active))) return false;
         await this.audit.record(
@@ -76,22 +79,22 @@ export class PlatformStoresService {
             entityType: 'Tenant',
             entityId: tenantId,
             actorUserId: null,
+            origin: false,
             before: { active: !active },
             after: { active, reason, platformAdminId: adminId },
           },
           tx,
         );
+        await this.admins.record(action, adminId, { tenantId, reason }, tx);
         return true;
       });
-      return { changed, owners: await this.memberships.ownerEmails() };
+      return { changed, owners };
     });
     // Repeating the current state changes nothing and sends nothing.
-    if (!changed) return;
-    await this.admins.record(
-      active ? 'store_resumed' : 'store_suspended',
-      adminId,
-      { tenantId, reason },
-    );
+    if (!changed) {
+      await this.admins.record(`${action}_noop`, adminId, { tenantId });
+      return;
+    }
     await this.tellOwners(owners, active, reason);
   }
 
@@ -107,18 +110,24 @@ export class PlatformStoresService {
     for (const tenantId of tenantIds) {
       try {
         await this.inStore(tenantId, () =>
-          this.plans.setModules(modules, status, reason, adminId),
+          this.plans.setModules(modules, status, reason, adminId, null, (tx) =>
+            this.admins.record(
+              'portals_changed',
+              adminId,
+              { tenantId, modules, status, reason },
+              tx,
+            ),
+          ),
         );
-        await this.admins.record('portals_changed', adminId, {
-          tenantId,
-          modules,
-          status,
-          reason,
-        });
       } catch (error) {
         const http = error as { getStatus?: () => number; message?: string };
         // A refusal is reported per store; anything unexpected stops the run.
         if (typeof http.getStatus !== 'function') throw error;
+        await this.admins.record('portals_refused', adminId, {
+          tenantId,
+          modules,
+          status,
+        });
         failed.push({ tenantId, message: http.message ?? 'Reddedildi' });
       }
     }
