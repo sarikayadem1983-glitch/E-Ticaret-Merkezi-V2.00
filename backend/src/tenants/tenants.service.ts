@@ -131,6 +131,11 @@ export class TenantsService {
     await this.repository.lockForLimits(tx, id);
   }
 
+  /** R-30: every store id, for the operator key rotation (system context). */
+  allIds(tx: PrismaTx) {
+    return this.repository.findAllIds(tx);
+  }
+
   /** OPS-04: only the platform module calls this, in system context. */
   listPage(tx: PrismaTx, search: string, page: number, perPage: number) {
     return this.repository.findPage(tx, search, page, perPage);

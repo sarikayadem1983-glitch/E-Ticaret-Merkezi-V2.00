@@ -297,6 +297,54 @@ export class EInvoiceService {
     };
   }
 
+  /** Current tenant: accounts still not under the active KEK (R-30 verification). */
+  pendingRewrap(): Promise<number> {
+    const kekId = { not: this.requireCipher().activeKekId };
+    return this.prisma.eInvoiceAccount.count({ where: { kekId, deletedAt: null } });
+  }
+
+  /**
+   * Key rotation for the current tenant: re-wraps the data keys of integrator
+   * accounts under the active KEK (ciphertext unchanged). Counts only.
+   */
+  async rewrapAll(): Promise<{ rewrapped: number; failed: number }> {
+    const cipher = this.requireCipher();
+    let rewrapped = 0;
+    let failed = 0;
+    // A few accounts per company: one read is enough.
+    const rows = await this.prisma.eInvoiceAccount.findMany({
+      where: { kekId: { not: cipher.activeKekId }, deletedAt: null },
+    });
+    for (const row of rows) {
+      try {
+        const w = cipher.rewrap(this.identity(row.tenantId, row.id, row.provider), {
+          ciphertext: Buffer.from(row.credentialsCiphertext),
+          iv: Buffer.from(row.credentialsIv),
+          tag: Buffer.from(row.credentialsTag),
+          wrappedDek: Buffer.from(row.wrappedDek),
+          dekIv: Buffer.from(row.dekIv),
+          dekTag: Buffer.from(row.dekTag),
+          kekId: row.kekId,
+        });
+        // Only if nobody replaced the credentials meanwhile; a later run retries.
+        const { count } = await this.prisma.eInvoiceAccount.updateMany({
+          where: { id: row.id, kekId: row.kekId, updatedAt: row.updatedAt },
+          data: {
+            wrappedDek: new Uint8Array(w.wrappedDek),
+            dekIv: new Uint8Array(w.dekIv),
+            dekTag: new Uint8Array(w.dekTag),
+            kekId: w.kekId,
+          },
+        });
+        if (count === 1) rewrapped++;
+      } catch {
+        failed++;
+        this.logger.error(`Entegratör hesabı anahtarı yenilenemedi: ${row.id}`);
+      }
+    }
+    return { rewrapped, failed };
+  }
+
   // ---- accounts (EFT-01) -------------------------------------------------------------
 
   async listAccounts(user: AuthUser, companyId: string) {

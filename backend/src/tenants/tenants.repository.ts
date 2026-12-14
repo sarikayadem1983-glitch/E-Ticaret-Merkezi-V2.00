@@ -131,6 +131,11 @@ export class TenantsRepository {
     });
   }
 
+  /** R-30, system context: every store, suspended and deleted included. */
+  findAllIds(tx: PrismaTx) {
+    return tx.tenant.findMany({ select: { id: true } });
+  }
+
   /** OPS-04, system context: one page of the stores, newest first. */
   async findPage(tx: PrismaTx, search: string, page: number, perPage: number) {
     const where = {

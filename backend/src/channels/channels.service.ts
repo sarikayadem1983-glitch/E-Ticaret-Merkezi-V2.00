@@ -363,6 +363,12 @@ export class ChannelsService {
     );
   }
 
+  /** Current tenant: rows still not under the active KEK (R-30 verification). */
+  async pendingRewrap(): Promise<number> {
+    const { activeKekId } = this.requireCipher();
+    return (await this.repository.findForRewrap(activeKekId, null, 1000)).length;
+  }
+
   /**
    * Key rotation for the current tenant: re-wraps every DEK that is not under
    * the active KEK. Credential ciphertext is unchanged. Returns counts only.
