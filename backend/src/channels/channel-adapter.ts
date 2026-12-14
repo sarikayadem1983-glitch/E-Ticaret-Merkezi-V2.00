@@ -29,6 +29,23 @@ export type ConnectionResult =
       code: 'INVALID_CREDENTIALS' | 'FORBIDDEN' | 'UNAVAILABLE' | 'UNKNOWN';
     };
 
+/** A marketplace category as stored in `channel_categories`. */
+export interface ChannelCategoryInput {
+  externalId: string;
+  parentExternalId: string | null;
+  name: string;
+  isLeaf: boolean;
+}
+
+export interface ChannelAttributeInput {
+  externalId: string;
+  name: string;
+  required: boolean;
+  variesByVariant: boolean;
+  allowCustom: boolean;
+  values: { externalId: string; name: string }[];
+}
+
 export interface ChannelAdapter {
   readonly definition: ChannelDefinition;
   /** Read-only check that the credentials are accepted by the marketplace. */
@@ -70,7 +87,12 @@ export const CARRIER_DEFINITIONS: readonly ChannelDefinition[] = [
     code: 'yurtici-kargo',
     name: 'Yurtiçi Kargo',
     credentialFields: [
-      { key: 'username', label: 'Kullanıcı adı', secret: false, maxLength: 100 },
+      {
+        key: 'username',
+        label: 'Kullanıcı adı',
+        secret: false,
+        maxLength: 100,
+      },
       { key: 'password', label: 'Şifre', secret: true, maxLength: 200 },
     ],
   },
@@ -78,7 +100,12 @@ export const CARRIER_DEFINITIONS: readonly ChannelDefinition[] = [
     code: 'aras-kargo',
     name: 'Aras Kargo',
     credentialFields: [
-      { key: 'username', label: 'Kullanıcı adı', secret: false, maxLength: 100 },
+      {
+        key: 'username',
+        label: 'Kullanıcı adı',
+        secret: false,
+        maxLength: 100,
+      },
       { key: 'password', label: 'Şifre', secret: true, maxLength: 200 },
       {
         key: 'customerCode',

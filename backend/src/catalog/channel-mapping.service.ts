@@ -1,3 +1,7 @@
+import type {
+  ChannelAttributeInput,
+  ChannelCategoryInput,
+} from '../channels/channel-adapter.js';
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -232,6 +236,156 @@ export class ChannelMappingService {
       return summary;
     });
     return { data: result };
+  }
+
+  /**
+   * INT-TY-01b-2: the tree as the marketplace reports it, for the sync job (the
+   * caller has checked the permission). Attributes of kept categories stay.
+   */
+  async syncCategories(
+    channelCode: string,
+    categories: readonly ChannelCategoryInput[],
+  ): Promise<void> {
+    const channel = this.channel(channelCode);
+    const tenantId = TenantContext.requireTenantId();
+    await catalogWrite(this.prisma, async (tx) => {
+      const now = new Date();
+      const stored = await tx.channelCategory.findMany({
+        where: { channel },
+        select: {
+          externalId: true,
+          parentExternalId: true,
+          name: true,
+          isLeaf: true,
+          deletedAt: true,
+        },
+      });
+      const known = new Map(stored.map((c) => [c.externalId, c]));
+      const fresh = categories.filter((c) => !known.has(c.externalId));
+      await tx.channelCategory.createMany({
+        data: fresh.map((c) => ({ tenantId, channel, ...c })),
+      });
+      for (const c of categories) {
+        const old = known.get(c.externalId);
+        if (
+          !old ||
+          (old.name === c.name &&
+            old.isLeaf === c.isLeaf &&
+            old.parentExternalId === c.parentExternalId &&
+            old.deletedAt === null)
+        ) {
+          continue;
+        }
+        await tx.channelCategory.updateMany({
+          where: { channel, externalId: c.externalId },
+          data: {
+            name: c.name,
+            isLeaf: c.isLeaf,
+            parentExternalId: c.parentExternalId,
+            deletedAt: null,
+          },
+        });
+      }
+      const removed = await tx.channelCategory.updateMany({
+        where: {
+          channel,
+          externalId: { notIn: categories.map((c) => c.externalId) },
+          ...LIVE,
+        },
+        data: { deletedAt: now },
+      });
+      await tx.channelCategoryAttribute.updateMany({
+        where: { category: { channel, deletedAt: { not: null } }, ...LIVE },
+        data: { deletedAt: now },
+      });
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'ChannelCategoryTree',
+          after: {
+            channel,
+            categories: categories.length,
+            removedCategories: removed.count,
+          },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** INT-TY-01b-2: replaces the attributes of one leaf category (sync job). */
+  async syncAttributes(
+    channelCode: string,
+    externalId: string,
+    attributes: readonly ChannelAttributeInput[],
+  ): Promise<void> {
+    const channel = this.channel(channelCode);
+    const tenantId = TenantContext.requireTenantId();
+    await catalogWrite(this.prisma, async (tx) => {
+      const category = await this.liveCategory(channel, externalId, tx);
+      for (const a of attributes) {
+        const data = {
+          name: a.name,
+          required: a.required,
+          variesByVariant: a.variesByVariant,
+          allowCustom: a.allowCustom,
+          allowedValues: a.values as unknown as Prisma.InputJsonValue,
+        };
+        await tx.channelCategoryAttribute.upsert({
+          where: {
+            tenantId_channelCategoryId_externalId: {
+              tenantId,
+              channelCategoryId: category.id,
+              externalId: a.externalId,
+            },
+          },
+          create: {
+            tenantId,
+            channelCategoryId: category.id,
+            externalId: a.externalId,
+            ...data,
+          },
+          update: { ...data, deletedAt: null },
+        });
+      }
+      await tx.channelCategoryAttribute.updateMany({
+        where: {
+          channelCategoryId: category.id,
+          externalId: { notIn: attributes.map((a) => a.externalId) },
+          ...LIVE,
+        },
+        data: { deletedAt: new Date() },
+      });
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: 'ChannelCategoryAttributes',
+          after: { channel, externalId, attributes: attributes.length },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Controller pre-check of a pull: the category must exist and be a leaf. */
+  async assertLeafCategory(
+    user: AuthUser,
+    channelCode: string,
+    externalId: string,
+  ): Promise<void> {
+    await assertTenantCatalogWriter(this.access, user);
+    const category = await this.liveCategory(
+      this.channel(channelCode),
+      externalId,
+      this.prisma,
+    );
+    if (!category.isLeaf) throw invalid('Yalnız yaprak kategori seçilebilir');
+  }
+
+  assertCanWriteTree(user: AuthUser): Promise<void> {
+    return assertTenantCatalogWriter(this.access, user);
   }
 
   async listCategories(channelCode: string, q: ListChannelCategoriesQuery) {

@@ -45,6 +45,13 @@ import {
   TRENDYOL_CLAIMS_PULL,
 } from './trendyol-claims.sync.js';
 
+import { ChannelMappingService } from '../catalog/channel-mapping.service.js';
+import {
+  parseAttributesPayload,
+  TRENDYOL_ATTRIBUTES_PULL,
+  TRENDYOL_CATEGORIES_PULL,
+} from './trendyol-categories.sync.js';
+
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** One pull per account per minute: a double click returns the same job. */
@@ -59,7 +66,60 @@ export class TrendyolController {
   constructor(
     private readonly sync: SyncService,
     private readonly access: AccessService,
+    private readonly mapping: ChannelMappingService,
   ) {}
+
+  /** INT-TY-01b-2: Trendyol's category tree (read-only towards Trendyol). */
+  @Post('categories-pull')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async categoriesPull(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+  ) {
+    await this.mapping.assertCanWriteTree(user);
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_CATEGORIES_PULL,
+      payload: {},
+      idempotencyKey: pullKey().replace('products-pull', 'categories-pull'),
+    });
+    return { data: job };
+  }
+
+  /** INT-TY-01b-2: attributes and values of one leaf category. */
+  @Post('category-attributes-pull')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async attributesPull(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+    @Body() body: { externalId?: unknown },
+  ) {
+    let payload;
+    try {
+      payload = parseAttributesPayload(body);
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [{ field: 'externalId', message: 'Kategori kimliği sayıdır' }],
+      });
+    }
+    await this.mapping.assertLeafCategory(user, 'trendyol', payload.externalId);
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_ATTRIBUTES_PULL,
+      payload,
+      idempotencyKey: `attributes-pull:${payload.externalId}:${new Date().toISOString().slice(0, 16)}`,
+    });
+    return { data: job };
+  }
 
   @Post('products-pull')
   @HttpCode(HttpStatus.ACCEPTED)

@@ -24,6 +24,8 @@ import { TrendyolClaimsController } from './trendyol-claims.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 
+import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
+
 /** Trendyol sync kinds (INT-TY-*). Registers them with the INT-02 engine. */
 @Module({
   imports: [
@@ -53,6 +55,7 @@ import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
     TrendyolOrdersSync,
     TrendyolClaimsSync,
     TrendyolContentPush,
+    TrendyolCategoriesSync,
   ],
 })
 export class TrendyolModule {}
