@@ -807,6 +807,22 @@ Yalnız platform oturumu (mağaza belirteci 401; `PLATFORM_JWT_SECRET` yoksa 404
 - `POST /api/v1/platform/stores/portals`: `{ tenantIds (1–50), modules, status: active|disabled, reason }`. Her mağaza kendi işleminde hep-ya-hiç; yanıt `{ changed, failed: [{ tenantId, message }] }`.
 
 
+#### Destek erişimi (OPS-04 aşama 5)
+
+Platform tarafı (yalnız platform oturumu):
+
+- `POST /api/v1/platform/support` `{ tenantId, reason (1–200), minutes (15–240, varsayılan 60) }`: talep açar; mağaza sahibine e-posta gider. Aynı mağaza için açık talep varsa 409; askıdaki mağaza 409.
+- `GET /api/v1/platform/support`: yöneticinin son 50 talebi.
+- `GET /api/v1/platform/support/{grantId}/{view}?page=`: `view` = `overview | companies | users | products | orders | sync-jobs | channels | audit`; sayfa 50 satır. Onaysız, süresi dolmuş, iptal edilmiş veya askıdaki mağaza 403; başka yöneticinin talebi 404. Her okuma, veri dönmeden önce mağaza denetim kaydına yazılır ve `READ ONLY` işlemde yapılır.
+
+Mağaza tarafı (yalnız mağaza sahibi; abonelik bitmiş olsa da açık):
+
+- `GET /api/v1/support-access`: son 50 talep.
+- `POST /api/v1/support-access/{id}/approve` `{ password, code? }`: 2FA açıksa `code` zorunlu; süre onayda başlar. Yanlış parola veya kod 403 ve mağaza denetim kaydına yazılır. Yanıtlanmayan talep 24 saatte düşer.
+- `POST /api/v1/support-access/{id}/reject`, `/revoke`.
+
+Askıya alma, bekleyen ve onaylı tüm destek taleplerini iptal eder.
+
 ## Portal satın alma (OPS-04 aşama 4, yalnız test ödemesi)
 
 Hepsi `users:manage` ister. Fiyatlar yer tutucudur; satış yalnız `PAYMENT_PROVIDER=mock` iken (geliştirme/test) açıktır, aksi halde `503 PORTAL_SALES_CLOSED`.
