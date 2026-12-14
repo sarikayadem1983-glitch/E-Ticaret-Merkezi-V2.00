@@ -7,15 +7,15 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 100 / 143 tekil görev ID'si (%69,9) — `DONE-MERGED` (2026-12-12: +USR-20, +INF-17, +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 40, C 3) |
+| Tamamlanan | 101 / 143 tekil görev ID'si (%70,6) — `DONE-MERGED` (2026-12-14: +INT-TY-01; 2026-12-12: +USR-20, +INF-17, +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 40, C 3) |
 | BLOCKED | 0 |
-| Sürüm A (Trendyol-only MVP) ilerleme | 57 / 59 görev dev'de. Kalan 2: INT-TY-01 (01b-2 yeni ürün oluşturma; prod alan adı bekliyor), OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
+| Sürüm A (Trendyol-only MVP) ilerleme | 58 / 59 görev dev'de. Kalan 1: OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-01 dev'de; ilk canlı ürün oluşturma prod alan adını bekliyor. INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
 | Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
 | Açık PR | Yok (2026-12-13 akşamı: #226–#240 merge edildi ve dev\'e alındı. #222–#224 2026-12-13 kullanıcı onayıyla merge edildi, deploy edilmedi). Önceki kayıtlar: 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `45b8d18` (2026-12-11; #194 EFT-03 merge, dev DB 30/30 güncel) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
-| Dev ortamı | `4711940` (2026-12-14; #250 OPS-04 aşama 2; migration `20261214090000_ops04_tenant_modules`, prova 12/12, yedek `tm-backups/ops04b-20261214`; backend `start-backend-4711940-live.cmd`, `/health` 200, frontend `/login` 200; `PLATFORM_JWT_SECRET` tanımsız, `/platform` uçları 404) |
+| Dev ortamı | `c9ee809` (2026-12-14; #253/#254/#257 INT-TY-01b-2 ve #255 INT-HB-01; migration yok; backend `start-backend-c9ee809-live.cmd`, `/health` 200, frontend `/login` 200). Önceki: `4711940` (2026-12-14; #250 OPS-04 aşama 2; migration `20261214090000_ops04_tenant_modules`, prova 12/12, yedek `tm-backups/ops04b-20261214`; backend `start-backend-4711940-live.cmd`, `/health` 200, frontend `/login` 200; `PLATFORM_JWT_SECRET` tanımsız, `/platform` uçları 404) |
 | Dev DB şeması | Tüm migration'lar (25) uygulandı; son `20261206120000_drop_users_tenant_id` (USR-18, 2026-12-06, kullanıcı onayıyla); öncekiler `20261201120000_order_returns`, `20261130120000_import_jobs`, `20261129200000_customers`, `20261129180000_channel_returns`, `20261129100000_order_cargo`. Önceki son son `20261126200000_variant_purchase_cost` (RPT-02, 2026-11-27, kullanıcı onayıyla). Önceki `20261122170000_product_images` (IMG-01, 2026-11-22, kullanıcı onayıyla; yedek `deploy-ceee47e/ticaret_merkezi-20261122-150035.dump`, izole prova 13/13). Önceki `20261114190000_stock_thresholds`. Önceki `20261113120000_sync_engine` (INT-02, 2026-11-13, kullanıcı onayıyla; yedek `ticaret_merkezi-20261113-210949.dump`, izole prova ok). Önceki `20261112210000_user_tokens` (USR-19, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-210146.dump`; `migrate status` 2026-11-13: güncel). Önceki `20261112190000_channel_mapping` (CAT-06, 2026-11-12, kullanıcı onayıyla; yedek `ticaret_merkezi-20261112-184613.dump` + izole prova 10/10). Aşama 2 (`migrations-pending/`) uygulanmadı |
 | Son testler (`ceee47e`, yerel, 2026-11-22) | backend unit 600/600, e2e 496 geçti + 1 skip (Mailpit); frontend unit 215/215; Playwright 23/23 (çalışan dev), ayrıca eski süre sınırlarıyla izole DB'de 23/23 ×2; smoke 46/46. Önceki (`804886c`, 2026-11-18): unit 591/591, e2e 479 + 1 skip, frontend 208/208 |
 
@@ -30,7 +30,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de; AIE-01 ve AIU-02 dev'de; AIU-02 arayüzü ürün sayfasında |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | IMG-02 DONE-NOT-DEPLOYED (#219); IMG-03 PLANNED |
-| M08 — Pazaryeri API entegrasyonları (INT) | 5 / 25 | 20 | INT-TY-01 IN-PROGRESS, kalanlar PLANNED |
+| M08 — Pazaryeri API entegrasyonları (INT) | 6 / 25 | 24 | INT-TY-01 DONE-MERGED (canlı oluşturma denenmedi) |
 | M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
 | M11 — Kargo, iptal ve iade (SHP) | 3 / 3 | 100 | Tamamı dev'de (SHP-01, SHP-02, SHP-03 — 2026-12-11) |
@@ -43,7 +43,7 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 | M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Başlanmadı |
 | M19 — Abonelik ve ödeme (SUB) | 3 / 4 | 75 | SUB-01, SUB-03, SUB-04 dev'de; SUB-02 IN-PROGRESS (iyzico adaptörü + `/plan` BFF/UI + eşzamanlı idempotency E2E tamam; `.env` sandbox anahtarları ve canlı doğrulama bekleniyor) |
 | M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 3 / 8 | 38 | OPS-05 dev'de; OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **100 / 143** | **69,9** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
+| **Toplam** | **101 / 143** | **70,6** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
@@ -319,7 +319,7 @@ Tamamlananlar (INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG
 | 4 | PRF-01 → PRF-02 | Performans işleri | PRF-01: CAT-05, ORD-01; PRF-02: PRF-01, SHP-01 |
 | 5 | FaturaKes prod | Prod Caddy bloğu, DNS, TLS, `FATURAKES_ORIGIN` ayarı | Kullanıcı kararı; prod deploy ayrı onay. Caddy Host başlığını değiştirmeden iletmeli |
 | 6 | INT-TY-03c | Kanala durum gönderme, `createCommonLabel`: canlı Trendyol yazması | Her adım kullanıcı onayıyla; BLK-01 stage/IP erişimi |
-| 7 | INT-TY-01b-2 | Yeni ürün oluşturma | Prod alan adı |
+| 7 | INT-TY-01b-2 | Yeni ürün oluşturma (kod dev'de; ilk canlı deneme tek ürünle, kullanıcı onayıyla) | Prod alan adı + `PUBLIC_IMAGE_BASE_URL` / `LISTING_IMAGE_SECRET` |
 | 8 | OPS-03 / 4b | Prod altyapı: WAL/PITR, uzak şifreli kopya, zamanlayıcı; Natro teklifi, sunucu, DNS, kurumsal posta + SenderTR (`PROD_KURULUM_PLANI.md` §15) | Satın alma, DNS, gönderim, altyapı kararı kullanıcıda |
 | 9 | OPS-05 | Aydınlatma metninde 2 boş alan, Gmail başvuru adresi kararı (KVKK m.9); `PRIVACY_NOTICE_DRAFT=false` | Hukuki inceleme |
 | 10 | USR-18 | `_mig_snapshot_*` temizliği (`password_md5` içerir; KVKK) | Ayrı onaylı iş; silme kararı bekliyor |
@@ -415,6 +415,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-14 | INT-TY-01b-2 → DONE-MERGED (dev): kategori/özellik çekme, eşleştirme kartı, Trendyol'da ürün oluşturma işi ve imzalı görsel adresi (CRITICAL; bağımsız inceleme 7 + 1 bulgu kapatıldı, sonuç engel yok). Gerçek Trendyol'a istek atılmadı. | #253, #254, #257 | unit 1187/1187, frontend 341/341, 01b-2 e2e 6/6; CI 7/7 | Dev `c9ee809` |
 | 2026-12-14 | INT-HB-01 → DONE-PR: Hepsiburada bağlantısı ve listeleme/katalog eşleme (Codex kodladı; bağımsız inceleme, Critical/High yok). Gerçek yanıt şeması ve limitler doğrulanmadı. | #255 | unit 1190/1190; CI backend, frontend, integration yeşil | deploy edilmedi |
 | 2026-12-10 | EFT-03 → DONE-PR (CRITICAL, migration): e-Arşiv 7 gün içinde iptal (`POST /e-invoices/:id/cancel`), tam/kısmi iade faturası taslağı (`POST /e-invoices/:id/credit-note`), iptal sonucu kaydı (`POST /e-invoices/:id/cancel/resolve`). e-Fatura iptali otomatik değil (alıcı onayı; portal + resolve). Belirsiz entegratör sonucu kilidi korur (409 `EINVOICE_CANCEL_UNCERTAIN`), kesin ret bırakır. Canlı iptal `EINVOICE_LIVE_CANCEL` ve canlı iade faturası `EINVOICE_LIVE_CREDIT_NOTE` varsayılan kapalı (uç/yanıt doğrulaması, UBL IADE fatura referansı ve muhasebe teyidi bekliyor). Migration `20261210190000_einvoice_cancel_credit_note`. Kod Gemini (ilk sürüm) + Claude (düzeltmeler); bağımsız CRITICAL inceleme: 2 HIGH, 2 MEDIUM, 3 LOW kapatıldı → APPROVE | #194 | backend unit 1041/1041; e2e e-invoice 15/15; lint çıkış 0, typecheck/build temiz; izole migration provası 13/13 (`tm-backups/rehearse-eft03`) | Deploy yok; dev DB migration kullanıcı onayı bekler |
 | 2026-12-10 | Dev deploy `073ca70` (kullanıcı peşin onayıyla): PRF-01 (#189/#190), PRF-02 (#191), PRF-03 (#192) → `DONE-MERGED`. M15 Kârlılık 3/3 (%100). Dev DB migration `20261210150000_profit_cost_profiles` uygulandı (`verify.sql` 6/6, yedek `tm-backups/rehearse-prf01-v2/`). Backend `start-backend-073ca70-live.cmd` (`/health` 200), frontend `/login` 200 | #189, #190, #191, #192 | Tüm PR CI'ları 7/7 yeşil | dev `073ca70` |
