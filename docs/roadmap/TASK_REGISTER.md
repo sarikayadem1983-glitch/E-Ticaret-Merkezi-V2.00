@@ -212,7 +212,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | DONE-PR (PR #255) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | DONE-NOT-DEPLOYED (PR #255, merge cd3c85c) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | P1 | INT-HB-01, INV-02 | 3 | STANDARD | B | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 | INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | P1 | INT-HB-01, ORD-02 | 5 | STANDARD | B | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
@@ -501,7 +501,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
 | IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-MERGED (PR #219) | 2 | STANDARD | Öneri (onay bekliyor) |
 | INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
-| INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | DONE-PR (PR #255) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | DONE-NOT-DEPLOYED (PR #255, merge cd3c85c) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-AMZ-01 | Amazon SP-API bağlantısı (LWA OAuth, uygulama kaydı) + listeleme (Listings/Feeds) | PLANNED | 6 | CRITICAL | Öneri (onay bekliyor) |
