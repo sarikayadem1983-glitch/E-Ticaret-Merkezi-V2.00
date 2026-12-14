@@ -38,6 +38,7 @@ const NAV = [
   { href: '/stock', label: 'Stok', icon: Boxes },
   { href: '/purchasing', label: 'Satın alma', icon: Truck },
   { href: '/campaigns', label: 'Kampanyalar', icon: Tag },
+  { href: '/ai-assistant', label: 'AI Mağaza Asistanı', icon: Sparkles },
   { href: '/ai-upload', label: 'AI Ürün Önerisi', icon: Sparkles },
   { href: '/reports', label: 'Raporlar', icon: BarChart3 },
   { href: '/notifications', label: 'Bildirimler', icon: Bell },
