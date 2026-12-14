@@ -36,6 +36,18 @@ check_app_env() {
   return 0
 }
 
+# The new backend refuses to start without the 2FA key; find out before anything is stopped.
+# Only the length is looked at, the value is never printed.
+check_secrets() {
+  local f="${SECRETS_FILE:-/etc/pazarvision/secrets.env}" v
+  if [ ! -f "$f" ]; then
+    [ -z "${SECRETS_FILE:-}" ] && return 0
+    log "HATA: SECRETS_FILE bulunamadı ($f)"; return 1
+  fi
+  v="$(sed -n 's/^TOTP_ENCRYPTION_KEY=//p' "$f" | tail -1 | tr -d '\r')"
+  [ "${#v}" -ge 32 ] || { log "HATA: TOTP_ENCRYPTION_KEY yok veya 32 karakterden kısa ($f); docs/DEPLOY.md"; return 1; }
+}
+
 wait_healthy() {
   local svc="$1" id
   for _ in $(seq 1 60); do
@@ -103,6 +115,7 @@ case "${1:-}" in
     # Image tag and state file name: a commit SHA in production, a short label in staging.
     [[ "$NEW" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]] || { log "geçersiz etiket: $NEW"; exit 2; }
     check_app_env || exit 2
+    check_secrets || exit 2
     PREV="$(cat "$STATE/current" 2>/dev/null || true)"
     log "deploy $NEW (önceki: ${PREV:-yok})"
     export APP_TAG="$NEW"

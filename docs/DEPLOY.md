@@ -27,14 +27,27 @@ Sunucudaki dosyalar (repo dışında, commit edilmez): `/etc/pazarvision/secrets
 
 ### Platform yöneticisi paneli (OPS-04)
 
-Varsayılan kapalıdır. Açmak için sunucuda, sırayla:
+Varsayılan kapalıdır. Açmak için sunucuda **root** olarak, sırayla:
 
 1. `/etc/pazarvision/secrets.env` dosyasına `PLATFORM_JWT_SECRET=` satırı ekleyin (`openssl rand -base64 48`).
 2. İsteğe bağlı: `app.env` içinde `PLATFORM_IP_ALLOWLIST`.
-3. Backend'i yeniden başlatın.
+3. `/opt/pazarvision` içinde backend'i yeniden oluşturun (`restart` env dosyasını yeniden okumaz):
+
+   ```bash
+   set -a; . /etc/pazarvision/deploy.env; set +a
+   export APP_TAG=$(cat /var/lib/pazarvision/current)
+   docker compose -f deploy/docker-compose.prod.yml up -d --no-build --no-deps backend
+   ```
+
 4. Yöneticiyi oluşturun (parola sorulur, doğrulama bağlantısı bir kez yazdırılır):
    `docker compose -f deploy/docker-compose.prod.yml exec backend node dist/platform/create-admin.cli.js create <e-posta>`
-   (`APP_TAG` çalışan sürümle aynı verilir.)
+
+### Eski `secrets.env` (ve yerel staging)
+
+`TOTP_ENCRYPTION_KEY` satırı olmayan dosyayla deploy durur. Bir kez ekleyin:
+`echo "TOTP_ENCRYPTION_KEY=$(openssl rand -base64 48)" >> /etc/pazarvision/secrets.env`.
+Var olan bir değeri **asla değiştirmeyin**: kayıtlı doğrulayıcılar ve kurtarma kodları geçersiz olur.
+`CHANNEL_KEKS` ile birlikte bunun da çevrimdışı kopyasını saklayın.
 
 ## 2. Deploy akışı (`deploy.sh deploy <sha>`)
 
