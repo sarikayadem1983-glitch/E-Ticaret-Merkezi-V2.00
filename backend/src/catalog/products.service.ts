@@ -101,10 +101,8 @@ export class ProductsService {
 
   /** SUB-04: inside the write transaction, before a product is created. */
   private async assertProductSlot(tx: PrismaTx): Promise<void> {
-    await this.limits.assertCanAdd(
-      tx,
-      'products',
-      () => tx.product.count({ where: { deletedAt: null } }),
+    await this.limits.assertCanAdd(tx, 'products', () =>
+      tx.product.count({ where: { deletedAt: null } }),
     );
   }
 
@@ -654,6 +652,70 @@ export class ProductsService {
       name: r.name,
       description: r.description,
       variantIds: r.variants.map((v) => v.id),
+    }));
+  }
+
+  /**
+   * INT-TY-01b-2: everything of the given active products a marketplace listing
+   * needs, with the channel price per variant. No user check.
+   */
+  async listingFor(companyId: string, productIds: string[], channel: string) {
+    if (productIds.length === 0) return [];
+    const rows = await this.repository.prisma.product.findMany({
+      where: {
+        id: { in: productIds },
+        companyId,
+        deletedAt: null,
+        status: 'active',
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        vatRate: true,
+        categoryId: true,
+        brand: { select: { name: true } },
+        variants: {
+          where: { deletedAt: null },
+          orderBy: { sku: 'asc' },
+          select: {
+            id: true,
+            sku: true,
+            barcode: true,
+            desi: true,
+            attributeValues: {
+              select: {
+                attributeId: true,
+                value: { select: { value: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const prices = await this.channelPrices(
+      companyId,
+      rows.flatMap((r) => r.variants.map((v) => v.id)),
+      channel,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      vatRate: r.vatRate === null ? null : r.vatRate.toString(),
+      categoryId: r.categoryId,
+      brandName: r.brand?.name ?? null,
+      variants: r.variants.map((v) => ({
+        id: v.id,
+        sku: v.sku,
+        barcode: v.barcode,
+        desi: v.desi === null ? null : v.desi.toString(),
+        price: prices.get(v.id) ?? null,
+        attributeValues: v.attributeValues.map((a) => ({
+          attributeId: a.attributeId,
+          value: a.value.value,
+        })),
+      })),
     }));
   }
 

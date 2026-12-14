@@ -26,6 +26,9 @@ import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 
 import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
 
+import { ListingImageController } from './listing-image.controller.js';
+import { TrendyolProductCreate } from './trendyol-product-create.sync.js';
+
 /** Trendyol sync kinds (INT-TY-*). Registers them with the INT-02 engine. */
 @Module({
   imports: [
@@ -42,6 +45,7 @@ import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
     TrendyolLabelController,
     TrendyolPackageStatusController,
     TrendyolClaimsController,
+    ListingImageController,
   ],
   providers: [
     {
@@ -56,6 +60,7 @@ import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
     TrendyolClaimsSync,
     TrendyolContentPush,
     TrendyolCategoriesSync,
+    TrendyolProductCreate,
   ],
 })
 export class TrendyolModule {}

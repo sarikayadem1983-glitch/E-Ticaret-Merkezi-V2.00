@@ -23,6 +23,8 @@ export interface SyncStats {
   stockSeeded?: number;
   /** INT-TY-02a: variants that already had local stock history (kept, not overwritten). */
   stockKept?: number;
+  /** INT-TY-01b-2: products not sent because data is missing. */
+  incomplete?: number;
   /** INT-TY-02b: items written to the channel in one batch request. */
   pushSent?: number;
   /** INT-TY-02b: items the channel confirmed / rejected in the batch result. */
@@ -132,6 +134,8 @@ export const SYNC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   SYNC_LIVE_CALLS_DISABLED:
     'Canlı pazaryeri çağrıları kapalı (SYNC_LIVE_CALLS). Resmî limit doğrulanınca açılır.',
   SYNC_INVALID_PAYLOAD: 'İş verisi geçersiz.',
+  SYNC_PUBLIC_IMAGES_NOT_CONFIGURED:
+    'Ürün görselleri için kalıcı HTTPS adresi ayarlanmamış (alan adı gerekli).',
   SYNC_QUEUE_UNAVAILABLE: 'İş kuyruğa alınamadı; tekrar deneyin.',
   SYNC_RATE_LIMIT_UNAVAILABLE: 'Hız sınırı deposuna ulaşılamadı.',
   SYNC_UNKNOWN_KIND: 'Bu iş türü bu sürümde tanımlı değil.',

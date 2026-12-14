@@ -570,6 +570,14 @@ Hatalar: 409 `CARGO_LABEL_NOT_SUPPORTED` (Trendyol siparişi değil), 409 `CARGO
 
 Salt okuma. `categories-pull` gövdesiz: Trendyol kategori ağacını `channel_categories` tablosuna alır (tutulan kategorilerin özellikleri korunur). `category-attributes-pull` gövdesi `{ externalId }` (yaprak kategori): özellikleri ve değerleri alır. Yetki: entegrasyon yönetimi + mağaza katalog yazarı. 202 `{ data: { syncJobId, duplicate } }`; bilinmeyen kategori 404, sayı olmayan kimlik 422. `SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile düşer.
 
+#### POST .../trendyol/products-create (INT-TY-01b-2, canlı mağazaya YAZAR)
+
+Gövde `{ productIds: uuid[] }` (1–20, benzersiz). Yetki: entegrasyon yönetimi + `products:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı seçim aynı dakikada aynı işi döner. İş tek kez denenir. Eksik verili (barkod, başlık ≤100, açıklama, KDV, desi, Trendyol fiyatı, stok satırı, görsel, marka, kategori, zorunlu özellik) veya zaten Trendyol'a bağlı ürün atlanır (`stats.skipped`, `stats.incomplete`); bir varyantı eksik ürünün hiçbir varyantı gönderilmez. `PUBLIC_IMAGE_BASE_URL` (https) + `LISTING_IMAGE_SECRET` (≥32) yoksa iş `SYNC_PUBLIC_IMAGES_NOT_CONFIGURED` ile düşer, hiçbir şey gönderilmez. Yerel bağlantı (ref) yazılmaz: Trendyol onayından sonra ürün çekme barkodla bağlar.
+
+#### GET /api/listing-images/{token} (panel adresi, oturumsuz)
+
+Trendyol'un indirdiği 1200×1800 JPEG. Token tenant + görsel kimliğinin HMAC imzasıdır; süresizdir, yalnızca o görseli verir. Panel, backend `GET /api/v1/public/listing-images/{token}` ucuna iletir (backend internete açılmaz). Geçersiz token, silinmiş görsel veya ayar yoksa 404; IP başına dakikada 120.
+
 #### POST /api/v1/companies/:companyId/channel-accounts/:accountId/trendyol/content-push (INT-TY-01b)
 
 Gövde `{ productIds: [1–20 benzersiz uuid] }`. Yetki: entegrasyon yönetimi + firmada `products:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + aynı seçim aynı işi döner. İş Trendyol'a **canlı yazar** (V2 `content-bulk-update`, kısmi): ürünün Trendyol barkoduna bağlı ilk varyantıyla onaylı içerik (`products/approved?barcode=`) bulunur; yalnızca farklı olan ad (≤ 100) ve açıklama (≤ 30000, boşsa gönderilmez) gönderilir. Marka, kategori, özellik, görsel değişmez. Tek koşu, tekrar yok; batch sonucu `pushSucceeded/pushFailed/pushPending`, uzunluk aşımı `tooLong`. `SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter.

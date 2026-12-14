@@ -52,6 +52,13 @@ import {
   TRENDYOL_CATEGORIES_PULL,
 } from './trendyol-categories.sync.js';
 
+import {
+  createKey,
+  MAX_CREATE_PRODUCTS,
+  parseCreatePayload,
+  TRENDYOL_PRODUCT_CREATE,
+} from './trendyol-product-create.sync.js';
+
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** One pull per account per minute: a double click returns the same job. */
@@ -117,6 +124,53 @@ export class TrendyolController {
       kind: TRENDYOL_ATTRIBUTES_PULL,
       payload,
       idempotencyKey: `attributes-pull:${payload.externalId}:${new Date().toISOString().slice(0, 16)}`,
+    });
+    return { data: job };
+  }
+
+  /**
+   * INT-TY-01b-2: WRITES new products to Trendyol (manual, after confirmation).
+   * Needs products:write as well.
+   */
+  @Post('products-create')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async create(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+    @Body() body: { productIds?: unknown },
+  ) {
+    let payload;
+    try {
+      payload = parseCreatePayload({
+        actorUserId: user.sub,
+        productIds: body?.productIds,
+      });
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [
+          {
+            field: 'productIds',
+            message: `1–${MAX_CREATE_PRODUCTS} benzersiz ürün id`,
+          },
+        ],
+      });
+    }
+    await this.access.assertCompanyPermission(
+      user,
+      companyId,
+      'products:write',
+    );
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_PRODUCT_CREATE,
+      payload,
+      idempotencyKey: createKey(payload.productIds),
     });
     return { data: job };
   }

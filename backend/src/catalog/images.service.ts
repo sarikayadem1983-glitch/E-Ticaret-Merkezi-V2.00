@@ -124,6 +124,48 @@ export class ImagesService {
     });
   }
 
+  /** INT-TY-01b-2: image ids per product in display order. No user check. */
+  async listingImageIds(
+    productIds: string[],
+    max: number,
+  ): Promise<Map<string, string[]>> {
+    const rows = await this.repository.prisma.productImage.findMany({
+      where: { productId: { in: productIds }, deletedAt: null },
+      select: { id: true, productId: true },
+      orderBy: { position: 'asc' },
+    });
+    const out = new Map<string, string[]>();
+    for (const r of rows) {
+      const list = out.get(r.productId) ?? [];
+      if (list.length < max) out.set(r.productId, [...list, r.id]);
+    }
+    return out;
+  }
+
+  /**
+   * INT-TY-01b-2: the Trendyol-sized JPEG of one live image of the current
+   * tenant, for the public listing address. Built once, then read back.
+   */
+  async listingJpeg(imageId: string): Promise<Buffer> {
+    this.storage.assertEnabled();
+    const tenantId = TenantContext.requireTenantId();
+    const row = await this.repository.prisma.productImage.findFirst({
+      where: { id: imageId, deletedAt: null, product: { deletedAt: null } },
+      select: { storageKey: true },
+    });
+    if (!row) throw notFound('Görsel bulunamadı');
+    const key = derivativeKey(row.storageKey);
+    try {
+      return await this.storage.get(tenantId, key);
+    } catch {
+      const body = await toTrendyolDerivative(
+        await this.storage.get(tenantId, row.storageKey),
+      );
+      await this.storage.putAt(tenantId, key, body, 'image/jpeg');
+      return body;
+    }
+  }
+
   /** IMG-02: built on request under a fixed key, so repeating it overwrites. */
   async derivative(storageKey: string) {
     const tenantId = TenantContext.requireTenantId();
@@ -264,7 +306,13 @@ export class ImagesService {
           },
           select: FIELDS,
         });
-        await this.record('CREATE', created.id, undefined, audited(created), tx);
+        await this.record(
+          'CREATE',
+          created.id,
+          undefined,
+          audited(created),
+          tx,
+        );
         return created;
       });
       return { data: await this.shape(row) };

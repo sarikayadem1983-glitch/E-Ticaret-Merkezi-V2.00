@@ -104,7 +104,7 @@ export default function ProductPage() {
           companyId={p.companyId}
           productId={p.id}
           categoryId={p.categoryId}
-          canManage={canPush}
+          canManage={canPushContent}
         />
       )}
       {!readOnly && <ImageAttributesCard product={p} />}
