@@ -8,6 +8,8 @@ const PUBLIC_PAGES = new Set([
   '/forgot-password',
   // OPS-05: the privacy notice must be readable before registering.
   '/aydinlatma-metni',
+  // OPS-04: has its own sign-in; data comes only from /api/platform with its own cookie.
+  '/platform',
 ]);
 /** Token links from e-mails (USR-19) and invitations: open without a session. */
 const PUBLIC_PREFIXES = ['/invite/', '/reset-password/', '/verify-email/'];
