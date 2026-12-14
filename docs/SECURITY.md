@@ -301,7 +301,7 @@ ya da 10'dan az farklı karakter. Bu kural **en iyi çaba** korumasıdır, güç
 
 **`NODE_ENV=production` şart.** Prod kontrollerinin tamamı (bu tablo, CORS/TLS, SMTP, depolama, DB rolü) yalnız bu değerle çalışır; üretici dosyaya yazar; prod compose (INF-11) da ayrıca vermelidir. Değer yoksa kontroller atlanır.
 
-**Üretme.** `node deploy/generate-secrets.mjs <repo-dışı-dosya>`: DB/Redis/MinIO şifreleri, JWT/oturum secret'ları,
+**Üretme.** `node deploy/generate-secrets.mjs <repo-dışı-dosya>`: DB/Redis/MinIO şifreleri, JWT/oturum secret'ları, `TOTP_ENCRYPTION_KEY` (prod'da zorunlu; yoksa uygulama açılmaz),
 `CHANNEL_KEKS` + `CHANNEL_KEK_ACTIVE` ve bağlantı URL'leri; URL-güvenli rastgele değerler (256 bit), her çalıştırmada farklı KEK kimliği, POSIX'te mod 600 (Windows'ta izinler elle kısıtlanır), var olan dosyanın
 üzerine yazmaz, sembolik bağlantıları çözerek repo içine yazmayı reddeder, değer yazdırmaz.
 

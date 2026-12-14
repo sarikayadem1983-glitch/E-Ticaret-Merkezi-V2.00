@@ -57,6 +57,8 @@ const s = {
   JWT_ACCESS_SECRET: token(48),
   LISTING_IMAGE_SECRET: token(48),
   SESSION_SECRET: token(48),
+  // 2FA secrets at rest. Changing it makes every enrolled authenticator unreadable.
+  TOTP_ENCRYPTION_KEY: token(48),
   CHANNEL_KEKS: `${kekId}:${randomBytes(32).toString('base64')}`,
   CHANNEL_KEK_ACTIVE: kekId,
 };

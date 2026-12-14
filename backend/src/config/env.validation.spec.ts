@@ -16,6 +16,7 @@ const prod = {
   DATABASE_URL: DB,
   REDIS_URL: REDIS,
   SYNC_LIVE_CALLS: 'true',
+  TOTP_ENCRYPTION_KEY: 'Zt6Qw1Er8Yu3Io5Pa2Sd7Fg4Hj9Kl0Mn',
 };
 
 const problems = (env: Record<string, string | undefined>) => {
@@ -60,6 +61,8 @@ describe('validateEnv', () => {
     ['DATABASE_URL', `postgresql://postgres:Hn4tR9zLq2Wv8Kpz@db/tm`],
     ['REDIS_URL', 'redis://redis:6379'],
     ['SYNC_LIVE_CALLS', undefined],
+    ['TOTP_ENCRYPTION_KEY', undefined],
+    ['TOTP_ENCRYPTION_KEY', 'short'],
   ])('production refuses a weak or missing %s', (name, value) => {
     expect(problems({ ...prod, [name]: value }).length).toBeGreaterThan(0);
   });

@@ -25,6 +25,17 @@ Sunucudaki dosyalar (repo dışında, commit edilmez): `/etc/pazarvision/secrets
 `node deploy/generate-secrets.mjs`), `/etc/pazarvision/app.env` (`deploy/app.env.example`),
 `/etc/pazarvision/deploy.env` (`deploy/deploy.env.example`).
 
+### Platform yöneticisi paneli (OPS-04)
+
+Varsayılan kapalıdır. Açmak için sunucuda, sırayla:
+
+1. `/etc/pazarvision/secrets.env` dosyasına `PLATFORM_JWT_SECRET=` satırı ekleyin (`openssl rand -base64 48`).
+2. İsteğe bağlı: `app.env` içinde `PLATFORM_IP_ALLOWLIST`.
+3. Backend'i yeniden başlatın.
+4. Yöneticiyi oluşturun (parola sorulur, doğrulama bağlantısı bir kez yazdırılır):
+   `docker compose -f deploy/docker-compose.prod.yml exec backend node dist/platform/create-admin.cli.js create <e-posta>`
+   (`APP_TAG` çalışan sürümle aynı verilir.)
+
 ## 2. Deploy akışı (`deploy.sh deploy <sha>`)
 
 1. İmajları çek (`IMAGE_PREFIX`), postgres/redis/minio'yu başlat.
