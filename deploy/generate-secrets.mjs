@@ -3,7 +3,8 @@
 //   node deploy/generate-secrets.mjs <output-file>
 // The output must be OUTSIDE the repository; it is created with mode 600 and never overwritten.
 // Copy it to the server as /etc/pazarvision/secrets.env (root:root 600). Keep an offline copy of
-// CHANNEL_KEKS: losing it makes every stored marketplace credential unreadable.
+// CHANNEL_KEKS and TOTP_ENCRYPTION_KEY: losing the first makes every stored marketplace credential
+// unreadable, losing the second locks every 2FA user out (recovery codes included).
 import { randomBytes } from 'node:crypto';
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -57,6 +58,8 @@ const s = {
   JWT_ACCESS_SECRET: token(48),
   LISTING_IMAGE_SECRET: token(48),
   SESSION_SECRET: token(48),
+  // 2FA secrets at rest. Changing it makes every enrolled authenticator unreadable.
+  TOTP_ENCRYPTION_KEY: token(48),
   CHANNEL_KEKS: `${kekId}:${randomBytes(32).toString('base64')}`,
   CHANNEL_KEK_ACTIVE: kekId,
 };
