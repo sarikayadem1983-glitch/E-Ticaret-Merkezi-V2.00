@@ -323,7 +323,7 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - API kimlik bilgilerini yalnızca yazar. Yanıtlarda ve audit kayıtlarında yalnızca maskeli değer (`••••1234`) bulunur. Çözme yalnızca adapter'lar için `ChannelsService.credentialsFor` ile yapılır; sonuç loglanmaz ve HTTP'ye dönmez.
 - Yetki: yalnızca tenant rolü `channels:manage` izni verenler (Owner, Admin) görür ve değiştirir; firma rolleri `403`, başka tenant'ın firması `404`.
 - Anahtarlar: `CHANNEL_KEKS` (`kimlik:base64`, virgülle) ve `CHANNEL_KEK_ACTIVE`. Geçersiz değerle uygulama açılmaz; boşsa kayıt `503 CHANNEL_CRYPTO_UNAVAILABLE` döner, production'da açılmaz.
-- Rotasyon: yeni KEK'i ekleyip etkin yapın, `ChannelsService.rewrapAll` ile DEK'leri yeniden sarın (şifreli veri değişmez), tüm kayıtlar geçtikten sonra eski KEK'i kaldırın.
+- Rotasyon (sırayla): (1) `CHANNEL_KEKS`'e yeni anahtarı **ekleyin**, `CHANNEL_KEK_ACTIVE` yeni id olsun, backend'i yeniden oluşturun; (2) backend içinde `node dist/channels/rewrap-keys.cli.js` (kanal hesabı, e-fatura hesabı, müşteri verisi DEK'leri yeniden sarılır; şifreli veri değişmez); (3) yalnız "Eski anahtarla şifreli kayıt kalmadı" ve çıkış 0 ise eski anahtarı `CHANNEL_KEKS`'ten kaldırın. Eski anahtarın çevrimdışı kopyasını, o anahtarla alınmış yedekler silinene kadar (en az 35 gün) saklayın; yoksa o yedeklerdeki kimlik bilgileri açılamaz.
 - Sınır: Sürüm A'da KEK ortam değişkenindedir. Production öncesi KMS gerekir (INF-13, R-25).
 - Silme: soft delete canlı satırdaki şifreli veriyi ve sarılı DEK'i rastgele baytlarla ezer; API ve adapter'lar artık çözemez. Eski satır sürümleri, WAL ve yedekler vacuum/saklama süresi dolana kadar eski baytları tutar ve yerel KEK ile çözülebilir kalır. Gerçek "kripto-imha" KMS gerektirir (INF-13, R-25).
 
@@ -351,7 +351,7 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - Maskeleme sunucuda yapılır: kayıt bellekte çözülür, yanıta yalnızca maske girer. Örnek: `A*** Y***`, `a***@g***.com`, `+90 5** *** ** 12`, adres yalnızca `İlçe / İl`.
 - Açık görünüm yalnızca istekle (`?reveal=true`) ve `customers:pii` ile; her açık okuma `PII_READ` audit kaydı (müşteri id, alan listesi; değerler değil). Yanıt `Cache-Control: no-store`.
 - Açık okuma kullanıcı başına dakikada 30 (`customer-reveal`); liste en fazla 50 satır (her satır maskelemek için bellekte çözülür, açık değer yanıta girmez).
-- Anahtar rotasyonu: eski KEK emekliye ayrılmadan önce `ChannelsService.rewrapAll` **ve** `CustomersService.rewrapAll` çalıştırılır; yoksa müşteri verisi çözülemez. Bugün ikisini de tenant başına çalıştıran bir iş/CLI yok: **KEK emekliye ayrılmaz** (yalnızca yeni KEK eklenebilir) — rotasyon işi INF-13 ile gelir (R-30).
+- Anahtar rotasyonu: eski KEK kaldırılmadan önce `rewrap-keys.cli.js` çalıştırılır (yukarıdaki sıra); müşteri verisi de buna dahildir (R-30).
 - `CHANNEL_KEKS` yoksa müşteri kişisel verisi saklanmaz (uyarı logu yalnızca id içerir).
 - Anonimleştirme `POST /customers/:id/anonymize` (`customers:pii`), geri alınamaz, `PII_ERASED` audit.
 
