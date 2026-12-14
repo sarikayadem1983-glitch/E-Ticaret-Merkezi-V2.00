@@ -1,0 +1,12 @@
+[Unit]
+Description=PazarVision verified backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/pazarvision/deploy/host/pv-backup
+# A hung transfer must not block the next night's run.
+TimeoutStartSec=3h
+Nice=10
