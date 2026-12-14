@@ -100,16 +100,23 @@ describe('product writes and scope (FKC-01)', () => {
     ]);
   });
 
-  it('drops the product check only for buying portals', () => {
+  it('drops the product check only for buying portals and support consent', () => {
     const files = sources().filter(
       (f) =>
         f.endsWith('.controller.ts') &&
         readFileSync(f, 'utf8').includes('@AnyProduct()'),
     );
-    expect(files.map(rel)).toEqual(['payments/billing.controller.ts']);
+    // OPS-04: a store must be able to reject or revoke support access even
+    // after its portals expired.
+    expect(files.map(rel)).toEqual([
+      'payments/billing.controller.ts',
+      'platform/support.controller.ts',
+    ]);
     expect(
-      readFileSync(files[0], 'utf8').match(/@AnyProduct\(\)/g),
-    ).toHaveLength(3);
+      files.map(
+        (f) => readFileSync(f, 'utf8').match(/@AnyProduct\(\)/g)?.length,
+      ),
+    ).toEqual([3, 1]);
   });
 
   it('shares only order reads, never order writes', () => {

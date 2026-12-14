@@ -46,6 +46,19 @@ export class MembershipsRepository {
     return rows.map((r) => r.user.email);
   }
 
+  /** OPS-04: true when the user is an active owner of the current tenant. */
+  async isOwner(userId: string): Promise<boolean> {
+    const row = await this.prisma.tenantMembership.findFirst({
+      where: {
+        userId,
+        status: 'active',
+        userRoles: { some: { role: { key: 'owner' } } },
+      },
+      select: { userId: true },
+    });
+    return row !== null;
+  }
+
   /** SUB-01: active members of the current tenant (plan usage). */
   countActive(db: PrismaTx = this.prisma): Promise<number> {
     return db.tenantMembership.count({ where: { status: 'active' } });

@@ -23,7 +23,8 @@ export const PRODUCTS_KEY = 'products';
 export const ANY_PRODUCT_KEY = 'anyProduct';
 /**
  * Skips the product check (authentication and permissions still apply). Only for
- * buying portals: a store whose last portal expired must be able to pay again.
+ * buying portals (a store whose last portal expired must be able to pay again)
+ * and for the owner's answer to support access (revoking must always work).
  */
 export const AnyProduct = () => SetMetadata(ANY_PRODUCT_KEY, true);
 

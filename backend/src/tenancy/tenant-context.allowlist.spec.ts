@@ -29,6 +29,10 @@ const ALLOWED = new Set([
   'platform/platform-admin.service.ts',
   // OPS-04: operator store list (tenants table only); everything else runs per tenant.
   'platform/platform-stores.service.ts',
+  // OPS-04: the operator's own grant list and grant-to-store lookup; store data is read per tenant.
+  'platform/support-access.service.ts',
+  // OPS-04: one constant SET TRANSACTION READ ONLY, no rows.
+  'database/read-only-transaction.ts',
   // USR-19: users and tokens are global; every query filters by user id or token hash.
   'recovery/recovery.service.ts',
 ]);

@@ -27,6 +27,7 @@ model Tenant {
 
   memberships               TenantMembership[]
   modules                   TenantModule[]
+  supportAccessGrants       SupportAccessGrant[]
   invitations               Invitation[]
   roles                     Role[]
   userRoles                 UserRole[]
@@ -1843,6 +1844,30 @@ model PlatformAuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([adminId])
   @@map("platform_audit_logs")
+}
+
+/// OPS-04: store-approved, time-limited, read-only support access. `expired` is not
+/// stored: it follows from createdAt / expiresAt on every read.
+model SupportAccessGrant {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  /// Not a foreign key: history outlives the admin.
+  adminId    String    @map("admin_id") @db.Uuid
+  reason     String    @db.VarChar(200)
+  minutes    Int
+  /// pending | approved | rejected | revoked (SQL CHECK)
+  status     String    @default("pending") @db.VarChar(20)
+  decidedBy  String?   @map("decided_by") @db.Uuid
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([adminId, createdAt(sort: Desc)])
+  @@map("support_access_grants")
 }
 
 /// OPS-04: a portal switched for one store. No row = access follows the tenant's products.
