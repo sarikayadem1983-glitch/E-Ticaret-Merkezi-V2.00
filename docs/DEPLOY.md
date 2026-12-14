@@ -91,7 +91,17 @@ yeni tablo/indeks; eski kodun okumadığı) doğrulandıysa.
 ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
 doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
 
-Yeni bir kümeye tam geri yükleme provası: `database/scripts/restore-rehearsal.sh` (BACKUP.md).
+**Bu yedeklerden geri yükleme** (`restore-rehearsal.sh` yalnız dev yedek biçimini okur, bunlarda kullanılmaz):
+
+1. Kopyayı aç: `age -d -i anahtar.txt backup-….tar.age | tar -xf -`, klasörde `sha256sum -c SHA256SUMS`.
+2. `secrets.env` dosyasını çevrimdışı kopyadan yerine koy. Hiçbir yedekte yoktur; `CHANNEL_KEKS` ve
+   `TOTP_ENCRYPTION_KEY` olmadan pazaryeri kimlik bilgileri ve 2FA okunamaz.
+3. Boş kümede `deploy.sh init`; backend kapalıyken
+   `docker compose -f deploy/docker-compose.prod.yml exec -T postgres pg_restore -U postgres -d ticaret_merkezi --clean --if-exists < db.dump`.
+4. MinIO durdurulmuşken `objects.tar` içeriğini `minio-data` birimine aç (arşivin kökü `/data`'dır).
+5. `deploy.sh deploy <sha>`, sonra giriş ve bir görselle kontrol.
+
+Bu adımlar sunucuda henüz denenmedi; ilk kurulumda bir kez tatbikat yapılır.
 
 ## 5. Migration sonrası rollback güvenliği
 
@@ -146,13 +156,17 @@ bash deploy/deploy.sh deploy <etiket>
    - `apt install age`. Anahtar çifti **kendi bilgisayarınızda** üretilir (`age-keygen`); açık anahtar `deploy.env`
      içine `BACKUP_AGE_RECIPIENT` olarak yazılır, özel anahtar sunuculara konmaz, çevrimdışı saklanır
      (kaybı = kopyalar açılamaz).
-   - `backup-1`: ayrı bir kullanıcı ve klasör; sunucunun root SSH açık anahtarı `authorized_keys`'e eklenir,
-     `known_hosts` bir kez elle doğrulanır. `deploy.env`: `BACKUP_REMOTE=kullanici@host:/klasor`.
-   - Saklama `backup-1` üzerinde (35 gün, KVKK politikası): `find /klasor -name 'backup-*.tar.age*' -mtime +35 -delete`
-     günlük cron.
+   - App sunucusunda root anahtarı (zamanlayıcı parola soramaz): `ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519`.
+   - `backup-1`: ayrı bir kullanıcı (`pvbackup`) ve onun yazabildiği klasör;
+     `install -o root -g root -m 755 pv-receive /usr/local/sbin/`; kullanıcının `authorized_keys` satırı:
+     `command="/usr/local/sbin/pv-receive /srv/pazarvision-backups",restrict <root açık anahtarı>`.
+     Bu anahtar yalnız yeni kopya ekleyebilir; okuyamaz, silemez, ezemez.
+   - `known_hosts` bir kez elle doğrulanır. `deploy.env`: `BACKUP_REMOTE=pvbackup@host`.
+   - Saklama `backup-1` üzerinde (35 gün, KVKK politikası), günlük cron:
+     `find /srv/pazarvision-backups -name 'backup-*.tar.age*' -mtime +35 -delete`.
    - `cp deploy/host/pazarvision-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload &&
      systemctl enable --now pazarvision-backup.timer`; ilk koşu elle: `systemctl start pazarvision-backup`.
-   - Geri açma: `age -d -i anahtar.txt backup-….tar.age | tar -xf -`, sonra `SHA256SUMS` ve §4 geri yükleme provası.
+   - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
 

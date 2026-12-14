@@ -4,7 +4,7 @@
 # encrypted copy to another machine. Settings come from /etc/pazarvision/deploy.env:
 #   BACKUP_DIR             local folder (default /var/backups/pazarvision)
 #   BACKUP_KEEP            local copies kept (default 14)
-#   BACKUP_REMOTE          user@host:/folder on backup-1; empty = local only
+#   BACKUP_REMOTE          user@host of backup-1 (its key runs pv-receive); empty = local only
 #   BACKUP_AGE_RECIPIENT   age public key; the private key never lives on this server
 set -euo pipefail
 ENV_FILE="${PV_DEPLOY_ENV:-/etc/pazarvision/deploy.env}"
@@ -20,22 +20,23 @@ export APP_TAG
 
 # Checked before the backup runs, so a half set-up copy is loud from the first night.
 if [ -n "${BACKUP_REMOTE:-}" ]; then
-  [[ "$BACKUP_REMOTE" =~ ^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:/[A-Za-z0-9_./-]+$ ]] ||
-    { echo "HATA: BACKUP_REMOTE user@host:/klasör biçiminde olmalı" >&2; exit 2; }
+  [[ "$BACKUP_REMOTE" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9_.-]+$ ]] ||
+    { echo "HATA: BACKUP_REMOTE kullanıcı@sunucu biçiminde olmalı" >&2; exit 2; }
   [ -n "${BACKUP_AGE_RECIPIENT:-}" ] ||
     { echo "HATA: şifresiz kopya gönderilmez (BACKUP_AGE_RECIPIENT)" >&2; exit 2; }
   command -v age >/dev/null || { echo "HATA: age kurulu değil" >&2; exit 2; }
 fi
 
-bash "${BACKUP_SCRIPT:-$HERE/backup.sh}" "$OUT" "${BACKUP_KEEP:-14}"
+REPORT="$(bash "${BACKUP_SCRIPT:-$HERE/backup.sh}" "$OUT" "${BACKUP_KEEP:-14}")"
+echo "$REPORT"
 [ -n "${BACKUP_REMOTE:-}" ] || { echo "UYARI: yedek yalnız bu sunucuda (BACKUP_REMOTE boş)"; exit 0; }
 
-LATEST="$(ls -1d "$OUT"/backup-* | tail -1)"
-NAME="$(basename "$LATEST").tar.age"
-HOST="${BACKUP_REMOTE%%:*}"
-DIR="${BACKUP_REMOTE#*:}"
-# Written as .part first: a broken transfer never looks like a backup.
-tar -C "$OUT" -cf - "$(basename "$LATEST")" |
-  age -r "$BACKUP_AGE_RECIPIENT" |
-  ssh -o BatchMode=yes "$HOST" "cat > '$DIR/$NAME.part' && mv '$DIR/$NAME.part' '$DIR/$NAME'"
+# Exactly the folder this run made: a deploy may be writing its own next to it.
+MADE="$(sed -n 's/^ok: \(.*\); .*/\1/p' <<< "$REPORT" | tail -1)"
+[ -n "$MADE" ] && [ -f "$MADE/SHA256SUMS" ] || { echo "HATA: bu koşunun yedeği bulunamadı" >&2; exit 1; }
+NAME="$(basename "$MADE").tar.age"
+send() { ssh -o BatchMode=yes "$BACKUP_REMOTE" "$1 $NAME"; }
+# Two calls: the copy gets its final name only when tar, age and ssh all succeeded.
+tar -C "$(dirname "$MADE")" -cf - "$(basename "$MADE")" | age -r "$BACKUP_AGE_RECIPIENT" | send put
+send commit
 echo "kopya gönderildi: $NAME"
