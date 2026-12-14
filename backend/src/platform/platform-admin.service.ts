@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -39,6 +40,13 @@ const IP_LIMIT = { limit: 30, windowMs: 60_000 };
 const MAX_PASSWORD = 128; // same cap as the login DTO
 /** Every refusal takes at least this long, so timing does not reveal accounts. */
 const FAILURE_MS = 500;
+
+/** Not 401: the session is fine, only the confirmation was refused. */
+const badCode = () =>
+  new ForbiddenException({
+    code: 'PLATFORM_CODE_REFUSED',
+    message: 'Doğrulama kodu kabul edilmedi',
+  });
 
 /** One answer for every reason, so the endpoint tells an attacker nothing. */
 const failed = () =>
@@ -216,6 +224,65 @@ export class PlatformAdminService implements OnModuleInit {
     return { id: admin.id, email: admin.email };
   }
 
+  /**
+   * A fresh TOTP code for a sensitive action. Same counting, lock and replay
+   * guard as sign-in.
+   */
+  async confirmCode(adminId: string, code: string): Promise<void> {
+    await TenantContext.runAsSystem(async () => {
+      const admin = await this.prisma.platformAdmin.findUnique({
+        where: { id: adminId },
+      });
+      const now = new Date();
+      if (!admin?.isActive || (admin.lockedUntil ?? now) > now) {
+        throw badCode();
+      }
+      const attempt = await this.prisma.platformAdmin.update({
+        where: { id: adminId },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true },
+      });
+      const step = this.totpStep(admin, code);
+      const claimed =
+        step !== null && attempt.failedLoginCount <= MAX_FAILURES
+          ? await this.prisma.platformAdmin.updateMany({
+              where: {
+                id: adminId,
+                isActive: true,
+                OR: [
+                  { totpLastUsedStep: null },
+                  { totpLastUsedStep: { lt: step } },
+                ],
+              },
+              data: {
+                totpLastUsedStep: step,
+                failedLoginCount: 0,
+                lockedUntil: null,
+              },
+            })
+          : { count: 0 };
+      if (claimed.count === 1) return;
+      if (attempt.failedLoginCount >= MAX_FAILURES) {
+        await this.prisma.platformAdmin.update({
+          where: { id: adminId },
+          data: { lockedUntil: new Date(now.getTime() + LOCK_MS) },
+        });
+        await this.audit('locked', adminId);
+      }
+      await this.audit('code_refused', adminId);
+      throw badCode();
+    });
+  }
+
+  /** For the other platform services. Never pass passwords, codes or tokens. */
+  async record(
+    action: string,
+    adminId: string,
+    detail?: Record<string, string | string[]>,
+  ): Promise<void> {
+    await TenantContext.runAsSystem(() => this.audit(action, adminId, detail));
+  }
+
   /** Ends every open session of the admin. */
   async logout(adminId: string): Promise<void> {
     await TenantContext.runAsSystem(async () => {
@@ -328,13 +395,18 @@ export class PlatformAdminService implements OnModuleInit {
   }
 
   /** Call inside runAsSystem. Never receives passwords, codes or tokens. */
-  private async audit(action: string, adminId: string | null): Promise<void> {
+  private async audit(
+    action: string,
+    adminId: string | null,
+    detail?: Record<string, string | string[]>,
+  ): Promise<void> {
     const request = RequestContext.get();
     await this.prisma.platformAuditLog.create({
       data: {
         id: randomUUID(),
         adminId,
         action,
+        ...(detail ? { detail } : {}),
         ipAddress: request.ipAddress?.slice(0, 45) ?? null,
         userAgent: request.userAgent?.slice(0, 512) ?? null,
       },

@@ -797,3 +797,12 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 ## INT-HB-01 Hepsiburada
 
 `POST /api/v1/companies/:companyId/channel-accounts/:accountId/hepsiburada/listings-pull` ve aynı kökte `POST catalog-match` gövdesiz çalışır. Açık Hepsiburada portalı ve `channels:manage` gerekir. 202 senkron işini döndürür. Her iki iş mevcut varyantı satıcı SKU ile eşler. Eşleşmeyen kayıt ürün oluşturmaz. Bağlantı testi ortak `test-connection` ucundadır.
+
+#### Platform yöneticisi: mağazalar (OPS-04 aşama 3)
+
+Yalnız platform oturumu (mağaza belirteci 401; `PLATFORM_JWT_SECRET` yoksa 404).
+
+- `GET /api/v1/platform/stores?search=&page=`: 20'lik sayfa; ad, slug, plan, durum, oluşturma, sahip e-postaları, kullanıcı ve firma sayısı, açık portallar. Görüntüleme platform kaydına yazılır.
+- `POST /api/v1/platform/stores/{id}/suspend` ve `/resume`: `{ reason (1–200), code }`. `code` yeni bir TOTP kodudur (reddedilirse 403 `PLATFORM_CODE_REFUSED`; giriş ile aynı kilit). Mağaza denetim kaydına yazılır, sahibe e-posta gider. Aynı duruma tekrar geçiş bir şey yapmaz.
+- `POST /api/v1/platform/stores/portals`: `{ tenantIds (1–50), modules, status: active|disabled, reason }`. Her mağaza kendi işleminde hep-ya-hiç; yanıt `{ changed, failed: [{ tenantId, message }] }`.
+

@@ -131,6 +131,48 @@ export class TenantsRepository {
     });
   }
 
+  /** OPS-04, system context: one page of the stores, newest first. */
+  async findPage(tx: PrismaTx, search: string, page: number, perPage: number) {
+    const where = {
+      deletedAt: null,
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { slug: { contains: search.toLowerCase() } },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      tx.tenant.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          plan: true,
+          isActive: true,
+          createdAt: true,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * perPage,
+        take: perPage,
+      }),
+      tx.tenant.count({ where }),
+    ]);
+    return { rows, total };
+  }
+
+  /** False when it already was in that state. */
+  async setActive(tx: PrismaTx, id: string, active: boolean) {
+    const { count } = await tx.tenant.updateMany({
+      where: { id, deletedAt: null, isActive: !active },
+      data: { isActive: active },
+    });
+    return count === 1;
+  }
+
   findProfile(tx: PrismaTx, id: string) {
     return tx.tenant.findFirst({
       where: { id, deletedAt: null },
