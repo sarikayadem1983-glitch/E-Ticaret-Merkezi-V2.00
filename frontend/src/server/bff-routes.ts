@@ -130,6 +130,15 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-pull$`) },
   // Same, plus draft local products for unmatched ones (still read-only towards Trendyol).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-import$`) },
+  // INT-TY-01b-2: category/attribute pull (read-only) and listing mapping.
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/categories-pull$`) },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/category-attributes-pull$`), body: true },
+  { method: 'GET', path: /^channel-categories\/trendyol$/, query: ['search', 'parent'] },
+  { method: 'GET', path: /^channel-categories\/trendyol\/\d{1,12}\/attributes$/ },
+  { method: 'PUT', path: new RegExp(`^categories/${UUID}/channel-mappings/trendyol$`), body: true },
+  { method: 'PUT', path: new RegExp(`^channel-attributes/${UUID}/mapping$`), body: true },
+  { method: 'GET', path: new RegExp(`^products/${UUID}/channel-readiness/trendyol$`) },
+  { method: 'PUT', path: new RegExp(`^products/${UUID}/channel-values/trendyol$`), body: true },
   // INT-TY-02a: Trendyol stock + price into the app (read-only towards Trendyol).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-pull$`) },
   // INT-TY-03a/b: read-only order and return (claim) pulls; local stock follows.
