@@ -113,7 +113,7 @@ export class TrendyolProductCreate implements OnModuleInit {
     const pictures = await this.images.listingImages(rows.map((r) => r.id));
     const tenantId = TenantContext.requireTenantId();
     const brands = new Map<string, number | null>();
-    const items: TrendyolCreateItem[] = [];
+    const ready: TrendyolCreateItem[][] = [];
     let incomplete = 0;
 
     for (const row of rows) {
@@ -176,29 +176,39 @@ export class TrendyolProductCreate implements OnModuleInit {
         stats.skipped += 1;
         continue;
       }
-      const barcodes = built.items.map((i) => i.barcode);
-      if (!(await this.locks.take(ctx.channelAccountId, barcodes))) {
-        stats.recentlySent = (stats.recentlySent ?? 0) + 1;
-        stats.skipped += 1;
-        continue;
-      }
-      items.push(...built.items);
+      ready.push(built.items);
     }
     if (incomplete > 0) stats.incomplete = incomplete;
+    if (ready.length === 0) return;
+
+    // Locks are taken last, with nothing but the POST after them: a job that
+    // fails or is deferred earlier leaves no barcode locked.
+    await ctx.takeRate();
+    const items: TrendyolCreateItem[] = [];
+    for (const product of ready) {
+      const barcodes = product.map((i) => i.barcode);
+      if (await this.locks.take(ctx.channelAccountId, barcodes)) {
+        items.push(...product);
+      } else {
+        stats.recentlySent = (stats.recentlySent ?? 0) + 1;
+        stats.skipped += 1;
+      }
+    }
     if (items.length === 0) return;
+    const release = () =>
+      this.locks.release(
+        ctx.channelAccountId,
+        items.map((i) => i.barcode),
+      );
 
     let batchId: string;
     try {
-      await ctx.takeRate();
       batchId = await this.adapter.createProducts(ctx.credentials, items);
     } catch (error) {
       // Refused outright (or never sent): the barcodes may be sent again. After a
       // timeout or a network error the outcome is unknown, so they stay locked.
       if (classifyFailure(error).kind !== 'transient') {
-        await this.locks.release(
-          ctx.channelAccountId,
-          items.map((i) => i.barcode),
-        );
+        await release();
       }
       throw error;
     }
@@ -223,6 +233,10 @@ export class TrendyolProductCreate implements OnModuleInit {
       if (!result.completed) continue;
       stats.pushSucceeded = result.succeeded;
       stats.pushFailed = result.failed;
+      // Everything refused: the data can be corrected and sent again at once.
+      if (result.succeeded === 0 && result.failed === items.length) {
+        await release().catch(() => undefined);
+      }
       return;
     }
     stats.pushPending = items.length;
