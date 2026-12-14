@@ -104,7 +104,30 @@ services:
     image: ${IMAGE_PREFIX:-pazarvision}-frontend:${APP_TAG:?APP_TAG gerekli}
     restart: unless-stopped
     <<: [*app-env, *hardening]
-    environment: { NODE_ENV: production, BACKEND_URL: "http://backend:4000" }
+    # The secrets file is shared; blank everything the internet-facing process does not use
+    # (it needs only REDIS_URL and SESSION_SECRET). images.yml fails when a new secret is missed.
+    environment:
+      NODE_ENV: production
+      BACKEND_URL: "http://backend:4000"
+      POSTGRES_PASSWORD: ""
+      TM_APP_DB_PASSWORD: ""
+      TM_MIGRATOR_DB_PASSWORD: ""
+      DATABASE_URL: ""
+      MIGRATION_DATABASE_URL: ""
+      REDIS_PASSWORD: ""
+      STORAGE_ACCESS_KEY: ""
+      STORAGE_SECRET_KEY: ""
+      JWT_ACCESS_SECRET: ""
+      LISTING_IMAGE_SECRET: ""
+      TOTP_ENCRYPTION_KEY: ""
+      PLATFORM_JWT_SECRET: ""
+      CHANNEL_KEKS: ""
+      CHANNEL_KEK_ACTIVE: ""
+      PAYMENT_WEBHOOK_SECRET: ""
+      IYZICO_API_KEY: ""
+      IYZICO_SECRET_KEY: ""
+      SMTP_PASSWORD: ""
+      AI_API_KEY: ""
     # Redis holds the BFF sessions: "session" network only (no Postgres/MinIO access).
     networks: [edge, session]
     # Same as the image's HEALTHCHECK (kept here so older images behave the same): plain HTTP from

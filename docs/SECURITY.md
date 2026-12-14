@@ -413,3 +413,4 @@ Tasarım: `docs/superpowers/specs/2026-12-13-ops04-platform-admin-design.md`.
 - Kapalı pazaryeri portalı: uçlar ve yeni kanal hesabı 403, kuyruktaki senkron işi `CHANNEL_PORTAL_CLOSED` ile düşer. Veri silinmez; uygulama rolü satır silemez.
 - Her değişiklik mağazanın denetim kaydına yazılır. Değiştiren uç henüz yoktur (aşama 3).
 - Bilinen sınır: kuyrukta bekleyen içe aktarma işi `panel` kapansa da tamamlanır.
+- Prod compose: internete açık frontend container'ı ortak secrets dosyasından yalnız `REDIS_URL` ve `SESSION_SECRET` alır; diğerleri boşaltılır, CI bunu denetler. Açık: postgres/redis/minio (iç ağ) dosyanın tamamını alır.
