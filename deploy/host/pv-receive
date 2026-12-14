@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# OPS-03: on backup-1, the forced command of the app server's backup key:
+#   command="/usr/local/sbin/pv-receive /srv/pazarvision-backups",restrict ssh-ed25519 ...
+# It can only add a new copy: nothing is read back, overwritten or deleted, so a stolen key
+# cannot destroy the copies already here. The client sends "put <name>", then "commit <name>".
+set -euo pipefail
+DIR="${1:?klasör gerekli}"
+read -r VERB NAME REST <<< "${SSH_ORIGINAL_COMMAND:-}" || true
+[[ -z "${REST:-}" && "${NAME:-}" =~ ^backup-[0-9]{8}T[0-9]{6}Z\.tar\.age$ ]] ||
+  { echo "HATA: geçersiz istek" >&2; exit 2; }
+FINAL="$DIR/$NAME"
+[ ! -e "$FINAL" ] || { echo "HATA: bu kopya zaten var" >&2; exit 1; }
+umask 077
+case "${VERB:-}" in
+  put) cat > "$FINAL.part" ;;
+  # -n: never over an existing copy.
+  commit) [ -s "$FINAL.part" ] && mv -n -- "$FINAL.part" "$FINAL" ;;
+  *) echo "HATA: geçersiz istek" >&2; exit 2 ;;
+esac
