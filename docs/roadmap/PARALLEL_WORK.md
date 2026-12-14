@@ -1,4 +1,23 @@
-# Paralel çalışma kaydı (2026-12-12)
+# Paralel çalışma kaydı
+
+## 2026-12-14 ataması (güncel; aşağıdaki 2026-12-12 akış tablosunun yerine geçer)
+
+Hedef: açılış 2027-01-20 (kullanıcı); kapsam Trendyol, Hepsiburada, Amazon.tr.
+
+| Akış | Yürüten | Görevler (sırayla) | Worktree | Dal |
+|---|---|---|---|---|
+| A | Claude | OPS-04 aşama 3–5, Amazon (INT-AMZ-01…03), plan, inceleme, merge, deploy | `C:/Users/xy_yx/tm-codex` | görev başına |
+| B | Codex | INT-HB-01 → 02 → 03 (`docs/roadmap/tasks/INT-HB-01.md`) | `C:/Users/xy_yx/tm-hb` | `feature/int-hb-01` |
+| C | Gemini (kota 2026-12-16 19:45 UTC'de yenilenir) | IMG-03, CMP-02; OPS-04 ekran kodu gerektiğinde A'dan devirle | `C:/Users/xy_yx/tm-gemini` | görev başına |
+
+- Sahiplik: B yalnız `backend/src/hepsiburada/**` (yeni) ve Hepsiburada adaptör/testleri. `channel-adapter.ts`, `modules.catalog.ts`, `sync.module.ts` ortak dosyadır: herkes yalnız kendi ekini yapar, çakışmayı A çözer.
+- Bir akış 2 gün içinde rapor vermezse iş A'ya döner.
+- Makine 8 GB: yerelde aynı anda tek test paketi koşar. B ve C'ye `.env` verilmez; e2e'yi A ve CI koşar.
+- Aşağıdaki "Ortak sözleşmeler" geçerlidir. Merge artık kullanıcının 2026-12-13 kalıcı onayıyla (CI yeşil, inceleme temiz) A tarafından yapılır.
+
+---
+
+## Arşiv: 2026-12-12 ataması
 
 Taban: `origin/main` `94a020c`. Kayıt açılırken açık PR yoktu. Bu kayıt merge veya deploy onayı değildir.
 
