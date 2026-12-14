@@ -105,7 +105,8 @@ services:
     restart: unless-stopped
     <<: [*app-env, *hardening]
     # The secrets file is shared; blank everything the internet-facing process does not use
-    # (it needs only REDIS_URL and SESSION_SECRET). images.yml fails when a new secret is missed.
+    # (it needs only REDIS_URL and SESSION_SECRET). A new secret must be added here and, unless the
+    # generator writes it, to the list in images.yml.
     environment:
       NODE_ENV: production
       BACKEND_URL: "http://backend:4000"
@@ -128,6 +129,8 @@ services:
       IYZICO_SECRET_KEY: ""
       SMTP_PASSWORD: ""
       AI_API_KEY: ""
+      CAPTCHA_SECRET_KEY: ""
+      METRICS_TOKEN: ""
     # Redis holds the BFF sessions: "session" network only (no Postgres/MinIO access).
     networks: [edge, session]
     # Same as the image's HEALTHCHECK (kept here so older images behave the same): plain HTTP from
