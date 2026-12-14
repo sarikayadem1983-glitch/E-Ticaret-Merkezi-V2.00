@@ -96,6 +96,8 @@ export async function platformRequest(req: Request, path: string): Promise<Respo
     accessToken: token,
     client: clientContext(req),
     search,
+    // Suspending also e-mails the owners, which can outlast the short timeout.
+    slow: req.method === 'POST',
   });
   return relay(res);
 }

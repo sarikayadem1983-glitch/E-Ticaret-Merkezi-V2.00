@@ -86,11 +86,12 @@ export default function PlatformPage() {
     try {
       const done = await work();
       setCode('');
-      await stores.refetch();
       setMessage(done);
     } catch (e) {
       fail(e);
     } finally {
+      // Also after an error: the action may have happened, or the session ended.
+      await stores.refetch();
       setBusy(false);
     }
   }
