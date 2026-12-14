@@ -3,6 +3,7 @@ Description=PazarVision verified backup
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
+OnFailure=pazarvision-backup-alert.service
 
 [Service]
 Type=oneshot
