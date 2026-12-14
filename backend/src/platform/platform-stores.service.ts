@@ -12,6 +12,7 @@ import { PlansService } from '../plans/plans.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { TenantsService } from '../tenants/tenants.service.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import { REQUEST_TTL_MS } from './support-access.service.js';
 
 export const STORES_PER_PAGE = 20;
 
@@ -77,7 +78,18 @@ export class PlatformStoresService {
           ? 0
           : (
               await tx.supportAccessGrant.updateMany({
-                where: { status: { in: ['pending', 'approved'] } },
+                // Only what is still open: lapsed history stays as it was.
+                where: {
+                  OR: [
+                    { status: 'approved', expiresAt: { gt: new Date() } },
+                    {
+                      status: 'pending',
+                      createdAt: {
+                        gt: new Date(Date.now() - REQUEST_TTL_MS),
+                      },
+                    },
+                  ],
+                },
                 data: { status: 'revoked', revokedAt: new Date() },
               })
             ).count;

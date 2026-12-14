@@ -30,7 +30,7 @@ import {
 } from './support-views.repository.js';
 
 /** An unanswered request lapses after this long. */
-const REQUEST_TTL_MS = 24 * 60 * 60_000;
+export const REQUEST_TTL_MS = 24 * 60 * 60_000;
 const LIST_LIMIT = 50;
 
 const GRANT_FIELDS = {
@@ -101,19 +101,21 @@ export class SupportAccessService {
       if ((await this.tenants.plan(this.prisma, tenantId)) === null) {
         throw new NotFoundException('Mağaza bulunamadı');
       }
-      if (!(await this.isLive(this.prisma, tenantId))) {
-        throw new ConflictException({
-          code: 'STORE_SUSPENDED',
-          message: 'Askıdaki mağazaya destek erişimi istenemez',
-        });
-      }
       const owners = await this.memberships.ownerEmails();
       const grant = await this.prisma.$transaction(async (tx) => {
-        // Locks the store row, so two parallel requests cannot both find none open.
-        await tx.tenant.updateMany({
-          where: { id: tenantId },
+        // Locks the store row, so two parallel requests cannot both find none
+        // open. Only a live row matches: a suspension that commits first wins
+        // and is never written over.
+        const { count } = await tx.tenant.updateMany({
+          where: { id: tenantId, isActive: true, deletedAt: null },
           data: { isActive: true },
         });
+        if (count !== 1) {
+          throw new ConflictException({
+            code: 'STORE_SUSPENDED',
+            message: 'Askıdaki mağazaya destek erişimi istenemez',
+          });
+        }
         const previous = await tx.supportAccessGrant.findMany({
           where: { adminId, status: { in: ['pending', 'approved'] } },
           select: GRANT_FIELDS,

@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { vi } from 'vitest';
 import type { App } from 'supertest/types.js';
 import {
   currentTotpStep,
   generateTotpCode,
 } from './../src/auth/totp.engine.js';
+import { MembershipsRepository } from './../src/memberships/memberships.repository.js';
 import { PlatformAdminService } from './../src/platform/platform-admin.service.js';
 import { PlatformStoresService } from './../src/platform/platform-stores.service.js';
 import {
@@ -320,6 +322,30 @@ describe('OPS-04 support access (e2e)', () => {
     await stores.setActive(admin, store[0].id, true, 'bitti', next(1n));
     await read(id, 'overview').expect(403);
   }, 90_000);
+
+  it('never writes over a suspension that lands while asking', async () => {
+    const memberships = app.get(MembershipsRepository);
+    const spy = vi
+      .spyOn(memberships, 'ownerEmails')
+      .mockImplementationOnce(async () => {
+        await rows('UPDATE tenants SET is_active = false WHERE id = $1', [
+          store[0].id,
+        ]);
+        return [];
+      });
+    try {
+      await ask(store[0].id).expect(409);
+      const [row] = await rows('SELECT is_active FROM tenants WHERE id = $1', [
+        store[0].id,
+      ]);
+      expect(row.is_active).toBe(false);
+    } finally {
+      spy.mockRestore();
+      await rows('UPDATE tenants SET is_active = true WHERE id = $1', [
+        store[0].id,
+      ]);
+    }
+  });
 
   it('records a refused approval in the store audit log', async () => {
     const id = (await ask(store[0].id).expect(201)).body.data.id as string;
