@@ -297,6 +297,12 @@ export class EInvoiceService {
     };
   }
 
+  /** Current tenant: accounts still not under the active KEK (R-30 verification). */
+  pendingRewrap(): Promise<number> {
+    const kekId = { not: this.requireCipher().activeKekId };
+    return this.prisma.eInvoiceAccount.count({ where: { kekId, deletedAt: null } });
+  }
+
   /**
    * Key rotation for the current tenant: re-wraps the data keys of integrator
    * accounts under the active KEK (ciphertext unchanged). Counts only.

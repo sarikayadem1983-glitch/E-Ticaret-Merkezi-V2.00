@@ -105,10 +105,27 @@ describe('KEK rotation across stores (e2e, R-30)', () => {
     }
   });
 
-  it('moves every store to the new key', async () => {
+  it('reports a row no configured key can open, then moves every store to the new key', async () => {
     await app.close();
     process.env.CHANNEL_KEK_ACTIVE = 'rot2';
     app = await createTestApp();
+    const setKek = async (kek: string) => {
+      const pool = ownerPool();
+      try {
+        await pool.query(
+          'UPDATE e_invoice_accounts SET kek_id = $1 WHERE id = $2',
+          [kek, ids[0].einvoice],
+        );
+      } finally {
+        await pool.end();
+      }
+    };
+    await setKek('gone');
+    const broken = await rewrapAllTenants(app);
+    expect(broken.failed).toBeGreaterThanOrEqual(1);
+    expect(broken.remaining).toBeGreaterThanOrEqual(1);
+    await setKek('rot1');
+
     const report = await rewrapAllTenants(app);
     expect(report.tenants).toBeGreaterThanOrEqual(2);
     for (const id of ids) {

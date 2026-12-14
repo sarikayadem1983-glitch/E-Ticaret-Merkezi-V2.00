@@ -10,6 +10,8 @@ export interface RewrapReport {
   tenants: number;
   rewrapped: number;
   failed: number;
+  /** Counted after the pass: rows still under another key. */
+  remaining: number;
 }
 
 /**
@@ -33,6 +35,7 @@ export async function rewrapAllTenants(
     tenants: tenants.length,
     rewrapped: 0,
     failed: 0,
+    remaining: 0,
   };
   for (const { id } of tenants) {
     for (const service of services) {
@@ -43,6 +46,15 @@ export async function rewrapAllTenants(
       } catch {
         report.failed++;
       }
+    }
+  }
+  // Verified, not inferred: a row skipped by a concurrent edit is still counted here.
+  for (const { id } of tenants) {
+    for (const service of services) {
+      report.remaining += await TenantContext.run(
+        id,
+        async () => await service.pendingRewrap(),
+      );
     }
   }
   return report;

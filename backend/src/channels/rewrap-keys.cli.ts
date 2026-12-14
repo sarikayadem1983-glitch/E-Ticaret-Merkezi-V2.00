@@ -17,13 +17,13 @@ async function main(): Promise<number> {
     app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error', 'warn'],
     });
-    const first = await rewrapAllTenants(app);
-    // A second pass catches rows that changed while the first one ran.
-    const check = await rewrapAllTenants(app);
+    // Printed so a backend started with the old settings cannot go unnoticed.
+    console.log(`Etkin anahtar: ${process.env.CHANNEL_KEK_ACTIVE ?? '(yok)'}`);
+    const r = await rewrapAllTenants(app);
     console.log(
-      `Mağaza: ${first.tenants}, yenilenen: ${first.rewrapped + check.rewrapped}, başarısız: ${check.failed}`,
+      `Mağaza: ${r.tenants}, yenilenen: ${r.rewrapped}, başarısız: ${r.failed}, eski anahtarda kalan: ${r.remaining}`,
     );
-    if (check.failed || check.rewrapped) {
+    if (r.failed || r.remaining) {
       console.error('Eski anahtarı KALDIRMAYIN; komutu yeniden çalıştırın.');
       return 1;
     }

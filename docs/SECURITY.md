@@ -323,7 +323,11 @@ Pazaryeri API anahtarları `channel_accounts` tablosunda **zarf şifrelemesiyle*
 - API kimlik bilgilerini yalnızca yazar. Yanıtlarda ve audit kayıtlarında yalnızca maskeli değer (`••••1234`) bulunur. Çözme yalnızca adapter'lar için `ChannelsService.credentialsFor` ile yapılır; sonuç loglanmaz ve HTTP'ye dönmez.
 - Yetki: yalnızca tenant rolü `channels:manage` izni verenler (Owner, Admin) görür ve değiştirir; firma rolleri `403`, başka tenant'ın firması `404`.
 - Anahtarlar: `CHANNEL_KEKS` (`kimlik:base64`, virgülle) ve `CHANNEL_KEK_ACTIVE`. Geçersiz değerle uygulama açılmaz; boşsa kayıt `503 CHANNEL_CRYPTO_UNAVAILABLE` döner, production'da açılmaz.
-- Rotasyon (sırayla): (1) `CHANNEL_KEKS`'e yeni anahtarı **ekleyin**, `CHANNEL_KEK_ACTIVE` yeni id olsun, backend'i yeniden oluşturun; (2) backend içinde `node dist/channels/rewrap-keys.cli.js` (kanal hesabı, e-fatura hesabı, müşteri verisi DEK'leri yeniden sarılır; şifreli veri değişmez); (3) yalnız "Eski anahtarla şifreli kayıt kalmadı" ve çıkış 0 ise eski anahtarı `CHANNEL_KEKS`'ten kaldırın. Eski anahtarın çevrimdışı kopyasını, o anahtarla alınmış yedekler silinene kadar (en az 35 gün) saklayın; yoksa o yedeklerdeki kimlik bilgileri açılamaz.
+- Rotasyon (sunucuda root, `/opt/pazarvision`; önce `set -a; . /etc/pazarvision/deploy.env; set +a; export APP_TAG=$(cat /var/lib/pazarvision/current)`):
+  1. `secrets.env`: `CHANNEL_KEKS`'e yeni anahtarı **ekleyin** (eskisi kalır), `CHANNEL_KEK_ACTIVE` yeni id olsun; `docker compose -f deploy/docker-compose.prod.yml up -d --no-build --no-deps backend` (`restart` env dosyasını okumaz).
+  2. `docker compose -f deploy/docker-compose.prod.yml exec backend node dist/channels/rewrap-keys.cli.js`. İlk satırdaki etkin anahtar yeni id olmalı.
+  3. Yalnız çıkış 0 ve "eski anahtarda kalan: 0" ise eski anahtarı `CHANNEL_KEKS`'ten kaldırın ve backend'i adım 1'deki komutla yeniden oluşturun. Silinmiş e-fatura hesapları taşınmaz (uygulama onları çözmez).
+  Eski anahtarın çevrimdışı kopyasını, onunla alınmış yedekler silinene kadar (en az 35 gün) saklayın; yoksa o yedeklerdeki kimlik bilgileri açılamaz.
 - Sınır: Sürüm A'da KEK ortam değişkenindedir. Production öncesi KMS gerekir (INF-13, R-25).
 - Silme: soft delete canlı satırdaki şifreli veriyi ve sarılı DEK'i rastgele baytlarla ezer; API ve adapter'lar artık çözemez. Eski satır sürümleri, WAL ve yedekler vacuum/saklama süresi dolana kadar eski baytları tutar ve yerel KEK ile çözülebilir kalır. Gerçek "kripto-imha" KMS gerektirir (INF-13, R-25).
 

@@ -231,6 +231,15 @@ export class CustomersService {
     return id;
   }
 
+  /** Current tenant: customers still not under the active KEK (R-30 verification). */
+  async pendingRewrap(): Promise<number> {
+    const cipher = this.cipher;
+    if (!cipher) return 0;
+    return this.prisma.customer.count({
+      where: { piiKekId: { not: cipher.activeKekId } },
+    });
+  }
+
   /**
    * Key rotation: re-wraps customer DEKs not under the active KEK (ciphertext
    * unchanged). Run together with ChannelsService.rewrapAll before retiring a
