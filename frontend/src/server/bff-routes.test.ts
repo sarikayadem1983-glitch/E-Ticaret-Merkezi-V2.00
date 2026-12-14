@@ -434,6 +434,10 @@ describe('matchBffRoute', () => {
     expect(match('GET', 'billing/subscription')).toMatchObject({ ok: true, body: false });
     expect(match('POST', 'billing/checkout')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'billing/subscription/cancel')).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'billing/portals')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'billing/portals/checkout')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'billing/portals/test-payment')).toMatchObject({ ok: true, body: true });
+    expect(match('POST', 'billing/portals/other')).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'billing/webhooks/iyzico')).toEqual({ ok: false, status: 404 });
     expect(match('GET', 'billing/checkout')).toEqual({ ok: false, status: 404 });
     expect(match('DELETE', 'billing/subscription')).toEqual({ ok: false, status: 404 });

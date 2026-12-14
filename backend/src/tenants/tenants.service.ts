@@ -78,6 +78,11 @@ export class TenantsService {
     return (await this.repository.findModule(tx, id, module))?.status ?? null;
   }
 
+  /** OPS-04: the stored row of one portal; null when the default applies. */
+  moduleRow(tx: PrismaTx, id: string, module: ModuleCode) {
+    return this.repository.findModule(tx, id, module);
+  }
+
   /** OPS-04: only PlansService calls this (audited). Returns the previous status. */
   async setModule(
     tx: PrismaTx,

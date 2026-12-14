@@ -60,7 +60,7 @@ export class TenantsRepository {
   findModule(tx: PrismaTx, tenantId: string, module: string) {
     return tx.tenantModule.findFirst({
       where: { tenantId, module },
-      select: { status: true },
+      select: { status: true, periodEnd: true },
     });
   }
 

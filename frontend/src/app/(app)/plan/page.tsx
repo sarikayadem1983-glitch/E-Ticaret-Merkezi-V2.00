@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, CreditCard, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import { PortalPurchase } from '@/components/portal-purchase';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -163,6 +164,9 @@ function PlanPageContent() {
           <AlertDescription>{checkoutError}</AlertDescription>
         </Alert>
       )}
+
+      {/* Outside the plan branch: a store with nothing open cannot load its plan. */}
+      <PortalPurchase />
 
       {session.isError || plan.isError ? (
         <Alert variant="destructive">
@@ -447,7 +451,9 @@ function PlanPageContent() {
                     {recentSessions.map((s) => (
                       <tr key={s.id} className="border-b last:border-0">
                         <td className="py-2.5 pr-4 whitespace-nowrap">{formatDateTr(s.createdAt)}</td>
-                        <td className="py-2.5 pr-4 font-medium uppercase">{s.planCode}</td>
+                        <td className="py-2.5 pr-4 font-medium uppercase">
+                          {s.planCode === 'portals' ? 'Portal' : s.planCode}
+                        </td>
                         <td className="py-2.5 pr-4 tabular-nums">
                           {formatKurusTry(s.amountKurus)}
                         </td>

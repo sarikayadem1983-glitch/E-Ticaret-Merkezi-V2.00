@@ -20,6 +20,13 @@ export const RequirePermissions = (...permissions: string[]) =>
 
 export const PRODUCTS_KEY = 'products';
 
+export const ANY_PRODUCT_KEY = 'anyProduct';
+/**
+ * Skips the product check (authentication and permissions still apply). Only for
+ * buying portals: a store whose last portal expired must be able to pay again.
+ */
+export const AnyProduct = () => SetMetadata(ANY_PRODUCT_KEY, true);
+
 /**
  * FKC-01: the products whose subscription grants this endpoint (any one is
  * enough). Untagged authenticated endpoints require `pazarvision` (fail-closed).

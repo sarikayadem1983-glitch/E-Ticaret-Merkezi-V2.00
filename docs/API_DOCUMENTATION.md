@@ -806,3 +806,11 @@ Yalnız platform oturumu (mağaza belirteci 401; `PLATFORM_JWT_SECRET` yoksa 404
 - `POST /api/v1/platform/stores/{id}/suspend` ve `/resume`: `{ reason (1–200), code }`. `code` yeni bir TOTP kodudur (reddedilirse 403 `PLATFORM_CODE_REFUSED`; giriş ile aynı kilit). Mağaza denetim kaydına yazılır, sahibe e-posta gider. Aynı duruma tekrar geçiş bir şey yapmaz.
 - `POST /api/v1/platform/stores/portals`: `{ tenantIds (1–50), modules, status: active|disabled, reason }`. Her mağaza kendi işleminde hep-ya-hiç; yanıt `{ changed, failed: [{ tenantId, message }] }`.
 
+
+## Portal satın alma (OPS-04 aşama 4, yalnız test ödemesi)
+
+Hepsi `users:manage` ister. Fiyatlar yer tutucudur; satış yalnız `PAYMENT_PROVIDER=mock` iken (geliştirme/test) açıktır, aksi halde `503 PORTAL_SALES_CLOSED`.
+
+- `GET /billing/portals`: portallar, fiyat, açık/kapalı, dönem sonu, satılamama nedeni (`open`, `closed_by_admin`).
+- `POST /billing/portals/checkout` `{ modules[], idempotencyKey, returnUrl }`: tutar sunucuda hesaplanır.
+- `POST /billing/portals/test-payment` `{ sessionId }`: mock ödemeyi tamamlar; portal imzalı webhook akışıyla 30 gün açılır, kalan süre korunur.

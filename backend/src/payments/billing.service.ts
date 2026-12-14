@@ -19,6 +19,7 @@ import type { CreateCheckoutDto } from './billing.dto.js';
 import {
   applyPaymentFailure,
   applyPaymentSuccess,
+  BILLING_PERIOD_DAYS,
   createTrialState,
   priceKurusForPlan,
   scheduleCancelAtPeriodEnd,
@@ -467,6 +468,20 @@ export class BillingService {
         });
         if (transitioned.count !== 1) {
           return { processed: false, deduplicated: true, status: verifiedStatus };
+        }
+
+        // OPS-04: a portal purchase never touches the plan subscription.
+        if (session.modules.length > 0) {
+          if (verifiedStatus === 'succeeded') {
+            await this.plans.openPurchased(
+              tx,
+              session.modules,
+              BILLING_PERIOD_DAYS,
+              `odeme ${provider.code}:${event.eventId}`,
+              now,
+            );
+          }
+          return { processed: true, deduplicated: false, status: verifiedStatus };
         }
 
         const existingSub = await tx.subscription.findUnique({
