@@ -1504,6 +1504,8 @@ model PaymentCheckoutSession {
   currency          String    @default("TRY") @db.Char(3)
   /// pending | succeeded | failed (SQL CHECK)
   status            String    @default("pending") @db.VarChar(20)
+  /// OPS-04: portals bought (empty for a plan subscription).
+  modules           String[]  @default([])
   providerPaymentId String?   @map("provider_payment_id") @db.VarChar(128)
   redirectUrl       String    @map("redirect_url") @db.VarChar(2048)
   createdBy         String    @map("created_by") @db.Uuid

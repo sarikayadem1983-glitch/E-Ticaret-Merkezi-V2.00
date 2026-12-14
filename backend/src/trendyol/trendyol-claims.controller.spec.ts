@@ -93,7 +93,9 @@ describe('TrendyolAdapter claim writes (INT-TY-03c-2)', () => {
       a.rejectClaimItems(creds, 'a', [CI], 51, 'x', [png, png, png, png]),
     ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
     await expect(
-      a.rejectClaimItems(creds, 'a', [CI], 51, 'x', [{ ...png, name: '../a.png' }]),
+      a.rejectClaimItems(creds, 'a', [CI], 51, 'x', [
+        { ...png, name: '../a.png' },
+      ]),
     ).rejects.toThrow('SYNC_INVALID_PAYLOAD');
     expect(f).not.toHaveBeenCalled();
   });
@@ -133,7 +135,9 @@ describe('claim body parsing', () => {
   });
 
   it('detects file types by their first bytes only', () => {
-    expect(sniffClaimFile(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(sniffClaimFile(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(
+      'image/jpeg',
+    );
     expect(sniffClaimFile(PNG)).toBe('image/png');
     expect(sniffClaimFile(PDF)).toBe('application/pdf');
     expect(sniffClaimFile(Buffer.from('<svg/>'))).toBeNull();
@@ -149,26 +153,17 @@ describe('claim body parsing', () => {
     [parseRejectBody, { claimItemIds: [CI], reasonId: 451, description: ' ' }],
     [parseRejectBody, { claimItemIds: [CI], reasonId: 451 }],
     [parseRejectBody, { claimItemIds: [CI], reasonId: 2101, description: 'x' }],
-    [parseRejectBody, { claimItemIds: [CI], reasonId: 51, description: 'x', files: [] }],
     [
       parseRejectBody,
-      { claimItemIds: [CI], reasonId: 451, description: 'x', files: [{ name: 'a.png', data: b64(PNG) }] },
-    ],
-    [
-      parseRejectBody,
-      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.svg', data: b64(Buffer.from('<svg/>')) }] },
-    ],
-    [
-      parseRejectBody,
-      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.png', data: 'not base64!' }] },
+      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [] },
     ],
     [
       parseRejectBody,
       {
         claimItemIds: [CI],
-        reasonId: 51,
+        reasonId: 451,
         description: 'x',
-        files: Array.from({ length: 4 }, () => ({ name: 'a.png', data: b64(PNG) })),
+        files: [{ name: 'a.png', data: b64(PNG) }],
       },
     ],
     [
@@ -177,14 +172,57 @@ describe('claim body parsing', () => {
         claimItemIds: [CI],
         reasonId: 51,
         description: 'x',
-        files: [{ name: 'big.pdf', data: b64(Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)])) }],
+        files: [{ name: 'a.svg', data: b64(Buffer.from('<svg/>')) }],
       },
     ],
     [
       parseRejectBody,
-      { claimItemIds: [CI], reasonId: 51, description: 'x', files: [{ name: 'a.png', data: b64(PNG), x: 1 }] },
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: [{ name: 'a.png', data: 'not base64!' }],
+      },
     ],
-    [parseRejectBody, { claimItemIds: [CI], reasonId: 451, description: 'x', extra: 1 }],
+    [
+      parseRejectBody,
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: Array.from({ length: 4 }, () => ({
+          name: 'a.png',
+          data: b64(PNG),
+        })),
+      },
+    ],
+    [
+      parseRejectBody,
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: [
+          {
+            name: 'big.pdf',
+            data: b64(Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)])),
+          },
+        ],
+      },
+    ],
+    [
+      parseRejectBody,
+      {
+        claimItemIds: [CI],
+        reasonId: 51,
+        description: 'x',
+        files: [{ name: 'a.png', data: b64(PNG), x: 1 }],
+      },
+    ],
+    [
+      parseRejectBody,
+      { claimItemIds: [CI], reasonId: 451, description: 'x', extra: 1 },
+    ],
   ] as const)('refuses %#', (fn, body) => {
     expect(() => (fn as (b: unknown) => unknown)(body)).toThrow(
       'Geçersiz istek',

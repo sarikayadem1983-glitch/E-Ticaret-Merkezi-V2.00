@@ -17,8 +17,13 @@ import {
   Public,
   RequirePermissions,
 } from '../auth/decorators.js';
-import { CreateCheckoutDto } from './billing.dto.js';
+import {
+  CreateCheckoutDto,
+  PortalCheckoutDto,
+  TestPaymentDto,
+} from './billing.dto.js';
 import { BillingService } from './billing.service.js';
+import { PortalBillingService } from './portal-billing.service.js';
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
@@ -31,7 +36,10 @@ interface RawBodyRequest extends Request {
 @Products('pazarvision', 'faturakes')
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly portals: PortalBillingService,
+  ) {}
 
   @Get('subscription')
   @RequirePermissions('users:manage')
@@ -50,6 +58,25 @@ export class BillingController {
   @RequirePermissions('users:manage')
   cancelSubscription() {
     return this.billing.cancelAtPeriodEnd();
+  }
+
+  @Get('portals')
+  @RequirePermissions('users:manage')
+  getPortals() {
+    return this.portals.list();
+  }
+
+  @Post('portals/checkout')
+  @RequirePermissions('users:manage')
+  buyPortals(@CurrentUser() user: AuthUser, @Body() dto: PortalCheckoutDto) {
+    return this.portals.checkout(user, dto);
+  }
+
+  @Post('portals/test-payment')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('users:manage')
+  testPayment(@Body() dto: TestPaymentDto) {
+    return this.portals.completeTestPayment(dto.sessionId);
   }
 
   /**

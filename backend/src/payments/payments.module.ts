@@ -5,6 +5,7 @@ import { BillingService } from './billing.service.js';
 import { IyzicoPaymentProvider } from './iyzico-payment.provider.js';
 import { MockPaymentProvider } from './mock-payment.provider.js';
 import { PAYMENT_PROVIDER } from './payment-provider.js';
+import { PortalBillingService } from './portal-billing.service.js';
 import { loadPaymentsConfig } from './payments.config.js';
 
 /**
@@ -16,6 +17,7 @@ import { loadPaymentsConfig } from './payments.config.js';
   controllers: [BillingController],
   providers: [
     BillingService,
+    PortalBillingService,
     {
       provide: PAYMENT_PROVIDER,
       // process.env already holds .env (ConfigModule loads it first).

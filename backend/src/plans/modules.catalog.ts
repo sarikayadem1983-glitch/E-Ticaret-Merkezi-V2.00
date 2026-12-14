@@ -13,6 +13,24 @@ export const CHANNEL_MODULES: readonly ModuleCode[] = [
   'hepsiburada',
 ];
 
+export const MODULE_LABELS: Record<ModuleCode, string> = {
+  efatura: 'e-Fatura',
+  panel: 'Panel (ürün, stok, sipariş)',
+  trendyol: 'Trendyol',
+  hepsiburada: 'Hepsiburada',
+};
+
+/**
+ * Monthly price per portal in kuruş. PLACEHOLDERS for the test payment: real
+ * prices come from the owner, and only the mock provider may sell at these.
+ */
+export const MODULE_PRICES_KURUS: Record<ModuleCode, number> = {
+  efatura: 19_900,
+  panel: 49_900,
+  trendyol: 14_900,
+  hepsiburada: 14_900,
+};
+
 export const MODULE_STATUSES = [
   'pending_payment',
   'active',

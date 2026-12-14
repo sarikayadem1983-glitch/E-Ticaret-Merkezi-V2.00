@@ -184,6 +184,74 @@ export class PlansService {
   }
 
   /**
+   * OPS-04: what a customer may buy now. A portal the operator closed cannot be
+   * bought back, and one that is open without an end date needs no payment.
+   */
+  async portalStates(tx: PrismaTx) {
+    const tenantId = TenantContext.requireTenantId();
+    const states = [];
+    for (const module of MODULES) {
+      const row = await this.tenants.moduleRow(tx, tenantId, module);
+      const open = await this.tenants.hasModule(tx, tenantId, module);
+      const periodEnd = row?.periodEnd ?? null;
+      const blocked: 'closed_by_admin' | 'open' | null =
+        row?.status === 'disabled'
+          ? 'closed_by_admin'
+          : open && periodEnd === null
+            ? 'open'
+            : null;
+      states.push({ module, open, periodEnd, blocked });
+    }
+    return states;
+  }
+
+  /**
+   * OPS-04: opens the portals of a verified payment, inside the payment's own
+   * transaction. Time still left is kept. A portal that became unbuyable while
+   * the customer was paying is left as it is and named in the audit row.
+   */
+  async openPurchased(
+    tx: PrismaTx,
+    modules: readonly string[],
+    days: number,
+    reference: string,
+    now: Date,
+  ): Promise<void> {
+    const tenantId = TenantContext.requireTenantId();
+    await this.tenants.lockForLimits(tx, tenantId);
+    const states = await this.portalStates(tx);
+    for (const state of states.filter((s) => modules.includes(s.module))) {
+      const from =
+        state.periodEnd && state.periodEnd > now ? state.periodEnd : now;
+      const periodEnd = new Date(from.getTime() + days * 86_400_000);
+      if (!state.blocked) {
+        await this.tenants.setModule(tx, tenantId, state.module, {
+          status: 'active',
+          reason: reference.slice(0, 200),
+          periodEnd,
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: 'plans',
+          entityType: 'TenantModule',
+          entityId: tenantId,
+          actorUserId: null,
+          after: {
+            portal: state.module,
+            reference,
+            ...(state.blocked
+              ? { skipped: state.blocked }
+              : { status: 'active', periodEnd: periodEnd.toISOString() }),
+          },
+        },
+        tx,
+      );
+    }
+  }
+
+  /**
    * FKC-01 operator-only product change (no API until SUB-02/03). `faturakes`
    * takes a FaturaKes plan code or `none`; `pazarvision` takes `on` or `off`.
    * Same transaction and audit rules as changePlan.
