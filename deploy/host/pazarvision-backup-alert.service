@@ -1,0 +1,9 @@
+[Unit]
+Description=PazarVision backup failure alert mail
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/pazarvision/deploy/host/pv-backup-alert
+TimeoutStartSec=5min

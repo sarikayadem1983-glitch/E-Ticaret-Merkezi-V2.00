@@ -85,10 +85,14 @@ yeni tablo/indeks; eski kodun okumadığı) doğrulandıysa.
 
 **Zamanlanmış yedek:** `deploy/host/pazarvision-backup.timer` her gece 03:00'te `deploy/host/pv-backup` betiğini çalıştırır:
 `backup.sh` + (ayarlıysa) `backup-1`'e `age` ile şifreli kopya. Kurulum §7 adım 5. Sonuç:
-`journalctl -u pazarvision-backup`; başarısızlık `systemctl --failed` içinde görünür.
+`journalctl -u pazarvision-backup`; başarısızlık `systemctl --failed` içinde görünür ve
+`pazarvision-backup-alert.service` `ALERT_EMAIL` adresine e-posta yollar (`app.env`; SMTP ayarları uygulamanınki).
+Posta gitmezse uyarı birimi de `failed` olur.
 
-**Kapsam dışı (OPS-03 kurulumunda):** başarısız yedek için e-posta uyarısı; WAL arşivi + `pg_basebackup`
-ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
+**Uyarının görmediği durumlar:** sunucu kapalı, zamanlayıcı hiç çalışmadı veya Docker başlamıyor. Bunlar için
+dışarıdan `/health` denetimi gerekir.
+
+**Kapsam dışı (OPS-03 kurulumunda):** WAL arşivi + `pg_basebackup` ile PITR. WAL arşivi, taban yedek ve temizleme olmadan diski doldurduğu için şimdilik **kapalı**; RPO = son
 doğrulanmış `backup.sh` yedeği (her deploy öncesi ve zamanlayıcı ile).
 
 **Bu yedeklerden geri yükleme** (`restore-rehearsal.sh` yalnız dev yedek biçimini okur, bunlarda kullanılmaz):
@@ -166,8 +170,9 @@ bash deploy/deploy.sh deploy <etiket>
    - `known_hosts` bir kez elle doğrulanır. `deploy.env`: `BACKUP_REMOTE=pvbackup@host`.
    - Saklama `backup-1` üzerinde (35 gün, KVKK politikası), günlük cron:
      `find /srv/pazarvision-backups -name 'backup-*.tar.age*' -mtime +35 -delete`.
-   - `cp deploy/host/pazarvision-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload &&
+   - `cp deploy/host/pazarvision-backup{.service,.timer,-alert.service} /etc/systemd/system/ && systemctl daemon-reload &&
      systemctl enable --now pazarvision-backup.timer`; ilk koşu elle: `systemctl start pazarvision-backup`.
+     Uyarı postasını bir kez dene: `systemctl start pazarvision-backup-alert` (gerçek e-posta gider).
    - Geri yükleme: §4.
 
 ## 8. Açık riskler (INF-11 bağımsız inceleme, kabul edilenler)
@@ -177,5 +182,5 @@ bash deploy/deploy.sh deploy <etiket>
 | MinIO root anahtarı = uygulama anahtarı (en az yetkili servis hesabı yok) | Düşük (yazma yalnız `storage` ağından) | Prod kurulumunda `mc admin user add` + bucket politikası |
 | Taban imajlar ve Actions digest ile sabitlenmemiş | Düşük | Prod öncesi digest sabitleme + Dependabot |
 | Secret'lar servis bazında ayrılmamış (postgres/redis/minio tüm `secrets.env`'i alır) | Düşük | Servis başına env dosyası |
-| PITR yok (en çok 24 saatlik veri kaybı); başarısız yedek e-postayla bildirilmiyor | Orta | OPS-03 kurulumu: WAL + taban yedek, uyarı |
+| PITR yok (en çok 24 saatlik veri kaybı) | Orta | OPS-03 kurulumu: WAL + taban yedek |
 | Deploy giriş kontrolü sabit adresle başarısız giriş kaydı üretir | Düşük | Kabul (`deploy-check@invalid.example`) |
