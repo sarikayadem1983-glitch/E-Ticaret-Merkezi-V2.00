@@ -12,6 +12,7 @@ import { ProductForm } from '@/components/catalog/product-form';
 import { VariantEditor } from '@/components/catalog/variant-editor';
 import { TrendyolContentPushButton } from '@/components/integrations/trendyol-content-push-button';
 import { TrendyolPushButton } from '@/components/integrations/trendyol-push-button';
+import { TrendyolListingCard } from '@/components/integrations/trendyol-listing';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,14 @@ export default function ProductPage() {
         />
       )}
       <ProductImages product={p} readOnly={readOnly} />
+      {!readOnly && (
+        <TrendyolListingCard
+          companyId={p.companyId}
+          productId={p.id}
+          categoryId={p.categoryId}
+          canManage={canPush}
+        />
+      )}
       {!readOnly && <ImageAttributesCard product={p} />}
       <VariantEditor product={p} readOnly={readOnly} />
 

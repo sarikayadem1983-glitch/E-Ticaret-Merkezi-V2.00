@@ -17,6 +17,11 @@ const TIMEOUT_MS = 10_000;
  * for the request header only and never logged or returned; response bodies
  * are not read.
  */
+import type {
+  ChannelAttributeInput,
+  ChannelCategoryInput,
+} from './channel-adapter.js';
+
 export class TrendyolAdapter implements ChannelAdapter {
   readonly definition = channelDefinition('trendyol')!;
 
@@ -420,6 +425,59 @@ export class TrendyolAdapter implements ChannelAdapter {
     return parseContentBatchStatus(body);
   }
 
+  /** INT-TY-01b-2: the whole category tree, flattened (read-only). */
+  async getCategoryTree(
+    credentials: Readonly<Record<string, string>>,
+  ): Promise<ChannelCategoryInput[]> {
+    return parseCategoryTree(
+      await this.getJson(
+        credentials,
+        () => '/integration/product/product-categories',
+      ),
+    );
+  }
+
+  /** INT-TY-01b-2: attributes of one category, without their values (read-only). */
+  async getCategoryAttributes(
+    credentials: Readonly<Record<string, string>>,
+    categoryId: string,
+  ): Promise<ChannelAttributeInput[]> {
+    assertNumericId(categoryId);
+    return parseCategoryAttributes(
+      await this.getJson(
+        credentials,
+        () => `/integration/product/categories/${categoryId}/attributes`,
+      ),
+    );
+  }
+
+  /** INT-TY-01b-2: listed values of one attribute, at most VALUE_PAGES pages. */
+  async getAttributeValues(
+    credentials: Readonly<Record<string, string>>,
+    categoryId: string,
+    attributeId: string,
+  ): Promise<{ externalId: string; name: string }[]> {
+    assertNumericId(categoryId);
+    assertNumericId(attributeId);
+    const values = new Map<string, string>();
+    for (let page = 0; page < VALUE_PAGES; page += 1) {
+      const body = (await this.getJson(
+        credentials,
+        () =>
+          `/integration/product/categories/${categoryId}/attributes/${attributeId}/values?page=${page}&size=1000`,
+      )) as { totalPages?: unknown; content?: unknown } | null;
+      if (body === null) break;
+      if (!Array.isArray(body.content)) throw badShape();
+      for (const v of body.content as Record<string, unknown>[]) {
+        const id = numericId(v?.attributeValueId);
+        const name = label(v?.attributeValueName);
+        if (id && name) values.set(id, name);
+      }
+      if (page + 1 >= Number(body.totalPages ?? 1)) break;
+    }
+    return [...values].map(([externalId, name]) => ({ externalId, name }));
+  }
+
   private getJson(
     credentials: Readonly<Record<string, string>>,
     path: (supplierId: string) => string,
@@ -492,6 +550,70 @@ export class TrendyolAdapter implements ChannelAdapter {
 }
 
 const log = new Logger('TrendyolAdapter');
+
+const VALUE_PAGES = 5;
+const badShape = () => new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+const numericId = (v: unknown): string | null =>
+  typeof v === 'number' && Number.isInteger(v) && v > 0 ? String(v) : null;
+/** Names are stored in VarChar(200). */
+const label = (v: unknown): string =>
+  typeof v === 'string' ? Array.from(v.trim()).slice(0, 200).join('') : '';
+function assertNumericId(id: string): void {
+  if (!/^\d{1,12}$/.test(id)) {
+    throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+  }
+}
+
+export function parseCategoryTree(body: unknown): ChannelCategoryInput[] {
+  if (!Array.isArray(body)) throw badShape();
+  const out = new Map<string, ChannelCategoryInput>();
+  const stack = (body as unknown[]).map((node) => ({
+    node,
+    parent: null as string | null,
+  }));
+  while (stack.length > 0) {
+    const { node, parent } = stack.pop()!;
+    const raw = node as Record<string, unknown> | null;
+    const id = numericId(raw?.id);
+    const name = label(raw?.name);
+    if (!id || !name || out.has(id)) continue;
+    const children = Array.isArray(raw?.subCategories)
+      ? (raw.subCategories as unknown[])
+      : [];
+    out.set(id, {
+      externalId: id,
+      parentExternalId: parent,
+      name,
+      isLeaf: children.length === 0,
+    });
+    for (const child of children) stack.push({ node: child, parent: id });
+  }
+  return [...out.values()];
+}
+
+export function parseCategoryAttributes(
+  body: unknown,
+): ChannelAttributeInput[] {
+  const list = (body as { categoryAttributes?: unknown } | null)
+    ?.categoryAttributes;
+  if (!Array.isArray(list)) throw badShape();
+  const out = new Map<string, ChannelAttributeInput>();
+  for (const raw of list as Record<string, unknown>[]) {
+    const attribute = raw?.attribute as Record<string, unknown> | undefined;
+    const id = numericId(attribute?.id);
+    const name = label(attribute?.name);
+    if (!id || !name) continue;
+    out.set(id, {
+      externalId: id,
+      name,
+      required: raw.required === true,
+      variesByVariant: raw.varianter === true,
+      allowCustom: raw.allowCustom === true,
+      values: [],
+    });
+  }
+  return [...out.values()];
+}
 
 /** Top-level keys of a response (no values), for logs. */
 const shape = (body: unknown): string =>

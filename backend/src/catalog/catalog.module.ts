@@ -25,7 +25,13 @@ import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
 
 /** Categories, brands, products and variants (CAT-02), variant attributes (CAT-03). Companies are read through CompaniesService. */
 @Module({
-  imports: [AccessModule, CompaniesModule, PlanLimitsModule, RateLimitModule, StorageModule],
+  imports: [
+    AccessModule,
+    CompaniesModule,
+    PlanLimitsModule,
+    RateLimitModule,
+    StorageModule,
+  ],
   controllers: [
     CategoriesController,
     BrandsController,
@@ -46,6 +52,6 @@ import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
     ChannelMappingService,
     VariantCostsService,
   ],
-  exports: [ProductsService, ImagesService],
+  exports: [ProductsService, ImagesService, ChannelMappingService],
 })
 export class CatalogModule {}
