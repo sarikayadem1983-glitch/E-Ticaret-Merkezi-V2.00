@@ -15,3 +15,7 @@ Sorgu anahtarı tenant, kullanıcı, izin parmak izi ve firma içerir. Bekleyen/
 ## Doğrulama ve teslim
 
 Önce başarısız test: yalnız izinli GET yolları, kaynaklar arası firma karışması, eksik/yetkisiz/bozuk kaynak, soru yanıtı. Sonra gerçek React panel testi: oturum yenilenirken veri gizleme, firma değişimi, yükleniyor/hata/boş durum, yazma çağrısı olmaması. Lint, typecheck, frontend tam test paketi, izole production build ve Playwright (mock BFF ile panel entegrasyonu). Mevcut backend yetkileri değiştirilmediğinden canlı DB'ye veya Docker'a gerek yok. Tenant/izin arayüzü için CRITICAL bağımsız inceleme gerekir. Merge ve deploy kapsam dışı.
+
+## Son doğrulama — 2026-12-15
+
+PR #274. İlgili 17/17, tam frontend 363/363 (37 dosya; tek worker, yerel testTimeout 20 sn), typecheck ve varsayılan Turbopack production build geçti. Tam lint 0 hata; değişmeyen http.test.ts dosyasında 2 uyarı. Varsayılan 5 sn test koşusunda değişmeyen xlsx-to-csv testi süre sınırına takıldı; repo sınırı değiştirilmedi. Production server + mevcut TLS proxy + geçici yerel sertifika üzerinde mock-BFF Playwright 1/1 geçti; mobile width kontrolü dahil. Canlı backend/DB yetkilendirmesi bu tarayıcı testiyle kanıtlanmaz. Bağımsız incelemede iki P2 (tutarsız stok ve kaynak 401'in yutulması) regresyon testiyle kapatıldı; aynı inceleyici tekrar baktı, engelleyici yok. Dev/prod DB, migration, merge ve deploy yok.
