@@ -207,6 +207,22 @@ describe('parseImportPayload', () => {
       SyncError,
     );
   });
+
+  it('accepts an optional integer limit between 1 and 5000', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(parseImportPayload({ actorUserId: id, limit: 2 })).toEqual({
+      actorUserId: id,
+      limit: 2,
+    });
+    expect(parseImportPayload({ actorUserId: id, limit: 5000 }).limit).toBe(
+      5000,
+    );
+    for (const bad of [0, -1, 1.5, '2', null, 5001, NaN]) {
+      expect(() => parseImportPayload({ actorUserId: id, limit: bad })).toThrow(
+        SyncError,
+      );
+    }
+  });
 });
 
 describe('parsePullPayload / productHash', () => {
@@ -319,6 +335,33 @@ describe('TrendyolProductsSync.run', () => {
     ]);
     expect(ctx.stats.skipped).toBe(0);
     expect(ctx.stats.updated).toBe(1);
+  });
+
+  it('import limit creates at most N products and skips the rest', async () => {
+    const { svc, ctx, products } = setup([
+      [item('901'), item('902'), item('903'), item('904'), item('905')],
+    ]);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111', 2);
+    expect(products.createFromChannel).toHaveBeenCalledTimes(2);
+    expect(ctx.stats.updated).toBe(2);
+    expect(ctx.stats.skipped).toBe(3);
+  });
+
+  it('import limit stops fetching pages once it is reached', async () => {
+    const { svc, ctx, adapter, products } = setup([
+      [item('901'), item('902')],
+      [item('903')],
+      [item('904')],
+    ]);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111', 2);
+    expect(adapter.listProducts).toHaveBeenCalledTimes(1);
+    expect(products.createFromChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('import limit spans pages', async () => {
+    const { svc, ctx, products } = setup([[item('901')], [item('902')], [item('903')]]);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111', 2);
+    expect(products.createFromChannel).toHaveBeenCalledTimes(2);
   });
 
   it('refuses to call Trendyol when live calls are off', async () => {
