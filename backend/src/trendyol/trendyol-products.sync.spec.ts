@@ -22,6 +22,7 @@ const item = (barcode: string, stockCode: string | null = null) => ({
   quantity: null,
   salePrice: null,
   listPrice: null,
+  images: [] as string[],
 });
 
 describe('parseProductPage', () => {
@@ -33,6 +34,12 @@ describe('parseProductPage', () => {
           contentId: 7,
           title: 'Kılıf',
           productMainId: 'M1',
+          images: [
+            { url: 'https://cdn.dsmcdn.com/a.jpg' },
+            { url: 'http://insecure/x.jpg' },
+            { url: 'https://cdn.dsmcdn.com/a.jpg' },
+            { nope: 1 },
+          ],
           lastModifiedDate: 1700000000000,
           variants: [
             {
@@ -60,6 +67,7 @@ describe('parseProductPage', () => {
         quantity: 4,
         salePrice: '99.90',
         listPrice: '120.00',
+        images: ['https://cdn.dsmcdn.com/a.jpg'],
       },
     ]);
     const pending = parseProductPage(
@@ -107,8 +115,21 @@ describe('parseProductPage', () => {
         quantity: null,
         salePrice: null,
         listPrice: null,
+        images: [],
       },
     ]);
+  });
+
+  it('reads flat item images, in order, capped at 8', () => {
+    const urls = Array.from(
+      { length: 12 },
+      (_, i) => `https://cdn.dsmcdn.com/${i}.jpg`,
+    );
+    const page = parseProductPage({
+      totalPages: 1,
+      content: [{ barcode: 'F1', images: urls.map((url) => ({ url })) }],
+    });
+    expect(page.items[0]!.images).toEqual(urls.slice(0, 8));
   });
 
   it('rejects a body without content', () => {
@@ -173,8 +194,29 @@ describe('planNewProducts', () => {
           { sku: 'A-S', barcode: '1' },
           { sku: 'A-M', barcode: '2' },
         ],
+        images: [],
       },
-      { name: 'T', vatRate: null, variants: [{ sku: '3', barcode: '3' }] },
+      {
+        name: 'T',
+        vatRate: null,
+        variants: [{ sku: '3', barcode: '3' }],
+        images: [],
+      },
+    ]);
+  });
+
+  it('merges group images without duplicates', () => {
+    const r = planNewProducts(
+      [
+        { ...t('1', 'A', 'M1'), images: ['https://x/1', 'https://x/2'] },
+        { ...t('2', 'B', 'M1'), images: ['https://x/2', 'https://x/3'] },
+      ],
+      { skus: new Set(), barcodes: new Set() },
+    );
+    expect(r.products[0]!.images).toEqual([
+      'https://x/1',
+      'https://x/2',
+      'https://x/3',
     ]);
   });
 
@@ -272,6 +314,17 @@ describe('TrendyolProductsSync.run', () => {
           }),
       ),
     };
+    const images = {
+      hasImages: vi.fn(() => Promise.resolve(false)),
+      addFromChannel: vi.fn(() => Promise.resolve()),
+    };
+    const downloader = {
+      download: vi.fn((url: string) =>
+        url.includes('bad')
+          ? Promise.reject(new Error('HOST_NOT_ALLOWED'))
+          : Promise.resolve(Buffer.from('img')),
+      ),
+    };
     const linked: [string, string][] = [];
     const takeRate = vi.fn(() => Promise.resolve());
     const ctx = {
@@ -301,9 +354,20 @@ describe('TrendyolProductsSync.run', () => {
     const svc = new TrendyolProductsSync(
       { registerKind: vi.fn() } as never,
       products as never,
+      images as never,
+      downloader as never,
       adapter as never,
     );
-    return { svc, ctx, adapter, linked, takeRate, products };
+    return {
+      svc,
+      ctx,
+      adapter,
+      linked,
+      takeRate,
+      products,
+      images,
+      downloader,
+    };
   }
 
   it('pages through, links matches, counts unmatched as skipped', async () => {
@@ -337,6 +401,49 @@ describe('TrendyolProductsSync.run', () => {
     expect(ctx.stats.updated).toBe(1);
   });
 
+  it('import downloads images into the new product; failures only count', async () => {
+    const { svc, ctx, images, downloader } = setup([
+      [
+        {
+          ...item('999', 'S9'),
+          images: ['https://cdn.dsmcdn.com/a.jpg', 'https://bad/b.jpg'],
+        },
+        item('998', 'S8'),
+      ],
+    ]);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111');
+    expect(downloader.download).toHaveBeenCalledTimes(2);
+    expect(images.addFromChannel).toHaveBeenCalledTimes(1);
+    expect(images.addFromChannel).toHaveBeenCalledWith(
+      'c',
+      'p',
+      expect.any(Buffer),
+      '11111111-1111-4111-8111-111111111111',
+    );
+    expect(ctx.stats.imagesAdded).toBe(1);
+    expect(ctx.stats.imagesFailed).toBe(1);
+    expect(ctx.stats.updated).toBe(2);
+  });
+
+  it('import does not add images to a product that already has some', async () => {
+    const { svc, ctx, images, downloader } = setup([
+      [{ ...item('999', 'S9'), images: ['https://cdn.dsmcdn.com/a.jpg'] }],
+    ]);
+    images.hasImages.mockResolvedValue(true);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111');
+    expect(downloader.download).not.toHaveBeenCalled();
+    expect(images.addFromChannel).not.toHaveBeenCalled();
+  });
+
+  it('import re-run: matched (existing) products get no images', async () => {
+    const { svc, ctx, images, downloader } = setup([
+      [{ ...item('111'), images: ['https://cdn.dsmcdn.com/a.jpg'] }],
+    ]);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111');
+    expect(downloader.download).not.toHaveBeenCalled();
+    expect(images.addFromChannel).not.toHaveBeenCalled();
+  });
+
   it('import limit creates at most N products and skips the rest', async () => {
     const { svc, ctx, products } = setup([
       [item('901'), item('902'), item('903'), item('904'), item('905')],
@@ -359,7 +466,11 @@ describe('TrendyolProductsSync.run', () => {
   });
 
   it('import limit spans pages', async () => {
-    const { svc, ctx, products } = setup([[item('901')], [item('902')], [item('903')]]);
+    const { svc, ctx, products } = setup([
+      [item('901')],
+      [item('902')],
+      [item('903')],
+    ]);
     await svc.run(ctx, '11111111-1111-4111-8111-111111111111', 2);
     expect(products.createFromChannel).toHaveBeenCalledTimes(2);
   });

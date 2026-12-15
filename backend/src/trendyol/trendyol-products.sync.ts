@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { ImagesService } from '../catalog/images.service.js';
 import { ProductsService } from '../catalog/products.service.js';
 import {
   TrendyolAdapter,
@@ -7,10 +8,12 @@ import {
   PRODUCT_SOURCES,
   PRODUCT_MAX_PAGES,
   PRODUCT_PAGE_MAX,
+  PRODUCT_IMAGES_MAX,
 } from '../channels/trendyol.adapter.js';
 import { SyncError } from '../sync/sync-errors.js';
 import { SyncService } from '../sync/sync.service.js';
 import type { SyncContext } from '../sync/sync.types.js';
+import { TrendyolImageDownloader } from './trendyol-image-downloader.js';
 
 export const TRENDYOL_PRODUCTS_PULL = 'trendyol.products.pull';
 /** Pull + match, then create draft local products for what is still unmatched. */
@@ -56,6 +59,8 @@ export interface NewProduct {
   name: string;
   vatRate: string | null;
   variants: { sku: string; barcode: string }[];
+  /** Image URLs of the group (first item with images wins; deduplicated, capped). */
+  images: string[];
 }
 
 /**
@@ -95,10 +100,16 @@ export function planNewProducts(
         name: (it.title ?? sku).slice(0, 250),
         vatRate: vat !== null && VAT_RATES.has(vat) ? vat : null,
         variants: [],
+        images: [],
       };
       groups.set(groupKey, g);
     }
     g.variants.push({ sku, barcode: it.barcode });
+    for (const url of it.images) {
+      if (g.images.length < PRODUCT_IMAGES_MAX && !g.images.includes(url)) {
+        g.images.push(url);
+      }
+    }
   }
   return { products: [...groups.values()], skipped };
 }
@@ -176,6 +187,8 @@ export class TrendyolProductsSync implements OnModuleInit {
   constructor(
     private readonly sync: SyncService,
     private readonly products: ProductsService,
+    private readonly images: ImagesService,
+    private readonly downloader: TrendyolImageDownloader,
     @Inject(TRENDYOL_ADAPTER) private readonly adapter: TrendyolAdapter,
   ) {}
 
@@ -257,11 +270,13 @@ export class TrendyolProductsSync implements OnModuleInit {
     );
     const toCreate = plan.products.slice(0, maxProducts);
     for (const p of toCreate) {
+      const { images, ...input } = p;
       const created = await this.products.createFromChannel(
         ctx.companyId,
-        p,
+        input,
         actorUserId,
       );
+      await this.attachImages(ctx, created.id, images, actorUserId);
       for (const v of created.variants) {
         const refId = v.barcode ? refByBarcode.get(v.barcode) : undefined;
         if (refId) {
@@ -272,6 +287,40 @@ export class TrendyolProductsSync implements OnModuleInit {
       }
     }
     return toCreate.length;
+  }
+
+  /**
+   * Downloads the product's images and attaches them to the new draft product.
+   * A failure never stops the run: it is counted as `imagesFailed`. Skipped when
+   * the product already has images (re-run safe).
+   */
+  private async attachImages(
+    ctx: SyncContext,
+    productId: string,
+    urls: readonly string[],
+    actorUserId: string,
+  ): Promise<void> {
+    if (urls.length === 0) return;
+    try {
+      if (await this.images.hasImages(productId)) return;
+    } catch {
+      ctx.stats.imagesFailed = (ctx.stats.imagesFailed ?? 0) + urls.length;
+      return;
+    }
+    for (const url of urls) {
+      try {
+        const bytes = await this.downloader.download(url);
+        await this.images.addFromChannel(
+          ctx.companyId,
+          productId,
+          bytes,
+          actorUserId,
+        );
+        ctx.stats.imagesAdded = (ctx.stats.imagesAdded ?? 0) + 1;
+      } catch {
+        ctx.stats.imagesFailed = (ctx.stats.imagesFailed ?? 0) + 1;
+      }
+    }
   }
 
   /** Links matches; returns the items still without a local variant. */
