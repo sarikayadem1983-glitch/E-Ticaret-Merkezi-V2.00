@@ -371,7 +371,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | P1 | INF-09 | 5 | CRITICAL | C | DONE-MERGED (PR #218) | Modül başka modül tablosuna erişmez (mimari testi); istek başka tenant verisi içeremez | U, S | Yüksek | Öneri (onay bekliyor) |
-| AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | P2 | AIE-01, RPT-01 | 5 | CRITICAL | C | IN-PROGRESS (salt-okunur ilk dilim DONE-NOT-DEPLOYED (PR #274, merge d15751a); LLM sohbet kapsam dışı) | Asistan kullanıcının göremediği veriyi döndüremez | S, E | Yüksek | Öneri (onay bekliyor) |
+| AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | P2 | AIE-01, RPT-01 | 5 | CRITICAL | C | IN-PROGRESS (salt-okunur ilk dilim DONE-MERGED (PR #274, dev 9c6c8a6); LLM sohbet kapsam dışı) | Asistan kullanıcının göremediği veriyi döndüremez | S, E | Yüksek | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | P2 | AIE-01, INT-TY-02 | 5 | STANDARD | C | PLANNED | Onaysız değişiklik yok; her uygulama audit'li | U, E | Orta | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | P3 | AIE-01, RPT-02 | 5 | STANDARD | C | DONE-MERGED (PR #237) | Geri test (backtest) metrikleri raporlanır | U | Düşük | Öneri (onay bekliyor) |
 
@@ -568,7 +568,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-MERGED (PR #218) | 5 | CRITICAL | Öneri (onay bekliyor) |
-| AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | IN-PROGRESS (ilk dilim DONE-NOT-DEPLOYED (PR #274, merge d15751a)) | 5 | CRITICAL | Öneri (onay bekliyor) |
+| AIE-02 | AI asistan (sohbet): salt-okunur, kullanıcının yetkisiyle sınırlı sorular | IN-PROGRESS (ilk dilim DONE-MERGED (PR #274, dev 9c6c8a6)) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | AIE-03 | Kural tabanlı otomasyonlar (fiyat/stok kuralları; öneri → onay → uygula) | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | AIE-04 | Satış tahmini ve stok yenileme önerisi | DONE-MERGED (PR #237) | 5 | STANDARD | Öneri (onay bekliyor) |
 
