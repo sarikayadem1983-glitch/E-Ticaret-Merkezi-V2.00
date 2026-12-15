@@ -122,6 +122,19 @@ export function useSetCompanyActive(id: string) {
   });
 }
 
+/** Deactivates any company by id (the list page picks it at click time). */
+export function useDeactivateCompany() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      bff<{ data: Company }>(`companies/${id}/deactivate`, { method: 'POST' }),
+    onSuccess: ({ data }) => {
+      qc.setQueryData(keys.company(data.id), { data });
+      return qc.invalidateQueries({ queryKey: keys.companies });
+    },
+  });
+}
+
 export function useSelectCompany() {
   const qc = useQueryClient();
   return useMutation({
