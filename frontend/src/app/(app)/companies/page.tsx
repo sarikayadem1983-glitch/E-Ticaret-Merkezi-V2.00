@@ -1,8 +1,9 @@
 'use client';
 
-import { Building2, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CompanyDeleteDialog } from '@/components/company-delete-dialog';
 import { CompanyStatus, PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ export default function CompaniesPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<CompanyListParams['status']>('all');
   const [page, setPage] = useState(1);
+  const [deleting, setDeleting] = useState(false);
 
   // Debounced search: one request after typing stops.
   useEffect(() => {
@@ -53,12 +55,18 @@ export default function CompaniesPage() {
         title="Firmalar"
         description="Mağazanıza bağlı işletmeler"
         actions={
-          <Button asChild variant="brand">
-            <Link href="/companies/new">
-              <Plus className="size-4" aria-hidden />
-              Yeni firma
-            </Link>
-          </Button>
+          <>
+            <Button type="button" variant="outline" onClick={() => setDeleting(true)}>
+              <Trash2 className="size-4" aria-hidden />
+              Firmayı sil
+            </Button>
+            <Button asChild variant="brand">
+              <Link href="/companies/new">
+                <Plus className="size-4" aria-hidden />
+                Yeni firma
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -201,6 +209,7 @@ export default function CompaniesPage() {
           </div>
         )}
       </div>
+      {deleting && <CompanyDeleteDialog open onOpenChange={(o) => !o && setDeleting(false)} />}
     </>
   );
 }
