@@ -10,6 +10,7 @@ import {
   TRENDYOL_ADAPTER,
   TrendyolProductsSync,
 } from './trendyol-products.sync.js';
+import { TrendyolImageDownloader } from './trendyol-image-downloader.js';
 import { TrendyolController } from './trendyol.controller.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { TrendyolStockPriceSync } from './trendyol-stock-price.sync.js';
@@ -55,6 +56,10 @@ import { TrendyolSendLock } from './trendyol-send-lock.js';
       provide: TRENDYOL_ADAPTER,
       useFactory: () =>
         new TrendyolAdapter(trendyolBaseUrl(process.env.TRENDYOL_API_BASE)),
+    },
+    {
+      provide: TrendyolImageDownloader,
+      useFactory: () => new TrendyolImageDownloader(),
     },
     TrendyolProductsSync,
     TrendyolStockPriceSync,

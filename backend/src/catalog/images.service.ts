@@ -320,6 +320,78 @@ export class ImagesService {
     }
   }
 
+  /** Channel import: does the product already have a live image? No user check. */
+  async hasImages(productId: string): Promise<boolean> {
+    return (
+      (await this.repository.prisma.productImage.count({
+        where: { productId, deletedAt: null },
+      })) > 0
+    );
+  }
+
+  /**
+   * Channel import (Trendyol product import): stores one downloaded image on a
+   * product of `companyId` (tenant from the request context). No user check:
+   * the sync job's starter had channels:manage and products:write. Same
+   * re-encoding, storage prefix, limit and audit as `upload`.
+   */
+  async addFromChannel(
+    companyId: string,
+    productId: string,
+    input: Buffer,
+    actorUserId: string | null,
+  ): Promise<void> {
+    this.storage.assertEnabled();
+    const tenantId = TenantContext.requireTenantId();
+    const image = await processImage(input);
+    const storageKey = await this.storage.put(
+      tenantId,
+      ['products', productId],
+      image.body,
+      image.contentType,
+      image.extension,
+    );
+    try {
+      await catalogWrite(this.repository.prisma, async (tx) => {
+        const product = await tx.product.findFirst({
+          where: { id: productId, companyId, deletedAt: null },
+          select: { id: true, companyId: true },
+        });
+        if (!product) throw notFound('Ürün bulunamadı');
+        const existing = await this.assertRoom(productId, tx);
+        const created = await tx.productImage.create({
+          data: {
+            tenantId,
+            companyId: product.companyId,
+            productId,
+            variantId: null,
+            storageKey,
+            contentType: image.contentType,
+            width: image.width,
+            height: image.height,
+            byteSize: image.body.byteLength,
+            position: (existing.at(-1)?.position ?? -1) + 1,
+          },
+          select: FIELDS,
+        });
+        await this.audit.record(
+          {
+            action: 'CREATE',
+            module: MODULE,
+            entityType: 'ProductImage',
+            entityId: created.id,
+            after: audited(created),
+            actorUserId,
+          },
+          tx,
+        );
+      });
+    } catch (error) {
+      await this.discard(tenantId, storageKey);
+      throw error;
+    }
+  }
+
   /** The new order must name every current image exactly once (stale lists are refused). */
   async reorder(user: AuthUser, productId: string, imageIds: string[]) {
     await catalogWrite(this.repository.prisma, async (tx) => {

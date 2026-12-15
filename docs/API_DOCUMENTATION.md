@@ -688,6 +688,15 @@ Hepsi üyenin firma rollerine göre süzülür.
 - `=`, `+`, `-`, `@`, sekme veya CR ile başlayan her hücrenin başına `'` eklenir (CSV/formül enjeksiyonu); `;`, `"` veya satır sonu içeren hücreler tırnaklanır.
 - En çok 20 000 satır (fazlası 422 `EXPORT_TOO_LARGE`; firma seçerek daraltın).
 
+### Trendyol'dan ürün içe aktarırken görseller
+
+`trendyol.products.import` yeni taslak ürün açtıktan sonra Trendyol ürün yanıtındaki `images: [{ url }]` adreslerini (en çok 8, Trendyol sırasıyla; ilki kapak) indirip ürüne ekler. Salt okuma; Trendyol'a yazılmaz. Yalnızca bu koşuda **yeni açılan** ürünler görsel alır; zaten eşleşmiş ürünlerin görselleri değişmez, tekrar koşuda görsel çoğalmaz (ürünün görseli varsa atlanır).
+
+- İndirme koruması (SSRF): yalnız `https`, kullanıcı bilgisi/özel port/IP adresi yok; alan adı izin listesinde olmalı (varsayılan `dsmcdn.com` ve alt alan adları, Trendyol CDN `cdn.dsmcdn.com`; ortam değişkeni `TRENDYOL_IMAGE_HOSTS` virgülle ayrılmış ek alan adı soneklerini ekler); yönlendirme izlenmez (200 dışı = hata); alan adı çözümlenen her adres genel olmalı (loopback/özel/link-local/CGNAT reddedilir) ve bağlantı doğrulanan adrese sabitlenir; 8 MB üst sınır; `Content-Type` JPEG/PNG/WebP ve ilk baytlar (magic byte) uyuşmalı; 10 sn zaman aşımı; aynı anda en çok 3 indirme.
+- Depolama: yükleme akışıyla aynı (`ImagesService`): yeniden kodlama, `tenants/<tenantId>/products/<productId>/...` anahtarı, ürün başına üst sınır, audit `CREATE` / `ProductImage`.
+- Hata görseli veya işi düşürmez: indirilemeyen/reddedilen görsel `imagesFailed`, eklenen `imagesAdded` sayaçlarına yazılır (senkron günlüğü); iş devam eder. Depolama kapalıysa görseller `imagesFailed` sayılır.
+- Alan adı `images[].url` Trendyol V2 ürün oluşturma dokümanındaki istek alanıyla aynı biçimdedir; okuma yanıtındaki yeri canlı çağrıyla doğrulanmadı (içerik düzeyi `images` ve varyant düzeyi `images` ikisi de okunur).
+
 ### Trendyol görsel kontrolü ve türevi (IMG-02)
 
 - `GET /products/:id/images/compliance` (`products:read`): `{ data: { channel: "trendyol", ready, issues: [{ code, severity, message, imageId?, variantId? }] } }`. Kodlar: `IMAGE_MISSING` (error), `IMAGE_LOW_RESOLUTION`, `IMAGE_COUNT_EXCEEDED` (warning). `ready`, error yoksa `true`.

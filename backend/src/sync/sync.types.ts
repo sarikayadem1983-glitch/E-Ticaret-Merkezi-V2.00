@@ -17,6 +17,10 @@ export interface SyncStats {
   unchanged: number;
   stale: number;
   skipped: number;
+  /** Product import: images downloaded and attached to new draft products. */
+  imagesAdded?: number;
+  /** Product import: images that could not be downloaded or stored (warning, run continues). */
+  imagesFailed?: number;
   /** INT-TY-02a: channel prices created or changed locally. */
   pricesSet?: number;
   /** INT-TY-02a: variants whose stock was seeded once from the channel. */

@@ -114,6 +114,8 @@ export function statsSummary(stats: Record<string, number>): string {
     ['pricesSet', 'fiyat yazıldı'],
     ['stockSeeded', 'açılış stoğu girildi'],
     ['stockKept', 'yerel stok korundu'],
+    ['imagesAdded', 'görsel eklendi'],
+    ['imagesFailed', 'görsel indirilemedi'],
     ['pushSent', 'gönderildi'],
     ['pushSucceeded', 'Trendyol onayladı'],
     ['pushFailed', 'Trendyol reddetti'],

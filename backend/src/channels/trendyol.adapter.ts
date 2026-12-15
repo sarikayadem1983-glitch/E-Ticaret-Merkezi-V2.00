@@ -873,6 +873,38 @@ export interface TrendyolProduct {
   salePrice: string | null;
   /** VAT-inclusive list (strike-through) price, same format; null when absent/invalid. */
   listPrice: string | null;
+  /**
+   * Image URLs (https only, at most PRODUCT_IMAGES_MAX, in Trendyol order; the
+   * first is the cover). Read from `images: [{ url }]` of the content (V2) or
+   * of the flat item.
+   */
+  images: string[];
+}
+
+export const PRODUCT_IMAGES_MAX = 8;
+
+/** `[{ url }]` (or plain strings) → unique https URLs, capped. Never throws. */
+export function imageUrls(...sources: unknown[]): string[] {
+  const out: string[] = [];
+  for (const src of sources) {
+    if (!Array.isArray(src)) continue;
+    for (const entry of src) {
+      const raw =
+        typeof entry === 'string'
+          ? entry
+          : entry && typeof entry === 'object'
+            ? (entry as { url?: unknown }).url
+            : undefined;
+      if (typeof raw !== 'string') continue;
+      const url = raw.trim();
+      if (url.length === 0 || url.length > 2048 || !/^https:\/\//i.test(url)) {
+        continue;
+      }
+      if (!out.includes(url)) out.push(url);
+      if (out.length >= PRODUCT_IMAGES_MAX) return out;
+    }
+  }
+  return out;
 }
 
 /** Number → "123.45" (≥ 0, ≤ NUMERIC(12,2)); anything else null. */
@@ -976,6 +1008,7 @@ export function parseProductPage(
           quantity: quantity(stock?.quantity),
           salePrice: priceString(price?.salePrice),
           listPrice: priceString(price?.listPrice),
+          images: imageUrls(v.images, raw.images),
         });
       }
       continue;
@@ -1000,6 +1033,7 @@ export function parseProductPage(
       quantity: quantity(raw.quantity),
       salePrice: priceString(raw.salePrice),
       listPrice: priceString(raw.listPrice),
+      images: imageUrls(raw.images),
     });
   }
   const tp = Number(b.totalPages);
