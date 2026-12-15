@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Package, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { NativeSelect, ProductStatusBadge } from '@/components/catalog/common';
+import { TaxonomyDialog, type TaxonomyKind } from '@/components/catalog/taxonomy-dialog';
 import { ExportButton } from '@/components/export-button';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -55,6 +56,7 @@ export default function ProductsPage() {
     perPage: PER_PAGE,
   });
   const [page, setPage] = useState(1);
+  const [adding, setAdding] = useState<TaxonomyKind | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -93,6 +95,12 @@ export default function ProductsPage() {
         description="Firmalarınızın ürünleri, varyantları ve fiyatları"
         actions={
           <>
+            <Button type="button" variant="outline" onClick={() => setAdding('category')}>
+              Kategori ekle
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setAdding('brand')}>
+              Marka ekle
+            </Button>
             <Button asChild variant="outline">
               <Link href="/attributes">Özellikler</Link>
             </Button>
@@ -288,6 +296,7 @@ export default function ProductsPage() {
           </div>
         )}
       </div>
+      {adding && <TaxonomyDialog kind={adding} open onOpenChange={(o) => !o && setAdding(null)} />}
     </>
   );
 }

@@ -77,6 +77,32 @@ function useLookup<T>(key: readonly string[], path: string) {
 export const useCategories = () =>
   useLookup<Category>(catalogKeys.categories, 'categories');
 export const useBrands = () => useLookup<Brand>(catalogKeys.brands, 'brands');
+export interface CategoryInput {
+  name: string;
+  slug: string;
+  parentId?: string | null;
+}
+
+/** Creates a tenant-wide category; refreshes the category lists. */
+export function useCreateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CategoryInput) =>
+      bff<{ data: Category }>('categories', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: catalogKeys.categories }),
+  });
+}
+
+/** Creates a tenant-wide brand; refreshes the brand lists. */
+export function useCreateBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string }) =>
+      bff<{ data: Brand }>('brands', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: catalogKeys.brands }),
+  });
+}
+
 export const useAttributes = () =>
   useLookup<Attribute>(catalogKeys.attributes, 'attributes');
 

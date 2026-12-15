@@ -37,3 +37,20 @@ export function skuPrefix(name: string): string {
       .replace(/-+$/g, '') || 'URUN'
   );
 }
+
+const TR_ASCII: Record<string, string> = {
+  ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u',
+  Ç: 'c', Ğ: 'g', İ: 'i', I: 'i', Ö: 'o', Ş: 's', Ü: 'u',
+};
+
+/** Category slug (backend rule: a-z, 0-9, single dashes, max 160) from a name. */
+export function slugify(name: string): string {
+  return Array.from(name)
+    .map((ch) => TR_ASCII[ch] ?? ch)
+    .join('')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 160)
+    .replace(/-+$/, '');
+}
