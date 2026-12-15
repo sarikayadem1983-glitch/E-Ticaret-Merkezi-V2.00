@@ -119,6 +119,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'DELETE', path: new RegExp(`^${PRODUCT}/images/${UUID}$`) },
   { method: 'GET', path: /^(categories|brands|attributes)$/, query: LIST_QUERY },
   { method: 'POST', path: /^attributes$/, body: true },
+  // Tenant-wide category and brand creation (the backend re-checks the role).
+  { method: 'POST', path: /^(categories|brands)$/, body: true },
   { method: 'POST', path: new RegExp(`^attributes/${UUID}/values$`), body: true },
   // INT-03 integrations: credentials go in (POST/PATCH body), never come out (masked).
   { method: 'GET', path: /^channel-definitions$/ },

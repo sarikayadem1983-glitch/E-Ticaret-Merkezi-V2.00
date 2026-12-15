@@ -116,7 +116,6 @@ describe('matchBffRoute', () => {
     ['wrong method', 'POST', 'auth/memberships'],
     ['health', 'GET', 'health'],
     ['wrong method', 'DELETE', `companies/${ID}`],
-    ['category write (not exposed)', 'POST', 'categories'],
     ['brand delete (not exposed)', 'DELETE', `brands/${ID}`],
     ['attribute delete (not exposed)', 'DELETE', `attributes/${ID}`],
     ['price channel with a leading dash', 'PUT', `products/${ID}/variants/${ID}/prices/-list`],
@@ -139,6 +138,11 @@ describe('matchBffRoute', () => {
     ['empty', []],
   ])('refuses path tricks (%s)', (_name, segments) => {
     expect(matchBffRoute('GET', segments, q())).toEqual({ ok: false, status: 404 });
+  });
+
+  it('forwards bodies on category and brand creation', () => {
+    expect(match('POST', 'categories')).toMatchObject({ body: true });
+    expect(match('POST', 'brands')).toMatchObject({ body: true });
   });
 
   it('forwards bodies on catalog writes, never on DELETE', () => {

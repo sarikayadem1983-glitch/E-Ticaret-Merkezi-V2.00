@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { NativeSelect } from '@/components/catalog/common';
+import { TaxonomyDialog, type TaxonomyKind } from '@/components/catalog/taxonomy-dialog';
 import { FormField, fieldAria } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -67,10 +68,12 @@ export function ProductForm({
   const categories = useCategories();
   const brands = useBrands();
   const [formError, setFormError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<TaxonomyKind | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -134,6 +137,7 @@ export function ProductForm({
   });
 
   return (
+    <>
     <form onSubmit={submit} noValidate className="space-y-6 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
       {formError && (
         <Alert variant="destructive">
@@ -176,6 +180,7 @@ export function ProductForm({
           </NativeSelect>
         </FormField>
         <FormField id="categoryId" label="Kategori">
+          <div className="flex gap-2">
           <NativeSelect id="categoryId" {...register('categoryId')}>
             <option value="">Kategorisiz</option>
             {(categories.data ?? []).map((c) => (
@@ -184,8 +189,13 @@ export function ProductForm({
               </option>
             ))}
           </NativeSelect>
+          <Button type="button" variant="outline" className="shrink-0" onClick={() => setAdding('category')}>
+            Kategori ekle
+          </Button>
+          </div>
         </FormField>
         <FormField id="brandId" label="Marka">
+          <div className="flex gap-2">
           <NativeSelect id="brandId" {...register('brandId')}>
             <option value="">Markasız</option>
             {(brands.data ?? []).map((b) => (
@@ -194,6 +204,10 @@ export function ProductForm({
               </option>
             ))}
           </NativeSelect>
+          <Button type="button" variant="outline" className="shrink-0" onClick={() => setAdding('brand')}>
+            Marka ekle
+          </Button>
+          </div>
         </FormField>
         <FormField id="description" label="Açıklama" error={errors.description?.message} className="sm:col-span-2">
           <Textarea rows={4} {...register('description')} {...fieldAria('description', errors.description?.message)} />
@@ -237,5 +251,14 @@ export function ProductForm({
         </Button>
       </div>
     </form>
+    {adding && (
+      <TaxonomyDialog
+        kind={adding}
+        open
+        onOpenChange={(o) => !o && setAdding(null)}
+        onCreated={(id) => setValue(adding === 'category' ? 'categoryId' : 'brandId', id, { shouldDirty: true })}
+      />
+    )}
+    </>
   );
 }
