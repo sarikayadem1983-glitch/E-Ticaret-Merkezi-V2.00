@@ -309,6 +309,8 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 ## 4. Sıradaki görevler (2026-12-09)
 
+**2026-12-15 / AIE-02 ilk dilim:** [PR #274](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/274), salt-okunur günlük mağaza paneli hazır. Seçili firmanın mevcut stok/maliyet eksikliği ve son 20 içe aktarma kaydı okunur; gerekçe ve kaynak bağlantısı sunulur. Dış LLM veya yazma yok. AIE-02'nin tam sohbet görevi IN-PROGRESS kalır; toplam tamamlanma sayısına yeni görev eklenmez. Merge/deploy yapılmadı.
+
 Tamamlananlar (INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
 
 | # | ID | Başlık | Bağımlılık / dış onay |
@@ -415,6 +417,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-15 | AIE-02 salt-okunur ilk dilim: firma/oturum ayrımlı günlük öneri paneli, dış LLM ve yazma yok. Bağımsız CRITICAL inceleme: iki P2 kapatıldı, yeniden inceleme temiz. Tam sohbet görevi tamamlanmış sayılmaz. | #274 | İlgili 17/17; frontend 363/363 (yerel 20 sn sınırı); lint 0 hata, mevcut 2 uyarı; typecheck/build geçti; production TLS Playwright 1/1 (mock BFF UI testi, DB/auth kanıtı değil) | Merge/deploy yok |
 | 2026-12-14 | OPS-03: gecelik yedek başarısız olursa `ALERT_EMAIL` adresine e-posta (`pazarvision-backup-alert.service`). Mailpit ile denendi; Linux/systemd üzerinde denenmedi. Bağımsız inceleme: engelleyici yok, 4 düşük bulgu kapatıldı. | #272 | monitoring unit 10/10, tsc 0, CI 7/7; merge `ba0c382` (kullanıcı onayıyla) | Dev'de (`ba0c382`); prod yok |
 | 2026-12-14 | R-30: tüm mağazalar için KEK rotasyon komutu (`rewrap-keys.cli.js`); e-fatura hesaplarının yeniden sarımı eksikti, eklendi. CRITICAL; bağımsız inceleme, engelleyici yok. Merge `6d55750` (kullanıcı onayıyla). | #270 | unit 1198/1198, e2e rotasyon+kanal 12/12 | Deploy edilmedi |
 | 2026-12-14 | Prod compose: frontend container'ı artık backend sırlarını almıyor. | #269 | render edilen config denetimi CI'da; CI 7/7 | Prod yok |
