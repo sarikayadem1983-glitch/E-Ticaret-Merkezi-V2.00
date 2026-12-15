@@ -3,8 +3,8 @@ import { request } from 'node:https';
 import { isIP } from 'node:net';
 import { detectFormat, MAX_IMAGE_BYTES } from '../catalog/image-processing.js';
 
-/** Official Trendyol image CDN (`cdn.dsmcdn.com`); more suffixes via TRENDYOL_IMAGE_HOSTS. */
-export const DEFAULT_IMAGE_HOSTS: readonly string[] = ['dsmcdn.com'];
+/** Official Trendyol image CDNs (`cdn.dsmcdn.com`; docs also show `img-trendyol.mncdn.com`); more suffixes via TRENDYOL_IMAGE_HOSTS. */
+export const DEFAULT_IMAGE_HOSTS: readonly string[] = ['dsmcdn.com', 'mncdn.com'];
 const TIMEOUT_MS = 10_000;
 const MAX_CONCURRENT = 3;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);

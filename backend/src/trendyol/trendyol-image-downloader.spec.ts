@@ -44,12 +44,14 @@ describe('allow list helpers', () => {
     const a = allowedHosts(undefined);
     expect(hostAllowed('cdn.dsmcdn.com', a)).toBe(true);
     expect(hostAllowed('dsmcdn.com', a)).toBe(true);
+    expect(hostAllowed('img-trendyol.mncdn.com', a)).toBe(true);
+    expect(hostAllowed('evilmncdn.com', a)).toBe(false);
     expect(hostAllowed('evildsmcdn.com', a)).toBe(false);
     expect(hostAllowed('dsmcdn.com.evil.io', a)).toBe(false);
   });
   it('extends from env, ignoring junk', () => {
     const a = allowedHosts('img.example.com, ,http://x,nodot');
-    expect(a).toEqual(['dsmcdn.com', 'img.example.com']);
+    expect(a).toEqual(['dsmcdn.com', 'mncdn.com', 'img.example.com']);
   });
   it('flags private, loopback and mapped addresses', () => {
     for (const ip of [
