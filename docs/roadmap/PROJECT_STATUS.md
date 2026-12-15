@@ -49,7 +49,8 @@ Son güncelleme: 2026-12-12 (pilot kabul kontrolleri + CMP-01/AIU-01 UI) · Kayn
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
-| — | Yok | | |
+| #277 | Trendyol ürün görseli içe aktarma + `mncdn.com` CDN izni | `9c6c8a6` (2026-12-15) | Yok |
+| #274 | AIE-02 ilk dilim: salt-okunur günlük mağaza öneri paneli (yalnız frontend) | `d15751a` (2026-12-15) | Yok |
 
 Önceki: #164, #162, #165, #166, #167, #168 2026-12-08'de dev `fef8c16`'ya deploy edildi. Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
