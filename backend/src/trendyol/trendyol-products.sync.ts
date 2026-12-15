@@ -23,20 +23,33 @@ const VAT_RATES = new Set(['0', '1', '10', '20']);
 export interface ImportPayload {
   /** User who started it; recorded as the audit actor of created products. */
   actorUserId: string;
+  /** Create at most this many draft products; absent = import everything. */
+  limit?: number;
 }
 
+export const MAX_IMPORT_LIMIT = 5000;
+
 export function parseImportPayload(raw: unknown): ImportPayload {
-  const r = raw as { actorUserId?: unknown } | null;
+  const r = raw as { actorUserId?: unknown; limit?: unknown } | null;
   if (
     !r ||
     typeof r !== 'object' ||
-    Object.keys(r).length !== 1 ||
+    Object.keys(r).some((k) => k !== 'actorUserId' && k !== 'limit') ||
     typeof r.actorUserId !== 'string' ||
     !UUID_RE.test(r.actorUserId)
   ) {
     throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
   }
-  return { actorUserId: r.actorUserId };
+  if (!('limit' in r)) return { actorUserId: r.actorUserId };
+  if (
+    typeof r.limit !== 'number' ||
+    !Number.isInteger(r.limit) ||
+    r.limit < 1 ||
+    r.limit > MAX_IMPORT_LIMIT
+  ) {
+    throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+  }
+  return { actorUserId: r.actorUserId, limit: r.limit };
 }
 
 export interface NewProduct {
@@ -174,23 +187,32 @@ export class TrendyolProductsSync implements OnModuleInit {
     );
     this.sync.registerKind<ImportPayload>(
       TRENDYOL_PRODUCTS_IMPORT,
-      (payload, ctx) => this.run(ctx, payload.actorUserId),
+      (payload, ctx) => this.run(ctx, payload.actorUserId, payload.limit),
       { parse: parseImportPayload, usesLiveApi: true, attempts: 3 },
     );
   }
 
-  /** `createFor` set → unmatched items become draft local products (audit actor). */
-  async run(ctx: SyncContext, createFor?: string): Promise<void> {
+  /**
+   * `createFor` set → unmatched items become draft local products (audit
+   * actor); `limit` caps how many products are created and ends the pull as
+   * soon as it is reached.
+   */
+  async run(
+    ctx: SyncContext,
+    createFor?: string,
+    limit?: number,
+  ): Promise<void> {
     if (ctx.channel !== 'trendyol') {
       throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
     }
     if (!ctx.liveCallsAllowed) {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
+    let remaining = limit ?? Number.POSITIVE_INFINITY;
     for (const source of PRODUCT_SOURCES) {
       let page = 0;
       let totalPages = 1;
-      while (page < totalPages && page < MAX_PAGES) {
+      while (page < totalPages && page < MAX_PAGES && remaining > 0) {
         await ctx.takeRate();
         const res = await this.adapter.listProducts(
           ctx.credentials,
@@ -201,7 +223,12 @@ export class TrendyolProductsSync implements OnModuleInit {
         totalPages = res.totalPages;
         const unmatched = await this.processPage(res.items, ctx);
         if (createFor !== undefined && unmatched.length > 0) {
-          await this.createMissing(unmatched, ctx, createFor);
+          remaining -= await this.createMissing(
+            unmatched,
+            ctx,
+            createFor,
+            remaining,
+          );
         }
         page += 1;
       }
@@ -217,7 +244,8 @@ export class TrendyolProductsSync implements OnModuleInit {
     unmatched: readonly { item: TrendyolProduct; refId: string }[],
     ctx: SyncContext,
     actorUserId: string,
-  ): Promise<void> {
+    maxProducts: number,
+  ): Promise<number> {
     const items = unmatched.map((u) => u.item);
     const taken = await this.products.takenIdentifiers(
       items.map((i) => (i.stockCode ?? i.barcode).slice(0, 100)),
@@ -227,7 +255,8 @@ export class TrendyolProductsSync implements OnModuleInit {
     const refByBarcode = new Map(
       unmatched.map((u) => [u.item.barcode, u.refId]),
     );
-    for (const p of plan.products) {
+    const toCreate = plan.products.slice(0, maxProducts);
+    for (const p of toCreate) {
       const created = await this.products.createFromChannel(
         ctx.companyId,
         p,
@@ -242,6 +271,7 @@ export class TrendyolProductsSync implements OnModuleInit {
         }
       }
     }
+    return toCreate.length;
   }
 
   /** Links matches; returns the items still without a local variant. */

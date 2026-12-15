@@ -136,7 +136,7 @@ const ROUTES: readonly BffRoute[] = [
   // INT-TY-01a: read-only product pull (nothing is written to Trendyol).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-pull$`) },
   // Same, plus draft local products for unmatched ones (still read-only towards Trendyol).
-  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-import$`) },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/products-import$`), body: true },
   // INT-TY-01b-2: category/attribute pull (read-only) and listing mapping.
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/categories-pull$`) },
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/category-attributes-pull$`), body: true },

@@ -349,10 +349,10 @@ export function usePullTrendyolProducts(companyId: string, accountId: string) {
 export function useImportTrendyolProducts(companyId: string, accountId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    mutationFn: (limit?: number) =>
       bff<{ data: { syncJobId: string; duplicate: boolean } }>(
         `companies/${companyId}/channel-accounts/${accountId}/trendyol/products-import`,
-        { method: 'POST' },
+        limit === undefined ? { method: 'POST' } : { method: 'POST', body: { limit } },
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
   });

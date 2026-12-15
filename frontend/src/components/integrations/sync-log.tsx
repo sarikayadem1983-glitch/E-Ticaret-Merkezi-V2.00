@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -65,6 +66,7 @@ export function SyncLog({
   const retry = useRetrySyncJob(companyId, accountId);
   const pull = usePullTrendyolProducts(companyId, accountId);
   const importAll = useImportTrendyolProducts(companyId, accountId);
+  const [importLimit, setImportLimit] = useState('');
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
@@ -96,26 +98,49 @@ export function SyncLog({
           </Button>
         )}
         {channel === 'trendyol' && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={importAll.isPending}
-            title="Eşleşmeyen Trendyol ürünleri uygulamada taslak ürün olarak açılır. Trendyol'da hiçbir şey değişmez."
-            onClick={() =>
-              importAll.mutate(undefined, {
-                onSuccess: (r) =>
-                  toast.success(
-                    r.data.duplicate
-                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
-                      : 'İçe aktarma işi kuyruğa alındı.',
-                  ),
-                onError: (e) => toast.error(errorMessage(e)),
-              })
-            }
-          >
-            Eşleşmeyenleri taslak ürün olarak içe aktar
-          </Button>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={5000}
+              step={1}
+              value={importLimit}
+              onChange={(e) => setImportLimit(e.target.value)}
+              placeholder="Adet (boş = hepsi)"
+              aria-label="İçe aktarılacak ürün adedi"
+              className="h-8 w-40 text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={importAll.isPending}
+              title="Eşleşmeyen Trendyol ürünleri uygulamada taslak ürün olarak açılır. Trendyol'da hiçbir şey değişmez."
+              onClick={() => {
+                const text = importLimit.trim();
+                const limit = text === '' ? undefined : Number(text);
+                if (
+                  limit !== undefined &&
+                  (!Number.isInteger(limit) || limit < 1 || limit > 5000)
+                ) {
+                  toast.error('Adet 1 ile 5000 arasında tam sayı olmalı.');
+                  return;
+                }
+                importAll.mutate(limit, {
+                  onSuccess: (r) =>
+                    toast.success(
+                      r.data.duplicate
+                        ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                        : 'İçe aktarma işi kuyruğa alındı.',
+                    ),
+                  onError: (e) => toast.error(errorMessage(e)),
+                });
+              }}
+            >
+              Eşleşmeyenleri taslak ürün olarak içe aktar
+            </Button>
+          </div>
         )}
         {channel === 'trendyol' && (
           <Button
