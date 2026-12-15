@@ -145,6 +145,12 @@ describe('matchBffRoute', () => {
     expect(match('POST', 'brands')).toMatchObject({ body: true });
   });
 
+  it('forwards the optional limit body on the Trendyol draft import', () => {
+    expect(match('POST', `companies/${ID}/channel-accounts/${ID}/trendyol/products-import`)).toMatchObject({
+      body: true,
+    });
+  });
+
   it('forwards bodies on catalog writes, never on DELETE', () => {
     expect(match('POST', 'products')).toMatchObject({ body: true });
     expect(match('PUT', `products/${ID}/variants/${ID}/prices/list`)).toMatchObject({ body: true });

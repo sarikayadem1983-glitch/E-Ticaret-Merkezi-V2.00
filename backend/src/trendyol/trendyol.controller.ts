@@ -19,6 +19,8 @@ import { MANAGE } from '../channels/channels.service.js';
 import { SyncService } from '../sync/sync.service.js';
 import { AccessService } from '../access/access.service.js';
 import {
+  MAX_IMPORT_LIMIT,
+  parseImportPayload,
   TRENDYOL_PRODUCTS_IMPORT,
   TRENDYOL_PRODUCTS_PULL,
 } from './trendyol-products.sync.js';
@@ -204,18 +206,39 @@ export class TrendyolController {
     @CurrentUser() user: AuthUser,
     @Param('companyId', uuid) companyId: string,
     @Param('accountId', uuid) accountId: string,
+    @Body() body?: { limit?: unknown },
   ) {
     await this.access.assertCompanyPermission(
       user,
       companyId,
       'products:write',
     );
+    const raw: Record<string, unknown> = { actorUserId: user.sub };
+    if (body?.limit !== undefined) raw.limit = body.limit;
+    let payload;
+    try {
+      payload = parseImportPayload(raw);
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [
+          {
+            field: 'limit',
+            message: `1–${MAX_IMPORT_LIMIT} arası tam sayı`,
+          },
+        ],
+      });
+    }
     const job = await this.sync.start(user, {
       companyId,
       channelAccountId: accountId,
       kind: TRENDYOL_PRODUCTS_IMPORT,
-      payload: { actorUserId: user.sub },
-      idempotencyKey: pullKey().replace('products-pull', 'products-import'),
+      payload: { ...payload },
+      idempotencyKey:
+        pullKey().replace('products-pull', 'products-import') +
+        (payload.limit === undefined ? '' : `:limit-${payload.limit}`),
     });
     return { data: job };
   }
