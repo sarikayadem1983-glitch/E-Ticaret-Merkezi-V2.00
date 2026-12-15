@@ -311,14 +311,12 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 **2026-12-15 / AIE-02 ilk dilim:** [PR #274](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/274), salt-okunur günlük mağaza paneli hazır. Seçili firmanın mevcut stok/maliyet eksikliği ve son 20 içe aktarma kaydı okunur; gerekçe ve kaynak bağlantısı sunulur. Dış LLM veya yazma yok. AIE-02'nin tam sohbet görevi IN-PROGRESS kalır; toplam tamamlanma sayısına yeni görev eklenmez. Merge/deploy yapılmadı.
 
-Tamamlananlar (INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
+Tamamlananlar (PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
 
 | # | ID | Başlık | Bağımlılık / dış onay |
 |---|---|---|---|
-| 1 | PRF-01 | Maliyet ve gider modeli (`docs/PROFIT_ENGINE.md`): adım 1 saf hesap motoru + altın testler (şemasız), sonra şema | Şema adımı migration: izole prova + dev DB için kullanıcı onayı. Varyantta desi alanı yok (kargo baremi için gerekli) |
 | 2 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma (CRITICAL, veri migration) | FKC-02 tamam. Migration: izole prova + dev DB için kullanıcı onayı; çift fatura önleme |
 | 3 | EFT-01 | e-Faturam stage bağlantı denemesi | Dış: Trendyol e-Faturam test hesabı (e-posta, şifre, VKN/TCKN, seri önekleri, mükellef durumu) + IP kısıtlaması durumu; sonra staging'den kimlik doğrulama, ardından e-Arşiv/e-Fatura senaryoları. Canlı çağrı ve gerçek fatura kesimi kullanıcı onayıyla |
-| 4 | PRF-01 → PRF-02 | Performans işleri | PRF-01: CAT-05, ORD-01; PRF-02: PRF-01, SHP-01 |
 | 5 | FaturaKes prod | Prod Caddy bloğu, DNS, TLS, `FATURAKES_ORIGIN` ayarı | Kullanıcı kararı; prod deploy ayrı onay. Caddy Host başlığını değiştirmeden iletmeli |
 | 6 | INT-TY-03c | Kanala durum gönderme, `createCommonLabel`: canlı Trendyol yazması | Her adım kullanıcı onayıyla; BLK-01 stage/IP erişimi |
 | 7 | INT-TY-01b-2 | Yeni ürün oluşturma (kod dev'de; ilk canlı deneme tek ürünle, kullanıcı onayıyla) | Prod alan adı + `PUBLIC_IMAGE_BASE_URL` / `LISTING_IMAGE_SECRET` |
