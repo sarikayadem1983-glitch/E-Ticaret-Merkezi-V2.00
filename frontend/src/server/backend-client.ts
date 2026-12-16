@@ -34,6 +34,8 @@ export async function backendFetch(
     /** Waits longer: the backend calls an AI provider. */
     slow?: boolean;
     accessToken?: string;
+    /** INT-04: a marketplace's webhook key, passed through. */
+    apiKey?: string;
     client: ClientContext;
     search?: URLSearchParams;
   },
@@ -48,6 +50,7 @@ export async function backendFetch(
     'X-Forwarded-For': init.client.ip,
     'User-Agent': init.client.userAgent.slice(0, 512),
   };
+  if (init.apiKey) headers['x-api-key'] = init.apiKey;
   if (init.client.product === 'faturakes') headers['X-TM-Product'] = 'faturakes';
   // INF-11: in production the backend refuses plain HTTP (ENFORCE_HTTPS) unless a trusted proxy
   // reports HTTPS. The BFF is that proxy: it only serves an https APP_ORIGIN, and the hop to the

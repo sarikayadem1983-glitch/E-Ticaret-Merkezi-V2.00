@@ -839,3 +839,10 @@ Hepsi `users:manage` ister. Fiyatlar yer tutucudur; satış yalnız `PAYMENT_PRO
 - `GET /billing/portals`: portallar, fiyat, açık/kapalı, dönem sonu, satılamama nedeni (`open`, `closed_by_admin`).
 - `POST /billing/portals/checkout` `{ modules[], idempotencyKey, returnUrl }`: tutar sunucuda hesaplanır.
 - `POST /billing/portals/test-payment` `{ sessionId }`: mock ödemeyi tamamlar; portal imzalı webhook akışıyla 30 gün açılır, kalan süre korunur.
+
+## Trendyol sipariş webhook'u (INT-04)
+
+- `POST /api/hooks/ty/{tenantId}/{accountId}` (BFF; backend: `/api/v1/public/webhooks/ty/...`). Oturum yok; `x-api-key` zorunlu. Gövde okunmaz ve iletilmez. Yanıt: 200 kabul, 401 yanlış anahtar, 404 kapalı/bilinmeyen hesap, 429, 503 yeniden gönder.
+- `GET /api/v1/companies/{companyId}/channel-accounts/{accountId}/webhook` (`channels:manage`): `{ url, authenticationType: "API_KEY", apiKey }`.
+- Ayar: `PUBLIC_WEBHOOK_BASE_URL` (https, `app.` adresi) ve `WEBHOOK_SECRET` (en az 32 karakter). İkisi yoksa rota yoktur.
+- Trendyol'a webhook kaydı elle ve kullanıcı onayıyla yapılır; kod kayıt çağrısı yapmaz.

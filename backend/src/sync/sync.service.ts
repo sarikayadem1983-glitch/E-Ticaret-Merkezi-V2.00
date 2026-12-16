@@ -72,6 +72,8 @@ export interface StartInput {
   payload: Record<string, unknown>;
   /** Same key for the same account and kind → the existing job is returned. */
   idempotencyKey: string;
+  /** Delay before the first run (INT-04 coalesces events this way). */
+  delayMs?: number;
 }
 
 const VIEW_FIELDS = {
@@ -192,7 +194,12 @@ export class SyncService {
   async startForAccount(
     input: StartInput,
     createdBy: string | null = null,
-  ): Promise<{ syncJobId: string; duplicate: boolean }> {
+  ): Promise<{
+    syncJobId: string;
+    duplicate: boolean;
+    /** The existing row has failed: nothing will run for this key. */
+    failed?: true;
+  }> {
     const kind = this.kinds.get(input.kind);
     if (!kind) throw new SyncError('SYNC_UNKNOWN_KIND', 'permanent');
     let payload: unknown;
@@ -230,7 +237,7 @@ export class SyncService {
     if (count === 0) {
       const row = await this.prisma.syncJob.findFirstOrThrow({
         where: key,
-        select: { id: true, companyId: true },
+        select: { id: true, companyId: true, status: true },
       });
       if (row.companyId !== input.companyId) {
         throw new NotFoundException({
@@ -238,9 +245,13 @@ export class SyncService {
           message: 'Bulunamadı',
         });
       }
-      return { syncJobId: row.id, duplicate: true };
+      return {
+        syncJobId: row.id,
+        duplicate: true,
+        ...(row.status === 'failed' && { failed: true as const }),
+      };
     }
-    await this.enqueue(kind, id, id, runToken);
+    await this.enqueue(kind, id, id, runToken, input.delayMs);
     return { syncJobId: id, duplicate: false };
   }
 
@@ -351,12 +362,13 @@ export class SyncService {
     syncJobId: string,
     idempotencyKey: string,
     runToken: string,
+    delayMs?: number,
   ): Promise<void> {
     try {
       await this.queue.enqueue(
         kind.definition,
         { syncJobId },
-        { idempotencyKey },
+        { idempotencyKey, delayMs },
       );
     } catch {
       await this.prisma.syncJob.updateMany({

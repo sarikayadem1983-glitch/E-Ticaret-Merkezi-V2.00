@@ -123,6 +123,12 @@ export function validateEnv<T extends Env>(env: T): T {
     if (reason) problems.push(`LISTING_IMAGE_SECRET zayıf: ${reason}`);
   }
 
+  // INT-04: a guessable secret would let anyone forge webhook keys.
+  if (production && env.WEBHOOK_SECRET) {
+    const reason = weakSecretReason(String(env.WEBHOOK_SECRET));
+    if (reason) problems.push(`WEBHOOK_SECRET zayıf: ${reason}`);
+  }
+
   for (const name of BOOLEAN_FLAGS) {
     const value = env[name];
     if (

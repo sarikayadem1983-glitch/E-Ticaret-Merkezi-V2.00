@@ -219,6 +219,14 @@ export class ChannelsService {
     return { data: view(row) };
   }
 
+  /**
+   * Active account of the current tenant without a user (INT-04 webhooks). The
+   * caller must have authenticated the request itself.
+   */
+  activeAccount(id: string) {
+    return this.repository.findActive(id);
+  }
+
   async create(
     user: AuthUser,
     companyId: string,
