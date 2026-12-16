@@ -64,7 +64,7 @@ Son güncelleme: 2026-11-22 (dev deploy `804886c`; 2026-11-19: USR-T10/T12 PR #7
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | P0 | INF-11 | 3 | STANDARD | B | PLANNED | Birincil Redis düşünce login/oturum < 1 dk içinde döner | Kaos testi | Yüksek (fail-closed kesinti) | Öneri (onay bekliyor) |
+| INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | P0 | INF-11 | 3 | STANDARD | B | IN-PROGRESS (Sentinel desteği + compose katmanı; yerel kesinti testi 7,4 sn, 2026-12-16; prod kurulumu ve alarm sunucuyu bekliyor) | Birincil Redis düşünce login/oturum < 1 dk içinde döner | Kaos testi | Yüksek (fail-closed kesinti) | Öneri (onay bekliyor) |
 | INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | P1 | — | 2 | STANDARD | B | DONE-MERGED (PR #209 `78732d4`, 2026-12-11) | `SECURITY.md` §4 maddeleri kapanır | U, E | Orta | Tamamlandı (2026-12-11) |
 | INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | P1 | — | 2 | STANDARD | B | DONE-MERGED (PR #210 `fd0e376`, 2026-12-11) | `script-src` nonce'lu; sayfalar çalışır | F, P | Orta (XSS) | Tamamlandı (2026-12-11) |
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | P0 | INF-11 | 2 | CRITICAL | B | DONE-MERGED | `req.ip` gerçek istemci IP'si (`TRUST_PROXY` + `BFF_TRUST_PROXY` fail-closed prod doğrulaması, Host-header open-redirect/CRLF `421` koruması); backend internetten erişilemez (`docker-compose.prod.yml` & `Caddyfile` ağ izolasyon testleri, `http-security.e2e-spec.ts` 19/19) | Smoke, S | Yüksek | Tamamlandı (2026-12-12) |
@@ -478,7 +478,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|
 | INF-11 | Staging ortamı ve deploy pipeline (migration `migrate deploy` adımı, onay kapısı, geri dönüş) | DONE-MERGED (PR #159) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | INF-13 | Secret yönetimi ve yapılandırma doğrulaması (prod'da secret manager) | DONE-MERGED (PR #157) | 2 | CRITICAL | Öneri (onay bekliyor) |
-| INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| INF-14 | Redis yüksek erişilebilirlik (replika + failover) ve alarm | IN-PROGRESS (Sentinel desteği + compose katmanı; yerel kesinti testi 7,4 sn, 2026-12-16; prod kurulumu ve alarm sunucuyu bekliyor) | 3 | STANDARD | Öneri (onay bekliyor) |
 | INF-15 | CAPTCHA (kayıt + tekrarlı başarısız login) ve sızmış şifre kontrolü (HIBP k-anonymity) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-11) |
 | INF-16 | Nonce tabanlı CSP (`unsafe-inline` kaldırılır) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-11) |
 | INF-17 | Prod ağ/TLS yapılandırması: `TRUST_PROXY`, `BFF_TRUST_PROXY`, backend yalnız iç ağ, HTTPS | DONE-MERGED | 2 | CRITICAL | Tamamlandı (2026-12-12) |

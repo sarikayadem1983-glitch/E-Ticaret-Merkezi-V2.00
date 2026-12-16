@@ -1,4 +1,5 @@
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
+import { redisClient } from '../common/redis-client.js';
 
 /**
  * Key prefix of every queue key in Redis (`queue:<name>:...`). QUEUE_PREFIX
@@ -24,7 +25,7 @@ export const ENQUEUE_TIMEOUT_MS = 2000;
  * enqueue fails within ENQUEUE_TIMEOUT_MS instead of hanging the request.
  */
 export function producerConnection(url: string): Redis {
-  return new Redis(url, {
+  return redisClient(url, {
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,
     commandTimeout: 1000,
@@ -39,7 +40,7 @@ export function producerConnection(url: string): Redis {
  * requests, so waiting here cannot hang a request.
  */
 export function workerConnection(url: string): Redis {
-  return new Redis(url, {
+  return redisClient(url, {
     maxRetriesPerRequest: null,
     connectTimeout: CONNECT_TIMEOUT_MS,
   });

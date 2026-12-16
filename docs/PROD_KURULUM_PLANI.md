@@ -76,6 +76,7 @@ Prod ortam değişkenleri: `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` = `https
 ### Redis
 - Redis 7, iç ağ, `requirepass`, `maxmemory-policy noeviction` (BullMQ şartı), AOF `everysec`.
 - Kayıpta etki: oturumlar, rate-limit sayaçları, kuyruk. HA sonra (INF-14).
+- **Redis yedekliliği (INF-14, isteğe bağlı katman):** `docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.redis-ha.yml up -d` — replika + 3 Sentinel; uygulama `REDIS_SENTINELS` ile birincili izler. Yerel kesinti testi `deploy/redis-ha-chaos.sh`: 7,4 sn kesinti (2026-12-16). Tek sunucuda yalnız Redis süreci/konteyneri arızasını karşılar, sunucu kaybını değil.
 
 ### Docker
 - Tek `docker-compose.prod.yml`: caddy, frontend, backend, postgres, redis, minio; sabit sürüm etiketi/digest.
