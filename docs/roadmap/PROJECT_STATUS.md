@@ -309,6 +309,8 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 ## 4. Sıradaki görevler (2026-12-09)
 
+> **2026-12-16, kullanıcı kararı:** Hepsiburada (INT-HB-02, INT-HB-03, INT-HB-01 canlı doğrulaması) ve Amazon TR (INT-AMZ-01…03) plandan şimdilik çıkarıldı ve en sona bırakıldı. Görevler silinmedi. 2027-01-20 açılışı yalnız Trendyol ile. Aşağıdaki kilometre taşlarında Hepsiburada ve Amazon geçen maddeler bu karara tabidir.
+
 **2026-12-15 / AIE-02 ilk dilim:** [PR #274](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/274), salt-okunur günlük mağaza paneli hazır. Seçili firmanın mevcut stok/maliyet eksikliği ve son 20 içe aktarma kaydı okunur; gerekçe ve kaynak bağlantısı sunulur. Dış LLM veya yazma yok. AIE-02'nin tam sohbet görevi IN-PROGRESS kalır; toplam tamamlanma sayısına yeni görev eklenmez. Merge/deploy yapılmadı.
 
 Tamamlananlar (PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
