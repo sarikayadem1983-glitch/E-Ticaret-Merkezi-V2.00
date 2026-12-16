@@ -11,6 +11,7 @@ import {
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { AuthService } from './auth.service.js';
 import {
+  AllowWithoutTwoFactor,
   type AuthUser,
   CurrentUser,
   Products,
@@ -19,6 +20,7 @@ import {
 } from './decorators.js';
 import {
   ConfirmTwoFactorDto,
+  SetupTwoFactorDto,
   DisableTwoFactorDto,
   RegenerateRecoveryCodesDto,
   UpdateTwoFactorPolicyDto,
@@ -35,17 +37,21 @@ export class TwoFactorController {
     private readonly limits: AuthRateLimitService,
   ) {}
 
+  @AllowWithoutTwoFactor()
   @Get('2fa/status')
   async status(@CurrentUser() user: AuthUser) {
     return { data: await this.twoFactor.getStatus(user) };
   }
 
+  @AllowWithoutTwoFactor()
   @Post('2fa/setup')
   @HttpCode(HttpStatus.OK)
-  async setup(@CurrentUser() user: AuthUser) {
-    return { data: await this.twoFactor.setup(user) };
+  async setup(@CurrentUser() user: AuthUser, @Body() dto: SetupTwoFactorDto) {
+    await this.limits.beforeTwoFactorAction(user.sub);
+    return { data: await this.twoFactor.setup(user, dto.password) };
   }
 
+  @AllowWithoutTwoFactor()
   @Post('2fa/confirm')
   @HttpCode(HttpStatus.OK)
   async confirm(

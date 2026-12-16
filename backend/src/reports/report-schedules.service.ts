@@ -1,5 +1,7 @@
 import {
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -20,6 +22,7 @@ import type {
 import { READ, ReportsService, STOCK_READ } from './reports.service.js';
 
 const MODULE = 'reports';
+const SEND_NOW_COOLDOWN_MS = 5 * 60_000;
 
 function nextRunForCadence(cadence: ReportCadence, from = new Date()): Date {
   const next = new Date(from.getTime());
@@ -187,8 +190,42 @@ export class ReportSchedulesService {
     };
   }
 
-  async list() {
+  /**
+   * OPS-07: only the creator or a user manager may run or stop a schedule, and
+   * only while they can still read what it reports on.
+   */
+  private async assertMayManage(
+    user: AuthUser,
+    schedule: {
+      createdBy: string;
+      companyId: string | null;
+      reportType: string;
+    },
+  ): Promise<void> {
+    const permission = requiredPermissionFor(schedule.reportType as ReportType);
+    const denied = () =>
+      new ForbiddenException({
+        code: 'SCHEDULE_FORBIDDEN',
+        message: 'Bu zamanlanmış rapor için yetkiniz yok',
+      });
+    if (schedule.companyId) {
+      await this.access.assertCompanyPermission(
+        user,
+        schedule.companyId,
+        permission,
+      );
+    } else if ((await this.access.companyScope(user, permission)) !== null) {
+      throw denied();
+    }
+    const managesOthers =
+      user.perms.includes('*') || user.perms.includes('users:manage');
+    if (schedule.createdBy !== user.sub && !managesOthers) throw denied();
+  }
+
+  async list(user: AuthUser) {
+    const scope = await this.access.companyScope(user, READ);
     const rows = await this.prisma.reportSchedule.findMany({
+      where: scope === null ? {} : { companyId: { in: scope } },
       include: {
         recipient: {
           select: { user: { select: { email: true, name: true } } },
@@ -217,6 +254,7 @@ export class ReportSchedulesService {
         message: 'Zamanlanmış rapor bulunamadı',
       });
     }
+    await this.assertMayManage(user, existing);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.reportSchedule.update({
@@ -250,6 +288,19 @@ export class ReportSchedulesService {
         code: 'SCHEDULE_NOT_FOUND',
         message: 'Aktif zamanlanmış rapor bulunamadı',
       });
+    }
+    await this.assertMayManage(user, schedule);
+    if (
+      schedule.lastSentAt &&
+      Date.now() - schedule.lastSentAt.getTime() < SEND_NOW_COOLDOWN_MS
+    ) {
+      throw new HttpException(
+        {
+          code: 'SCHEDULE_SENT_RECENTLY',
+          message: 'Bu rapor az önce gönderildi; birkaç dakika sonra deneyin',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     // Re-verify recipient authorization at send time (membership/role might have changed).

@@ -59,6 +59,7 @@ export function TwoFactorSection({ canManageUsers }: TwoFactorSectionProps) {
 
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
+  const [setupPassword, setSetupPassword] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   const statusQuery = useQuery({
@@ -69,11 +70,15 @@ export function TwoFactorSection({ canManageUsers }: TwoFactorSectionProps) {
 
   const setupMutation = useMutation({
     mutationFn: () =>
-      bff<{ data: TwoFactorSetupData }>('auth/2fa/setup', { method: 'POST' }),
+      bff<{ data: TwoFactorSetupData }>('auth/2fa/setup', {
+        method: 'POST',
+        body: { password: setupPassword },
+      }),
     onSuccess: ({ data }) => {
       setActionError(null);
       setOneTimeRecoveryCodes(null);
       setSetupData(data);
+      setSetupPassword('');
       setConfirmCode('');
     },
     onError: (e) => setActionError(errorMessage(e)),
@@ -276,16 +281,30 @@ export function TwoFactorSection({ canManageUsers }: TwoFactorSectionProps) {
             </p>
 
             {!setupData ? (
-              <Button
-                type="button"
-                disabled={setupMutation.isPending}
-                onClick={() => setupMutation.mutate()}
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setupMutation.mutate();
+                }}
               >
-                <ShieldCheck className="mr-1.5 size-4" />
-                {setupMutation.isPending
-                  ? 'Hazırlanıyor…'
-                  : '2FA Kurulumunu Başlat'}
-              </Button>
+                <label className="space-y-1 text-sm">
+                  <span className="block font-medium">Parolanız</span>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    className="h-9 rounded-md border bg-background px-3"
+                    value={setupPassword}
+                    onChange={(e) => setSetupPassword(e.target.value)}
+                  />
+                </label>
+                <Button type="submit" disabled={setupMutation.isPending || !setupPassword}>
+                  <ShieldCheck className="mr-1.5 size-4" />
+                  {setupMutation.isPending
+                    ? 'Hazırlanıyor…'
+                    : '2FA Kurulumunu Başlat'}
+                </Button>
+              </form>
             ) : (
               <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
                 <div className="space-y-2">

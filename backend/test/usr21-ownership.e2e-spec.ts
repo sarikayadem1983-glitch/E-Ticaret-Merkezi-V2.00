@@ -171,6 +171,7 @@ describe('USR-21 ownership transfer (e2e)', () => {
     const s = await store();
     const setup = await http()
       .post('/api/v1/auth/2fa/setup')
+      .send({ password: PASSWORD })
       .set(bearer(s.owner.accessToken))
       .expect(200);
     const secret = setup.body.data.secret as string;

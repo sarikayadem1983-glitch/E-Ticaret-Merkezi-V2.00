@@ -52,3 +52,8 @@ export const MODULE_KEY = 'requiredModule';
 /** OPS-04: the endpoint also needs this portal to be open (e.g. a marketplace). */
 export const RequireModule = (module: ModuleCode) =>
   SetMetadata(MODULE_KEY, module);
+
+export const ALLOW_WITHOUT_2FA = 'allowWithoutTwoFactor';
+
+/** OPS-07: stays reachable for an owner/admin who still has to set up 2FA. */
+export const AllowWithoutTwoFactor = () => SetMetadata(ALLOW_WITHOUT_2FA, true);

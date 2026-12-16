@@ -511,7 +511,7 @@ describe('matchBffRoute', () => {
 
   it('allows USR-20 2FA management routes and refuses public login/2fa through BFF proxy', () => {
     expect(match('GET', 'auth/2fa/status')).toMatchObject({ ok: true, body: false });
-    expect(match('POST', 'auth/2fa/setup')).toMatchObject({ ok: true, body: false });
+    expect(match('POST', 'auth/2fa/setup')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'auth/2fa/confirm')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'auth/2fa/disable')).toMatchObject({ ok: true, body: true });
     expect(match('POST', 'auth/2fa/recovery-codes/regenerate')).toMatchObject({

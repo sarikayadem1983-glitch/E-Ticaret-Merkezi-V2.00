@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { RequestContext } from '../common/request-context.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import {
+  ALLOW_WITHOUT_2FA,
   type AuthenticatedRequest,
   IS_PUBLIC,
   MODULE_KEY,
@@ -77,6 +78,19 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException({
         code: 'TOKEN_STALE',
         message: 'Oturum bilgileri güncellenmeli',
+      });
+    }
+    // OPS-07: the store's "admins must use 2FA" policy is enforced, not only shown.
+    if (
+      state.needsTwoFactor &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_WITHOUT_2FA, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new ForbiddenException({
+        code: 'TWO_FACTOR_ENROLMENT_REQUIRED',
+        message: 'Devam etmek için iki adımlı doğrulamayı kurmalısınız',
       });
     }
     req.user = {

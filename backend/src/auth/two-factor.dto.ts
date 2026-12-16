@@ -1,5 +1,12 @@
 import { IsBoolean, IsString, MaxLength, MinLength } from 'class-validator';
 
+export class SetupTwoFactorDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+}
+
 export class ConfirmTwoFactorDto {
   @IsString()
   @MinLength(6)
