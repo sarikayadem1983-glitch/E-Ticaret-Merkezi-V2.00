@@ -9,6 +9,7 @@ import {
   NotFoundException,
   type OnModuleInit,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { IsString, IsUUID, MaxLength } from 'class-validator';
 import type { AuthUser } from '../auth/decorators.js';
@@ -26,6 +27,7 @@ import {
   type JobDefinition,
 } from '../queue/queue.types.js';
 import { MembershipsRepository } from '../memberships/memberships.repository.js';
+import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import { toCsv } from './csv-writer.js';
 import { errorText, ImportsService } from './imports.service.js';
@@ -36,6 +38,7 @@ import {
   type RowError,
   validate,
 } from './product-csv.js';
+import { fetchPublicText, SafeFetchError } from './safe-fetch.js';
 
 export class StartImportJobDto {
   @IsUUID()
@@ -45,6 +48,25 @@ export class StartImportJobDto {
   @MaxLength(ASYNC_MAX_BYTES)
   csv: string;
 }
+
+export class StartUrlImportJobDto {
+  @IsUUID()
+  companyId: string;
+
+  @IsString()
+  @MaxLength(2048)
+  url: string;
+}
+
+/** Downloads per store: each one makes the server call an outside address. */
+const URL_FETCH_LIMIT = { limit: 10, windowMs: 60_000 };
+
+const URL_ERROR_MESSAGES: Record<SafeFetchError['code'], string> = {
+  URL_NOT_ALLOWED: 'Bu adrese izin verilmiyor (yalnız herkese açık https)',
+  URL_UNREACHABLE: 'Adresten dosya alınamadı (yönlendirme takip edilmez)',
+  URL_TOO_LARGE: 'Dosya çok büyük; bölün',
+  URL_NOT_CSV: 'Adres UTF-8 CSV dosyası döndürmüyor',
+};
 
 interface ImportQueuePayload {
   importJobId: string;
@@ -149,6 +171,7 @@ export class ImportJobsService implements OnModuleInit {
     private readonly imports: ImportsService,
     private readonly products: ProductsService,
     private readonly memberships: MembershipsRepository,
+    private readonly limiter: RateLimiterService,
   ) {}
 
   onModuleInit(): void {
@@ -167,6 +190,13 @@ export class ImportJobsService implements OnModuleInit {
       throw new PayloadTooLargeException({
         code: 'PAYLOAD_TOO_LARGE',
         message: 'Dosya çok büyük; bölün',
+      });
+    }
+    // The database cannot store a NUL character; refuse it here, not with a 500.
+    if (dto.csv.includes('\0')) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_FILE',
+        message: 'Dosya UTF-8 CSV metni değil',
       });
     }
     const parsed = await this.imports.prepare(
@@ -219,6 +249,27 @@ export class ImportJobsService implements OnModuleInit {
       });
     await this.enqueue(id, id);
     return { data: { report, job: view(row) } };
+  }
+
+  /** IMP-03: same as `start`, with the file downloaded from a public address. */
+  async startFromUrl(user: AuthUser, dto: StartUrlImportJobDto) {
+    // Permission first: no request leaves the server for someone who may not import.
+    await this.imports.assertCompany(user, dto.companyId);
+    await this.limiter.hit(
+      `import-url:${TenantContext.requireTenantId()}`,
+      URL_FETCH_LIMIT,
+    );
+    let csv: string;
+    try {
+      csv = await fetchPublicText(dto.url, ASYNC_MAX_BYTES);
+    } catch (error) {
+      if (!(error instanceof SafeFetchError)) throw error;
+      throw new UnprocessableEntityException({
+        code: error.code,
+        message: URL_ERROR_MESSAGES[error.code],
+      });
+    }
+    return this.start(user, { companyId: dto.companyId, csv });
   }
 
   async list(user: AuthUser, companyId: string) {

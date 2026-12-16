@@ -61,6 +61,21 @@ export function useStartImportJob(companyId: string) {
   });
 }
 
+/** IMP-03: the server downloads the CSV from the address, checks and queues it. */
+export function useStartUrlImportJob(companyId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (url: string) =>
+      bff<{ data: StartImportResult }>('imports/products/jobs/from-url', {
+        method: 'POST',
+        body: { companyId, url },
+      }).then((r) => r.data),
+    onSuccess: (r) => {
+      if (r.job) return qc.invalidateQueries({ queryKey: jobsKey(companyId) });
+    },
+  });
+}
+
 export function useRetryImportJob(companyId: string) {
   const qc = useQueryClient();
   return useMutation({

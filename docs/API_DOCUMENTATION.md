@@ -846,3 +846,8 @@ Hepsi `users:manage` ister. Fiyatlar yer tutucudur; satış yalnız `PAYMENT_PRO
 - `GET /api/v1/companies/{companyId}/channel-accounts/{accountId}/webhook` (`channels:manage`): `{ url, authenticationType: "API_KEY", apiKey }`.
 - Ayar: `PUBLIC_WEBHOOK_BASE_URL` (https, `app.` adresi) ve `WEBHOOK_SECRET` (en az 32 karakter). İkisi yoksa rota yoktur.
 - Trendyol'a webhook kaydı elle ve kullanıcı onayıyla yapılır; kod kayıt çağrısı yapmaz.
+
+## URL'den ürün içe aktarma (IMP-03)
+
+- `POST /api/v1/imports/products/jobs/from-url` `{ companyId, url }` (`products:write`). Sunucu CSV'yi indirir, kuyruklu içe aktarma (IMP-02) ile aynı yanıtı döner. Yalnız herkese açık `https` (443), yönlendirme yok, 10 sn, IMP-02 boyut sınırı, mağaza başına dakikada 10. Kodlar: `URL_NOT_ALLOWED`, `URL_UNREACHABLE`, `URL_TOO_LARGE`, `URL_NOT_CSV`.
+- Yalnız şablon biçimindeki CSV; HTML sayfası kazıma yok.

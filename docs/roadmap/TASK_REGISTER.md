@@ -172,7 +172,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | IMP-01 | Excel/CSV şablonu, satır doğrulama, deneme (dry-run) raporu | P0 | CAT-03 | 3 | STANDARD | A | DONE-MERGED (PR #57, merge `0568b56`; dev `0568b56`, 2026-11-14) | Hatalı satırlar satır/kolon bazında raporlanır; formül enjeksiyonu (CSV injection) engellenir | U, E | Orta | Öneri (onay bekliyor) |
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | P0 | IMP-01, INF-09 | 3 | CRITICAL (STANDARD'dan yükseltildi: worker kullanıcı adına yazar) | B | DONE-MERGED (PR #117, merge `c0d13f9`; dev `c0d13f9`, 2026-11-30; bağımsız inceleme: 1 HIGH + 6 MED kapatıldı; migration `20261130120000_import_jobs` provası 12/12, dev DB'ye uygulandı 2026-11-30 kullanıcı onayıyla) | 10.000 satır zaman aşımına düşmeden işlenir; yarıda kalan iş yeniden başlatılabilir | E, L | Orta | Öneri (onay bekliyor) |
-| IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | P2 | IMP-02 | 4 | CRITICAL | B | PLANNED | SSRF koruması: özel IP/metadata adresleri reddedilir, boyut/süre sınırı, yönlendirme kontrolü | U, S | Yüksek (SSRF) | Öneri (onay bekliyor) |
+| IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | P2 | IMP-02 | 4 | CRITICAL | B | DONE-PR | SSRF koruması: özel IP/metadata adresleri reddedilir, boyut/süre sınırı, yönlendirme kontrolü | U, S | Yüksek (SSRF) | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | P2 | IMP-01 | 2 | FAST | B | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | Yalnızca kullanıcının yetkili firmaları | E | Düşük | Öneri (onay bekliyor) |
 
 ## M07 — Ürün görsel yönetimi (`IMG`)
@@ -198,7 +198,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-01 | `ChannelAdapter` arayüzü, kanal hesabı modeli, kimlik bilgisi şifreleme (envelope encryption, anahtar rotasyonu) | P0 | USR-T8, INF-13 (dev'de yerel anahtar) | 4 | CRITICAL | A | DONE-MERGED (PR #32, merge `7b3c0b9`; dev `7b3c0b9`, 2026-11-12) | Kimlik bilgisi DB'de düz metin değil; API yanıtlarında maskeli | U, E, S | Kritik (müşteri API anahtarları) | Öneri (onay bekliyor) |
 | INT-02 | Senkron motoru: kanal başına rate limiter, retry, idempotency, senkron logu, çakışma çözümü | P0 | INT-01, INF-09 | 5 | CRITICAL | A | DONE-MERGED (PR #38, merge `70bae17`; dev `70bae17`, 2026-11-13) | Aynı sipariş iki kez içeri alınmaz; başarısız iş görünür ve yeniden denenebilir | U, E | Yüksek | Öneri (onay bekliyor) |
 | INT-03 | Entegrasyon yönetim UI: bağla, test et, durum, hata logu | P0 | INT-01 | 3 | STANDARD | A | DONE-MERGED (PR #40, merge `65fcf85`; dev `65fcf85`, 2026-11-14) | Yalnızca yetkili roller kimlik bilgisi girer/görür (maskeli) | F, P | Orta | Öneri (onay bekliyor) |
-| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | P1 | INT-02 | 2 | CRITICAL | B | DONE-PR (PR #285) | İmzasız/eski istek reddedilir | U, E, S | Yüksek | Öneri (onay bekliyor) |
+| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | P1 | INT-02 | 2 | CRITICAL | B | DONE-MERGED (PR #285, dev 683bebe) | İmzasız/eski istek reddedilir | U, E, S | Yüksek | Öneri (onay bekliyor) |
 
 ### INT-E1 Trendyol
 
@@ -497,10 +497,10 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | DSH-02 | KPI kartları: günlük sipariş, ciro, bekleyen kargo, düşük stok, entegrasyon hataları | DONE-MERGED (PR #64, merge `3f45f98`; dev `4c029c0`, 2026-11-14; Sürüm B görevi, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | DSH-03 | Bildirim merkezi (uygulama içi + e-posta tercihleri) | DONE-MERGED (PR #222) | 3 | STANDARD | Öneri (onay bekliyor) |
 | IMP-02 | Asenkron içe aktarma işi (kuyruk), ilerleme ve hata raporu indirme | DONE-MERGED (PR #117, dev `c0d13f9`) | 3 | CRITICAL | Öneri (onay bekliyor) |
-| IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | DONE-PR | 4 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
 | IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-MERGED (PR #219) | 2 | STANDARD | Öneri (onay bekliyor) |
-| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | DONE-PR (PR #285) | 2 | CRITICAL | Öneri (onay bekliyor) |
+| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | DONE-MERGED (PR #285, dev 683bebe) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | DONE-MERGED (PR #255; dev 3e38c12; canlı doğrulama ERTELENDİ 2026-12-16) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
