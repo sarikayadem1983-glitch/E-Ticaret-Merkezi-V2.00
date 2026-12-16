@@ -16,7 +16,11 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../auth/decorators.js';
-import { ImportJobsService, StartImportJobDto } from './import-jobs.service.js';
+import {
+  ImportJobsService,
+  StartImportJobDto,
+  StartUrlImportJobDto,
+} from './import-jobs.service.js';
 
 class ListImportJobsQuery {
   @IsUUID()
@@ -35,6 +39,16 @@ export class ImportJobsController {
   @RequirePermissions('products:write')
   start(@CurrentUser() user: AuthUser, @Body() dto: StartImportJobDto) {
     return this.jobs.start(user, dto);
+  }
+
+  @Post('from-url')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('products:write')
+  startFromUrl(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: StartUrlImportJobDto,
+  ) {
+    return this.jobs.startFromUrl(user, dto);
   }
 
   @Get()

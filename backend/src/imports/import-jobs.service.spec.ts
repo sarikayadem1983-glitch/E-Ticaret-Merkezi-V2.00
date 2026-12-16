@@ -83,6 +83,7 @@ function setup(opts: {
     {} as ImportsService,
     products as unknown as ProductsService,
     memberships as unknown as MembershipsRepository,
+    {} as never,
   );
   const run = () =>
     TenantContext.run(TENANT, () =>

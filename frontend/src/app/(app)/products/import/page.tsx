@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useStartImportJob } from '@/hooks/imports';
+import { useStartImportJob, useStartUrlImportJob } from '@/hooks/imports';
 import { useCompanies } from '@/hooks/queries';
 import { bff, errorMessage } from '@/lib/api';
 import {
@@ -66,6 +66,8 @@ export default function ProductImportPage() {
   // IMP-02: files over the instant limit are validated and queued in one step.
   const queue = useStartImportJob(companyId);
   const large = file !== null && needsQueue(file.bytes);
+  const fromUrl = useStartUrlImportJob(companyId);
+  const [url, setUrl] = useState('');
 
   const download = () => {
     const url = URL.createObjectURL(
@@ -122,6 +124,24 @@ export default function ProductImportPage() {
           toast.success(`${r.report.products} ürün kuyruğa alındı`);
           setReport(null);
           setFile(null);
+        } else {
+          setReport({ ...r.report, dryRun: true, created: 0 });
+        }
+      },
+      onError: (e) => setError(errorMessage(e)),
+    });
+  };
+
+  const enqueueUrl = () => {
+    setError(null);
+    setReport(null);
+    if (!companyId) return setError('Firma seçin.');
+    if (!url.trim()) return setError('Dosya adresini yazın.');
+    fromUrl.mutate(url.trim(), {
+      onSuccess: (r) => {
+        if (r.job) {
+          toast.success(`${r.report.products} ürün kuyruğa alındı`);
+          setUrl('');
         } else {
           setReport({ ...r.report, dryRun: true, created: 0 });
         }
@@ -201,6 +221,33 @@ export default function ProductImportPage() {
             className="block h-10 w-full rounded-md border px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium"
           />
         </div>
+      </section>
+
+      <section className="space-y-2 rounded-xl border bg-card p-4 shadow-xs">
+        <Label htmlFor="url">ya da CSV dosyasının adresi (https)</Label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id="url"
+            type="url"
+            inputMode="url"
+            placeholder="https://…/urunler.csv"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-md border px-3 text-sm"
+          />
+          <Button
+            variant="outline"
+            className="min-h-10"
+            disabled={fromUrl.isPending}
+            onClick={enqueueUrl}
+          >
+            <FileUp className="size-4" aria-hidden />
+            Adresten al ve kuyruğa al
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Dosya şablon biçiminde olmalı. Hata yoksa doğrudan arka planda içe aktarılır.
+        </p>
       </section>
 
       {error && (

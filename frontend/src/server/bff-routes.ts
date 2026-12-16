@@ -209,6 +209,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: /^imports\/products$/, body: true, bodyLimit: 100_000 },
   // Queued product import (IMP-02): file up to ~1.9 MB, progress, error report, resume.
   { method: 'POST', path: /^imports\/products\/jobs$/, body: true, bodyLimit: 2_000_000 },
+  // IMP-03: the backend downloads the file from a public https address.
+  { method: 'POST', path: /^imports\/products\/jobs\/from-url$/, body: true, slow: true },
   { method: 'GET', path: /^imports\/products\/jobs$/, query: ['company_id'] },
   { method: 'GET', path: new RegExp(`^imports/products/jobs/${UUID}$`) },
   { method: 'GET', path: new RegExp(`^imports/products/jobs/${UUID}/errors$`), file: true },

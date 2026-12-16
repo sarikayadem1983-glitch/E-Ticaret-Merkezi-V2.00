@@ -145,6 +145,27 @@ describe('Queued product import (e2e, IMP-02)', () => {
     expect(res.body.data.report.errors.length).toBeGreaterThan(0);
   });
 
+  it('IMP-03: refuses private addresses and other tenants before any download', async () => {
+    const fromUrl = (url: string, token = tokenA) =>
+      http()
+        .post('/api/v1/imports/products/jobs/from-url')
+        .set(bearer(token))
+        .send({ companyId: companyA, url });
+    for (const url of [
+      'http://example.com/a.csv',
+      'https://127.0.0.1/a.csv',
+      'https://169.254.169.254/latest/meta-data',
+      'https://localhost/a.csv',
+    ]) {
+      const res = await fromUrl(url).expect(422);
+      // A name that resolves privately answers like one that does not exist.
+      expect(res.body.code ?? res.body.error?.code).toBe(
+        url.includes('localhost') ? 'URL_UNREACHABLE' : 'URL_NOT_ALLOWED',
+      );
+    }
+    await fromUrl('https://example.com/a.csv', tokenB).expect(404);
+  });
+
   it('keeps the general body limit on other routes', async () => {
     await http()
       .post('/api/v1/imports/products')
