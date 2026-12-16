@@ -21,7 +21,7 @@ test("import from an address refuses a private one with a message", async ({
   expect(created.status()).toBe(201);
 
   await page.goto("/products/import");
-  await page.getByLabel("Firma").selectOption({ label: company });
+  await page.locator('#company').selectOption({ label: company });
   await page
     .getByLabel(/CSV dosyasının adresi/)
     .fill("https://127.0.0.1/urunler.csv");
