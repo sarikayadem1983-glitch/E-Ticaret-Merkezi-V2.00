@@ -161,6 +161,7 @@ Production'a çıkmadan önce her madde tamamlanmış ve doğrulanmış olmalıd
 
 - [ ] **Redis yedekliliği:** Rate limiting Redis'e bağlıdır ve Redis kesintisinde giriş kapanır (fail-closed, bkz. §3). Replika + otomatik failover (ör. Redis Sentinel veya yönetilen Redis) kurulmalı, erişilebilirlik izlenmeli ve alarm tanımlanmalı.
 - [x] **CAPTCHA (`INF-15`):** Kayıt (`POST /auth/register`) ve tekrarlanan başarısız girişlerden sonra login (`POST /auth/login`, varsayılan eşik `CAPTCHA_LOGIN_THRESHOLD=3`) için sunucu tarafı CAPTCHA doğrulaması (`CaptchaService`: `CAPTCHA_PROVIDER=none|turnstile|hcaptcha`, `CAPTCHA_SECRET_KEY`). Aktifken fail-closed (`400 CAPTCHA_REQUIRED/CAPTCHA_INVALID`, servis kesintisinde `503 CAPTCHA_UNAVAILABLE`).
+  - **OPS-07 bulgusu (2026-12-16, açık):** yalnız sunucu tarafı var; arayüz ve BFF `captchaToken` göndermiyor. `CAPTCHA_PROVIDER` açılırsa kayıt ve 3 hatadan sonra giriş çalışmaz. Açmadan önce arayüz eklenmeli.
 - [x] **Sızmış şifre kontrolü (`INF-15`):** Kayıt (`POST /auth/register`) ve şifre sıfırlamada (`RecoveryService.resetPassword`) HIBP Pwned Passwords k-anonymity range API (`PasswordBreachService`, `Add-Padding: true`, yalnızca ilk 5 SHA-1 karakteri gönderilir; `HIBP_CHECK_ENABLED=true`, `HIBP_FAIL_OPEN`). Sızmış şifre `422 PASSWORD_COMPROMISED` ile reddedilir.
 - [ ] **`TRUST_PROXY`:** Production'daki load balancer / reverse proxy adresleriyle ayarlanmalı. Yanlış ayarda tüm istemciler proxy IP'sini paylaşır ve IP bazlı sınırlar herkesi birlikte engeller. Çıkıştan sonra `req.ip`'nin gerçek istemci IP'si olduğu doğrulanmalı.
 - [ ] **Kuyruk Redis'i:** Kuyruk işleri Redis'te durur. AOF kalıcılığı açık olmalı, `maxmemory-policy noeviction` olmalı (aksi halde Redis iş anahtarlarını silebilir), `/health` içindeki `queue: "down"` için alarm tanımlanmalı.
@@ -424,3 +425,22 @@ Tasarım: `docs/superpowers/specs/2026-12-13-ops04-platform-admin-design.md`.
 - Trendyol istek imzalamaz; kayıtta verilen API anahtarını `x-api-key` ile gönderir. Anahtar hesap başına `HMAC(WEBHOOK_SECRET, tenant:hesap)` ile türetilir, saklanmaz, sabit zamanlı karşılaştırılır.
 - Gövdeye güvenilmez: geçerli çağrı yalnız o hesabın sipariş çekme işini kuyruğa koyar (hesap başına dakikada en çok bir). Tekrar oynatma veri değiştirmez.
 - Kabul edilen sınır: hesap bazında anahtar yenileme yok; sızıntıda `WEBHOOK_SECRET` değiştirilir ve tüm hesaplar yeniden kaydedilir.
+
+## OPS-07 güvenlik denetimi (2026-12-16)
+
+Bağımsız salt-okunur kod incelemesi. CRITICAL veya kiracılar arası sızıntı bulunmadı. Canlı sunucuya sızma testi yapılmadı.
+
+Kapatılanlar:
+
+- Mağazanın "yöneticilere 2FA zorunlu" ayarı artık `JwtAuthGuard` içinde uygulanıyor; 2FA kurmamış owner/admin `403 TWO_FACTOR_ENROLMENT_REQUIRED` alır (kurulum, `me`, çıkış ve mağaza değiştirme açık).
+- 2FA kurulumu (`POST /auth/2fa/setup`) parola ister.
+- Rapor zamanlamaları: liste firma yetkisiyle sınırlı; durdurma ve "şimdi gönder" yalnız oluşturan veya kullanıcı yöneticisi; aynı rapor 5 dakikada bir gönderilir.
+- İkinci adımdan sonra giriş hata sayacı sıfırlanır.
+- Bağımlılıklar: backend üretim bağımlılıklarında `npm audit` 0 bulgu.
+
+Açık (LOW / orta bağımlılık):
+
+- CAPTCHA arayüzü yok (yukarıda).
+- Rapor dışa aktarma/içe aktarma için kullanıcı başına sınır ve konteyner bellek sınırı yok.
+- `HSTS_MAX_AGE` yayın sonrası yükseltilecek; `images.yml` PR derlemelerine `packages: write` veriyor.
+- Frontend `exceljs` zincirinde 5 orta bulgu (yalnız tarayıcıda XLSX okuma kullanılıyor; sürüm yükseltmesi yok).
