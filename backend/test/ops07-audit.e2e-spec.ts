@@ -2,7 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
 import request from 'supertest';
+import { vi } from 'vitest';
 import type { App } from 'supertest/types.js';
+import { currentTotpStep, generateTotpCode } from '../src/auth/totp.engine.js';
+import { MailService } from '../src/mail/mail.service.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import {
   createTestApp,
@@ -204,5 +207,36 @@ describe('OPS-07 audit fixes (e2e)', () => {
       .post(`/api/v1/reports/schedules/${id}/send-now`)
       .set(bearer(s.owner))
       .expect(429);
+  });
+
+  it('mails the account when 2FA is switched on, and survives a mail failure', async () => {
+    const s = await store('notice');
+    const send = vi
+      .spyOn(app.get(MailService), 'send')
+      .mockRejectedValue(new Error('smtp down'));
+    try {
+      const setup = await http()
+        .post('/api/v1/auth/2fa/setup')
+        .set(bearer(s.owner))
+        .send({ password: PASSWORD })
+        .expect(200);
+      const code = generateTotpCode(
+        setup.body.data.secret as string,
+        currentTotpStep(),
+      );
+      await http()
+        .post('/api/v1/auth/2fa/confirm')
+        .set(bearer(s.owner))
+        .send({ code })
+        .expect(200);
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: `${s.slug}@test.local`,
+          subject: 'İki adımlı doğrulama açıldı',
+        }),
+      );
+    } finally {
+      send.mockRestore();
+    }
   });
 });

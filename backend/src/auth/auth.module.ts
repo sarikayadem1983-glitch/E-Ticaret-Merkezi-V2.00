@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MailModule } from '../mail/mail.module.js';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
@@ -23,6 +24,7 @@ import { TwoFactorService } from './two-factor.service.js';
 
 @Module({
   imports: [
+    MailModule,
     AccessModule,
     TenantsModule,
     MembershipsModule,
@@ -63,6 +65,12 @@ import { TwoFactorService } from './two-factor.service.js';
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: ProductGuard },
   ],
-  exports: [AccountsService, AuthRateLimitService, CaptchaService, PasswordBreachService, TwoFactorService],
+  exports: [
+    AccountsService,
+    AuthRateLimitService,
+    CaptchaService,
+    PasswordBreachService,
+    TwoFactorService,
+  ],
 })
 export class AuthModule {}

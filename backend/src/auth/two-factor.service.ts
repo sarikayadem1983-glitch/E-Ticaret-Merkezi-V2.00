@@ -3,11 +3,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { verify as verifyPassword } from '@node-rs/argon2';
+import { MailService } from '../mail/mail.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   InjectPrisma,
@@ -33,7 +35,10 @@ export class TwoFactorService {
     @InjectPrisma() private readonly prisma: TenantPrismaClient,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
+
+  private readonly logger = new Logger(TwoFactorService.name);
 
   private keyMaterial(): string {
     const dedicated = this.config.get<string>('TOTP_ENCRYPTION_KEY') ?? '';
@@ -46,8 +51,7 @@ export class TwoFactorService {
       }
       return dedicated;
     }
-    const key =
-      dedicated || this.config.get<string>('JWT_ACCESS_SECRET') || '';
+    const key = dedicated || this.config.get<string>('JWT_ACCESS_SECRET') || '';
     if (key.length < 32) {
       throw new Error('TOTP şifreleme anahtarı yapılandırılmamış');
     }
@@ -55,7 +59,9 @@ export class TwoFactorService {
   }
 
   /** Checks whether ANY active tenant where this user is owner/admin enforces 2FA. */
-  private async isRequiredByAnyActiveTenantPolicy(userId: string): Promise<boolean> {
+  private async isRequiredByAnyActiveTenantPolicy(
+    userId: string,
+  ): Promise<boolean> {
     const memberships = await TenantContext.runAsSystem(() =>
       this.prisma.tenantMembership.findMany({
         where: {
@@ -85,14 +91,15 @@ export class TwoFactorService {
     return adminRole !== null;
   }
 
-  private async isTenantAdmin(tenantId: string, userId: string): Promise<boolean> {
+  private async isTenantAdmin(
+    tenantId: string,
+    userId: string,
+  ): Promise<boolean> {
     const roles = await this.prisma.userRole.findMany({
       where: { tenantId, userId },
       select: { role: { select: { key: true } } },
     });
-    return roles.some(
-      (r) => r.role.key === 'owner' || r.role.key === 'admin',
-    );
+    return roles.some((r) => r.role.key === 'owner' || r.role.key === 'admin');
   }
 
   async getStatus(user: AuthUser) {
@@ -132,7 +139,12 @@ export class TwoFactorService {
     const account = await TenantContext.runAsSystem(() =>
       this.prisma.user.findUniqueOrThrow({
         where: { id: user.sub },
-        select: { id: true, email: true, totpEnabled: true, passwordHash: true },
+        select: {
+          id: true,
+          email: true,
+          totpEnabled: true,
+          passwordHash: true,
+        },
       }),
     );
     // OPS-07: a hijacked session alone must not enrol an authenticator.
@@ -174,12 +186,14 @@ export class TwoFactorService {
   async confirm(user: AuthUser, code: string) {
     const key = this.keyMaterial();
 
-    const recoveryCodes = await TenantContext.runAsSystem(() =>
+    const { recoveryCodes, owner } = await TenantContext.runAsSystem(() =>
       this.prisma.$transaction(async (tx) => {
         const account = await tx.user.findUniqueOrThrow({
           where: { id: user.sub },
           select: {
             id: true,
+            email: true,
+            name: true,
             totpEnabled: true,
             totpSecretEncrypted: true,
           },
@@ -232,7 +246,10 @@ export class TwoFactorService {
           })),
         });
 
-        return plainCodes;
+        return {
+          recoveryCodes: plainCodes,
+          owner: { email: account.email, name: account.name },
+        };
       }),
     );
 
@@ -242,13 +259,40 @@ export class TwoFactorService {
       entityType: 'TwoFactor',
       entityId: user.sub,
       actorUserId: user.sub,
-      after: { totpEnabled: true, recoveryCodesGenerated: recoveryCodes.length },
+      after: {
+        totpEnabled: true,
+        recoveryCodesGenerated: recoveryCodes.length,
+      },
     });
+    this.notifyEnabled(owner);
 
     return {
       enabled: true,
       recoveryCodes,
     };
+  }
+
+  /**
+   * OPS-07: tells the account owner, so an enrolment made with a stolen
+   * password is noticed. Not awaited: a mail problem must not fail the request.
+   */
+  private notifyEnabled(to: { email: string; name: string }): void {
+    const name = to.name
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const body =
+      'Hesabınızda iki adımlı doğrulama az önce açıldı. Bunu siz yapmadıysanız hemen parolanızı sıfırlayın ve mağaza sahibine haber verin.';
+    this.mail
+      .send({
+        to: to.email,
+        subject: 'İki adımlı doğrulama açıldı',
+        text: `Merhaba ${to.name},\n\n${body}`,
+        html: `<p>Merhaba ${name},</p><p>${body}</p>`,
+      })
+      .catch((error: Error) =>
+        this.logger.error(`2FA notice could not be sent: ${error.name}`),
+      );
   }
 
   /** Whether the account asks for a second factor. */
@@ -407,7 +451,11 @@ export class TwoFactorService {
   }
 
   /** Regenerates 10 fresh recovery codes after verifying password + current TOTP code. */
-  async regenerateRecoveryCodes(user: AuthUser, password: string, code: string) {
+  async regenerateRecoveryCodes(
+    user: AuthUser,
+    password: string,
+    code: string,
+  ) {
     const key = this.keyMaterial();
     const account = await TenantContext.runAsSystem(() =>
       this.prisma.user.findUniqueOrThrow({
