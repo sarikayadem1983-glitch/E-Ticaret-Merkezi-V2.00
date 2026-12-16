@@ -10,7 +10,7 @@
 | Unvan | AYA Eğitim Danışmanlık Hizmetleri Sanayi ve Ticaret Limited Şirketi |
 | Vergi dairesi / numarası | Karabük / 9041027621 |
 | Adres | Zonguldak Caddesi, Hürriyet Mahallesi, Çağrı İş Merkezi, Kat: 2, No: 204/5, Merkez/Karabük |
-| E-posta | pazarvision@gmail.com |
+| E-posta | info@pazarvision.com.tr |
 | Platform | PazarVision (pazarvision.com.tr) |
 
 Pazaryerlerinden aktarılan alıcı (son müşteri) verilerinde veri sorumlusu ilgili mağazadır; Şirket veri işleyen sıfatıyla, mağazanın talimatıyla işler.
@@ -67,7 +67,7 @@ Yönetmelik m.11 uyarınca periyodik imha süresi **6 ayı geçemez**. Yapılaca
 | Ödeme (SUB-02) | Mock; iyzico planlanıyor (Türkiye) | Yok (iyzico seçilirse) |
 | Yapay zekâ sağlayıcısı | Entegre değil (AIU/AIE başlanmadı) | Bugün yok; eklenirse olası |
 | Hata izleme (Sentry vb.) | Kullanılmıyor (OPS-01 kararı) | Yok |
-| Başvuru e-postası `pazarvision@gmail.com` | Google (yurt dışı sunucular) | **Var: başvuru yazışmaları** |
+| Başvuru e-postası `info@pazarvision.com.tr` (kurumsal) | Türkiye'de barındırılan kurumsal posta (kutu kurulunca teyit) | Hayır (teyit bekliyor) |
 | GitHub / GitHub Actions | Kaynak kod ve CI (yalnızca test verisi) | Gerçek kişisel veri yok |
 
 Sonuç: Uygulama bugün yurt dışına kişisel veri aktarmıyor. Başvuru kanalı olarak Gmail kullanılması, başvuru sahibinin yazışmalarını yurt dışına taşır. Seçenekler: başvuru için alan adına bağlı Türkiye'de barındırılan bir e-posta veya KEP adresi kullanmak ya da aydınlatma metninde KVKK m.9 kapsamında açıklama yapmak. Prod SMTP ve ileride yapay zekâ sağlayıcısı seçilirken aynı değerlendirme yapılmalıdır.

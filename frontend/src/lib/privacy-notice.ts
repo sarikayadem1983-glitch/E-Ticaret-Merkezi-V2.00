@@ -6,7 +6,7 @@
  * When the text changes, change PRIVACY_NOTICE_VERSION here and in
  * backend/src/legal/privacy-notice.ts (a test checks they match).
  */
-export const PRIVACY_NOTICE_VERSION = '2026-12-06-taslak-2';
+export const PRIVACY_NOTICE_VERSION = '2026-12-15-taslak-3';
 
 /** True until a lawyer approves the text; the page shows a draft banner. */
 export const PRIVACY_NOTICE_DRAFT = true;
@@ -18,7 +18,7 @@ export const DATA_CONTROLLER = {
   taxNumber: '9041027621',
   address:
     'Zonguldak Caddesi, Hürriyet Mahallesi, Çağrı İş Merkezi, Kat: 2, No: 204/5, Merkez/Karabük',
-  email: 'pazarvision@gmail.com',
+  email: 'info@pazarvision.com.tr',
   platform: 'PazarVision',
   domain: 'pazarvision.com.tr',
 } as const;
@@ -54,7 +54,7 @@ export const PRIVACY_NOTICE_SECTIONS: NoticeSection[] = [
   {
     title: '4. Aktarım',
     paragraphs: [
-      'Kişisel veriler; barındırma ve e-posta gönderim hizmeti aldığımız tedarikçilere, ödeme kuruluşlarına ve talep hâlinde yetkili kamu kurumlarına, yukarıdaki amaçlarla sınırlı olarak aktarılabilir. [Yurt dışına aktarım varsa ülke ve dayanağı.]',
+      'Kişisel veriler; barındırma ve e-posta gönderim hizmeti aldığımız tedarikçilere, ödeme kuruluşlarına ve talep hâlinde yetkili kamu kurumlarına, yukarıdaki amaçlarla sınırlı olarak aktarılabilir. Kişisel verileriniz yurt dışına aktarılmaz; barındırma ve e-posta hizmetleri Türkiye’de bulunan sunucular üzerinden sağlanır.',
     ],
   },
   {
@@ -66,7 +66,7 @@ export const PRIVACY_NOTICE_SECTIONS: NoticeSection[] = [
   {
     title: '6. Saklama süresi',
     paragraphs: [
-      'Veriler, işleme amacının gerektirdiği süre ve ilgili mevzuattaki saklama süreleri boyunca saklanır; süre sonunda silinir, yok edilir veya anonim hâle getirilir. [Saklama ve imha politikasına atıf.]',
+      'Veriler, işleme amacının gerektirdiği süre ve ilgili mevzuattaki saklama süreleri boyunca saklanır; süre sonunda silinir, yok edilir veya anonim hâle getirilir. Saklama ve imha işlemleri, Şirketin Kişisel Verilerin Saklanması ve İmhası Politikası uyarınca yürütülür.',
     ],
   },
   {

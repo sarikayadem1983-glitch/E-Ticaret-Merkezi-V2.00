@@ -164,7 +164,7 @@ analitik, hata izleme, yapay zekâ veya ödeme SDK'sı yok.
 | Trendyol API | Ürün, sipariş, müşteri (alıcı) bilgisi | Türkiye | Hayır | Mevcut; satıcı–Trendyol ilişkisi |
 | iyzico (SUB-02, planlı) | Ödeme | Türkiye | Hayır (teyit) | Entegrasyon başlamadı |
 | SMTP (seçilmedi) | Ad, e-posta, davet/şifre bağlantıları | Seçime bağlı | Seçime bağlı | **Türkiye'de sağlayıcı seçilirse aktarım yok** |
-| `pazarvision@gmail.com` (başvuru adresi) | Başvuru yazışmaları | ABD/AB (Google) | **Evet** | Türkiye'de barındırılan `@pazarvision.com.tr` adrese taşınması önerilir |
+| `info@pazarvision.com.tr` (başvuru adresi; 2026-12-15 karar) | Başvuru yazışmaları | Türkiye (kutu Türkiye'de barındırılırsa) | Hayır (kutu kurulunca teyit) | Aydınlatma metni "yurt dışı aktarım yok" der; posta kutusu Türkiye dışında barındırılırsa metin yanlış olur |
 | DNS / alan adı (`.com.tr` kayıt firması) | Alan adı kayıtları (kişisel veri yok) | Türkiye | Hayır | Cloudflare gibi yurt dışı vekil **kullanılmaz** (trafik ve IP'ler yurt dışından geçer) |
 | Let's Encrypt | Yalnız alan adları | ABD | Kişisel veri yok | İşlem gerekmez |
 | GitHub (kod, CI) | Kod ve sentetik test verisi | ABD | Gerçek kişisel veri yok | Prod verisi, dump ve `.env` CI'ya/repoya konmaz |
@@ -279,8 +279,8 @@ bounce/şikâyet bildirimi, TL fatura. Uygulama değişikliği gerekmez: `MAIL_T
 
 1. Posta kutusu Türkiye'de barındırılan kurumsal e-postada açılır (ör. Uzman Posta, AkıllıPosta ya da Natro/Turhost
    kurumsal posta); `MX`, `SPF`, `DKIM`, `DMARC` kayıtları DNS planına eklenir (DNS değişikliği onayla).
-2. Posta kutusu çalışınca aydınlatma metnindeki başvuru adresi `pazarvision@gmail.com` → `kvkk@pazarvision.com.tr`
-   (`frontend/src/lib/privacy-notice.ts` `DATA_CONTROLLER`, yeni sürüm kimliği); eski yazışmalar arşivlenir.
+2. Aydınlatma metnindeki başvuru adresi 2026-12-15'te `info@pazarvision.com.tr` yapıldı (kullanıcı kararı); posta kutusunun
+   Türkiye'de barındırıldığı kutu kurulunca teyit edilir. Eski Gmail yazışmaları arşivlenir.
 3. Gmail adresi başvuru kanalı olmaktan çıkınca yurt dışı aktarım (bölüm 10) kapanır; aydınlatma metnindeki "yurt dışı
    aktarım" alanı "yapılmamaktadır" olarak doldurulabilir (hukuki onayla).
 4. Uygulamanın gönderen adresi ayrı: `MAIL_FROM=bildirim@pazarvision.com.tr` (SMTP sağlayıcısı, bölüm 13).
