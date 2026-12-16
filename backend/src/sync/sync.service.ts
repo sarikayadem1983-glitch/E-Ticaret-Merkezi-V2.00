@@ -197,8 +197,8 @@ export class SyncService {
   ): Promise<{
     syncJobId: string;
     duplicate: boolean;
-    /** State of the existing row; only set for a duplicate. */
-    status?: string;
+    /** The existing row has failed: nothing will run for this key. */
+    failed?: true;
   }> {
     const kind = this.kinds.get(input.kind);
     if (!kind) throw new SyncError('SYNC_UNKNOWN_KIND', 'permanent');
@@ -245,7 +245,11 @@ export class SyncService {
           message: 'Bulunamadı',
         });
       }
-      return { syncJobId: row.id, duplicate: true, status: row.status };
+      return {
+        syncJobId: row.id,
+        duplicate: true,
+        ...(row.status === 'failed' && { failed: true as const }),
+      };
     }
     await this.enqueue(kind, id, id, runToken, input.delayMs);
     return { syncJobId: id, duplicate: false };

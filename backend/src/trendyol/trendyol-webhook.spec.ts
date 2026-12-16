@@ -47,10 +47,10 @@ describe('INT-04 pull request', () => {
     live?: boolean;
     account?: object | null;
     module?: boolean;
-    status?: string;
+    failed?: true;
     company?: boolean;
   }) => {
-    const startForAccount = vi.fn().mockResolvedValue({ status: over.status });
+    const startForAccount = vi.fn().mockResolvedValue({ failed: over.failed });
     const service = new TrendyolWebhookService(
       { liveCallsAllowed: over.live ?? true, startForAccount } as never,
       {
@@ -86,7 +86,7 @@ describe('INT-04 pull request', () => {
   });
 
   it('asks for a resend when the minute has no job that will run', async () => {
-    const { service } = build({ status: 'failed' });
+    const { service } = build({ failed: true });
     await expect(service.requestPull(tenant, account)).rejects.toThrow();
   });
 

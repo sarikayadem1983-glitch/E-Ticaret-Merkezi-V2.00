@@ -60,7 +60,7 @@ export class TrendyolWebhookService {
         delayMs: (bucket + 1) * WINDOW_MS - now + SETTLE_MS,
       });
       // Nothing will run for this minute: make the marketplace send it again.
-      if (job.status === 'failed') throw new ServiceUnavailableException();
+      if (job.failed) throw new ServiceUnavailableException();
     });
   }
 }
