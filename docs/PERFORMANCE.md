@@ -41,6 +41,17 @@ Tek kullanıcı hedefleri karşılandı.
 
 Kilitlenme görülmedi. İlk koşuda (40 paket, yüklü makine) rezervasyon transaction'ı 5 s sınırını bir kez aştı; tekrarlanmadı. Bu hata siparişi kalıcı olarak ayrılmamış ve sayaçsız bırakıyordu; artık `unreserved` sayılır ve günlüğe yazılır ("Stok ayır" ile elle ayrılır).
 
+## Senkron işinin tamamı: 2026-12-16
+
+`backend/test/ops06-sync-load.e2e-spec.ts`: tek `orders-pull` işi; kuyruk, istek sınırı (varsayılan 10:5), 50'lik sayfalar, yerel sahte pazaryeri. CI 120 paketle koşar; ölçüm için `LOAD_N=5000`.
+
+| Paket | Süre | Hız |
+|---|---|---|
+| 1.000 | 22,3 s | 45/s |
+| 5.000 | 105,2 s | 48/s |
+
+Süre veritabanına içeri almayla belirleniyor; istek sınırı darboğaz değil. Kalemler ürünle eşleşmiyor, yani stok ayırma bu ölçümde yok (o yol yukarıdaki 44-49/s ölçümünde). Gerçek pazaryeri gecikmesi dahil değil. Sipariş çekme işçisi tek eşzamanlı: büyük bir mağazanın işi diğer mağazalarınkini bu süre kadar bekletir.
+
 ## Bu ölçümde düzeltilenler
 
 - `profit/report` ~16.000 siparişin üstünde 500 veriyordu (PostgreSQL parametre sınırı); siparişler artık 5.000'lik sayfalarla okunuyor.
@@ -50,5 +61,4 @@ Kilitlenme görülmedi. İlk koşuda (40 paket, yüklü makine) rezervasyon tran
 ## Açık kalanlar
 
 - Raporlar Node sürecinde hesaplanıyor: eşzamanlı ağır raporlar birbirini ve diğer istekleri bekletir (10 eşzamanlı `profit/report` = 35 s). Gerekirse SQL tarafında toplama veya işçiye taşıma.
-- Senkron işinin kendisi (sayfa okuma, istek sınırı, kuyruk) yük altında ölçülmedi; yalnız veritabanına içeri alma ölçüldü.
 - Prod benzeri ortamda ölçüm yapılmadı (INF-11 sonrası).
