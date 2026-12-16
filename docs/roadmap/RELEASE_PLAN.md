@@ -25,6 +25,8 @@ Görev listeleri `TASK_REGISTER.md`'deki "Sürüm" sütunundan türetilir. Tahmi
 ## Sürüm B — Ticari SaaS: ücretli müşteriye satılabilir, güvenli, yönetilebilir
 
 > **2026-12-16, kullanıcı kararı:** Hepsiburada (INT-HB-02, INT-HB-03, INT-HB-01 canlı doğrulaması) ve Amazon TR (INT-AMZ-01…03) plandan şimdilik çıkarıldı ve en sona bırakıldı. Görevler silinmedi. 2027-01-20 açılışı yalnız Trendyol ile. Aşağıdaki kilometre taşlarında Hepsiburada ve Amazon geçen maddeler bu karara tabidir.
+>
+> **2026-12-16, kullanıcı kararı:** n11 (INT-N11-01…03) de ertelendi; şimdilik yalnız Trendyol ile devam edilir. Görevler silinmedi. Aşağıdaki kilometre taşlarında n11 geçen maddeler bu karara tabidir.
 
 **Zorunlu özellikler:** MVP'den ertelenenler: Hepsiburada, genel iptal/iade iş akışı ve iade UI, webhook alıcısı, asenkron içe aktarma, görsel türev/uygunluk, KPI dashboard, müşteri modeli ve UI, stok raporları, BFF `forceRefresh` yarışı, kullanıcı yönetimi kalan kısımları (USR-T9…T13, T15: `T9b`…`T15b`); abonelik planları, kartla ödeme, limitler; e-Arşiv/e-Fatura kesimi, iptal/iade faturası; kârlılık ve gider hesaplama; hakediş ve mutabakat; Amazon TR ve n11; manuel sipariş, çoklu depo, tedarikçi; kampanya yönetimi; anlaşmalı kargo; dışa aktarma ve zamanlanmış rapor; bildirim merkezi; 2FA; Aşama 2 migration; staging + prod deploy, Redis HA, secret yönetimi, TLS/ağ, CAPTCHA, nonce CSP, enumeration düzeltmesi; izleme/alarm, süper admin paneli, KVKK süreçleri, yük testi, bağımsız güvenlik denetimi.
 

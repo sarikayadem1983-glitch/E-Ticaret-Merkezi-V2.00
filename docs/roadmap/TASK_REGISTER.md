@@ -228,9 +228,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-N11-01 | n11 bağlantısı + ürün/listeleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-N11-02 | n11 stok ve fiyat senkronu | P1 | INT-N11-01, INV-02 | 3 | STANDARD | B | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-N11-03 | n11 sipariş, kargo, iptal/iade | P1 | INT-N11-01, ORD-02 | 5 | STANDARD | B | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-N11-01 | n11 bağlantısı + ürün/listeleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-N11-02 | n11 stok ve fiyat senkronu | P1 | INT-N11-01, INV-02 | 3 | STANDARD | B | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-N11-03 | n11 sipariş, kargo, iptal/iade | P1 | INT-N11-01, ORD-02 | 5 | STANDARD | B | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E5 Pazarama
 
@@ -507,9 +507,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-AMZ-01 | Amazon SP-API bağlantısı (LWA OAuth, uygulama kaydı) + listeleme (Listings/Feeds) | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 6 | CRITICAL | Öneri (onay bekliyor) |
 | INT-AMZ-02 | Amazon stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 4 | STANDARD | Öneri (onay bekliyor) |
 | INT-AMZ-03 | Amazon sipariş (PII için kısıtlı veri erişimi), kargo onayı, iade | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 5 | CRITICAL | Öneri (onay bekliyor) |
-| INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-N11-01 | n11 bağlantısı + ürün/listeleme | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-N11-02 | n11 stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
+| INT-N11-03 | n11 sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: şimdilik yalnız Trendyol, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
 | ORD-04 | Manuel / telefonla sipariş girişi | DONE-MERGED (PR #224) | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
