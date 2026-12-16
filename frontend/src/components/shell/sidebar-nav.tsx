@@ -13,7 +13,6 @@ import {
   Package,
   ShoppingCart,
   Sparkles,
-  Store,
   Tag,
   Truck,
   UserRound,
@@ -59,9 +58,6 @@ const EINVOICE_ITEM = {
   label: 'e-Fatura',
   icon: FileText,
 };
-
-/** Planned modules, shown so the menu reflects the roadmap; not clickable yet. */
-const SOON = [{ label: 'Pazaryerleri', icon: Store }] as const;
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -125,24 +121,6 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             );
           })}
         </ul>
-        {!faturakes && (
-          <div>
-            <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
-              Yakında
-            </p>
-            <ul className="space-y-1">
-              {SOON.map(({ label, icon: Icon }) => (
-                <li
-                  key={label}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/55"
-                >
-                  <Icon className="size-4.5" aria-hidden />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </nav>
       <p className="px-5 py-4 text-xs text-sidebar-foreground/50">
         © {new Date().getFullYear()} {BRANDS[hostScope].name}
