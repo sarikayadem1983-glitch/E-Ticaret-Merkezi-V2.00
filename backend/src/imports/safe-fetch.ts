@@ -1,4 +1,4 @@
-import { lookup as dnsLookup } from 'node:dns';
+import { Resolver } from 'node:dns/promises';
 import { request } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 
@@ -79,31 +79,27 @@ export function parsePublicHttpsUrl(raw: string): URL {
 }
 
 /**
- * A lookup holds a thread until the system resolver gives up, whatever the
- * request's deadline says, and the pool is shared with the marketplaces and
- * mail. So only this many run at once.
+ * Resolves with c-ares, not `dns.lookup`: a silent nameserver then cannot hold
+ * the thread pool that the marketplaces and mail also resolve on.
  */
-const MAX_PENDING_LOOKUPS = 2;
-let pendingLookups = 0;
+async function resolvePublic(hostname: string) {
+  const resolver = new Resolver({ timeout: 3000, tries: 2 });
+  const [v4, v6] = await Promise.all([
+    resolver.resolve4(hostname).catch(() => []),
+    resolver.resolve6(hostname).catch(() => []),
+  ]);
+  return [
+    ...v4.map((address) => ({ address, family: 4 })),
+    ...v6.map((address) => ({ address, family: 6 })),
+  ];
+}
 
 export const publicLookup: LookupFunction = (hostname, options, callback) => {
-  // One answer for "no such name", "private name" and "busy": the caller must
-  // not learn which internal names exist.
-  const refuse = () => callback(new SafeFetchError('URL_UNREACHABLE'), '', 4);
-  if (pendingLookups >= MAX_PENDING_LOOKUPS) {
-    process.nextTick(refuse);
-    return;
-  }
-  pendingLookups += 1;
-  dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
-    pendingLookups -= 1;
-    const list = addresses ?? [];
-    if (
-      error ||
-      list.length === 0 ||
-      list.some((a) => !isPublicAddress(a.address))
-    ) {
-      return refuse();
+  void resolvePublic(hostname).then((list) => {
+    // One answer for "no such name" and "private name": the caller must not
+    // learn which internal names exist.
+    if (list.length === 0 || list.some((a) => !isPublicAddress(a.address))) {
+      return callback(new SafeFetchError('URL_UNREACHABLE'), '', 4);
     }
     if (options.all) return callback(null, list);
     callback(null, list[0].address, list[0].family);

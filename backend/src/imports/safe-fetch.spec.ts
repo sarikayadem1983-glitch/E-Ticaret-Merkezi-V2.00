@@ -6,8 +6,17 @@ import {
   publicLookup,
 } from './safe-fetch.js';
 
-const mocks = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
-vi.mock('node:dns', () => ({ lookup: mocks.lookup }));
+const mocks = vi.hoisted(() => ({
+  resolve4: vi.fn(),
+  resolve6: vi.fn(),
+  request: vi.fn(),
+}));
+vi.mock('node:dns/promises', () => ({
+  Resolver: class {
+    resolve4 = mocks.resolve4;
+    resolve6 = mocks.resolve6;
+  },
+}));
 vi.mock('node:https', () => ({ request: mocks.request }));
 
 describe('IMP-03 address rules', () => {
@@ -57,17 +66,25 @@ describe('IMP-03 address rules', () => {
     expect(() => parsePublicHttpsUrl(url)).toThrow('URL_NOT_ALLOWED');
   });
 
+  const lookup = () =>
+    new Promise((resolve) =>
+      publicLookup('host.test', { all: true }, (e, list) => resolve(e ?? list)),
+    );
+
   it('refuses a name when any of its addresses is private', async () => {
-    mocks.lookup.mockImplementation((_h, _o, cb) =>
-      cb(null, [
-        { address: '8.8.8.8', family: 4 },
-        { address: '10.0.0.1', family: 4 },
-      ]),
-    );
-    const error = await new Promise((resolve) =>
-      publicLookup('rebind.test', { all: true }, (e) => resolve(e)),
-    );
-    expect(error).toMatchObject({ code: 'URL_UNREACHABLE' });
+    mocks.resolve4.mockResolvedValue(['8.8.8.8']);
+    mocks.resolve6.mockResolvedValue(['fd00::1']);
+    await expect(lookup()).resolves.toMatchObject({ code: 'URL_UNREACHABLE' });
+  });
+
+  it('refuses a name with no address and passes a public one', async () => {
+    mocks.resolve4.mockRejectedValue(new Error('ENOTFOUND'));
+    mocks.resolve6.mockRejectedValue(new Error('ENOTFOUND'));
+    await expect(lookup()).resolves.toMatchObject({ code: 'URL_UNREACHABLE' });
+    mocks.resolve4.mockResolvedValue(['8.8.8.8']);
+    await expect(lookup()).resolves.toEqual([
+      { address: '8.8.8.8', family: 4 },
+    ]);
   });
 });
 
@@ -108,25 +125,6 @@ describe('IMP-03 download', () => {
     await expect(fetchPublicText(url, 100)).rejects.toMatchObject({
       code: 'URL_UNREACHABLE',
     });
-  });
-
-  it('runs only two name lookups at a time', async () => {
-    const pending: (() => void)[] = [];
-    mocks.lookup.mockImplementation((_h, _o, cb) =>
-      pending.push(() => cb(null, [{ address: '8.8.8.8', family: 4 }])),
-    );
-    const results = [1, 2, 3].map(
-      (n) =>
-        new Promise((resolve) =>
-          publicLookup(`h${n}.test`, { all: true }, (e) => resolve(e)),
-        ),
-    );
-    await expect(results[2]).resolves.toMatchObject({
-      code: 'URL_UNREACHABLE',
-    });
-    expect(pending).toHaveLength(2);
-    pending.forEach((answer) => answer());
-    await expect(results[0]).resolves.toBeNull();
   });
 
   it('returns the text and pins the checked lookup without pooling', async () => {
