@@ -49,27 +49,58 @@ function StatCard({
       {loading ? (
         <Skeleton className="mt-3 h-8 w-16" />
       ) : (
-        <p className="mt-2 text-3xl font-semibold text-brand-navy tabular-nums">
-          {value ?? 0}
-        </p>
+        <p className="mt-2 text-3xl font-semibold text-brand-navy tabular-nums">{value ?? 0}</p>
       )}
     </div>
   );
 }
 
-/** href = the module is usable now; without one it is still on the roadmap. */
-const MODULES: { label: string; text: string; icon: typeof Store; href?: string }[] = [
-  { label: 'Siparişler', text: 'Elle siparişler; pazaryeri siparişleri entegrasyonla gelir', icon: ShoppingCart, href: '/orders' },
-  { label: 'Ürünler ve Stok', text: 'Ürün kataloğu, toplu içe aktarma ve stok takibi', icon: Package, href: '/stock' },
-  { label: 'Pazaryerleri', text: 'Trendyol, Hepsiburada ve diğerleri', icon: Store },
-  { label: 'e-Fatura', text: 'e-Fatura ve e-Arşiv entegrasyonu', icon: FileText },
+/** Modules that are usable now; each links to its screen. */
+const MODULES: {
+  label: string;
+  text: string;
+  icon: typeof Store;
+  href: string;
+}[] = [
+  {
+    label: 'Siparişler',
+    text: 'Elle siparişler; pazaryeri siparişleri entegrasyonla gelir',
+    icon: ShoppingCart,
+    href: '/orders',
+  },
+  {
+    label: 'Ürünler ve Stok',
+    text: 'Ürün kataloğu, toplu içe aktarma ve stok takibi',
+    icon: Package,
+    href: '/stock',
+  },
+  {
+    label: 'Pazaryerleri',
+    text: 'Trendyol ve Hepsiburada bağlantıları firma sayfasında',
+    icon: Store,
+    href: '/companies',
+  },
+  {
+    label: 'e-Fatura',
+    text: 'e-Fatura ve e-Arşiv entegrasyonu',
+    icon: FileText,
+    href: '/e-invoices',
+  },
 ];
 
 export default function DashboardPage() {
   const session = useSession();
   const summary = useCompanySummary();
-  const recent = useCompanies({ page: 1, search: '', status: 'all', perPage: 5 });
+  const recent = useCompanies({
+    page: 1,
+    search: '',
+    status: 'all',
+    perPage: 5,
+  });
   const firstName = session.data?.user.name.split(' ')[0];
+  const perms = session.data?.user.permissions ?? [];
+  const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
+  const modules = MODULES.filter((m) => m.href !== '/e-invoices' || canInvoice);
 
   return (
     <>
@@ -141,9 +172,7 @@ export default function DashboardPage() {
                       <Building2 className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {c.legalName}
-                      </span>
+                      <span className="block truncate text-sm font-medium">{c.legalName}</span>
                       <span className="block text-xs text-muted-foreground">
                         {c.city} · VKN/TCKN {c.taxNumber}
                       </span>
@@ -170,14 +199,12 @@ export default function DashboardPage() {
         <section className="rounded-xl border bg-card shadow-xs lg:col-span-2">
           <div className="border-b px-5 py-4">
             <h2 className="font-semibold text-brand-navy">Modüller</h2>
-            <p className="text-xs text-muted-foreground">
-              Kullanıma açık ve geliştirme planındaki modüller
-            </p>
+            <p className="text-xs text-muted-foreground">Kullanıma açık modüller</p>
           </div>
           <ul className="divide-y">
-            {MODULES.map(({ label, text, icon: Icon, href }) => {
-              const body = (
-                <>
+            {modules.map(({ label, text, icon: Icon, href }) => (
+              <li key={label}>
+                <Link href={href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/60">
                   <span className="grid size-9 place-items-center rounded-lg bg-brand-orange-50 text-brand-orange-600">
                     <Icon className="size-4" aria-hidden />
                   </span>
@@ -185,29 +212,12 @@ export default function DashboardPage() {
                     <span className="block text-sm font-medium">{label}</span>
                     <span className="block text-xs text-muted-foreground">{text}</span>
                   </span>
-                  {href ? (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                      Açık
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      Yakında
-                    </span>
-                  )}
-                </>
-              );
-              return (
-                <li key={label}>
-                  {href ? (
-                    <Link href={href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/60">
-                      {body}
-                    </Link>
-                  ) : (
-                    <div className="flex items-center gap-3 px-5 py-3.5">{body}</div>
-                  )}
-                </li>
-              );
-            })}
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                    Açık
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       </div>
