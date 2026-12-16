@@ -440,7 +440,7 @@ Kapatılanlar:
 
 Açık (LOW / orta bağımlılık):
 
-- ORTA (kalıntı): henüz 2FA kurmamış bir yöneticinin parolasını ele geçiren kişi kendi doğrulayıcısını kurup erişebilir. Kurulumda e-posta uyarısı veya e-posta kodu eklenmeli.
+- ORTA (kalıntı): henüz 2FA kurmamış bir yöneticinin parolasını ele geçiren kişi kendi doğrulayıcısını kurup erişebilir. 2026-12-16: 2FA açılınca hesap sahibine e-posta uyarısı gider (fark edilir, engellenmez); kurulumda e-posta kodu hâlâ eklenebilir.
 - CAPTCHA arayüzü yok (yukarıda).
 - Rapor dışa aktarma/içe aktarma için kullanıcı başına sınır ve konteyner bellek sınırı yok.
 - `HSTS_MAX_AGE` yayın sonrası yükseltilecek; `images.yml` PR derlemelerine `packages: write` veriyor.
