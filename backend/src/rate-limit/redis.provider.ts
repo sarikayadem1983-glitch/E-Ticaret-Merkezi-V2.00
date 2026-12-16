@@ -1,6 +1,7 @@
 import { Logger, type Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
+import { redisClient } from '../common/redis-client.js';
 
 export const REDIS = Symbol('REDIS');
 
@@ -44,7 +45,7 @@ export const redisProvider: Provider = {
   inject: [ConfigService],
   useFactory: async (config: ConfigService) => {
     const logger = new Logger('Redis');
-    const client = new Redis(
+    const client = redisClient(
       config.get<string>('REDIS_URL') ?? 'redis://localhost:6379',
       {
         enableOfflineQueue: false,
