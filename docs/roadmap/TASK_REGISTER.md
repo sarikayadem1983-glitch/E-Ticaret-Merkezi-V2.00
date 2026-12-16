@@ -198,7 +198,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-01 | `ChannelAdapter` arayüzü, kanal hesabı modeli, kimlik bilgisi şifreleme (envelope encryption, anahtar rotasyonu) | P0 | USR-T8, INF-13 (dev'de yerel anahtar) | 4 | CRITICAL | A | DONE-MERGED (PR #32, merge `7b3c0b9`; dev `7b3c0b9`, 2026-11-12) | Kimlik bilgisi DB'de düz metin değil; API yanıtlarında maskeli | U, E, S | Kritik (müşteri API anahtarları) | Öneri (onay bekliyor) |
 | INT-02 | Senkron motoru: kanal başına rate limiter, retry, idempotency, senkron logu, çakışma çözümü | P0 | INT-01, INF-09 | 5 | CRITICAL | A | DONE-MERGED (PR #38, merge `70bae17`; dev `70bae17`, 2026-11-13) | Aynı sipariş iki kez içeri alınmaz; başarısız iş görünür ve yeniden denenebilir | U, E | Yüksek | Öneri (onay bekliyor) |
 | INT-03 | Entegrasyon yönetim UI: bağla, test et, durum, hata logu | P0 | INT-01 | 3 | STANDARD | A | DONE-MERGED (PR #40, merge `65fcf85`; dev `65fcf85`, 2026-11-14) | Yalnızca yetkili roller kimlik bilgisi girer/görür (maskeli) | F, P | Orta | Öneri (onay bekliyor) |
-| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | P1 | INT-02 | 2 | CRITICAL | B | PLANNED | İmzasız/eski istek reddedilir | U, E, S | Yüksek | Öneri (onay bekliyor) |
+| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | P1 | INT-02 | 2 | CRITICAL | B | IN-PROGRESS | İmzasız/eski istek reddedilir | U, E, S | Yüksek | Öneri (onay bekliyor) |
 
 ### INT-E1 Trendyol
 
@@ -500,7 +500,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | IMP-03 | URL'den ürün içe aktarma (sayfa/feed çekme) | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
 | IMP-04 | Toplu dışa aktarma (ürün, stok, fiyat) | DONE-MERGED (PR #69, merge `dc64348`; dev `dc64348`, 2026-11-14; Sürüm B, öne alındı) | 2 | FAST | Öneri (onay bekliyor) |
 | IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | DONE-MERGED (PR #219) | 2 | STANDARD | Öneri (onay bekliyor) |
-| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | PLANNED | 2 | CRITICAL | Öneri (onay bekliyor) |
+| INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | IN-PROGRESS | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | DONE-MERGED (PR #255; dev 3e38c12; canlı doğrulama ERTELENDİ 2026-12-16) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-16, kullanıcı kararı: plandan şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |

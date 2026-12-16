@@ -418,3 +418,9 @@ Tasarım: `docs/superpowers/specs/2026-12-13-ops04-platform-admin-design.md`.
 - Her değişiklik mağazanın denetim kaydına yazılır. Değiştiren uç henüz yoktur (aşama 3).
 - Bilinen sınır: kuyrukta bekleyen içe aktarma işi `panel` kapansa da tamamlanır.
 - Prod compose: internete açık frontend container'ı ortak secrets dosyasından yalnız `REDIS_URL` ve `SESSION_SECRET` alır; diğerleri boşaltılır, CI bunu denetler. Açık: postgres/redis/minio (iç ağ) dosyanın tamamını alır.
+
+## Pazaryeri webhook'u (INT-04)
+
+- Trendyol istek imzalamaz; kayıtta verilen API anahtarını `x-api-key` ile gönderir. Anahtar hesap başına `HMAC(WEBHOOK_SECRET, tenant:hesap)` ile türetilir, saklanmaz, sabit zamanlı karşılaştırılır.
+- Gövdeye güvenilmez: geçerli çağrı yalnız o hesabın sipariş çekme işini kuyruğa koyar (hesap başına dakikada en çok bir). Tekrar oynatma veri değiştirmez.
+- Kabul edilen sınır: hesap bazında anahtar yenileme yok; sızıntıda `WEBHOOK_SECRET` değiştirilir ve tüm hesaplar yeniden kaydedilir.

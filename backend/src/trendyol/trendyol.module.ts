@@ -23,6 +23,7 @@ import { TrendyolLabelController } from './trendyol-label.controller.js';
 import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
 import { TrendyolClaimsController } from './trendyol-claims.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
+import { CompaniesModule } from '../companies/companies.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { TenantsModule } from '../tenants/tenants.module.js';
 
@@ -31,6 +32,11 @@ import { TrendyolCategoriesSync } from './trendyol-categories.sync.js';
 import { ListingImageController } from './listing-image.controller.js';
 import { TrendyolProductCreate } from './trendyol-product-create.sync.js';
 import { TrendyolSendLock } from './trendyol-send-lock.js';
+import {
+  TrendyolWebhookController,
+  TrendyolWebhookSettingsController,
+} from './trendyol-webhook.controller.js';
+import { TrendyolWebhookService } from './trendyol-webhook.service.js';
 
 /** Trendyol sync kinds (INT-TY-*). Registers them with the INT-02 engine. */
 @Module({
@@ -41,6 +47,7 @@ import { TrendyolSendLock } from './trendyol-send-lock.js';
     InventoryModule,
     OrdersModule,
     ChannelsModule,
+    CompaniesModule,
     RateLimitModule,
     TenantsModule,
   ],
@@ -50,6 +57,8 @@ import { TrendyolSendLock } from './trendyol-send-lock.js';
     TrendyolPackageStatusController,
     TrendyolClaimsController,
     ListingImageController,
+    TrendyolWebhookController,
+    TrendyolWebhookSettingsController,
   ],
   providers: [
     {
@@ -70,6 +79,7 @@ import { TrendyolSendLock } from './trendyol-send-lock.js';
     TrendyolCategoriesSync,
     TrendyolProductCreate,
     TrendyolSendLock,
+    TrendyolWebhookService,
   ],
 })
 export class TrendyolModule {}

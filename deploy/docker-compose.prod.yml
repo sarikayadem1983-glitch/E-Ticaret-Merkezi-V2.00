@@ -120,6 +120,7 @@ services:
       STORAGE_SECRET_KEY: ""
       JWT_ACCESS_SECRET: ""
       LISTING_IMAGE_SECRET: ""
+      WEBHOOK_SECRET: ""
       TOTP_ENCRYPTION_KEY: ""
       PLATFORM_JWT_SECRET: ""
       CHANNEL_KEKS: ""

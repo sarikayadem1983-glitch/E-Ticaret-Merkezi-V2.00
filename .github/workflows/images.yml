@@ -32,7 +32,7 @@ jobs:
           d=$(mktemp -d); touch "$d/app.env"
           node deploy/generate-secrets.mjs "$d/secrets.env"
           # Secrets an operator adds by hand (the generator does not write them).
-          printf '%s=x\n' PLATFORM_JWT_SECRET PAYMENT_WEBHOOK_SECRET IYZICO_API_KEY IYZICO_SECRET_KEY SMTP_PASSWORD AI_API_KEY CAPTCHA_SECRET_KEY METRICS_TOKEN >> "$d/secrets.env"
+          printf '%s=x\n' PLATFORM_JWT_SECRET PAYMENT_WEBHOOK_SECRET IYZICO_API_KEY IYZICO_SECRET_KEY SMTP_PASSWORD AI_API_KEY CAPTCHA_SECRET_KEY METRICS_TOKEN WEBHOOK_SECRET >> "$d/secrets.env"
           export APP_TAG=ci SECRETS_FILE="$d/secrets.env" APP_ENV_FILE="$d/app.env" CERTS_DIR="$d"
           docker compose -f deploy/docker-compose.prod.yml --profile tools config --format json > "$d/c.json"
           jq -e '[.services[] | (.environment // {}) | to_entries[] | .value | strings | select(test("\""))] | length == 0' "$d/c.json"

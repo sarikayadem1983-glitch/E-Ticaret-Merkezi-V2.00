@@ -91,6 +91,13 @@ export class ChannelsRepository {
     });
   }
 
+  findActive(id: string) {
+    return this.prisma.channelAccount.findFirst({
+      where: { id, deletedAt: null, isActive: true },
+      select: ACCOUNT_FIELDS,
+    });
+  }
+
   findSecret(companyId: string, id: string) {
     return this.prisma.channelAccount.findFirst({
       where: { id, companyId, deletedAt: null, isActive: true },
