@@ -19,7 +19,7 @@ import {
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
 import { CaptchaService } from './captcha.service.js';
-import { type AuthUser, CurrentUser, Public, Products } from './decorators.js';
+import { AllowWithoutTwoFactor, type AuthUser, CurrentUser, Public, Products } from './decorators.js';
 import { PasswordBreachService } from './password-breach.service.js';
 
 /** FKC-01: shared by PazarVision and FaturaKes Cloud. */
@@ -79,12 +79,14 @@ export class AuthController {
     return { data: await this.auth.refresh(dto.refreshToken) };
   }
 
+  @AllowWithoutTwoFactor()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() user: AuthUser, @Body() dto: RefreshTokenDto) {
     await this.auth.logout(user.sub, dto.refreshToken);
   }
 
+  @AllowWithoutTwoFactor()
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
     return { data: await this.auth.me(user.tid, user.sub, user.perms) };
@@ -109,6 +111,7 @@ export class AuthController {
   }
 
   /** The caller's active stores; `current` marks the one this token is for. */
+  @AllowWithoutTwoFactor()
   @Get('memberships')
   async memberships(@CurrentUser() user: AuthUser) {
     return { data: await this.auth.listMemberships(user.sub, user.tid) };
@@ -118,6 +121,7 @@ export class AuthController {
    * Swaps the session's refresh token for a token pair of another store the
    * user is an active member of. 404 when there is no such membership.
    */
+  @AllowWithoutTwoFactor()
   @Post('switch-tenant')
   @HttpCode(HttpStatus.OK)
   async switchTenant(
@@ -135,6 +139,7 @@ export class AuthController {
    * Redis is down. Possession of both refresh tokens is required.
    */
   @Public()
+  @AllowWithoutTwoFactor()
   @Post('switch-tenant/abort')
   @HttpCode(HttpStatus.NO_CONTENT)
   async abortSwitchTenant(@Body() dto: AbortSwitchTenantDto) {

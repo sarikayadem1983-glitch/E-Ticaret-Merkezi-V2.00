@@ -404,7 +404,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | P1 | USR-T11, SUB-01 | 5 | CRITICAL | B | DONE-MERGED (PR #248, #250, #259, #260, #262, #263, #265) | Destek erişimi tenant onaylı, süreli, audit'li; normal kullanıcı erişemez | E, S | Kritik | Öneri (onay bekliyor) |
 | OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | P0 | CRM-01, USR-T11 | 4 | CRITICAL | B | DONE-MERGED (PR #148, #150; dev `21cd4b8`, 2026-12-06; aydınlatma metni taslak, `PRIVACY_NOTICE_DRAFT=true`) | Silme talebi audit bütünlüğünü bozmadan anonimleştirir | E | Yüksek | Öneri (onay bekliyor) |
-| OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | P0 | B sürümü özellik tamamlığı | 4 | CRITICAL | B | PLANNED | Kritik/yüksek bulgu kalmaz | S | Yüksek | Öneri (onay bekliyor) |
+| OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | P0 | B sürümü özellik tamamlığı | 4 | CRITICAL | B | IN-PROGRESS (kod denetimi 2026-12-16, bkz. SECURITY.md; prod sızma testi sunucuyu bekliyor) | Kritik/yüksek bulgu kalmaz | S | Yüksek | Öneri (onay bekliyor) |
 
 ## Sürümlere göre görev listeleri
 
@@ -538,7 +538,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | OPS-06 | Yük ve performans testi (senkron, sipariş içeri alma, raporlar) | IN-PROGRESS (okuma/rapor yolları ölçüldü, `docs/PERFORMANCE.md`; sipariş içeri alma yükü ölçüldü; senkron işi yükü ölçüldü (2026-12-16); prod ölçümü kaldı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | OPS-04 | Sistem yöneticisi (süper admin) paneli: tenant listesi, askıya alma, süreli ve audit'li destek erişimi | DONE-MERGED (PR #248, #250, #259, #260, #262, #263, #265) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | OPS-05 | KVKK: veri dışa aktarma/silme talebi, saklama süreleri, aydınlatma metni | DONE-MERGED (PR #148, #150) | 4 | CRITICAL | Öneri (onay bekliyor) |
-| OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | PLANNED | 4 | CRITICAL | Öneri (onay bekliyor) |
+| OPS-07 | Bağımsız güvenlik denetimi / sızma testi ve bulguların kapatılması | IN-PROGRESS (kod denetimi 2026-12-16, bkz. SECURITY.md; prod sızma testi sunucuyu bekliyor) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | FKC-01 | Ürün bazlı abonelik ve erişim (`pazarvision` / `faturakes`) | DONE-MERGED (PR #167) | 3 | CRITICAL | Kullanıcı kararı (2026-12-07) |
 | FKC-02 | FaturaKes ekranlarının web'e uyarlanması | DONE-MERGED (PR #173) | 5 | STANDARD | Kullanıcı kararı (2026-12-07) |
 | FKC-03 | `faturakes.pazarvision.com.tr` host'una göre ürün kapsamı | DONE-MERGED (PR #176) | 1,5 | CRITICAL | Kullanıcı kararı (2026-12-07) |

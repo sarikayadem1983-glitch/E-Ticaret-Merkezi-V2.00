@@ -69,6 +69,14 @@ export async function request<T>(
         hardNavigate(`/login?next=${encodeURIComponent(window.location.pathname)}`);
       }
     }
+    if (
+      res.status === 403 &&
+      err.code === 'TWO_FACTOR_ENROLMENT_REQUIRED' &&
+      typeof window !== 'undefined' &&
+      window.location.pathname !== '/profile'
+    ) {
+      hardNavigate('/profile');
+    }
     throw err;
   }
   if (res.status === 204) return undefined as T;

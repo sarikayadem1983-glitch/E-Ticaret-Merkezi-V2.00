@@ -420,6 +420,8 @@ export class AuthService {
       );
 
       await this.limits.markTwoFactorChallengeUsed(challenge.jti);
+      // OPS-07: the password step skipped this; clear the failure backoff now.
+      await this.limits.loginSucceeded(ip, account.email);
 
       await TenantContext.runAsSystem(() =>
         this.repository.touchLastLogin(challenge.sub, challenge.tid),

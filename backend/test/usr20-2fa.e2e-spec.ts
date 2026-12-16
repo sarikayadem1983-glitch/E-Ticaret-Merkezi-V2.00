@@ -65,6 +65,7 @@ describe('USR-20 Two-Factor Authentication (TOTP & recovery codes) (e2e)', () =>
     // 3. Setup generates Base32 secret & otpauth URL without enabling 2FA yet
     const setupRes = await http()
       .post('/api/v1/auth/2fa/setup')
+      .send({ password: PASSWORD })
       .set(bearer(tokenA))
       .expect(200);
     const secret = setupRes.body.data.secret as string;

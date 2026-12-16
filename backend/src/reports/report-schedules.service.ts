@@ -1,5 +1,7 @@
 import {
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -20,6 +22,7 @@ import type {
 import { READ, ReportsService, STOCK_READ } from './reports.service.js';
 
 const MODULE = 'reports';
+const SEND_NOW_COOLDOWN_MS = 5 * 60_000;
 
 function nextRunForCadence(cadence: ReportCadence, from = new Date()): Date {
   const next = new Date(from.getTime());
@@ -135,6 +138,20 @@ export class ReportSchedulesService {
       }
     }
 
+    // A tenant-wide report needs store-wide read access (OPS-07).
+    if (
+      !dto.companyId &&
+      (await this.access.companyScope(
+        user,
+        requiredPermissionFor(dto.reportType),
+      )) !== null
+    ) {
+      throw new ForbiddenException({
+        code: 'SCHEDULE_FORBIDDEN',
+        message: 'Tüm firmaları kapsayan rapor için yetkiniz yok',
+      });
+    }
+
     // RPT-03 security gate: recipient MUST be an active, authorized tenant member.
     const recipient = await this.assertAuthorizedRecipient(
       dto.recipientUserId,
@@ -187,8 +204,42 @@ export class ReportSchedulesService {
     };
   }
 
-  async list() {
+  /**
+   * OPS-07: only the creator or a user manager may run or stop a schedule, and
+   * only while they can still read what it reports on.
+   */
+  private async assertMayManage(
+    user: AuthUser,
+    schedule: {
+      createdBy: string;
+      companyId: string | null;
+      reportType: string;
+    },
+  ): Promise<void> {
+    const permission = requiredPermissionFor(schedule.reportType as ReportType);
+    const denied = () =>
+      new ForbiddenException({
+        code: 'SCHEDULE_FORBIDDEN',
+        message: 'Bu zamanlanmış rapor için yetkiniz yok',
+      });
+    if (schedule.companyId) {
+      await this.access.assertCompanyPermission(
+        user,
+        schedule.companyId,
+        permission,
+      );
+    } else if ((await this.access.companyScope(user, permission)) !== null) {
+      throw denied();
+    }
+    const managesOthers =
+      user.perms.includes('*') || user.perms.includes('users:manage');
+    if (schedule.createdBy !== user.sub && !managesOthers) throw denied();
+  }
+
+  async list(user: AuthUser) {
+    const scope = await this.access.companyScope(user, READ);
     const rows = await this.prisma.reportSchedule.findMany({
+      where: scope === null ? {} : { companyId: { in: scope } },
       include: {
         recipient: {
           select: { user: { select: { email: true, name: true } } },
@@ -217,6 +268,7 @@ export class ReportSchedulesService {
         message: 'Zamanlanmış rapor bulunamadı',
       });
     }
+    await this.assertMayManage(user, existing);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.reportSchedule.update({
@@ -251,6 +303,7 @@ export class ReportSchedulesService {
         message: 'Aktif zamanlanmış rapor bulunamadı',
       });
     }
+    await this.assertMayManage(user, schedule);
 
     // Re-verify recipient authorization at send time (membership/role might have changed).
     const recipient = await this.assertAuthorizedRecipient(
@@ -291,12 +344,44 @@ export class ReportSchedulesService {
     }
 
     const subject = `Zamanlanmış Rapor (${schedule.reportType.toUpperCase()} / ${schedule.format.toUpperCase()})`;
-    await this.mail.send({
-      to: recipient.email,
-      subject,
-      text: `Merhaba ${recipient.name},\n\n${summaryLine}\nFormat: ${schedule.format.toUpperCase()}`,
-      html: `<p>Merhaba ${escapeHtml(recipient.name)},</p><p>${escapeHtml(summaryLine)}</p><p>Format: <strong>${escapeHtml(schedule.format.toUpperCase())}</strong></p>`,
+    // Claimed before sending, so parallel requests cannot all pass the cooldown.
+    const claim = await this.prisma.reportSchedule.updateMany({
+      where: {
+        id,
+        isActive: true,
+        OR: [
+          { lastSentAt: null },
+          { lastSentAt: { lt: new Date(Date.now() - SEND_NOW_COOLDOWN_MS) } },
+        ],
+      },
+      data: { lastSentAt: now },
     });
+    if (claim.count !== 1) {
+      throw new HttpException(
+        {
+          code: 'SCHEDULE_SENT_RECENTLY',
+          message: 'Bu rapor az önce gönderildi; birkaç dakika sonra deneyin',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    // A failed send must not start the cooldown.
+    const release = async (error: unknown): Promise<never> => {
+      await this.prisma.reportSchedule.update({
+        where: { id },
+        data: { lastSentAt: schedule.lastSentAt },
+      });
+      throw error;
+    };
+
+    await this.mail
+      .send({
+        to: recipient.email,
+        subject,
+        text: `Merhaba ${recipient.name},\n\n${summaryLine}\nFormat: ${schedule.format.toUpperCase()}`,
+        html: `<p>Merhaba ${escapeHtml(recipient.name)},</p><p>${escapeHtml(summaryLine)}</p><p>Format: <strong>${escapeHtml(schedule.format.toUpperCase())}</strong></p>`,
+      })
+      .catch(release);
 
     const nextRunAt = nextRunForCadence(schedule.cadence as ReportCadence, now);
     const updated = await this.prisma.reportSchedule.update({

@@ -38,7 +38,7 @@ export class AuthRepository {
   findUserState(userId: string) {
     return this.prisma.user.findUnique({
       where: { id: userId },
-      select: { isActive: true, deletedAt: true },
+      select: { isActive: true, deletedAt: true, email: true },
     });
   }
 

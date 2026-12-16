@@ -130,6 +130,11 @@ export class AuthRateLimitService {
     await this.limiter.mark(`2fa:used:${jti}`, 5 * 60_000);
   }
 
+  /** Own bucket: typos here must not use up the confirm attempts. */
+  async beforeTwoFactorSetup(userId: string): Promise<void> {
+    await this.limiter.hit(`2fa:setup:${userId}`, this.limits.erasePerUser);
+  }
+
   /** USR-20: per-user rate limit on authenticated 2FA management endpoints. */
   async beforeTwoFactorAction(userId: string): Promise<void> {
     await this.limiter.hit(`2fa:user:${userId}`, this.limits.erasePerUser);

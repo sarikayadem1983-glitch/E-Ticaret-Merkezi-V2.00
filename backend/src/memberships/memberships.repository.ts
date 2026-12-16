@@ -307,19 +307,36 @@ export class MembershipsRepository {
   async sessionState(
     tenantId: string,
     userId: string,
-  ): Promise<{ usable: boolean; authVersion: number } | null> {
+  ): Promise<{
+    usable: boolean;
+    authVersion: number;
+    needsTwoFactor: boolean;
+  } | null> {
     const rows = await TenantContext.runAsSystem(
-      () => this.prisma.$queryRaw<{ usable: boolean; auth_version: number }[]>`
+      () => this.prisma.$queryRaw<
+        { usable: boolean; auth_version: number; needs_two_factor: boolean }[]
+      >`
       SELECT (m.status = 'active' AND t.is_active AND t.deleted_at IS NULL
               AND u.is_active AND u.deleted_at IS NULL) AS usable,
-             m.auth_version
+             m.auth_version,
+             (t.require_2fa_for_admins AND NOT u.totp_enabled AND EXISTS (
+                SELECT 1 FROM user_roles ur
+                JOIN roles r ON r.id = ur.role_id
+                WHERE ur.tenant_id = m.tenant_id AND ur.user_id = m.user_id
+                  AND r.key IN ('owner', 'admin'))) AS needs_two_factor
       FROM tenant_memberships m
       JOIN tenants t ON t.id = m.tenant_id
       JOIN users u ON u.id = m.user_id
       WHERE m.tenant_id = ${tenantId}::uuid AND m.user_id = ${userId}::uuid`,
     );
     const row = rows[0];
-    return row ? { usable: row.usable, authVersion: row.auth_version } : null;
+    return row
+      ? {
+          usable: row.usable,
+          authVersion: row.auth_version,
+          needsTwoFactor: row.needs_two_factor,
+        }
+      : null;
   }
 
   /**

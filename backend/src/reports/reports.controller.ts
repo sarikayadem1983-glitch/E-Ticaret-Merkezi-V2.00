@@ -184,8 +184,8 @@ export class ReportsController {
 
   @Get('schedules')
   @RequirePermissions(READ)
-  listSchedules() {
-    return this.schedules.list();
+  listSchedules(@CurrentUser() user: AuthUser) {
+    return this.schedules.list(user);
   }
 
   @Post('schedules/:id/deactivate')

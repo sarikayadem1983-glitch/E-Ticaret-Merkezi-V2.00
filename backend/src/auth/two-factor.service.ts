@@ -128,13 +128,20 @@ export class TwoFactorService {
   }
 
   /** Generates a new TOTP secret and stores it encrypted with totpEnabled=false until confirmed. */
-  async setup(user: AuthUser) {
+  async setup(user: AuthUser, password: string) {
     const account = await TenantContext.runAsSystem(() =>
       this.prisma.user.findUniqueOrThrow({
         where: { id: user.sub },
-        select: { id: true, email: true, totpEnabled: true },
+        select: { id: true, email: true, totpEnabled: true, passwordHash: true },
       }),
     );
+    // OPS-07: a hijacked session alone must not enrol an authenticator.
+    if (!(await verifyPassword(account.passwordHash, password))) {
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Parola hatalı',
+      });
+    }
 
     if (account.totpEnabled) {
       throw new ConflictException({
