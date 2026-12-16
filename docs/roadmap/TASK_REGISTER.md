@@ -294,7 +294,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | P0 | INT-01, ORD-02 | 3 | CRITICAL | B | IN-PROGRESS (PR #161 merge; şifreli hesap + modül bağlama PR #164 merge 94850e8, bağımsız inceleme CLEAN; kalan: entegratör stage test hesabıyla bağlantı denemesi — dış: sözleşme/test hesabı) | Entegratör kimlik bilgileri şifreli; test ortamında bağlantı | U, E, S | Yüksek (yasal belge) | Öneri (onay bekliyor) |
+| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | P0 | INT-01, ORD-02 | 3 | CRITICAL | B | DONE-MERGED (PR #161, #164; canlı hesapla yalnız giriş denemesi başarılı 2026-12-16; stage ve e-Arşiv iptal ucu denenmedi) | Entegratör kimlik bilgileri şifreli; test ortamında bağlantı | U, E, S | Yüksek (yasal belge) | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | P0 | EFT-01 | 3,5 | CRITICAL | B | DONE-MERGED (PR #164; dev `fef8c16`) | Aynı sipariş için çift fatura kesilemez; tutarlar siparişle birebir | U, E | Yüksek | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | P1 | EFT-02, SHP-01 | 2,5 | CRITICAL | B | DONE-MERGED (PR #194 merge `45b8d18`; dev DB 30/30 güncel, `verify.sql` 4/4, yedek `tm-backups/pre-eft03-20261211/`; canlı iptal `EINVOICE_LIVE_CANCEL` ve canlı iade faturası `EINVOICE_LIVE_CREDIT_NOTE` kapalı) | Yasal süre kuralları uygulanır | U, E, M | Yüksek | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | P1 | EFT-02, INT-TY-03 | 1 | STANDARD | B | DONE-MERGED (`POST /e-invoices/:id/send-link`, Trendyol + Hepsiburada adaptörleri, `EINVOICE_LIVE_SEND_LINK=false` fail-closed, 409 idempotent, SSRF/HTTPS link doğrulaması, migration yok) | Trendyol ve HB'de fatura siparişe bağlanır | E | Düşük | Öneri (onay bekliyor) |
@@ -514,7 +514,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
 | SHP-03 | Anlaşmalı kargo firmaları API'leri (ör. Yurtiçi, Aras, MNG) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
-| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | IN-PROGRESS (PR #164 merge 94850e8; stage denemesi kaldı) | 3 | CRITICAL | Öneri (onay bekliyor) |
+| EFT-01 | Özel entegratör adapter soyutlaması + ilk entegratör (sözleşme ve test hesabı gerekir) | DONE-MERGED (PR #161, #164; canlı hesapla yalnız giriş denemesi başarılı 2026-12-16; stage ve e-Arşiv iptal ucu denenmedi) | 3 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-02 | Siparişten e-Arşiv / e-Fatura kesimi (mükellef sorgusu, seri/numara, KDV) | DONE-MERGED (PR #164) | 3,5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-03 | Fatura iptali ve iade faturası | DONE-MERGED (PR #194; dev `45b8d18`) | 2,5 | CRITICAL | Öneri (onay bekliyor) |
 | EFT-04 | Faturanın pazaryerine iletilmesi (link/PDF) | DONE-MERGED | 1 | STANDARD | Öneri (onay bekliyor) |
