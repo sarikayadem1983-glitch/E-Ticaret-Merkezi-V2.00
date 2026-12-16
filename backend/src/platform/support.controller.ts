@@ -23,6 +23,7 @@ import {
   MinLength,
 } from 'class-validator';
 import {
+  AllowWithoutTwoFactor,
   AnyProduct,
   type AuthUser,
   CurrentUser,
@@ -126,6 +127,7 @@ export class PlatformSupportController {
 export class SupportAccessController {
   constructor(private readonly support: SupportAccessService) {}
 
+  @AllowWithoutTwoFactor()
   @Get()
   async list(@CurrentUser() user: AuthUser) {
     return { data: await this.support.list(user) };
@@ -143,6 +145,7 @@ export class SupportAccessController {
     };
   }
 
+  @AllowWithoutTwoFactor()
   @Post(':id/reject')
   @HttpCode(HttpStatus.OK)
   async reject(
@@ -153,6 +156,7 @@ export class SupportAccessController {
     return { data: { ok: true } };
   }
 
+  @AllowWithoutTwoFactor()
   @Post(':id/revoke')
   @HttpCode(HttpStatus.OK)
   async revoke(

@@ -47,7 +47,7 @@ export class TwoFactorController {
   @Post('2fa/setup')
   @HttpCode(HttpStatus.OK)
   async setup(@CurrentUser() user: AuthUser, @Body() dto: SetupTwoFactorDto) {
-    await this.limits.beforeTwoFactorAction(user.sub);
+    await this.limits.beforeTwoFactorSetup(user.sub);
     return { data: await this.twoFactor.setup(user, dto.password) };
   }
 

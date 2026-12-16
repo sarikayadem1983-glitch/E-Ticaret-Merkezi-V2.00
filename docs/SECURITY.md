@@ -440,7 +440,8 @@ Kapatılanlar:
 
 Açık (LOW / orta bağımlılık):
 
+- ORTA (kalıntı): henüz 2FA kurmamış bir yöneticinin parolasını ele geçiren kişi kendi doğrulayıcısını kurup erişebilir. Kurulumda e-posta uyarısı veya e-posta kodu eklenmeli.
 - CAPTCHA arayüzü yok (yukarıda).
 - Rapor dışa aktarma/içe aktarma için kullanıcı başına sınır ve konteyner bellek sınırı yok.
 - `HSTS_MAX_AGE` yayın sonrası yükseltilecek; `images.yml` PR derlemelerine `packages: write` veriyor.
-- Frontend `exceljs` zincirinde 5 orta bulgu (yalnız tarayıcıda XLSX okuma kullanılıyor; sürüm yükseltmesi yok).
+- Frontend `exceljs` zincirinde 2 yüksek + 5 orta `npm audit` bulgusu: yalnız tarayıcıda `xlsx.load` kullanılıyor, etkilenen `unzipper` yolu çalışmıyor; güvenli sürüm derlemeyi kırdığı için yükseltilmedi (kabul edilen risk).

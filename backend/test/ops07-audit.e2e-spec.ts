@@ -179,6 +179,17 @@ describe('OPS-07 audit fixes (e2e)', () => {
       })
       .expect(201);
     const id = created.body.data.id as string;
+    // Company-scoped readers cannot schedule a tenant-wide report.
+    await http()
+      .post('/api/v1/reports/schedules')
+      .set(bearer(viewer))
+      .send({
+        reportType: 'sales',
+        format: 'xlsx',
+        cadence: 'weekly',
+        recipientUserId: me.body.data.id ?? me.body.data.userId,
+      })
+      .expect(403);
     for (const action of ['deactivate', 'send-now']) {
       await http()
         .post(`/api/v1/reports/schedules/${id}/${action}`)

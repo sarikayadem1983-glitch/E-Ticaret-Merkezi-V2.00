@@ -138,6 +138,20 @@ export class ReportSchedulesService {
       }
     }
 
+    // A tenant-wide report needs store-wide read access (OPS-07).
+    if (
+      !dto.companyId &&
+      (await this.access.companyScope(
+        user,
+        requiredPermissionFor(dto.reportType),
+      )) !== null
+    ) {
+      throw new ForbiddenException({
+        code: 'SCHEDULE_FORBIDDEN',
+        message: 'Tüm firmaları kapsayan rapor için yetkiniz yok',
+      });
+    }
+
     // RPT-03 security gate: recipient MUST be an active, authorized tenant member.
     const recipient = await this.assertAuthorizedRecipient(
       dto.recipientUserId,
@@ -290,18 +304,6 @@ export class ReportSchedulesService {
       });
     }
     await this.assertMayManage(user, schedule);
-    if (
-      schedule.lastSentAt &&
-      Date.now() - schedule.lastSentAt.getTime() < SEND_NOW_COOLDOWN_MS
-    ) {
-      throw new HttpException(
-        {
-          code: 'SCHEDULE_SENT_RECENTLY',
-          message: 'Bu rapor az önce gönderildi; birkaç dakika sonra deneyin',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
 
     // Re-verify recipient authorization at send time (membership/role might have changed).
     const recipient = await this.assertAuthorizedRecipient(
@@ -342,12 +344,44 @@ export class ReportSchedulesService {
     }
 
     const subject = `Zamanlanmış Rapor (${schedule.reportType.toUpperCase()} / ${schedule.format.toUpperCase()})`;
-    await this.mail.send({
-      to: recipient.email,
-      subject,
-      text: `Merhaba ${recipient.name},\n\n${summaryLine}\nFormat: ${schedule.format.toUpperCase()}`,
-      html: `<p>Merhaba ${escapeHtml(recipient.name)},</p><p>${escapeHtml(summaryLine)}</p><p>Format: <strong>${escapeHtml(schedule.format.toUpperCase())}</strong></p>`,
+    // Claimed before sending, so parallel requests cannot all pass the cooldown.
+    const claim = await this.prisma.reportSchedule.updateMany({
+      where: {
+        id,
+        isActive: true,
+        OR: [
+          { lastSentAt: null },
+          { lastSentAt: { lt: new Date(Date.now() - SEND_NOW_COOLDOWN_MS) } },
+        ],
+      },
+      data: { lastSentAt: now },
     });
+    if (claim.count !== 1) {
+      throw new HttpException(
+        {
+          code: 'SCHEDULE_SENT_RECENTLY',
+          message: 'Bu rapor az önce gönderildi; birkaç dakika sonra deneyin',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    // A failed send must not start the cooldown.
+    const release = async (error: unknown): Promise<never> => {
+      await this.prisma.reportSchedule.update({
+        where: { id },
+        data: { lastSentAt: schedule.lastSentAt },
+      });
+      throw error;
+    };
+
+    await this.mail
+      .send({
+        to: recipient.email,
+        subject,
+        text: `Merhaba ${recipient.name},\n\n${summaryLine}\nFormat: ${schedule.format.toUpperCase()}`,
+        html: `<p>Merhaba ${escapeHtml(recipient.name)},</p><p>${escapeHtml(summaryLine)}</p><p>Format: <strong>${escapeHtml(schedule.format.toUpperCase())}</strong></p>`,
+      })
+      .catch(release);
 
     const nextRunAt = nextRunForCadence(schedule.cadence as ReportCadence, now);
     const updated = await this.prisma.reportSchedule.update({
