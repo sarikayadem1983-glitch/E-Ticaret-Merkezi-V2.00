@@ -440,6 +440,8 @@ describe('matchBffRoute', () => {
       ok: true,
       file: true,
     });
+    expect(match('POST', 'ai-assistant/ask')).toMatchObject({ ok: true, body: true });
+    expect(match('GET', 'ai-assistant/ask')).toMatchObject({ ok: false });
     expect(match('GET', 'reports/schedules')).toMatchObject({ ok: true });
     expect(match('POST', 'reports/schedules')).toMatchObject({ ok: true, body: true });
     expect(match('POST', `reports/schedules/${ID}/send-now`)).toMatchObject({ ok: true });

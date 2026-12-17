@@ -1,7 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  askAssistant,
   assistantKey,
   loadAssistant,
   type AssistantIdentity,
@@ -19,5 +20,11 @@ export function useAssistant(identity: AssistantIdentity) {
     staleTime: 0,
     refetchOnMount: "always",
     retry: false,
+  });
+}
+
+export function useAskAssistant(companyId: string) {
+  return useMutation({
+    mutationFn: (question: string) => askAssistant(question, companyId),
   });
 }

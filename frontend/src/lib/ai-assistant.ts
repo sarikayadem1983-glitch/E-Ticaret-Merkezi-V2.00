@@ -223,3 +223,21 @@ export function explain(
     ? `${card.evidence.join(" ")} Sonraki adım: ${card.nextStep}`
     : "Bu okuma kapsamında bu başlıkta uyarı üretilmedi. Bu sonuç tüm mağazanın sorunsuz olduğu anlamına gelmez.";
 }
+
+const askSchema = z.object({
+  data: z.object({
+    answer: z.string().min(1).max(1000),
+    facts_used: z.number().int().nonnegative(),
+    provider: z.string(),
+    model: z.string(),
+  }),
+});
+
+/** AIE-02: free-form read-only question, answered by the server from the member's own stock summary. */
+export async function askAssistant(question: string, companyId: string) {
+  const res = await bff<unknown>("ai-assistant/ask", {
+    method: "POST",
+    body: { question, company_id: companyId },
+  });
+  return askSchema.parse(res).data;
+}
