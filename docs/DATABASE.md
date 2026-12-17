@@ -284,3 +284,11 @@ Migration `20261213140000_crm03_purchasing`. Dev veritabanına uygulanması kull
 - `suppliers`, `purchase_orders` (firma bazında tekil `number`), `purchase_order_lines` (`0 ≤ received_quantity ≤ quantity`), `purchase_receipts` (tekil `(tenant_id, order_id, receipt_key)`).
 - `stock_movements.reference_type` listesine `purchase_receipt` eklendi.
 - `tm_app` için `DELETE` kapalı; `purchase_receipts` yalnız eklenir. Geri dönüş: `down.sql` (tablolarda veya bu referansta hareket varsa durur).
+
+## CMP-02 reklam harcaması
+
+Migration `20261216100000_cmp02_ad_spend`. Yalnız ekleme; dev veritabanına uygulanması kullanıcı onayı bekler.
+
+- `ad_spends`: `tenant_id`, `company_id`, `channel`, `spend_date` (DATE), `campaign_id` (NULL olabilir), `variant_id` (NULL olabilir), `amount NUMERIC(12,2)`, `currency` (TRY/USD/EUR), `imported_by`. Bileşik FK'lar `companies`, `campaigns`, `product_variants` tablolarına (ON DELETE RESTRICT). CHECK: kampanya veya varyant dolu, `amount >= 0`.
+- Yinelenen harcama engeli: `(tenant_id, company_id, channel, spend_date, campaign_id, variant_id)` üzerinde `NULLS NOT DISTINCT` tekil indeks (yalnız SQL; Prisma şeması bunu gösteremez).
+- `tm_app` için `DELETE` kapalı. Geri dönüş: `down.sql` (tabloda satır varsa durur).

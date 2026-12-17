@@ -333,6 +333,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^companies/${UUID}/campaigns/reconcile$`), body: true },
   { method: 'GET', path: new RegExp(`^campaigns/${UUID}$`) },
   { method: 'POST', path: new RegExp(`^campaigns/${UUID}/(activate|revert)$`) },
+  // CMP-02: ad spend list and file import.
+  {
+    method: 'GET',
+    path: new RegExp(`^companies/${UUID}/ad-spend$`),
+    query: ['page', 'per_page', 'from', 'to', 'channel', 'campaign_id'],
+  },
+  { method: 'POST', path: new RegExp(`^companies/${UUID}/ad-spend/import$`), body: true },
   // AIU-01 / AIU-03: AI product suggestions, approval gate, tenant quota & bulk enrichment.
   {
     method: 'GET',

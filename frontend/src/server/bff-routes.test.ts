@@ -530,4 +530,13 @@ describe('AI routes', () => {
     const match = matchBffRoute('POST', `companies/${id}/ai-upload/${tail}`.split('/'), new URLSearchParams());
     expect(match).toMatchObject({ ok: true, slow: true });
   });
+
+  it('allows CMP-02 ad spend list and import only', () => {
+    expect(
+      match('GET', `companies/${ID}/ad-spend`, 'page=2&channel=trendyol&from=2026-12-01&to=2026-12-31'),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('POST', `companies/${ID}/ad-spend/import`)).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `companies/${ID}/ad-spend`, 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+    expect(match('DELETE', `companies/${ID}/ad-spend`)).toEqual({ ok: false, status: 404 });
+  });
 });

@@ -75,7 +75,7 @@ export async function xlsxToCsv(file: Blob): Promise<string> {
   if (!sheet) throw new XlsxImportError('Excel dosyasında sayfa bulunamadı.');
   if (sheet.actualRowCount > MAX_SHEET_ROWS) {
     throw new XlsxImportError(
-      `Excel sayfasında çok fazla satır var (en çok ${MAX_SHEET_ROWS - 1} ürün satırı). Dosyayı bölün.`,
+      `Excel sayfasında çok fazla satır var (en çok ${MAX_SHEET_ROWS - 1} veri satırı). Dosyayı bölün.`,
     );
   }
   const width = sheet.getRow(1).cellCount;
