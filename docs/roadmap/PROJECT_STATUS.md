@@ -316,11 +316,10 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 **2026-12-15 / AIE-02 ilk dilim:** [PR #274](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/274), salt-okunur günlük mağaza paneli hazır. Seçili firmanın mevcut stok/maliyet eksikliği ve son 20 içe aktarma kaydı okunur; gerekçe ve kaynak bağlantısı sunulur. Dış LLM veya yazma yok. AIE-02'nin tam sohbet görevi IN-PROGRESS kalır; toplam tamamlanma sayısına yeni görev eklenmez. Merge/deploy yapılmadı.
 
-Tamamlananlar (PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
+Tamamlananlar (FKC-04, PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM-01, SHP-01, INF-12, IMG-01, FKC-02/03/05/06, EFT-02, OPS-05 kodu) sıradan çıkarıldı; durumları `TASK_REGISTER.md`'de.
 
 | # | ID | Başlık | Bağımlılık / dış onay |
 |---|---|---|---|
-| 2 | FKC-04 | Masaüstü FaturaKes'ten buluta isteğe bağlı taşıma (CRITICAL, veri migration) | FKC-02 tamam. Migration: izole prova + dev DB için kullanıcı onayı; çift fatura önleme |
 | 3 | EFT-01 | Tamamlandı (2026-12-16): canlı giriş denemesi başarılı; stage ve e-Arşiv iptal ucu denenmedi | — |
 | 5 | FaturaKes prod | Prod Caddy bloğu, DNS, TLS, `FATURAKES_ORIGIN` ayarı | Kullanıcı kararı; prod deploy ayrı onay. Caddy Host başlığını değiştirmeden iletmeli |
 | 6 | INT-TY-03c | Kanala durum gönderme, `createCommonLabel`: canlı Trendyol yazması | Her adım kullanıcı onayıyla; BLK-01 stage/IP erişimi |
