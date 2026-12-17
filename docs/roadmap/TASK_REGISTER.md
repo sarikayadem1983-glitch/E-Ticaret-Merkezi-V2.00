@@ -328,7 +328,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | P2 | CAT-05, INT-TY-02 | 4 | STANDARD | B | DONE-MERGED | Kampanya bitince fiyat otomatik geri döner (`campaigns`/`campaign_items` migration `20261211200000_cmp01_campaigns`, çakışma kontrolü 409, atomik activate/revert/reconcile); `/campaigns` UI + BFF + gerçek oturum kabul testleri tamamlandı | U, E | Orta (yanlış fiyat) | Tamamlandı (2026-12-11, UI 2026-12-12) |
-| CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | P3 | INT-02 | 3 | STANDARD | C | PLANNED | Harcama ürün/kampanyaya bağlanır | U | Düşük | Öneri (onay bekliyor) |
+| CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | P3 | INT-02 | 3 | STANDARD | C | IN-PROGRESS | Harcama ürün/kampanyaya bağlanır | U | Düşük | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | P3 | CMP-02, PRF-02, AIE-01 | 4 | STANDARD | C | PLANNED | Yalnızca öneri; onaysız uygulanmaz | U | Orta | Öneri (onay bekliyor) |
 
 ## M15 — Kârlılık ve gider hesaplama (`PRF`)
@@ -564,7 +564,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-TEMU-02 | Temu stok ve fiyat senkronu | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | DONE-MERGED (PR #239) | 3 | STANDARD | Öneri (onay bekliyor) |
-| CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
+| CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | IN-PROGRESS | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
 | RPT-04 | Gelişmiş analitik (kanal karşılaştırma, kohort, trend) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-12) |
 | AIE-01 | `ai-engine` çekirdeği: LLM sağlayıcı soyutlaması, tenant kotası/maliyet takibi, prompt injection ve veri sızıntısı koruması | DONE-MERGED (PR #218) | 5 | CRITICAL | Öneri (onay bekliyor) |

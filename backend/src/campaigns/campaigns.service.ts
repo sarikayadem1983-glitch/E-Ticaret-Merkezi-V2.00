@@ -214,6 +214,30 @@ export class CampaignsService {
     return { data: this.serializeCampaign(campaign) };
   }
 
+  /** For other modules (CMP-02): campaigns of a company that spend can be linked to. */
+  linkTargets(companyId: string) {
+    return this.prisma.campaign.findMany({
+      where: { companyId, status: { not: 'cancelled' } },
+      select: {
+        id: true,
+        name: true,
+        channel: true,
+        startsAt: true,
+        endsAt: true,
+      },
+    });
+  }
+
+  /** For other modules' lists (CMP-02): campaign id to name. */
+  async namesByIds(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.campaign.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
+
   async activate(user: AuthUser, id: string) {
     const existing = await this.prisma.campaign.findUnique({
       where: { id },

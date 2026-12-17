@@ -2,6 +2,7 @@ import { HepsiburadaModule } from './hepsiburada/hepsiburada.module.js';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EnvValidationCheck } from './config/env.validation.js';
+import { AdSpendModule } from './ad-spend/ad-spend.module.js';
 import { AiEngineModule } from './ai-engine/ai-engine.module.js';
 import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -49,6 +50,7 @@ import { PlatformModule } from './platform/platform.module.js';
     CompaniesModule,
     CatalogModule,
     CampaignsModule,
+    AdSpendModule,
     CarriersModule,
     AiEngineModule,
     AiUploadModule,

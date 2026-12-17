@@ -102,6 +102,7 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'channel_category_attributes',
         'channel_categories',
         'variant_attribute_values',
+        'ad_spends',
         'campaign_items',
         'campaigns',
         'ai_product_suggestions',

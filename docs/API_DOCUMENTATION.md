@@ -851,3 +851,27 @@ Hepsi `users:manage` ister. Fiyatlar yer tutucudur; satış yalnız `PAYMENT_PRO
 
 - `POST /api/v1/imports/products/jobs/from-url` `{ companyId, url }` (`products:write`). Sunucu CSV'yi indirir, kuyruklu içe aktarma (IMP-02) ile aynı yanıtı döner. Yalnız herkese açık `https` (443), yönlendirme yok, 10 sn, IMP-02 boyut sınırı, mağaza başına dakikada 10. Kodlar: `URL_NOT_ALLOWED`, `URL_UNREACHABLE`, `URL_TOO_LARGE`, `URL_NOT_CSV`.
 - Yalnız şablon biçimindeki CSV; HTML sayfası kazıma yok.
+
+## Reklam harcaması (CMP-02)
+
+Yalnız dosyadan içe aktarma (CSV; `.xlsx` tarayıcıda aynı CSV metnine çevrilir). Kanalların reklam API'leri bu görevin kapsamı dışındadır; hiçbir kanala istek gönderilmez.
+
+### POST /api/v1/companies/:companyId/ad-spend/import
+
+`products:write`. Gövde `{ csv, dryRun? }`; `dryRun` varsayılan `true` (hiçbir şey yazılmaz). Sınır: 95.000 bayt, 1000 veri satırı.
+
+Kolonlar: `tarih` (YYYY-AA-GG veya GG.AA.YYYY), `kanal`, `kampanya`, `sku`, `barkod`, `harcama`, `para_birimi` (boşsa TRY). Her satırda `kampanya`, `sku` veya `barkod` dolu olmalıdır.
+
+- `kampanya`, Kampanyalar ekranındaki (CMP-01) aynı kanaldaki, iptal edilmemiş bir kampanyanın adıdır. Aynı adlı birden çok kampanya varsa harcama tarihini kapsayan tek kampanya seçilir.
+- `sku` / `barkod` firmanın aktif varyantıyla eşleşir.
+- `=`, `+`, `-`, `@`, sekme veya CR ile başlayan hücre reddedilir (formül enjeksiyonu).
+- Bir satır bile hatalıysa hiçbir şey yazılmaz; yanıt `errors: [{ row, column, message }]` taşır.
+- Harcamanın kimliği gün + kanal + kampanya + varyanttır. Aynı dosya yeniden yüklenirse harcama çoğalmaz (`unchanged`). Aynı kimlikte farklı tutar veya para birimi öncekinin yerine geçer (`updated`); eski bir dosyayı yeniden yüklemek de yeni tutarı ezer. Dosya içinde aynı kimlik iki kez yer alamaz.
+
+Yanıt: `{ data: { dryRun, rows, errors, created, updated, unchanged } }`. Yazma yapan içe aktarma audit kaydı bırakır (`module: ad-spend`).
+
+### GET /api/v1/companies/:companyId/ad-spend
+
+`products:read`. Sorgu: `page`, `per_page` (en çok 100), `from`, `to`, `channel`, `campaign_id`. Yanıt: satırlar (`date`, `channel`, `amount`, `currency`, `campaign`, `variant`) ve `meta.totals` (süzülen tüm kayıtlar için para birimi başına toplam).
+
+Silme uç noktası yoktur; yanlış yüklenen bir satır `harcama` = 0 ile yeniden yüklenerek sıfırlanır.
