@@ -236,9 +236,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | P2 | INT-02, CAT-06 | 5 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-PZR-02 | Pazarama stok ve fiyat senkronu | P2 | INT-PZR-01, INV-02 | 3 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | P2 | INT-PZR-01, ORD-02 | 5 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | P2 | INT-02, CAT-06 | 5 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-PZR-02 | Pazarama stok ve fiyat senkronu | P2 | INT-PZR-01, INV-02 | 3 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | P2 | INT-PZR-01, ORD-02 | 5 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E6 ÇiçekSepeti
 
@@ -554,9 +554,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | DONE-MERGED (PR #218; arayüz yok, yalnız API — R-37) | 3 | STANDARD | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-12) |
 | IMG-03 | AI arka plan temizleme / beyaz fon | PLANNED | 2 | FAST | Öneri (onay bekliyor) |
-| INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| INT-PZR-02 | Pazarama stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-PZR-02 | Pazarama stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
+| INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-CS-01 | ÇiçekSepeti bağlantısı + ürün/listeleme | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-CS-02 | ÇiçekSepeti stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-CS-03 | ÇiçekSepeti sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |

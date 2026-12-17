@@ -309,7 +309,7 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 ## 4. Sıradaki görevler (2026-12-09)
 
-> **2026-12-17, kullanıcı kararı:** ÇiçekSepeti (INT-CS-01…03) ve Temu (INT-TEMU-01…03) Sürüm C'den şimdilik çıkarıldı ve en sona bırakıldı (toplam 28 iş günü). Görevler silinmedi. Sürüm C'nin pazaryeri kapsamı Pazarama'dır (INT-PZR-01…03). Temu için TR satıcı API erişimi hâlâ doğrulanmadı.
+> **2026-12-17, kullanıcı kararı:** ÇiçekSepeti (INT-CS-01…03), Temu (INT-TEMU-01…03) ve Pazarama (INT-PZR-01…03) Sürüm C'den şimdilik çıkarıldı ve en sona bırakıldı (toplam 41 iş günü). Görevler silinmedi. Sürüm C'de yeni pazaryeri kalmadı. Temu için TR satıcı API erişimi hâlâ doğrulanmadı.
 
 > **2026-12-16, kullanıcı kararı:** Hepsiburada (INT-HB-02, INT-HB-03, INT-HB-01 canlı doğrulaması) ve Amazon TR (INT-AMZ-01…03) plandan şimdilik çıkarıldı ve en sona bırakıldı. Görevler silinmedi. 2027-01-20 açılışı yalnız Trendyol ile. Aşağıdaki kilometre taşlarında Hepsiburada ve Amazon geçen maddeler bu karara tabidir.
 >
