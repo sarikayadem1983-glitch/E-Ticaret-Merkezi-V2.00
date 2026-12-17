@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { captchaConfig } from '@/lib/captcha';
 import { buildCspHeader, generateCspNonce } from '@/lib/csp';
 import { isPageInScope, SCOPE_HOME, scopeForRequestHost } from '@/lib/product-scope';
 
@@ -26,6 +27,7 @@ export function proxy(req: NextRequest) {
     nonce,
     isDev,
     storageEndpoint: process.env.STORAGE_ENDPOINT,
+    captchaProvider: captchaConfig?.provider,
   });
 
   const name = isDev ? 'tm_sid' : '__Host-tm_sid';

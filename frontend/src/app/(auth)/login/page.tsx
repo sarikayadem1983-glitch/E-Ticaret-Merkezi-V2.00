@@ -8,10 +8,12 @@ import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { FormField, fieldAria } from '@/components/form-field';
+import { CaptchaWidget } from '@/components/captcha-widget';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { errorMessage, request } from '@/lib/api';
+import { ApiError, errorMessage, request } from '@/lib/api';
+import { captchaConfig, isCaptchaError } from '@/lib/captcha';
 import { hardNavigate } from '@/lib/navigation';
 
 const schema = z.object({
@@ -39,6 +41,10 @@ function LoginForm() {
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [mfaSubmitting, setMfaSubmitting] = useState(false);
+  // INF-15: the widget appears only after the backend asks for it.
+  const [needsCaptcha, setNeedsCaptcha] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const form = useForm<Values>({ resolver: zodResolver(schema) });
   const { errors, isSubmitting } = form.formState;
@@ -48,7 +54,7 @@ function LoginForm() {
     try {
       const res = await request<{ data: LoginResponseData }>('/api/auth/login', {
         method: 'POST',
-        body: values,
+        body: captchaToken ? { ...values, captchaToken } : values,
       });
       if (res.data?.mfaRequired && res.data.challengeToken) {
         form.resetField('password');
@@ -58,6 +64,11 @@ function LoginForm() {
       }
       hardNavigate(safeNext(params.get('next')));
     } catch (e) {
+      if (captchaConfig && e instanceof ApiError && isCaptchaError(e.code)) {
+        setNeedsCaptcha(true);
+        setCaptchaToken(null);
+        setCaptchaReset((n) => n + 1);
+      }
       setError(errorMessage(e));
     }
   });
@@ -173,11 +184,18 @@ function LoginForm() {
           Şifremi unuttum
         </Link>
       </p>
+      {needsCaptcha && captchaConfig && (
+        <CaptchaWidget
+          config={captchaConfig}
+          onToken={setCaptchaToken}
+          resetKey={captchaReset}
+        />
+      )}
       <Button
         type="submit"
         variant="brand"
         className="h-10 w-full"
-        disabled={isSubmitting}
+        disabled={isSubmitting || (needsCaptcha && !captchaToken)}
       >
         {isSubmitting && <Loader2 className="size-4 animate-spin" />}
         Giriş yap

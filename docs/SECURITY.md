@@ -162,7 +162,7 @@ Production'a çıkmadan önce her madde tamamlanmış ve doğrulanmış olmalıd
 
 - [ ] **Redis yedekliliği:** Rate limiting Redis'e bağlıdır ve Redis kesintisinde giriş kapanır (fail-closed, bkz. §3). Replika + otomatik failover (ör. Redis Sentinel veya yönetilen Redis) kurulmalı, erişilebilirlik izlenmeli ve alarm tanımlanmalı.
 - [x] **CAPTCHA (`INF-15`):** Kayıt (`POST /auth/register`) ve tekrarlanan başarısız girişlerden sonra login (`POST /auth/login`, varsayılan eşik `CAPTCHA_LOGIN_THRESHOLD=3`) için sunucu tarafı CAPTCHA doğrulaması (`CaptchaService`: `CAPTCHA_PROVIDER=none|turnstile|hcaptcha`, `CAPTCHA_SECRET_KEY`). Aktifken fail-closed (`400 CAPTCHA_REQUIRED/CAPTCHA_INVALID`, servis kesintisinde `503 CAPTCHA_UNAVAILABLE`).
-  - **OPS-07 bulgusu (2026-12-16, açık):** yalnız sunucu tarafı var; arayüz ve BFF `captchaToken` göndermiyor. `CAPTCHA_PROVIDER` açılırsa kayıt ve 3 hatadan sonra giriş çalışmaz. Açmadan önce arayüz eklenmeli.
+  - **OPS-07 bulgusu (2026-12-16) kapatıldı (2026-12-17):** arayüz ve BFF `captchaToken` gönderir. `NEXT_PUBLIC_CAPTCHA_PROVIDER` (`turnstile` | `hcaptcha`) ve `NEXT_PUBLIC_CAPTCHA_SITE_KEY` birlikte tanımlıysa kayıt sayfasında widget görünür; giriş sayfasında backend `CAPTCHA_REQUIRED`/`CAPTCHA_INVALID` döndürünce görünür. Değişkenler yoksa davranış değişmez. CSP'ye yalnızca seçili sağlayıcının `frame-src` (ve hCaptcha için `connect-src`) kaynakları eklenir; betik `strict-dynamic` ile nonce'lu paket üzerinden yüklenir. Açmadan önce: backend `CAPTCHA_PROVIDER` + `CAPTCHA_SECRET_KEY` ve frontend site anahtarı aynı sağlayıcı için ayarlanmalı; `NEXT_PUBLIC_*` derleme zamanı değeridir (imaj yeniden derlenir). Gerçek sağlayıcı anahtarıyla tarayıcı doğrulaması yapılmadı.
 - [x] **Sızmış şifre kontrolü (`INF-15`):** Kayıt (`POST /auth/register`) ve şifre sıfırlamada (`RecoveryService.resetPassword`) HIBP Pwned Passwords k-anonymity range API (`PasswordBreachService`, `Add-Padding: true`, yalnızca ilk 5 SHA-1 karakteri gönderilir; `HIBP_CHECK_ENABLED=true`, `HIBP_FAIL_OPEN`). Sızmış şifre `422 PASSWORD_COMPROMISED` ile reddedilir.
 - [ ] **`TRUST_PROXY`:** Production'daki load balancer / reverse proxy adresleriyle ayarlanmalı. Yanlış ayarda tüm istemciler proxy IP'sini paylaşır ve IP bazlı sınırlar herkesi birlikte engeller. Çıkıştan sonra `req.ip`'nin gerçek istemci IP'si olduğu doğrulanmalı.
 - [ ] **Kuyruk Redis'i:** Kuyruk işleri Redis'te durur. AOF kalıcılığı açık olmalı, `maxmemory-policy noeviction` olmalı (aksi halde Redis iş anahtarlarını silebilir), `/health` içindeki `queue: "down"` için alarm tanımlanmalı.
@@ -442,7 +442,6 @@ Kapatılanlar:
 Açık (LOW / orta bağımlılık):
 
 - ORTA (kalıntı): henüz 2FA kurmamış bir yöneticinin parolasını ele geçiren kişi kendi doğrulayıcısını kurup erişebilir. 2026-12-16: 2FA açılınca hesap sahibine e-posta uyarısı gider (fark edilir, engellenmez); kurulumda e-posta kodu hâlâ eklenebilir.
-- CAPTCHA arayüzü yok (yukarıda).
 - Rapor dışa aktarma/içe aktarma için kullanıcı başına sınır ve konteyner bellek sınırı yok.
 - `HSTS_MAX_AGE` yayın sonrası yükseltilecek; `images.yml` PR derlemelerine `packages: write` veriyor.
 - Frontend `exceljs` zincirinde 2 yüksek + 5 orta `npm audit` bulgusu: yalnız tarayıcıda `xlsx.load` kullanılıyor, etkilenen `unzipper` yolu çalışmıyor; güvenli sürüm derlemeyi kırdığı için yükseltilmedi (kabul edilen risk).

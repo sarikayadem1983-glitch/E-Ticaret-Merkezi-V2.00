@@ -7,11 +7,13 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { FormField, fieldAria } from '@/components/form-field';
+import { CaptchaWidget } from '@/components/captcha-widget';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ApiError, errorMessage, request } from '@/lib/api';
+import { captchaConfig } from '@/lib/captcha';
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy-notice';
 
 const schema = z.object({
@@ -59,6 +61,8 @@ const FIELDS: {
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { privacyAccepted: false as unknown as true },
@@ -78,6 +82,7 @@ export default function RegisterPage() {
           email,
           password,
           privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+          ...(captchaToken ? { captchaToken } : {}),
         },
       });
       setSentTo(values.email);
@@ -90,6 +95,10 @@ export default function RegisterPage() {
             form.setError(d.field as keyof Values, { message: d.message });
           }
         }
+      }
+      if (captchaConfig) {
+        setCaptchaToken(null);
+        setCaptchaReset((n) => n + 1);
       }
       setError(errorMessage(e));
     }
@@ -194,11 +203,18 @@ export default function RegisterPage() {
             </p>
           )}
         </div>
+        {captchaConfig && (
+          <CaptchaWidget
+            config={captchaConfig}
+            onToken={setCaptchaToken}
+            resetKey={captchaReset}
+          />
+        )}
         <Button
           type="submit"
           variant="brand"
           className="h-10 w-full"
-          disabled={isSubmitting}
+          disabled={isSubmitting || (!!captchaConfig && !captchaToken)}
         >
           {isSubmitting && <Loader2 className="size-4 animate-spin" />}
           Hesap oluştur

@@ -10,6 +10,8 @@ const FIELDS = [
   'password',
   // OPS-05: the accepted privacy notice version; the backend refuses any other.
   'privacyNoticeVersion',
+  // INF-15: only present when a CAPTCHA provider is configured.
+  'captchaToken',
 ] as const;
 
 /**
@@ -25,6 +27,10 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.response;
     const input = (parsed.body ?? {}) as Record<string, unknown>;
     const body = Object.fromEntries(FIELDS.map((f) => [f, input[f]]));
+    // INF-15: a token must be a bounded string; anything else is dropped (backend validates too).
+    if (typeof body.captchaToken !== 'string' || body.captchaToken.length > 4096) {
+      delete body.captchaToken;
+    }
 
     const res = await backendFetch('auth/register', {
       method: 'POST',
