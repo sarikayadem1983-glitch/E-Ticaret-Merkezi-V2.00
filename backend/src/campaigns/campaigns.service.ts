@@ -228,6 +228,38 @@ export class CampaignsService {
     });
   }
 
+  /**
+   * For other modules (CMP-03): campaigns that have started (active or ended) with their
+   * items, newest first; one campaign when `campaignId` is given. Read-only, no permission
+   * check: the caller has already checked the company permission.
+   */
+  adviceSources(companyId: string, campaignId: string | undefined, limit: number) {
+    return this.prisma.campaign.findMany({
+      where: {
+        companyId,
+        ...(campaignId ? { id: campaignId } : {}),
+        status: { in: ['active', 'ended'] },
+      },
+      select: {
+        id: true,
+        name: true,
+        channel: true,
+        startsAt: true,
+        endsAt: true,
+        items: {
+          select: {
+            variantId: true,
+            originalAmount: true,
+            campaignAmount: true,
+            currency: true,
+          },
+        },
+      },
+      orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
+      take: limit,
+    });
+  }
+
   /** For other modules' lists (CMP-02): campaign id to name. */
   async namesByIds(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
