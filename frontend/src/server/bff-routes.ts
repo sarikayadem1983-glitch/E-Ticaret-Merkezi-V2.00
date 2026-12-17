@@ -323,6 +323,13 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: new RegExp(`^purchasing/orders/${UUID}$`) },
   { method: 'POST', path: new RegExp(`^purchasing/orders/${UUID}/receipts$`), body: true },
   { method: 'POST', path: new RegExp(`^purchasing/orders/${UUID}/cancel$`) },
+  // AIE-03: price rules; nothing changes without an approval (products:write, checked by backend).
+  { method: 'GET', path: /^automations\/rules$/, query: ['company_id'] },
+  { method: 'POST', path: /^automations\/rules$/, body: true },
+  { method: 'PATCH', path: new RegExp(`^automations/rules/${UUID}$`), body: true },
+  { method: 'POST', path: new RegExp(`^automations/rules/${UUID}/evaluate$`) },
+  { method: 'GET', path: /^automations\/suggestions$/, query: ['company_id', 'status'] },
+  { method: 'POST', path: new RegExp(`^automations/suggestions/${UUID}/(approve|reject)$`) },
   // CMP-01: channel campaigns (products:read / products:write, checked by backend).
   {
     method: 'GET',

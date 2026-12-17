@@ -5,6 +5,7 @@ import { EnvValidationCheck } from './config/env.validation.js';
 import { AdSpendModule } from './ad-spend/ad-spend.module.js';
 import { AiEngineModule } from './ai-engine/ai-engine.module.js';
 import { AiUploadModule } from './ai-upload/ai-upload.module.js';
+import { AutomationsModule } from './automations/automations.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
@@ -46,6 +47,7 @@ import { PlatformModule } from './platform/platform.module.js';
     DatabaseModule,
     AuditModule,
     AuthModule,
+    AutomationsModule,
     PlatformModule,
     CompaniesModule,
     CatalogModule,

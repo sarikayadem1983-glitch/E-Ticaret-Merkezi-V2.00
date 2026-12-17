@@ -215,16 +215,18 @@ export class InventoryService {
    * clamped per warehouse (max(0, on hand − reserved)) before summing, so a
    * negative row never hides stock elsewhere. Variants WITHOUT any stock row
    * are absent (unknown stock is never reported as 0). Returns null when the
-   * company keeps no stock. No user check.
+   * company keeps no stock. No user check. `db`: read inside the caller's transaction.
    */
   async availableTotals(
     companyId: string,
     variantIds: string[],
+    db?: PrismaTx,
   ): Promise<Map<string, number> | null> {
-    if ((await this.prisma.warehouse.count({ where: { companyId } })) === 0) {
+    const client = (db ?? this.prisma) as PrismaTx;
+    if ((await client.warehouse.count({ where: { companyId } })) === 0) {
       return null;
     }
-    const rows = await this.prisma.stockLevel.findMany({
+    const rows = await client.stockLevel.findMany({
       where: { companyId, variantId: { in: variantIds } },
       select: { variantId: true, onHand: true, reserved: true },
     });

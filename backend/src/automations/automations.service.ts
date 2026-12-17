@@ -1,0 +1,437 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AccessService } from '../access/access.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthUser } from '../auth/decorators.js';
+import { money } from '../catalog/pricing.js';
+import { ProductsService } from '../catalog/products.service.js';
+import { CompaniesService } from '../companies/companies.service.js';
+import {
+  InjectPrisma,
+  type TenantPrismaClient,
+} from '../database/prisma.service.js';
+import type { PrismaTx } from '../database/prisma.types.js';
+import type {
+  AutomationRule,
+  AutomationSuggestion,
+} from '../generated/prisma/client.js';
+import { InventoryService } from '../inventory/inventory.service.js';
+import { TenantContext } from '../tenancy/tenant-context.js';
+import type {
+  CreateRuleDto,
+  ListRulesQuery,
+  ListSuggestionsQuery,
+} from './automations.dto.js';
+import { proposePrice, type StockOperator, stockMatches } from './rule-math.js';
+
+export const READ = 'products:read';
+export const WRITE = 'products:write';
+
+const MODULE = 'automations';
+const RULE = 'AutomationRule';
+const SUGGESTION = 'AutomationSuggestion';
+/** Variants read per evaluation step. */
+const PAGE = 500;
+
+const notFound = (what: string) =>
+  new NotFoundException({ code: 'NOT_FOUND', message: `${what} bulunamadı` });
+const conflict = (code: string, message: string) =>
+  new ConflictException({ code, message });
+const notPending = () =>
+  conflict('SUGGESTION_NOT_PENDING', 'Öneri artık onay beklemiyor');
+
+const toRule = (r: AutomationRule) => ({ ...r, percent: money(r.percent) });
+const toSuggestion = (s: AutomationSuggestion) => ({
+  ...s,
+  listAmount: money(s.listAmount),
+  currentAmount: s.currentAmount === null ? null : money(s.currentAmount),
+  proposedAmount: money(s.proposedAmount),
+});
+
+/**
+ * AIE-03: deterministic price rules. Evaluating only writes suggestions; a
+ * price changes only when a member with products:write approves one. Prices and
+ * stock are read and written through the catalog and inventory services.
+ */
+@Injectable()
+export class AutomationsService {
+  constructor(
+    @InjectPrisma() private readonly prisma: TenantPrismaClient,
+    private readonly access: AccessService,
+    private readonly audit: AuditService,
+    private readonly companies: CompaniesService,
+    private readonly products: ProductsService,
+    private readonly inventory: InventoryService,
+  ) {}
+
+  private async assertPermission(
+    user: AuthUser,
+    companyId: string,
+    what: string,
+  ) {
+    try {
+      await this.access.assertCompanyPermission(user, companyId, WRITE);
+    } catch (error) {
+      if (error instanceof NotFoundException) throw notFound(what);
+      throw error;
+    }
+  }
+
+  /** A tenant role passes the permission check for any id, so the company must exist here. */
+  private async assertActiveCompany(companyId: string) {
+    if ((await this.companies.activeByIds([companyId])).length > 0) return;
+    if ((await this.companies.namesByIds([companyId])).has(companyId)) {
+      throw conflict('COMPANY_INACTIVE', 'Firma pasif');
+    }
+    throw notFound('Firma');
+  }
+
+  /** Company filter of the member's readable records. */
+  private async readable(user: AuthUser, companyId?: string) {
+    const scope = await this.access.companyScope(user, READ);
+    if (scope === null) return companyId ? { companyId } : {};
+    return {
+      companyId: {
+        in: companyId ? scope.filter((id) => id === companyId) : scope,
+      },
+    };
+  }
+
+  /** The rule, if the member may change it (other tenant or no role → 404). */
+  private async writableRule(user: AuthUser, id: string) {
+    const rule = await this.prisma.automationRule.findFirst({ where: { id } });
+    if (!rule) throw notFound('Kural');
+    await this.assertPermission(user, rule.companyId, 'Kural');
+    return rule;
+  }
+
+  async listRules(user: AuthUser, q: ListRulesQuery) {
+    const rows = await this.prisma.automationRule.findMany({
+      where: await this.readable(user, q.company_id),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+    return { data: rows.map(toRule) };
+  }
+
+  async createRule(user: AuthUser, dto: CreateRuleDto) {
+    await this.assertPermission(user, dto.companyId, 'Firma');
+    await this.assertActiveCompany(dto.companyId);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.automationRule.create({
+        data: {
+          tenantId: TenantContext.requireTenantId(),
+          companyId: dto.companyId,
+          name: dto.name,
+          channel: dto.channel,
+          stockOperator: dto.stockOperator,
+          stockThreshold: dto.stockThreshold,
+          percent: dto.percent,
+          createdBy: user.sub,
+        },
+      });
+      await this.audit.record(
+        {
+          action: 'CREATE',
+          module: MODULE,
+          entityType: RULE,
+          entityId: created.id,
+          after: toRule(created),
+        },
+        tx,
+      );
+      return created;
+    });
+    return { data: toRule(row) };
+  }
+
+  async setActive(user: AuthUser, id: string, isActive: boolean) {
+    await this.writableRule(user, id);
+    // Same serializable transaction as approvals: they cannot interleave.
+    const row = await this.products.priceTransaction(async (tx) => {
+      const changed = await tx.automationRule.updateMany({
+        where: { id, isActive: !isActive },
+        data: { isActive },
+      });
+      if (changed.count > 0) {
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: RULE,
+            entityId: id,
+            before: { isActive: !isActive },
+            after: { isActive },
+          },
+          tx,
+        );
+      }
+      return tx.automationRule.findFirstOrThrow({ where: { id } });
+    });
+    return { data: toRule(row) };
+  }
+
+  /**
+   * Replaces the rule's pending suggestions with what the rule proposes now.
+   * Changes no price or stock.
+   */
+  async evaluate(user: AuthUser, id: string) {
+    const rule = await this.writableRule(user, id);
+    const inactive = () => conflict('RULE_INACTIVE', 'Kural kapalı');
+    if (!rule.isActive) throw inactive();
+    await this.assertActiveCompany(rule.companyId);
+    const untracked = () =>
+      conflict('STOCK_NOT_TRACKED', 'Firmanın deposu yok; stok izlenmiyor');
+    if ((await this.inventory.availableTotals(rule.companyId, [])) === null) {
+      throw untracked();
+    }
+
+    const tenantId = TenantContext.requireTenantId();
+    const skipped = {
+      noListPrice: 0,
+      noStock: 0,
+      notMatched: 0,
+      unchanged: 0,
+      guard: 0,
+      currency: 0,
+    };
+    const found: {
+      tenantId: string;
+      companyId: string;
+      ruleId: string;
+      variantId: string;
+      channel: string;
+      listAmount: string;
+      currentAmount: string | null;
+      proposedAmount: string;
+      currency: string;
+      stockAvailable: number;
+    }[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const page = await this.products.priceBasis(
+        rule.companyId,
+        rule.channel,
+        PAGE,
+        after,
+      );
+      if (page.length === 0) break;
+      after = page[page.length - 1].variantId;
+      const stock = await this.inventory.availableTotals(
+        rule.companyId,
+        page.map((v) => v.variantId),
+      );
+      if (stock === null) throw untracked();
+      for (const { variantId, list, current } of page) {
+        // Unknown stock is never treated as 0.
+        const available = stock.get(variantId);
+        if (!list) skipped.noListPrice += 1;
+        else if (available === undefined) skipped.noStock += 1;
+        else if (
+          !stockMatches(
+            rule.stockOperator as StockOperator,
+            rule.stockThreshold,
+            available,
+          )
+        ) {
+          skipped.notMatched += 1;
+        } else {
+          const proposal = proposePrice(list, current, money(rule.percent));
+          if ('skip' in proposal) skipped[proposal.skip] += 1;
+          else {
+            found.push({
+              tenantId,
+              companyId: rule.companyId,
+              ruleId: rule.id,
+              variantId,
+              channel: rule.channel,
+              listAmount: list.amount,
+              currentAmount: current?.amount ?? null,
+              proposedAmount: proposal.amount,
+              currency: list.currency,
+              stockAvailable: available,
+            });
+          }
+        }
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // The row lock puts concurrent evaluations of one rule in a queue.
+      const locked = await tx.automationRule.update({
+        where: { id: rule.id },
+        data: { lastEvaluatedAt: new Date() },
+        select: { isActive: true },
+      });
+      if (!locked.isActive) throw inactive();
+      await tx.automationSuggestion.updateMany({
+        where: { ruleId: rule.id, status: 'pending' },
+        data: { status: 'stale', decidedAt: new Date() },
+      });
+      if (found.length > 0) {
+        await tx.automationSuggestion.createMany({ data: found });
+      }
+    });
+    return { data: { created: found.length, skipped } };
+  }
+
+  async listSuggestions(user: AuthUser, q: ListSuggestionsQuery) {
+    const rows = await this.prisma.automationSuggestion.findMany({
+      where: {
+        ...(await this.readable(user, q.company_id)),
+        status: q.status ?? 'pending',
+      },
+      include: { rule: { select: { name: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+    const labels = await this.products.variantLabels([
+      ...new Set(rows.map((r) => r.variantId)),
+    ]);
+    return {
+      data: rows.map(({ rule, ...s }) => ({
+        ...toSuggestion(s),
+        ruleName: rule.name,
+        sku: labels.get(s.variantId)?.sku ?? null,
+        productName: labels.get(s.variantId)?.name ?? null,
+      })),
+    };
+  }
+
+  private async assertWritableSuggestion(user: AuthUser, id: string) {
+    const row = await this.prisma.automationSuggestion.findFirst({
+      where: { id },
+      select: { companyId: true },
+    });
+    if (!row) throw notFound('Öneri');
+    await this.assertPermission(user, row.companyId, 'Öneri');
+  }
+
+  /** Moves a pending suggestion to `status`; false when it is not pending. */
+  private async claim(
+    tx: PrismaTx,
+    id: string,
+    status: 'applied' | 'rejected',
+    userId: string,
+  ): Promise<boolean> {
+    const { count } = await tx.automationSuggestion.updateMany({
+      where: { id, status: 'pending' },
+      data: { status, decidedBy: userId, decidedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  private recordDecision(tx: PrismaTx, id: string, after: object) {
+    return this.audit.record(
+      {
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: SUGGESTION,
+        entityId: id,
+        before: { status: 'pending' },
+        after,
+      },
+      tx,
+    );
+  }
+
+  /** Everything the suggestion was computed from must still hold; then the price is written. */
+  private async applyIfCurrent(
+    tx: PrismaTx,
+    s: AutomationSuggestion,
+    userId: string,
+  ): Promise<boolean> {
+    const rule = await tx.automationRule.findFirst({
+      where: { id: s.ruleId },
+    });
+    if (!rule?.isActive) return false;
+    const [company] = await this.companies.activeByIds([s.companyId], tx);
+    if (!company) return false;
+    const stock = await this.inventory.availableTotals(
+      s.companyId,
+      [s.variantId],
+      tx,
+    );
+    const available = stock?.get(s.variantId);
+    if (
+      available === undefined ||
+      !stockMatches(
+        rule.stockOperator as StockOperator,
+        rule.stockThreshold,
+        available,
+      )
+    ) {
+      return false;
+    }
+    const amounts = toSuggestion(s);
+    const outcome = await this.products.applyRulePrice(tx, {
+      companyId: s.companyId,
+      variantId: s.variantId,
+      channel: s.channel,
+      listAmount: amounts.listAmount,
+      currentAmount: amounts.currentAmount,
+      currency: s.currency,
+      amount: amounts.proposedAmount,
+      actorUserId: userId,
+    });
+    return outcome === 'applied';
+  }
+
+  /** Idempotent; safe under concurrent approval (serializable, claimed once). */
+  async approve(user: AuthUser, id: string) {
+    await this.assertWritableSuggestion(user, id);
+    const result = await this.products.priceTransaction(async (tx) => {
+      const claimed = await this.claim(tx, id, 'applied', user.sub);
+      const s = await tx.automationSuggestion.findFirstOrThrow({
+        where: { id },
+      });
+      if (!claimed) {
+        if (s.status === 'applied') return s;
+        throw notPending();
+      }
+      if (!(await this.applyIfCurrent(tx, s, user.sub))) {
+        // Commit the mark; the error is raised after the transaction.
+        await tx.automationSuggestion.update({
+          where: { id },
+          data: { status: 'stale' },
+        });
+        await this.recordDecision(tx, id, { status: 'stale' });
+        return null;
+      }
+      const { channel, variantId, currentAmount, proposedAmount } =
+        toSuggestion(s);
+      await this.recordDecision(tx, id, {
+        status: 'applied',
+        variantId,
+        channel,
+        previousAmount: currentAmount,
+        amount: proposedAmount,
+      });
+      return s;
+    });
+    if (!result) {
+      throw conflict(
+        'SUGGESTION_STALE',
+        'Fiyat, stok veya kural değişti; kuralı yeniden değerlendirin',
+      );
+    }
+    return { data: toSuggestion(result) };
+  }
+
+  async reject(user: AuthUser, id: string) {
+    await this.assertWritableSuggestion(user, id);
+    const result = await this.products.priceTransaction(async (tx) => {
+      const claimed = await this.claim(tx, id, 'rejected', user.sub);
+      const s = await tx.automationSuggestion.findFirstOrThrow({
+        where: { id },
+      });
+      if (claimed) await this.recordDecision(tx, id, { status: 'rejected' });
+      else if (s.status !== 'rejected') throw notPending();
+      return s;
+    });
+    return { data: toSuggestion(result) };
+  }
+}

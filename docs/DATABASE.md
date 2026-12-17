@@ -292,3 +292,7 @@ Migration `20261216100000_cmp02_ad_spend`. Yalnız ekleme; dev veritabanına uyg
 - `ad_spends`: `tenant_id`, `company_id`, `channel`, `spend_date` (DATE), `campaign_id` (NULL olabilir), `variant_id` (NULL olabilir), `amount NUMERIC(12,2)`, `currency` (TRY/USD/EUR), `imported_by`. Bileşik FK'lar `companies`, `campaigns`, `product_variants` tablolarına (ON DELETE RESTRICT). CHECK: kampanya veya varyant dolu, `amount >= 0`.
 - Yinelenen harcama engeli: `(tenant_id, company_id, channel, spend_date, campaign_id, variant_id)` üzerinde `NULLS NOT DISTINCT` tekil indeks (yalnız SQL; Prisma şeması bunu gösteremez).
 - `tm_app` için `DELETE` kapalı. Geri dönüş: `down.sql` (tabloda satır varsa durur).
+
+## AIE-03 otomasyon kuralları (2026-12-16)
+
+`automation_rules` (firma, kanal, stok koşulu, yüzde, açık/kapalı) ve `automation_suggestions` (kural, varyant, liste/mevcut/önerilen fiyat, durum, karar veren). Composite tenant yabancı anahtarları; `CHECK`: yüzde -50…100, kanal ≠ `list`, eşik ≥ 0, tutarlar > 0. Kısmi tekil indeks `(tenant_id, rule_id, variant_id) WHERE status = 'pending'`. `tm_app`: yalnız `SELECT, INSERT, UPDATE`. Migration `20261216110000_aie03_automation_rules` (geri alma: `down.sql`).
