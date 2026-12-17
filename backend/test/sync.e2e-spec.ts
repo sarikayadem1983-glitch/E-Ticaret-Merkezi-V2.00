@@ -594,6 +594,16 @@ describe('Sync engine (e2e, INT-02)', () => {
       expect(calls).toBe(0);
       expect(await row(id)).toMatchObject({ status: 'queued', attempts: 0 });
 
+      // A real orphan is old: a queued row younger than the retry grace is treated as live.
+      const aging = ownerPool();
+      try {
+        await aging.query(
+          `UPDATE sync_jobs SET updated_at = now() - interval '5 minutes' WHERE id = $1`,
+          [id],
+        );
+      } finally {
+        await aging.end();
+      }
       await http()
         .post(jobsUrl(companyA, accountA, `/${id}/retry`))
         .set(bearer(tokenA))
