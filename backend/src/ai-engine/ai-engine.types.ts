@@ -58,6 +58,10 @@ export const AI_INPUT_LIMITS = {
   maxHints: 500,
   maxCategories: 200,
   maxImageBytes: 10 * 1024 * 1024,
+  maxQuestion: 500,
+  maxFacts: 40,
+  maxFactLength: 200,
+  maxAnswer: 1000,
 } as const;
 
 export interface AiUsageMetrics {
@@ -183,3 +187,24 @@ export type BackgroundCleanResult =
       usage: AiUsageMetrics;
     }
   | { status: 'needs-provider'; reason: string; provider: AiProviderCode };
+
+/** Shown whenever the supplied facts cannot answer the question. */
+export const NO_INFO_ANSWER = 'Bu bilgi elimdeki verilerde yok.';
+
+export interface AnswerQuestionInput {
+  /** Optional caller assertion; if provided, must match active TenantContext. */
+  tenantId?: string;
+  question: string;
+  /** Plain-text facts built by the calling module; the engine never reads other modules. */
+  facts: string[];
+}
+
+export interface AnswerQuestionResult {
+  answer: string;
+  factsUsed: number;
+  provider: AiProviderCode;
+  model: string;
+  usage: AiUsageMetrics;
+  injectionDetected: boolean;
+  redactedFieldCount: number;
+}

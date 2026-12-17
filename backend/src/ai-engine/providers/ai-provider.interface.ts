@@ -66,6 +66,16 @@ export type ProviderBackgroundOutput =
     }
   | { status: 'needs-provider'; reason: string; usage: AiUsageMetrics };
 
+export interface SanitizedQuestionInput {
+  question: string;
+  facts: string[];
+}
+
+export interface ProviderAnswerOutput {
+  answer: string;
+  usage: AiUsageMetrics;
+}
+
 /**
  * Provider error carrying whether the reserved quota slot may be refunded.
  * Only definitely-unreached calls (connection refused/DNS, 401, 403, 429) set
@@ -97,4 +107,6 @@ export interface AiProvider {
   cleanBackground(
     input: SanitizedBackgroundInput,
   ): Promise<ProviderBackgroundOutput>;
+  /** AIE-02: answers only from the given facts; says so when they do not contain the answer. */
+  answerQuestion(input: SanitizedQuestionInput): Promise<ProviderAnswerOutput>;
 }
