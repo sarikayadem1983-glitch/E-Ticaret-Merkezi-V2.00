@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CAPTCHA_SCRIPT, type CaptchaConfig } from '@/lib/captcha';
 
 interface Api {
@@ -57,6 +57,7 @@ export function CaptchaWidget({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const cb = useRef(onToken);
   useEffect(() => {
     cb.current = onToken;
@@ -75,7 +76,10 @@ export function CaptchaWidget({
           'error-callback': () => cb.current(null),
         });
       })
-      .catch(() => cb.current(null));
+      .catch(() => {
+        setFailed(true);
+        cb.current(null);
+      });
     return () => {
       cancelled = true;
       const api = config.provider === 'turnstile' ? window.turnstile : window.hcaptcha;
@@ -91,5 +95,14 @@ export function CaptchaWidget({
     cb.current(null);
   }, [resetKey, config.provider]);
 
-  return <div ref={box} data-testid="captcha-widget" className="min-h-[65px]" />;
+  return (
+    <div>
+      <div ref={box} data-testid="captcha-widget" className="min-h-[65px]" />
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          Doğrulama yüklenemedi. Sayfayı yenileyin veya reklam engelleyiciyi kapatın.
+        </p>
+      )}
+    </div>
+  );
 }
