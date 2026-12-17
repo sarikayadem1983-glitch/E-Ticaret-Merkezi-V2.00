@@ -95,6 +95,22 @@ export class ExtractImageAttributesDto {
   hints?: string;
 }
 
+/** IMG-03: white-background version of a product image (preview, or added as a new image). */
+export class CleanBackgroundDto {
+  @IsUUID('4')
+  productId!: string;
+
+  /** Optional specific image of productId; defaults to the primary image. */
+  @IsOptional()
+  @IsUUID('4')
+  imageId?: string;
+
+  /** false (default): preview only. true: add the result as a NEW image; the original is kept. */
+  @IsOptional()
+  @IsBoolean()
+  apply?: boolean;
+}
+
 /** AIU-02: Apply user-confirmed image attributes to the product. */
 export class ApplyImageAttributesDto {
   @IsUUID('4')

@@ -19,6 +19,7 @@ import {
 import { TenantContext } from '../tenancy/tenant-context.js';
 import type {
   ApplyImageAttributesDto,
+  CleanBackgroundDto,
   ApplySuggestionDto,
   BulkEnrichDto,
   ExtractImageAttributesDto,
@@ -351,6 +352,69 @@ export class AiUploadService {
         productId: product.id,
         imageId: image.id,
         ...extracted,
+      },
+    };
+  }
+
+  /**
+   * IMG-03: white-background version of a product image. Rule based, no external call.
+   * Preview by default; with `apply` the result is added as a NEW image (the original stays).
+   */
+  async cleanBackground(user: AuthUser, companyId: string, dto: CleanBackgroundDto) {
+    await this.access.assertCompanyPermission(user, companyId, 'products:write');
+    const tenantId = TenantContext.requireTenantId();
+    const product = await this.productContext(companyId, dto.productId);
+    const image = await this.images.readForAnalysis(user, product.id, dto.imageId);
+
+    const result = await this.aiEngine.cleanBackground({
+      tenantId,
+      imageBytes: image.bytes,
+      contentType: image.contentType,
+    });
+    if (result.status === 'needs-provider') {
+      return {
+        data: {
+          status: 'needs-provider' as const,
+          reason: result.reason,
+          provider: result.provider,
+          applied: false,
+        },
+      };
+    }
+
+    let newImageId: string | undefined;
+    if (dto.apply === true) {
+      const created = (await this.images.upload(
+        user,
+        product.id,
+        undefined,
+        result.image,
+      )) as { id?: string; data?: { id?: string } };
+      newImageId = created?.id ?? created?.data?.id;
+    }
+    await this.audit.record({
+      action: 'CREATE',
+      module: MODULE,
+      entityType: 'AiBackgroundClean',
+      entityId: image.id,
+      actorUserId: user.sub,
+      after: {
+        productId: product.id,
+        sourceImageId: image.id,
+        applied: dto.apply === true,
+        newImageId: newImageId ?? null,
+      },
+    });
+    return {
+      data: {
+        status: 'ready' as const,
+        sourceImageId: image.id,
+        contentType: result.contentType,
+        width: result.width,
+        height: result.height,
+        applied: dto.apply === true,
+        newImageId: newImageId ?? null,
+        previewBase64: dto.apply === true ? undefined : result.image.toString('base64'),
       },
     };
   }

@@ -9,6 +9,8 @@ import {
   AI_INPUT_LIMITS,
   LOW_CONFIDENCE_THRESHOLD,
   type AiQuotaSnapshot,
+  type BackgroundCleanInput,
+  type BackgroundCleanResult,
   type ExtractedAttributeItem,
   type ImageAttributeExtractionInput,
   type ImageAttributeExtractionResult,
@@ -426,6 +428,58 @@ export class AiEngineService {
       injectionDetected,
       redactedFieldCount,
       usage: raw.usage,
+    };
+  }
+
+  /**
+   * IMG-03: white-background version of an image. One quota slot is reserved
+   * first; when the provider cannot do the job (`needs-provider`) the slot is
+   * given back. The caller keeps the original: this returns new bytes only.
+   */
+  async cleanBackground(
+    input: BackgroundCleanInput,
+  ): Promise<BackgroundCleanResult> {
+    const activeTenantId = TenantContext.requireTenantId();
+    assertTenantPayloadIsolation(activeTenantId, {
+      tenantId: input.tenantId,
+      texts: [],
+    });
+    if (input.imageBytes.byteLength > AI_INPUT_LIMITS.maxImageBytes) {
+      throw new UnprocessableEntityException({
+        code: 'AI_IMAGE_TOO_LARGE',
+        message: 'Görsel boyutu AI analiz sınırını aşıyor',
+      });
+    }
+    const period = await this.quota.reserveSlotOrThrow();
+    let out;
+    try {
+      out = await this.provider.cleanBackground({
+        imageBytes: input.imageBytes,
+        contentType: input.contentType,
+      });
+    } catch (err) {
+      return await this.handleProviderError(period, err);
+    }
+    if (out.status === 'needs-provider') {
+      await this.quota.releaseSlot(period).catch(() => {});
+      return {
+        status: 'needs-provider',
+        reason: out.reason,
+        provider: this.provider.code,
+      };
+    }
+    await this.quota.recordUsage(period, {
+      promptTokens: out.usage.promptTokens,
+      completionTokens: out.usage.completionTokens,
+      estimatedCostKurus: out.usage.estimatedCostKurus,
+    });
+    return {
+      status: 'ready',
+      image: out.image,
+      contentType: out.contentType,
+      width: out.width,
+      height: out.height,
+      usage: out.usage,
     };
   }
 }

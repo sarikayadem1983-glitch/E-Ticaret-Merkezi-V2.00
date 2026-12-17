@@ -49,6 +49,23 @@ export interface ProviderImageAttributeOutput {
   usage: AiUsageMetrics;
 }
 
+export interface SanitizedBackgroundInput {
+  imageBytes: Buffer;
+  contentType: string;
+}
+
+/** IMG-03: `needs-provider` = this provider cannot do it offline; nothing was charged. */
+export type ProviderBackgroundOutput =
+  | {
+      status: 'ready';
+      image: Buffer;
+      contentType: 'image/jpeg';
+      width: number;
+      height: number;
+      usage: AiUsageMetrics;
+    }
+  | { status: 'needs-provider'; reason: string; usage: AiUsageMetrics };
+
 /**
  * Provider error carrying whether the reserved quota slot may be refunded.
  * Only definitely-unreached calls (connection refused/DNS, 401, 403, 429) set
@@ -76,4 +93,8 @@ export interface AiProvider {
   extractImageAttributes(
     input: SanitizedImageAttributeInput,
   ): Promise<ProviderImageAttributeOutput>;
+  /** IMG-03: white-background version of a product image. Never returns the original's bytes unchanged as a result. */
+  cleanBackground(
+    input: SanitizedBackgroundInput,
+  ): Promise<ProviderBackgroundOutput>;
 }

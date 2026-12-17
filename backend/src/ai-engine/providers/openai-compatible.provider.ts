@@ -5,8 +5,10 @@ import { sanitizeAiOutput, truncateAtWord } from '../ai-guard.js';
 import {
   AiProviderCallError,
   type AiProvider,
+  type ProviderBackgroundOutput,
   type ProviderCopyOutput,
   type ProviderImageAttributeOutput,
+  type SanitizedBackgroundInput,
   type SanitizedCopyInput,
   type SanitizedImageAttributeInput,
 } from './ai-provider.interface.js';
@@ -384,6 +386,23 @@ export class OpenAiCompatibleAiProvider implements AiProvider {
         estimatedCostKurus,
       },
     };
+  }
+
+  /** IMG-03: the remote model has no image-editing call here; the caller is told so. */
+  cleanBackground(
+    _input: SanitizedBackgroundInput,
+  ): Promise<ProviderBackgroundOutput> {
+    return Promise.resolve({
+      status: 'needs-provider',
+      reason: 'Bu sağlayıcı arka plan temizleme sunmuyor',
+      usage: {
+        provider: this.code,
+        model: 'none',
+        promptTokens: 0,
+        completionTokens: 0,
+        estimatedCostKurus: 0,
+      },
+    });
   }
 
   async extractImageAttributes(

@@ -163,3 +163,23 @@ export interface ImageAttributeExtractionResult {
   redactedFieldCount: number;
   usage: AiUsageMetrics;
 }
+
+export interface BackgroundCleanInput {
+  /** Optional caller assertion; if provided, must match active TenantContext. */
+  tenantId?: string;
+  /** Raw image bytes read by the caller module; `ai-engine` never touches storage. */
+  imageBytes: Buffer;
+  contentType: string;
+}
+
+/** IMG-03. `needs-provider`: the active provider cannot do this offline; no quota is kept. */
+export type BackgroundCleanResult =
+  | {
+      status: 'ready';
+      image: Buffer;
+      contentType: 'image/jpeg';
+      width: number;
+      height: number;
+      usage: AiUsageMetrics;
+    }
+  | { status: 'needs-provider'; reason: string; provider: AiProviderCode };

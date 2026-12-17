@@ -4,7 +4,9 @@ import { truncateAtWord } from '../ai-guard.js';
 import type {
   AiProvider,
   ProviderCopyOutput,
+  ProviderBackgroundOutput,
   ProviderImageAttributeOutput,
+  SanitizedBackgroundInput,
   SanitizedCopyInput,
   SanitizedImageAttributeInput,
 } from './ai-provider.interface.js';
@@ -490,6 +492,136 @@ export class RuleAiProvider implements AiProvider {
         completionTokens,
         estimatedCostKurus,
       },
+    };
+  }
+
+  /**
+   * IMG-03: rule-based white background. Works only when the picture has a flat,
+   * uniform backdrop reachable from its edges; anything else needs a real provider.
+   * Pure image maths: no network call, no cost.
+   */
+  async cleanBackground(
+    input: SanitizedBackgroundInput,
+  ): Promise<ProviderBackgroundOutput> {
+    const free = {
+      provider: this.code,
+      model: 'rule-background-v1',
+      promptTokens: 0,
+      completionTokens: 0,
+      estimatedCostKurus: 0,
+    };
+    const needs = (reason: string): ProviderBackgroundOutput => ({
+      status: 'needs-provider',
+      reason,
+      usage: free,
+    });
+    const MAX_SIDE = 2000;
+    const TOLERANCE = 28;
+    const EDGE_SHARE = 0.85;
+
+    let raw: { data: Buffer; info: { width: number; height: number } };
+    try {
+      raw = await sharp(input.imageBytes)
+        .rotate()
+        .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    } catch {
+      return needs('Görsel okunamadı; AI sağlayıcısı gerekir');
+    }
+    const { data, info } = raw;
+    const { width: w, height: h } = info;
+    if (w < 8 || h < 8) return needs('Görsel çok küçük');
+    const px = (x: number, y: number) => (y * w + x) * 3;
+    const near = (i: number, r: number, g: number, b: number) =>
+      Math.abs(data[i] - r) <= TOLERANCE &&
+      Math.abs(data[i + 1] - g) <= TOLERANCE &&
+      Math.abs(data[i + 2] - b) <= TOLERANCE;
+
+    // Backdrop colour: the most common coarse colour on the border.
+    const votes = new Map<number, { n: number; r: number; g: number; b: number }>();
+    const border: number[] = [];
+    for (let x = 0; x < w; x++) border.push(px(x, 0), px(x, h - 1));
+    for (let y = 1; y < h - 1; y++) border.push(px(0, y), px(w - 1, y));
+    for (const i of border) {
+      const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+      const v = votes.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+      v.n++;
+      v.r += data[i];
+      v.g += data[i + 1];
+      v.b += data[i + 2];
+      votes.set(key, v);
+    }
+    const top = [...votes.values()].sort((a, b) => b.n - a.n)[0];
+    const bg = { r: top.r / top.n, g: top.g / top.n, b: top.b / top.n };
+    const onBorder = border.filter((i) => near(i, bg.r, bg.g, bg.b)).length;
+    if (onBorder / border.length < EDGE_SHARE) {
+      return needs('Arka plan düz değil; AI sağlayıcısı gerekir');
+    }
+
+    // Flood fill from the border: only backdrop connected to the edge is removed.
+    const mask = new Uint8Array(w * h);
+    const stack: number[] = [];
+    const seed = (x: number, y: number) => {
+      const k = y * w + x;
+      if (!mask[k] && near(k * 3, bg.r, bg.g, bg.b)) {
+        mask[k] = 1;
+        stack.push(k);
+      }
+    };
+    for (let x = 0; x < w; x++) {
+      seed(x, 0);
+      seed(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      seed(0, y);
+      seed(w - 1, y);
+    }
+    while (stack.length) {
+      const k = stack.pop()!;
+      const x = k % w;
+      const y = (k - x) / w;
+      if (x > 0) seed(x - 1, y);
+      if (x < w - 1) seed(x + 1, y);
+      if (y > 0) seed(x, y - 1);
+      if (y < h - 1) seed(x, y + 1);
+    }
+    let removed = 0;
+    for (let k = 0; k < mask.length; k++) removed += mask[k];
+    if (removed / mask.length < 0.05) {
+      return needs('Çıkarılacak düz arka plan bulunamadı');
+    }
+    if (removed / mask.length > 0.97) {
+      return needs('Ürün ayırt edilemedi; AI sağlayıcısı gerekir');
+    }
+
+    // Alpha: 0 on backdrop, softened on the 1px rim next to the product.
+    const alpha = Buffer.alloc(w * h, 255);
+    for (let k = 0; k < mask.length; k++) if (mask[k]) alpha[k] = 0;
+    const soft = await sharp(alpha, { raw: { width: w, height: h, channels: 1 } })
+      .blur(0.8)
+      .extractChannel(0)
+      .raw()
+      .toBuffer();
+    const rgba = Buffer.alloc(w * h * 4);
+    for (let k = 0; k < w * h; k++) {
+      rgba[k * 4] = data[k * 3];
+      rgba[k * 4 + 1] = data[k * 3 + 1];
+      rgba[k * 4 + 2] = data[k * 3 + 2];
+      rgba[k * 4 + 3] = mask[k] ? 0 : soft[k];
+    }
+    const image = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    return {
+      status: 'ready',
+      image,
+      contentType: 'image/jpeg',
+      width: w,
+      height: h,
+      usage: free,
     };
   }
 }
