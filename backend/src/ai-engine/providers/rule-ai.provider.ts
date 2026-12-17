@@ -215,6 +215,18 @@ async function analyzeImagePixels(
   }
 }
 
+/** Whole facts only: an answer is never cut in the middle of a sentence. */
+const RULE_ANSWER_MAX = 900;
+function joinWithin(facts: string[], max: number): string {
+  let out = '';
+  for (const f of facts) {
+    const next = out ? `${out} ${f}` : f;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out;
+}
+
 /** AIE-02: question keyword -> marker that selects the matching facts. */
 const QUESTION_TOPICS: Array<{ ask: RegExp; marker: string }> = [
   { ask: /stoksuz|tükenen|tükenmiş|stok(ta)? yok|stoğu biten/, marker: 'stoksuz' },
@@ -517,7 +529,7 @@ export class RuleAiProvider implements AiProvider {
       return markers.some((m) => lower.includes(m));
     });
     return Promise.resolve({
-      answer: picked.length > 0 ? picked.join(' ') : NO_INFO_ANSWER,
+      answer: joinWithin(picked, RULE_ANSWER_MAX) || NO_INFO_ANSWER,
       usage: {
         provider: this.code,
         model: 'rule-qa-v1',

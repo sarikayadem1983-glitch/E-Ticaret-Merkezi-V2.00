@@ -72,6 +72,13 @@ describe('AIE-02 RuleAiProvider.answerQuestion', () => {
     expect(await ask('Maliyeti eksik olan var mı?')).toContain('sayısı: 4.');
   });
 
+  it('never cuts an answer in the middle of a fact', async () => {
+    const facts = Array.from({ length: 40 }, (_, i) => `Stoksuz ürün: ${'x'.repeat(150)} ${i}.`);
+    const r = await p.answerQuestion({ question: 'Stoksuz ürünler?', facts });
+    expect(r.answer.length).toBeLessThanOrEqual(900);
+    expect(r.answer.endsWith('.')).toBe(true);
+  });
+
   it('says it does not know when nothing matches', async () => {
     expect(await ask('Hava nasıl olacak?')).toBe(NO_INFO_ANSWER);
   });
