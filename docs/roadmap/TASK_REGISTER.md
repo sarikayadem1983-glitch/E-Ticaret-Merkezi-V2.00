@@ -183,7 +183,7 @@ Kaynak: `docs/superpowers/plans/2026-10-28-user-management.md` (T1–T16 numaral
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | IMG-01 | Görsel yükleme, sıralama, ürün/varyanta bağlama | P0 | INF-12, CAT-02 | 3 | CRITICAL | A | DONE-MERGED (PR #86; dev `ceee47e`, 2026-11-22) | MIME içerikten doğrulanır, boyut sınırı, EXIF temizlenir | U, E, S | Orta (dosya yükleme) | Öneri (onay bekliyor) |
 | IMG-02 | Yeniden boyutlandırma/türev üretimi ve pazaryeri görsel kurallarına uygunluk kontrolü | P1 | IMG-01, INF-09 | 2 | STANDARD | B | DONE-MERGED (PR #219) | Kural ihlali listeleme öncesi gösterilir | U | Düşük | Öneri (onay bekliyor) |
-| IMG-03 | AI arka plan temizleme / beyaz fon | P3 | IMG-02, AIE-01 | 2 | FAST | C | IN-PROGRESS | Orijinal korunur | U | Düşük | Öneri (onay bekliyor) |
+| IMG-03 | AI arka plan temizleme / beyaz fon | P3 | IMG-02, AIE-01 | 2 | FAST | C | DONE-MERGED (PR #306) | Orijinal korunur | U | Düşük | Öneri (onay bekliyor) |
 
 ## M08 — Pazaryeri API entegrasyonları (`INT`)
 
@@ -553,7 +553,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | AIU-01 | Başlık/açıklama/anahtar kelime önerisi (pazaryeri kurallarına göre), onaylı uygulama | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
 | AIU-02 | Görselden özellik çıkarma (renk, materyal, kategori önerisi) | DONE-MERGED (PR #218; arayüz yok, yalnız API — R-37) | 3 | STANDARD | Öneri (onay bekliyor) |
 | AIU-03 | Toplu AI zenginleştirme (içe aktarılan ürünler için kuyrukta) | DONE-MERGED | 2 | STANDARD | Tamamlandı (2026-12-12) |
-| IMG-03 | AI arka plan temizleme / beyaz fon | IN-PROGRESS | 2 | FAST | Öneri (onay bekliyor) |
+| IMG-03 | AI arka plan temizleme / beyaz fon | DONE-MERGED (PR #306) | 2 | FAST | Öneri (onay bekliyor) |
 | INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-PZR-02 | Pazarama stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
