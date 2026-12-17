@@ -241,6 +241,47 @@ export class AdSpendService {
     };
   }
 
+  /**
+   * For other modules (CMP-03): spend lines of a company in a date range that belong to the
+   * given campaigns, or have no campaign and belong to one of the given variants. Read-only;
+   * the caller has already checked the company permission.
+   */
+  async linesForAdvice(
+    companyId: string,
+    range: { from: string; to: string },
+    campaignIds: string[],
+    variantIds: string[],
+  ) {
+    const MAX_LINES = 50_000;
+    const rows = await this.prisma.adSpend.findMany({
+      where: {
+        companyId,
+        spendDate: { gte: toDate(range.from), lte: toDate(range.to) },
+        OR: [
+          { campaignId: { in: campaignIds } },
+          { campaignId: null, variantId: { in: variantIds } },
+        ],
+      },
+      select: {
+        spendDate: true,
+        channel: true,
+        campaignId: true,
+        variantId: true,
+        amount: true,
+        currency: true,
+      },
+      take: MAX_LINES,
+    });
+    return rows.map((r) => ({
+      date: day(r.spendDate),
+      channel: r.channel,
+      campaignId: r.campaignId,
+      variantId: r.variantId,
+      amount: r.amount.toFixed(2),
+      currency: r.currency,
+    }));
+  }
+
   /** Permission in the company, and the company exists in this tenant (404 otherwise). */
   private async assertCompany(
     user: AuthUser,

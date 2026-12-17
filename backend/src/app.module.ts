@@ -3,6 +3,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EnvValidationCheck } from './config/env.validation.js';
 import { AdSpendModule } from './ad-spend/ad-spend.module.js';
+import { CampaignAdviceModule } from './campaign-advice/campaign-advice.module.js';
 import { AiEngineModule } from './ai-engine/ai-engine.module.js';
 import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AutomationsModule } from './automations/automations.module.js';
@@ -53,6 +54,7 @@ import { PlatformModule } from './platform/platform.module.js';
     CatalogModule,
     CampaignsModule,
     AdSpendModule,
+    CampaignAdviceModule,
     CarriersModule,
     AiEngineModule,
     AiUploadModule,

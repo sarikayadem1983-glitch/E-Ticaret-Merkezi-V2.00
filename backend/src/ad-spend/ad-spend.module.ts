@@ -11,5 +11,6 @@ import { AdSpendService } from './ad-spend.service.js';
   imports: [AccessModule, CampaignsModule, CatalogModule, CompaniesModule],
   controllers: [AdSpendController],
   providers: [AdSpendService],
+  exports: [AdSpendService],
 })
 export class AdSpendModule {}

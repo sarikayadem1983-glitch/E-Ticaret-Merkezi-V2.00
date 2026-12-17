@@ -876,6 +876,16 @@ Yanıt: `{ data: { dryRun, rows, errors, created, updated, unchanged } }`. Yazma
 
 Silme uç noktası yoktur; yanlış yüklenen bir satır `harcama` = 0 ile yeniden yüklenerek sıfırlanır.
 
+## Kampanya önerisi (CMP-03)
+
+### GET /api/v1/companies/:companyId/campaign-advice
+
+Başlamış (aktif veya bitmiş) kampanyalar için kural tabanlı bütçe ve indirim önerisi. Kampanya (CMP-01), reklam harcaması (CMP-02) ve kâr motoru (PRF-02) yalnızca ilgili modüllerin servisleri üzerinden okunur. **Salt okunur:** hiçbir kampanya, fiyat veya bütçe değişmez; yazma ucu yoktur. Dış çağrı yapılmaz.
+
+İzin: `orders:read` ve `products:write` (maliyet görünür). Sorgu: `campaign_id` (UUID, isteğe bağlı), `limit` (1–10, varsayılan 5). Tenant başına dakikada 20 istek. Geçersiz sorgu 422, bilinmeyen kampanya 404 `CAMPAIGN_NOT_FOUND`.
+
+Yanıt: `{ data: [öneri...], meta: { provider: 'rule', readOnly: true, notes } }`.
+
 ## Kural tabanlı otomasyonlar (AIE-03)
 
 Okuma `products:read`, yazma `products:write` (firmadaki rol; rol yok `404`, izin yok `403`). Ayrıntı: `superpowers/specs/2026-12-16-aie03-automation-rules-design.md`.
