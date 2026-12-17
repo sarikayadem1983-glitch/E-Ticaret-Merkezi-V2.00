@@ -40,3 +40,24 @@ describe('CSP nonce helper (INF-16)', () => {
     expect(header).not.toContain('upgrade-insecure-requests');
   });
 });
+
+describe('INF-15 CAPTCHA origins in the CSP', () => {
+  const base = { nonce: 'abc', isDev: false };
+  it('adds nothing when no provider is configured', () => {
+    const csp = buildCspHeader(base);
+    expect(csp).not.toContain('frame-src');
+    expect(csp).not.toContain('cloudflare');
+    expect(csp).not.toContain('hcaptcha');
+  });
+  it('allows only the Turnstile frame', () => {
+    const csp = buildCspHeader({ ...base, captchaProvider: 'turnstile' });
+    expect(csp).toContain('frame-src https://challenges.cloudflare.com');
+    expect(csp).not.toContain('hcaptcha');
+    expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
+  });
+  it('allows hCaptcha frame and connect', () => {
+    const csp = buildCspHeader({ ...base, captchaProvider: 'hcaptcha' });
+    expect(csp).toContain('frame-src https://hcaptcha.com https://*.hcaptcha.com');
+    expect(csp).toMatch(/connect-src 'self' https:\/\/hcaptcha\.com https:\/\/\*\.hcaptcha\.com/);
+  });
+});

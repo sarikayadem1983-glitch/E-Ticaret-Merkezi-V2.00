@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     if (csrf) return csrf;
     const parsed = await readJsonBody(req);
     if (!parsed.ok) return parsed.response;
-    const { email, password } = (parsed.body ?? {}) as Record<string, unknown>;
+    const { email, password, captchaToken } = (parsed.body ?? {}) as Record<string, unknown>;
     if (!isString(email, 254) || !isString(password, 128)) {
       return errorResponse(422, 'VALIDATION_ERROR', 'Email ve şifre gerekli');
     }
@@ -46,7 +46,11 @@ export async function POST(req: Request) {
     const client = clientContext(req);
     const res = await backendFetch('auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: {
+        email,
+        password,
+        ...(isString(captchaToken, 4096) ? { captchaToken } : {}),
+      },
       client,
     });
     if (!res.ok) return relay(res);

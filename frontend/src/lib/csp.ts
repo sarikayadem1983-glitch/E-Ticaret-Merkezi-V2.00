@@ -1,7 +1,11 @@
+import { captchaCspOrigins, type CaptchaProvider } from './captcha';
+
 export interface BuildCspOptions {
   nonce: string;
   isDev: boolean;
   storageEndpoint?: string;
+  /** INF-15: widget origins are added only when a provider is configured. */
+  captchaProvider?: CaptchaProvider;
 }
 
 /**
@@ -33,15 +37,22 @@ function parseStorageOrigin(endpoint?: string): string {
  * INF-16: Builds a per-request nonce-based Content-Security-Policy header.
  * `script-src` omits `'unsafe-inline'` and relies on `'nonce-<value>' 'strict-dynamic'`.
  */
-export function buildCspHeader({ nonce, isDev, storageEndpoint }: BuildCspOptions): string {
+export function buildCspHeader({
+  nonce,
+  isDev,
+  storageEndpoint,
+  captchaProvider,
+}: BuildCspOptions): string {
   const storage = parseStorageOrigin(storageEndpoint);
+  const captcha = captchaCspOrigins(captchaProvider);
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${storage}`,
     "font-src 'self' data:",
-    `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
+    `connect-src 'self'${isDev ? ' ws: wss:' : ''}${captcha.connect.map((o) => ` ${o}`).join('')}`,
+    ...(captcha.frame.length ? [`frame-src ${captcha.frame.join(' ')}`] : []),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

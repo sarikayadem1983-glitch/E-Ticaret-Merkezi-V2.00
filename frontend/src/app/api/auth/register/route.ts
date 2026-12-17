@@ -10,6 +10,8 @@ const FIELDS = [
   'password',
   // OPS-05: the accepted privacy notice version; the backend refuses any other.
   'privacyNoticeVersion',
+  // INF-15: only present when a CAPTCHA provider is configured.
+  'captchaToken',
 ] as const;
 
 /**
