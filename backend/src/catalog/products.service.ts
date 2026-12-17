@@ -23,7 +23,7 @@ import {
   type VariantRow,
 } from './catalog.repository.js';
 import { catalogWrite, MODULE } from './catalog.tx.js';
-import { CHANNEL_PATTERN, money } from './pricing.js';
+import { CHANNEL_PATTERN, LIST_CHANNEL, money } from './pricing.js';
 import {
   type AxisValue,
   cartesian,
@@ -559,40 +559,153 @@ export class ProductsService {
       ) {
         return 'unchanged';
       }
-      let entityId: string;
-      if (before) {
-        await this.repository.updatePrice(tx, before.id, { amount, currency });
-        entityId = before.id;
-      } else {
-        entityId = (
-          await this.repository.createPrice(tx, variantId, {
-            channel,
-            amount,
-            currency,
-          })
-        ).id;
-      }
-      await this.audit.record(
-        {
-          action: before ? 'UPDATE' : 'CREATE',
-          module: MODULE,
-          entityType: PRICE,
-          entityId,
-          before: before
-            ? {
-                variantId,
-                channel,
-                amount: money(before.amount),
-                currency: before.currency,
-              }
-            : undefined,
-          after: { variantId, channel, amount: money(amount), currency },
-          actorUserId,
-        },
-        tx,
-      );
+      await this.writeChannelPrice(tx, before, {
+        variantId,
+        channel,
+        amount,
+        currency,
+        actorUserId,
+      });
       return before ? 'updated' : 'created';
     });
+  }
+
+  /** Writes one channel price and its audit row (system writers with an explicit actor). */
+  private async writeChannelPrice(
+    tx: PrismaTx,
+    before: Awaited<ReturnType<CatalogRepository['findPrice']>>,
+    p: {
+      variantId: string;
+      channel: string;
+      amount: string;
+      currency: string;
+      actorUserId: string | null;
+    },
+  ): Promise<void> {
+    const { variantId, channel, amount, currency, actorUserId } = p;
+    let entityId: string;
+    if (before) {
+      await this.repository.updatePrice(tx, before.id, { amount, currency });
+      entityId = before.id;
+    } else {
+      entityId = (
+        await this.repository.createPrice(tx, variantId, {
+          channel,
+          amount,
+          currency,
+        })
+      ).id;
+    }
+    await this.audit.record(
+      {
+        action: before ? 'UPDATE' : 'CREATE',
+        module: MODULE,
+        entityType: PRICE,
+        entityId,
+        before: before
+          ? {
+              variantId,
+              channel,
+              amount: money(before.amount),
+              currency: before.currency,
+            }
+          : undefined,
+        after: { variantId, channel, amount: money(amount), currency },
+        actorUserId,
+      },
+      tx,
+    );
+  }
+
+  /** AIE-03: the catalog's serializable, retried write transaction. `fn` may run more than once. */
+  priceTransaction<T>(fn: (tx: PrismaTx) => Promise<T>): Promise<T> {
+    return catalogWrite(this.repository.prisma, fn);
+  }
+
+  /**
+   * AIE-03: list and channel price of the company's sellable (not deleted, not
+   * archived) variants, a page at a time ordered by id. No user check.
+   */
+  async priceBasis(
+    companyId: string,
+    channel: string,
+    take: number,
+    afterId?: string,
+  ) {
+    const rows = await this.repository.prisma.productVariant.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        product: { deletedAt: null, status: { not: 'archived' } },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      select: {
+        id: true,
+        prices: {
+          where: { channel: { in: [LIST_CHANNEL, channel] }, deletedAt: null },
+          select: { channel: true, amount: true, currency: true },
+        },
+      },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.map((r) => {
+      const of = (code: string) => {
+        const p = r.prices.find((x) => x.channel === code);
+        return p ? { amount: money(p.amount), currency: p.currency } : null;
+      };
+      return { variantId: r.id, list: of(LIST_CHANNEL), current: of(channel) };
+    });
+  }
+
+  /**
+   * AIE-03: writes an approved rule price inside the caller's `priceTransaction`,
+   * only if the variant, its list price and its channel price are still what the
+   * suggestion was computed from. No user check (the caller checks products:write).
+   */
+  async applyRulePrice(
+    tx: PrismaTx,
+    input: {
+      companyId: string;
+      variantId: string;
+      channel: string;
+      listAmount: string;
+      currentAmount: string | null;
+      currency: string;
+      amount: string;
+      actorUserId: string;
+    },
+  ): Promise<'applied' | 'stale'> {
+    const { variantId, channel, currency } = input;
+    const variant = await tx.productVariant.findFirst({
+      where: {
+        id: variantId,
+        companyId: input.companyId,
+        deletedAt: null,
+        product: { deletedAt: null, status: { not: 'archived' } },
+      },
+      select: { id: true },
+    });
+    if (!variant) return 'stale';
+    const list = await this.repository.findPrice(tx, variantId, LIST_CHANNEL);
+    const before = await this.repository.findPrice(tx, variantId, channel);
+    const same = (price: typeof list, amount: string | null) =>
+      price === null
+        ? amount === null
+        : amount !== null &&
+          money(price.amount) === money(amount) &&
+          price.currency === currency;
+    if (!same(list, input.listAmount) || !same(before, input.currentAmount)) {
+      return 'stale';
+    }
+    await this.writeChannelPrice(tx, before, {
+      variantId,
+      channel,
+      amount: input.amount,
+      currency,
+      actorUserId: input.actorUserId,
+    });
+    return 'applied';
   }
 
   /**

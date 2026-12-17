@@ -134,6 +134,8 @@ Tenant filtresi geliştiriciye bırakılmaz; Prisma seviyesinde zorunludur ve **
 | `customers` | Müşteri ve adres bilgileri |
 | `reports` | Satış ve stok raporları |
 | `ad-spend` | Reklam harcaması (CMP-02): yalnız dosyadan içe aktarma ve listeleme. Kanal reklam API'leri kapsam dışı. Kampanyaları `CampaignsService`, varyantları `ProductsService`, firmaları `CompaniesService` üzerinden okur |
+
+| `automations` | Kural tabanlı fiyat otomasyonu (AIE-03): kural, öneri, onay. Kendi tabloları dışında veriye `ProductsService` / `InventoryService` üzerinden erişir; LLM, zamanlayıcı ve pazaryeri çağrısı yok |
 | `ai-engine` | AI öneri motoru, ürün analizleri, satış analizleri, otomasyon önerileri |
 
 ## AI Katmanı

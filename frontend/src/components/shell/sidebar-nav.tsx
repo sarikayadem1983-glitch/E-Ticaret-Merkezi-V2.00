@@ -18,6 +18,7 @@ import {
   Truck,
   UserRound,
   Users,
+  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -39,6 +40,8 @@ const NAV = [
   { href: '/purchasing', label: 'Satın alma', icon: Truck },
   { href: '/campaigns', label: 'Kampanyalar', icon: Tag },
   { href: '/ad-spend', label: 'Reklam harcaması', icon: Megaphone },
+
+  { href: '/automations', label: 'Otomasyonlar', icon: Zap },
   { href: '/ai-assistant', label: 'AI Mağaza Asistanı', icon: Sparkles },
   { href: '/ai-upload', label: 'AI Ürün Önerisi', icon: Sparkles },
   { href: '/reports', label: 'Raporlar', icon: BarChart3 },

@@ -875,3 +875,15 @@ Yanıt: `{ data: { dryRun, rows, errors, created, updated, unchanged } }`. Yazma
 `products:read`. Sorgu: `page`, `per_page` (en çok 100), `from`, `to`, `channel`, `campaign_id`. Yanıt: satırlar (`date`, `channel`, `amount`, `currency`, `campaign`, `variant`) ve `meta.totals` (süzülen tüm kayıtlar için para birimi başına toplam).
 
 Silme uç noktası yoktur; yanlış yüklenen bir satır `harcama` = 0 ile yeniden yüklenerek sıfırlanır.
+
+## Kural tabanlı otomasyonlar (AIE-03)
+
+Okuma `products:read`, yazma `products:write` (firmadaki rol; rol yok `404`, izin yok `403`). Ayrıntı: `superpowers/specs/2026-12-16-aie03-automation-rules-design.md`.
+
+- `GET /api/v1/automations/rules?company_id=` → `200` kural listesi.
+- `POST /api/v1/automations/rules` `{ companyId, name, channel, stockOperator: "lte"|"gte", stockThreshold, percent: "-10" }` → `201`. `channel` `list` olamaz; `percent` metin, `-50`…`100`, en çok 2 ondalık (`422`).
+- `PATCH /api/v1/automations/rules/:id` `{ isActive }` → `200`.
+- `POST /api/v1/automations/rules/:id/evaluate` → `200 { created, skipped: { noStock, noListPrice, notMatched, unchanged, guard, currency } }`. Veri değiştirmez, yalnızca öneri yazar. Kapalı kural `409 RULE_INACTIVE`, deposuz firma `409 STOCK_NOT_TRACKED`.
+- `GET /api/v1/automations/suggestions?company_id=&status=` (varsayılan `pending`, son 200) → `200`.
+- `POST /api/v1/automations/suggestions/:id/approve` → `200`; fiyatı yazar (idempotent). Koşullar değiştiyse `409 SUGGESTION_STALE`, reddedilmiş/bayat öneri `409 SUGGESTION_NOT_PENDING`.
+- `POST /api/v1/automations/suggestions/:id/reject` → `200` (idempotent); uygulanmış/bayat öneri `409 SUGGESTION_NOT_PENDING`.
