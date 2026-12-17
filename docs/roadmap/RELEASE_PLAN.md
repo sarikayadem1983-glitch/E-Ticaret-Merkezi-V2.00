@@ -42,7 +42,9 @@ Görev listeleri `TASK_REGISTER.md`'deki "Sürüm" sütunundan türetilir. Tahmi
 
 ## Sürüm C — Gelişmiş SaaS
 
-**Zorunlu özellikler:** `ai-engine` çekirdeği; AI ürün içeriği, görsel özellik çıkarma, toplu zenginleştirme, arka plan temizleme; AI asistan; kural tabanlı otomasyonlar; satış tahmini; reklam harcaması ve AI kampanya optimizasyonu; gelişmiş analitik; muhasebe dışa aktarımı; Pazarama, ÇiçekSepeti, Temu.
+> **2026-12-17, kullanıcı kararı:** ÇiçekSepeti (INT-CS-01…03) ve Temu (INT-TEMU-01…03) Sürüm C'den şimdilik çıkarıldı ve en sona bırakıldı (toplam 28 iş günü). Görevler silinmedi. Sürüm C'nin pazaryeri kapsamı Pazarama'dır (INT-PZR-01…03). Temu için TR satıcı API erişimi hâlâ doğrulanmadı.
+
+**Zorunlu özellikler:** `ai-engine` çekirdeği; AI ürün içeriği, görsel özellik çıkarma, toplu zenginleştirme, arka plan temizleme; AI asistan; kural tabanlı otomasyonlar; satış tahmini; reklam harcaması ve AI kampanya optimizasyonu; gelişmiş analitik; muhasebe dışa aktarımı; Pazarama (ÇiçekSepeti ve Temu ertelendi, 2026-12-17).
 
 **Görevler:** 21 — AIU-01…03 · IMG-03 · INT-PZR-01…03, INT-CS-01…03, INT-TEMU-01…03 · EFT-05 · CMP-02, CMP-03 · RPT-04 · AIE-01…04. Tahmin: 87 iş günü.
 
@@ -65,7 +67,8 @@ Tüm tarihler **tahmini hedeftir, taahhüt değildir**. Yöntem: kalan iş yük�
 | M5 | 2027-04-21 | Abonelik/ödeme, e-Fatura, staging/prod altyapısı, Hepsiburada |
 | M6 | 2027-06-29 | Amazon TR, n11, kârlılık, hakediş, KVKK, süper admin |
 | **B — Ticari** | **2027-07-27 (tahmini)** | 188,5 iş günü; güvenlik denetimi kapandı, satışa açılış |
-| **C — Gelişmiş** | **2027-10-06 (tahmini)** | AI, kampanya optimizasyonu, gelişmiş analitik, 7 pazaryeri |
+| **C — Gelişmiş** | **kod tamam ≈ 2026-12-29 (tahmini; eski 2027-10-06 geçersiz)** | AI, kampanya optimizasyonu, gelişmiş analitik, Pazarama (ÇiçekSepeti ve Temu ertelendi) |
+> **2026-12-17 yeniden hesap:** 143 görevin 105'i `DONE-MERGED`. Kalan 38 iş günü (Hepsiburada, Amazon, n11, ÇiçekSepeti ve Temu hariç): Pazarama 13, IMG-03 2, AIE-02 5, INF-14 3, SUB-02 5, OPS-03 3, OPS-06 3, OPS-07 4. Gözlenen hız ≈ 4–6 iş günü/takvim günü → kod tamam ≈ 2026-12-26…29; +5 iş günü kabul ve Ocak tatili → canlıya hazır ≈ 2027-01-12; 2027-01-20 hedefi korunur. B'nin 2027-07-27 tarihi de bu hızla geçersizdir. Dış bağımlılıklar (OPS-03 prod kararı, SUB-02 ödeme sağlayıcısı, OPS-07 denetim, IMG-03 sağlayıcı) gecikmeyi belirler. Ertelenen 64 iş günü (HB 8, AMZ 15, n11 13, ÇiçekSepeti 13, Temu 15) geri alınırsa ≈ +11…16 takvim günü.
 > B ve C tarihleri 2026-10-29 güncellemesinde yeniden hesaplanmadı (A hedefi 2027-02-12 → 2027-02-03 öne alındı; B/C bu kaydırmayı henüz yansıtmıyor, A kabulünden sonra yeniden kalibre edilecek).
 
 **Önceden başlatılması gereken dış işler:** Trendyol satıcı hesabı, API anahtarı ve stage erişimi/IP whitelist (M1'den önce; MVP'nin ana dış kapısı); Hepsiburada SIT erişimi, e-Fatura entegratör sözleşmesi ve ödeme sağlayıcı başvurusu (A'dan önce); Amazon SP-API geliştirici kaydı ve barındırma sağlayıcısı seçimi (M5'ten önce).

@@ -244,17 +244,17 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-CS-01 | ÇiçekSepeti bağlantısı + ürün/listeleme | P2 | INT-02, CAT-06 | 5 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-CS-02 | ÇiçekSepeti stok ve fiyat senkronu | P2 | INT-CS-01, INV-02 | 3 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-CS-03 | ÇiçekSepeti sipariş, kargo, iptal/iade | P2 | INT-CS-01, ORD-02 | 5 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-CS-01 | ÇiçekSepeti bağlantısı + ürün/listeleme | P2 | INT-02, CAT-06 | 5 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-CS-02 | ÇiçekSepeti stok ve fiyat senkronu | P2 | INT-CS-01, INV-02 | 3 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-CS-03 | ÇiçekSepeti sipariş, kargo, iptal/iade | P2 | INT-CS-01, ORD-02 | 5 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E7 Temu
 
 | ID | Görev | Öncelik | Bağımlılık | Tahmin | Mod | Sürüm | Durum | Kabul kriteri | Test | Güvenlik riski | Kaynak |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | P3 | INT-02, CAT-06 | 6 | STANDARD | C | PLANNED | Ortak kriterler; API erişimi yoksa BLOCKED | U, E | Orta | Öneri (onay bekliyor) |
-| INT-TEMU-02 | Temu stok ve fiyat senkronu | P3 | INT-TEMU-01, INV-02 | 4 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | P3 | INT-TEMU-01, ORD-02 | 5 | STANDARD | C | PLANNED | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | P3 | INT-02, CAT-06 | 6 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler; API erişimi yoksa BLOCKED | U, E | Orta | Öneri (onay bekliyor) |
+| INT-TEMU-02 | Temu stok ve fiyat senkronu | P3 | INT-TEMU-01, INV-02 | 4 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | P3 | INT-TEMU-01, ORD-02 | 5 | STANDARD | C | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ## M09 — Siparişler (`ORD`)
 
@@ -557,12 +557,12 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-PZR-01 | Pazarama bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-PZR-02 | Pazarama stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
 | INT-PZR-03 | Pazarama sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| INT-CS-01 | ÇiçekSepeti bağlantısı + ürün/listeleme | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| INT-CS-02 | ÇiçekSepeti stok ve fiyat senkronu | PLANNED | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-CS-03 | ÇiçekSepeti sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
-| INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | PLANNED | 6 | STANDARD | Öneri (onay bekliyor) |
-| INT-TEMU-02 | Temu stok ve fiyat senkronu | PLANNED | 4 | STANDARD | Öneri (onay bekliyor) |
-| INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | PLANNED | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-CS-01 | ÇiçekSepeti bağlantısı + ürün/listeleme | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-CS-02 | ÇiçekSepeti stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 3 | STANDARD | Öneri (onay bekliyor) |
+| INT-CS-03 | ÇiçekSepeti sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-TEMU-01 | Temu satıcı API bağlantısı + ürün/listeleme (TR satıcı API erişimi doğrulanmalı) | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 6 | STANDARD | Öneri (onay bekliyor) |
+| INT-TEMU-02 | Temu stok ve fiyat senkronu | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 4 | STANDARD | Öneri (onay bekliyor) |
+| INT-TEMU-03 | Temu sipariş, kargo, iptal/iade | PLANNED (ERTELENDİ 2026-12-17, kullanıcı kararı: Sürüm C'den şimdilik çıkarıldı, en sona bırakıldı) | 5 | STANDARD | Öneri (onay bekliyor) |
 | EFT-05 | Muhasebe dışa aktarımı (ör. Logo, Mikro, Paraşüt formatları) | DONE-MERGED (PR #239) | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-02 | Reklam harcaması içe aktarma (kanal reklam API'leri / dosya) | DONE-MERGED (PR #300) | 3 | STANDARD | Öneri (onay bekliyor) |
 | CMP-03 | AI kampanya optimizasyon önerisi (bütçe, indirim oranı) | DONE-MERGED (PR #303) | 4 | STANDARD | Öneri (onay bekliyor) |
