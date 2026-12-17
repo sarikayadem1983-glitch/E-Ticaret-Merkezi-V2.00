@@ -50,6 +50,9 @@ import {
 const KIND = /^[a-z0-9][a-z0-9.-]{0,56}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** BullMQ states in which the owning queue job can still run the row. */
+/** A queued row younger than this is assumed to be on its way into the queue. */
+const RETRY_ENQUEUE_GRACE_MS = 15_000;
+
 const LIVE_QUEUE_STATES = new Set([
   'waiting',
   'wait',
@@ -306,7 +309,7 @@ export class SyncService {
     const where = { id: syncJobId, companyId, channelAccountId };
     const row = await this.prisma.syncJob.findFirst({
       where,
-      select: { kind: true, status: true, runToken: true },
+      select: { kind: true, status: true, runToken: true, updatedAt: true },
     });
     if (!row) {
       throw new NotFoundException({ code: 'NOT_FOUND', message: 'Bulunamadı' });
@@ -321,6 +324,14 @@ export class SyncService {
     if (row.status === 'succeeded') throw notRetryable('SYNC_JOB_NOT_FAILED');
     if (kind.options.once) throw notRetryable('SYNC_JOB_NOT_RETRYABLE');
     if (row.status !== 'failed') {
+      // A retry that just flipped the row to queued may not have reached the queue yet:
+      // the queue then reports "missing". Within the grace window treat it as live.
+      if (
+        row.status === 'queued' &&
+        Date.now() - row.updatedAt.getTime() < RETRY_ENQUEUE_GRACE_MS
+      ) {
+        throw notRetryable('SYNC_JOB_ACTIVE');
+      }
       const state = row.runToken
         ? await this.queue.jobState(kind.definition, row.runToken).catch(() => {
             throw queueUnavailable();

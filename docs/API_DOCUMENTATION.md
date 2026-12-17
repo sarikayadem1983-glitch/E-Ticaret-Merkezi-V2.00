@@ -876,6 +876,20 @@ Yanıt: `{ data: { dryRun, rows, errors, created, updated, unchanged } }`. Yazma
 
 Silme uç noktası yoktur; yanlış yüklenen bir satır `harcama` = 0 ile yeniden yüklenerek sıfırlanır.
 
+## Arka plan temizleme (IMG-03)
+
+### POST /api/v1/companies/:companyId/ai-upload/background-clean
+
+Ürün görselinin arka planını beyaza çevirir. **Kural tabanlı, dış çağrı yok, maliyet 0.** Yalnızca kenarlardan erişilebilen düz ve tek renkli zeminlerde çalışır; desenli veya karmaşık zeminde `needs-provider` döner (gerçek bir AI sağlayıcısı gerekir) ve hiçbir şey yazılmaz. **Orijinal görsel hiçbir zaman değişmez veya silinmez.**
+
+İzin: `products:write`. Gövde: `productId` (UUID), `imageId` (UUID, isteğe bağlı; yoksa ana görsel), `apply` (boolean, varsayılan `false`).
+
+- `apply=false`: yalnızca öneri. `{ data: { status: 'ready', previewBase64, contentType: 'image/jpeg', width, height, applied: false } }`. Kaydedilmez.
+- `apply=true`: sonuç **yeni görsel** olarak eklenir (görsel sınırı dolmuşsa mevcut hata). `{ data: { status: 'ready', applied: true, newImageId, ... } }`. Audit: `module: ai-upload`, `AiBackgroundClean`.
+- `{ data: { status: 'needs-provider', reason, provider, applied: false } }` düz zemin yoksa.
+
+Geçersiz gövde 422, başka tenant'ın ürünü 404.
+
 ## Kampanya önerisi (CMP-03)
 
 ### GET /api/v1/companies/:companyId/campaign-advice

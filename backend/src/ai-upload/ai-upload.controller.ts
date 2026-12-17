@@ -18,6 +18,7 @@ import {
   ApplyImageAttributesDto,
   ApplySuggestionDto,
   BulkEnrichDto,
+  CleanBackgroundDto,
   ExtractImageAttributesDto,
   GenerateSuggestionDto,
   ListSuggestionsQuery,
@@ -61,6 +62,17 @@ export class AiUploadController {
     @Body() dto: ExtractImageAttributesDto,
   ) {
     return this.aiUpload.extractImageAttributes(user, companyId, dto);
+  }
+
+  @Post('companies/:companyId/ai-upload/background-clean')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('products:write')
+  cleanBackground(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Body() dto: CleanBackgroundDto,
+  ) {
+    return this.aiUpload.cleanBackground(user, companyId, dto);
   }
 
   @Post('companies/:companyId/ai-upload/image-attributes/apply')
