@@ -270,6 +270,7 @@ describe('AIE-01 & AIU-02 AiEngineService + RuleAiProvider', () => {
     const failingProvider: AiProvider = {
       code: 'rule',
       cleanBackground: vi.fn(),
+      answerQuestion: vi.fn(),
       generateMarketplaceCopy: vi.fn().mockRejectedValue(new Error('upstream down')),
       extractImageAttributes: vi.fn().mockResolvedValue({
         color: { value: 'Mavi', confidence: 0.9 },

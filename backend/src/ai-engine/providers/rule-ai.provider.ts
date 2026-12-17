@@ -1,14 +1,16 @@
 import sharp from 'sharp';
-import { MARKETPLACE_RULES } from '../ai-engine.types.js';
+import { MARKETPLACE_RULES, NO_INFO_ANSWER } from '../ai-engine.types.js';
 import { truncateAtWord } from '../ai-guard.js';
 import type {
   AiProvider,
   ProviderCopyOutput,
+  ProviderAnswerOutput,
   ProviderBackgroundOutput,
   ProviderImageAttributeOutput,
   SanitizedBackgroundInput,
   SanitizedCopyInput,
   SanitizedImageAttributeInput,
+  SanitizedQuestionInput,
 } from './ai-provider.interface.js';
 
 interface DictionaryEntry {
@@ -212,6 +214,15 @@ async function analyzeImagePixels(
     return null;
   }
 }
+
+/** AIE-02: question keyword -> marker that selects the matching facts. */
+const QUESTION_TOPICS: Array<{ ask: RegExp; marker: string }> = [
+  { ask: /stoksuz|tükenen|tükenmiş|stok(ta)? yok|stoğu biten/, marker: 'stoksuz' },
+  { ask: /kritik/, marker: 'kritik stok' },
+  { ask: /en çok sat|çok satan|satan/, marker: 'en çok satan' },
+  { ask: /maliyet/, marker: 'maliyeti' },
+  { ask: /toplam|kaç (ürün|varyant)/, marker: 'toplam' },
+];
 
 /**
  * Deterministic zero-external-call provider (`AI_PROVIDER=rule`).
@@ -493,6 +504,28 @@ export class RuleAiProvider implements AiProvider {
         estimatedCostKurus,
       },
     };
+  }
+
+  /** AIE-02: keyword match over the facts; no match gives the standard "not in my data" answer. */
+  answerQuestion(input: SanitizedQuestionInput): Promise<ProviderAnswerOutput> {
+    const q = input.question.toLocaleLowerCase('tr');
+    const markers = QUESTION_TOPICS.filter((t) => t.ask.test(q)).map(
+      (t) => t.marker,
+    );
+    const picked = input.facts.filter((f) => {
+      const lower = f.toLocaleLowerCase('tr');
+      return markers.some((m) => lower.includes(m));
+    });
+    return Promise.resolve({
+      answer: picked.length > 0 ? picked.join(' ') : NO_INFO_ANSWER,
+      usage: {
+        provider: this.code,
+        model: 'rule-qa-v1',
+        promptTokens: 0,
+        completionTokens: 0,
+        estimatedCostKurus: 0,
+      },
+    });
   }
 
   /**

@@ -9,6 +9,9 @@ import {
   AI_INPUT_LIMITS,
   LOW_CONFIDENCE_THRESHOLD,
   type AiQuotaSnapshot,
+  type AnswerQuestionInput,
+  type AnswerQuestionResult,
+  NO_INFO_ANSWER,
   type BackgroundCleanInput,
   type BackgroundCleanResult,
   type ExtractedAttributeItem,
@@ -480,6 +483,85 @@ export class AiEngineService {
       width: out.width,
       height: out.height,
       usage: out.usage,
+    };
+  }
+  /**
+   * AIE-02: read-only question answering over facts supplied by the caller.
+   * Same flow as copy generation: tenant isolation, input sanitising, quota
+   * reservation before the call, refund/charge on failure, output cleaning.
+   * With no usable facts nothing is sent and no quota is used.
+   */
+  async answerQuestion(
+    input: AnswerQuestionInput,
+  ): Promise<AnswerQuestionResult> {
+    const activeTenantId = TenantContext.requireTenantId();
+    const rawFacts = (input.facts ?? []).slice(0, AI_INPUT_LIMITS.maxFacts);
+    assertTenantPayloadIsolation(activeTenantId, {
+      tenantId: input.tenantId,
+      texts: [input.question, ...rawFacts],
+    });
+
+    const sQuestion = sanitizeAiText(
+      capText(input.question, AI_INPUT_LIMITS.maxQuestion),
+    );
+    let injectionDetected = sQuestion.injectionDetected;
+    let redactedFieldCount = sQuestion.redactedCount;
+    const facts: string[] = [];
+    for (const raw of rawFacts) {
+      const s = sanitizeAiText(capText(raw, AI_INPUT_LIMITS.maxFactLength));
+      injectionDetected ||= s.injectionDetected;
+      redactedFieldCount += s.redactedCount;
+      if (s.cleaned) facts.push(s.cleaned);
+    }
+
+    if (!sQuestion.cleaned || facts.length === 0) {
+      return {
+        answer: NO_INFO_ANSWER,
+        factsUsed: 0,
+        provider: this.provider.code,
+        model: 'none',
+        usage: {
+          provider: this.provider.code,
+          model: 'none',
+          promptTokens: 0,
+          completionTokens: 0,
+          estimatedCostKurus: 0,
+        },
+        injectionDetected,
+        redactedFieldCount,
+      };
+    }
+
+    const period = await this.quota.reserveSlotOrThrow();
+    let out;
+    try {
+      out = await this.provider.answerQuestion({
+        question: sQuestion.cleaned,
+        facts,
+      });
+    } catch (err) {
+      return await this.handleProviderError(period, err);
+    }
+
+    const cleaned = sanitizeAiOutput(out.answer);
+    redactedFieldCount += cleaned.redactedCount;
+    const answer =
+      capText(cleaned.cleaned, AI_INPUT_LIMITS.maxAnswer) || NO_INFO_ANSWER;
+
+    await this.quota.recordUsage(period, {
+      promptTokens: out.usage.promptTokens,
+      completionTokens: out.usage.completionTokens,
+      estimatedCostKurus: out.usage.estimatedCostKurus,
+    });
+
+    return {
+      answer,
+      factsUsed: facts.length,
+      provider: out.usage.provider,
+      model: out.usage.model,
+      usage: out.usage,
+      injectionDetected,
+      redactedFieldCount,
     };
   }
 }

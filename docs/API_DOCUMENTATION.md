@@ -890,6 +890,17 @@ Silme uç noktası yoktur; yanlış yüklenen bir satır `harcama` = 0 ile yenid
 
 Geçersiz gövde 422, başka tenant'ın ürünü 404.
 
+### POST /api/v1/ai-assistant/ask
+
+AIE-02 ikinci dilim: salt-okunur stok sorusu. İzin: `inventory:read`. Yazma, yeni tablo ve migration yok.
+
+- İstek: `{ question: string (2-500 karakter), company_id?: uuid }`.
+- Sunucu, kullanıcının yetkisiyle okunabilen toplu stok özetini (`ReportsService.stock`, son 30 gün) en çok 40 kısa gerçeğe çevirir ve `ai-engine` üzerinden sağlayıcıya yollar. Firma kapsam dışıysa veri boştur, ayrıntı sızmaz. Maliyet gerçeği yalnız maliyet izni olan kullanıcıya girer; müşteri verisi girmez.
+- Soru ve gerçekler enjeksiyon/PII temizliğinden geçer, cevap da temizlenir. Gerçekler cevabı içermiyorsa cevap `Bu bilgi elimdeki verilerde yok.` olur.
+- Yanıt `200 { data: { answer, facts_used, provider, model } }`. Ham gerçekler dönmez.
+- Hatalar: soru çok uzun/kısa `422`, izin yok `403`, aylık AI kotası dolu `403 AI_QUOTA_EXCEEDED`, sağlayıcıya ulaşılamıyor `503 AI_PROVIDER_UNAVAILABLE`. Kota yalnız gerçek sağlayıcı çağrısında harcanır.
+- `rule` sağlayıcısı dış çağrı yapmadan anahtar kelimeyle (stoksuz, kritik stok, en çok satan, maliyet, toplam) cevap kurar.
+
 ## Kampanya önerisi (CMP-03)
 
 ### GET /api/v1/companies/:companyId/campaign-advice
