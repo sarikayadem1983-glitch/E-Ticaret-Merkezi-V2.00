@@ -132,16 +132,48 @@ describe("AI assistant connected read-only UI", () => {
       screen.queryByText("1 varyantta kullanılabilir stok yok"),
     ).toBeNull();
   });
-  it("keeps unsupported questions as plain text and explains its limits", async () => {
+  it("sends other questions to the read-only server Q&A and shows the answer as plain text", async () => {
     render(view());
     await screen.findByText("Firma A");
+    const base = mocks.bff.getMockImplementation()!;
+    mocks.bff.mockImplementation(async (path: string, init?: unknown) =>
+      path === "ai-assistant/ask"
+        ? {
+            data: {
+              answer: "<img src=x onerror=alert(1)> Stok yok.",
+              facts_used: 3,
+              provider: "rule",
+              model: "rule-qa-v1",
+            },
+          }
+        : base(path, init),
+    );
     fireEvent.change(
       screen.getByRole("textbox", { name: "Öneriler hakkında soru" }),
-      { target: { value: "<img src=x onerror=alert(1)>" } },
+      { target: { value: "Hava nasıl olacak?" } },
     );
     fireEvent.click(screen.getByRole("button", { name: "Soruyu yanıtla" }));
-    expect(screen.getByText(/Bu sürüm stok, maliyet eksikliği/)).toBeTruthy();
+    await screen.findByText(/Stok yok\./);
     expect(document.querySelector("img")).toBeNull();
+    expect(mocks.bff).toHaveBeenCalledWith("ai-assistant/ask", {
+      method: "POST",
+      body: { question: "Hava nasıl olacak?", company_id: a },
+    });
+  });
+  it("shows a safe error when the server Q&A fails", async () => {
+    render(view());
+    await screen.findByText("Firma A");
+    const base = mocks.bff.getMockImplementation()!;
+    mocks.bff.mockImplementation(async (path: string, init?: unknown) => {
+      if (path === "ai-assistant/ask") throw Error("secret-internal");
+      return base(path, init);
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Öneriler hakkında soru" }),
+      { target: { value: "Hava nasıl olacak?" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Soruyu yanıtla" }));
+    await screen.findByRole("alert");
   });
   it("displays a valid empty state rather than a fabricated recommendation", async () => {
     mocks.bff.mockImplementation(async (path: string) =>

@@ -310,6 +310,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^reports\/schedules$/ },
   { method: 'POST', path: /^reports\/schedules$/, body: true },
   { method: 'POST', path: new RegExp(`^reports/schedules/${UUID}/(deactivate|send-now)$`) },
+  // AIE-02: read-only stock Q&A.
+  { method: 'POST', path: /^ai-assistant\/ask$/, body: true },
   // DSH-03: the member's own notifications and e-mail preferences.
   { method: 'GET', path: /^notifications$/, query: ['unread', 'limit', 'cursor'] },
   { method: 'GET', path: /^notifications\/preferences$/ },

@@ -13,7 +13,8 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/queries";
-import { useAssistant } from "@/hooks/ai-assistant";
+import { useAskAssistant, useAssistant } from "@/hooks/ai-assistant";
+import { errorMessage } from "@/lib/api";
 import {
   assistantKey,
   explain,
@@ -77,6 +78,7 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [unsupported, setUnsupported] = useState(false);
+  const ask = useAskAssistant(identity.companyId);
   // Never display old query data while a fresh permission-sensitive read is pending.
   const snapshot = !query.isFetching && !query.isError ? query.data : undefined;
   const cards = (snapshot?.cards ?? []).filter(
@@ -100,7 +102,10 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
             ? "safety"
             : null;
     setQuestion(topic);
-    setUnsupported(topic === null);
+    setUnsupported(false);
+    ask.reset();
+    // Known topics are explained locally; anything else goes to the read-only server Q&A.
+    if (topic === null) ask.mutate(input.trim());
     setInput("");
   };
   return (
@@ -114,6 +119,7 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
             onClick={() => {
               setQuestion(null);
               setUnsupported(false);
+              ask.reset();
               setExpanded(null);
               void query.refetch();
             }}
@@ -276,14 +282,30 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
                     <ArrowRight className="size-4" aria-hidden />
                   </Button>
                 </form>
-                {(question || unsupported) && (
+                {question && (
                   <p
                     role="status"
                     className="mt-4 rounded-md bg-emerald-50 p-3 text-sm leading-6"
                   >
-                    {question
-                      ? explain(snapshot, question)
-                      : "Bu sürüm stok, maliyet eksikliği, içe aktarma ve güvenli çalışma kapsamını açıklayabilir. Yukarıdaki sorulardan birini seçebilirsin."}
+                    {explain(snapshot, question)}
+                  </p>
+                )}
+                {ask.isPending && (
+                  <p role="status" className="mt-4 text-sm text-muted-foreground">
+                    Cevap hazırlanıyor…
+                  </p>
+                )}
+                {ask.isSuccess && (
+                  <p
+                    role="status"
+                    className="mt-4 rounded-md bg-emerald-50 p-3 text-sm leading-6"
+                  >
+                    {ask.data.answer}
+                  </p>
+                )}
+                {ask.isError && (
+                  <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm">
+                    {errorMessage(ask.error)}
                   </p>
                 )}
               </section>
