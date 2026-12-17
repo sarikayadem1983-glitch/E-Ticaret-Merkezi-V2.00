@@ -1918,6 +1918,7 @@ model AdSpend {
 
   @@index([tenantId, companyId, spendDate])
   @@map("ad_spends")
+}
 
 /// AIE-03: a user defined price rule. Parameters never change; a rule is only switched on or off.
 /// SQL-only: CHECKs on channel (not "list"), stock_operator, stock_threshold, percent.
