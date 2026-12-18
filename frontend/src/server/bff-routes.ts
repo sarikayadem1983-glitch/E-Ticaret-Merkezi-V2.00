@@ -179,6 +179,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
   // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
   { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
+  // Permanent PDF link of the order's sent invoice (opened by the browser, not proxied).
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/invoice-link$`) },
   // INT-TY-03c: WRITES the package status to Trendyol (live; backend gates it).
   { method: 'POST', path: new RegExp(`^orders/${UUID}/channel-status$`), body: true },
   // SHP-01: manual returns. Restock on approval also needs inventory:write (backend).
