@@ -652,7 +652,11 @@ export class EInvoiceService {
     let url: string;
     try {
       url = await provider.permanentUrl(c.creds, row.kind, row.ettn);
-    } catch {
+    } catch (err) {
+      // Class name and order id only: the provider message may carry account data.
+      this.logger.warn(
+        `invoice pdf link failed order=${orderId} error=${err instanceof Error ? err.constructor.name : 'unknown'}`,
+      );
       throw new ServiceUnavailableException({
         code: 'EINVOICE_LINK_FAILED',
         message: 'Entegratörden fatura bağlantısı alınamadı; biraz sonra tekrar deneyin',

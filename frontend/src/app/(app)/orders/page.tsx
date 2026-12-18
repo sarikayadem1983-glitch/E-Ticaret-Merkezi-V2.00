@@ -55,8 +55,9 @@ import { formatAmount } from '@/lib/money';
 import {
   type BulkResult,
   canCargoLabel,
+  canIssueInvoice,
+  invoicePdfUrl,
   issueInvoice,
-  openInvoicePdf,
   orderLabel,
   runSequential,
   saveCargoLabel,
@@ -72,7 +73,7 @@ type ActionKind = 'invoice' | 'cargo' | 'download';
 const ACTION_TEXT: Record<ActionKind, { title: string; done: string }> = {
   invoice: { title: 'Fatura kes', done: 'fatura kesildi' },
   cargo: { title: 'Kargo etiketi', done: 'etiket indirildi' },
-  download: { title: 'Fatura indir', done: 'fatura açıldı' },
+  download: { title: 'Fatura indir', done: 'fatura bağlantısı alındı' },
 };
 
 const CHANNEL_STYLE: Record<string, string> = {
@@ -112,7 +113,11 @@ export default function OrdersPage() {
   const [busy, setBusy] = useState<{ kind: ActionKind; done: number; total: number } | null>(
     null,
   );
-  const [report, setReport] = useState<{ kind: ActionKind; result: BulkResult } | null>(null);
+  const [report, setReport] = useState<{
+    kind: ActionKind;
+    result: BulkResult;
+    links: { label: string; url: string }[];
+  } | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -171,7 +176,7 @@ export default function OrdersPage() {
           ? orders.filter(
               (o) => o.status === 'invoiced' || o.status === 'shipped' || o.status === 'delivered',
             )
-          : orders;
+          : orders.filter(canIssueInvoice);
     const skipped = orders.length - eligible.length;
     if (eligible.length === 0) {
       toast.error(
@@ -182,8 +187,16 @@ export default function OrdersPage() {
       return;
     }
     setBusy({ kind, done: 0, total: eligible.length });
+    // Invoice PDFs are shown as links: a popup opened after an await is blocked by browsers.
+    const links: { label: string; url: string }[] = [];
     const fn =
-      kind === 'invoice' ? issueInvoice : kind === 'cargo' ? saveCargoLabel : openInvoicePdf;
+      kind === 'invoice'
+        ? issueInvoice
+        : kind === 'cargo'
+          ? saveCargoLabel
+          : async (o: Order) => {
+              links.push({ label: orderLabel(o), url: await invoicePdfUrl(o) });
+            };
     const result = await runSequential(eligible, fn, (done, t) =>
       setBusy({ kind, done, total: t }),
     );
@@ -195,10 +208,10 @@ export default function OrdersPage() {
         message: 'Bu işlem için uygun değil, atlandı.',
       });
     }
-    if (result.failed.length === 0 && orders.length === 1) {
+    if (result.failed.length === 0 && orders.length === 1 && kind !== 'download') {
       toast.success(`1 ${ACTION_TEXT[kind].done}.`);
     } else {
-      setReport({ kind, result });
+      setReport({ kind, result, links });
     }
     if (result.ok > 0) void list.refetch();
   };
@@ -514,7 +527,8 @@ export default function OrdersPage() {
             <DialogTitle>{confirm?.length} sipariş için fatura kesilsin mi?</DialogTitle>
             <DialogDescription>
               Faturalar entegratör üzerinden GİB&apos;e gönderilir ve geri alınamaz. Faturası zaten
-              kesilmiş siparişler hata olarak raporlanır.
+              kesilmiş veya önceden taslağı açılmış siparişler hata olarak raporlanır; taslağı
+              Faturalar sayfasından kesebilirsiniz.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -540,6 +554,23 @@ export default function OrdersPage() {
               {report?.result.ok} başarılı, {report?.result.failed.length} sorunlu.
             </DialogDescription>
           </DialogHeader>
+          {report && report.links.length > 0 && (
+            <ul className="max-h-60 space-y-1 overflow-y-auto text-sm">
+              {report.links.map((l) => (
+                <li key={l.url} className="flex items-center justify-between rounded-md bg-muted px-3 py-2">
+                  <span className="font-medium">{l.label}</span>
+                  <a
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand-navy underline"
+                  >
+                    Faturayı aç
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           {report && report.result.failed.length > 0 && (
             <ul className="max-h-60 space-y-1 overflow-y-auto text-sm">
               {report.result.failed.map((f, i) => (

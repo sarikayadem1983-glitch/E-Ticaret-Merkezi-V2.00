@@ -58,9 +58,13 @@ export async function saveCargoLabel(o: Order): Promise<void> {
   saveBlob(blob, fileName);
 }
 
-/** Opens the integrator's permanent PDF link of the order's sent invoice. */
-export async function openInvoicePdf(o: Order): Promise<void> {
+/** Permanent PDF link of the order's sent invoice (integrator, read-only). */
+export async function invoicePdfUrl(o: Order): Promise<string> {
   const r = await bff<{ data: { url: string } }>(`orders/${o.id}/invoice-link`);
   if (!/^https:\/\//i.test(r.data.url)) throw new Error('Geçersiz fatura bağlantısı');
-  window.open(r.data.url, '_blank', 'noopener,noreferrer');
+  return r.data.url;
 }
+
+/** Orders an invoice can be issued for (no dead calls to the integrator). */
+export const canIssueInvoice = (o: Order): boolean =>
+  o.currency === 'TRY' && !['cancelled', 'unsupplied', 'invoiced', 'returned'].includes(o.status);
