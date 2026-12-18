@@ -66,7 +66,7 @@ export function ReturnsSection({
   const canCreate = canWrite && canOpenReturn(order) && anyLeft;
 
   return (
-    <section aria-label="İadeler" className="rounded-xl border bg-card shadow-xs">
+    <section aria-label="İadeler" className="rounded-2xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <h2 className="text-sm font-medium text-brand-navy">İadeler</h2>
         {canCreate && (
