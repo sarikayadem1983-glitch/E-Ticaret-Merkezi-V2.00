@@ -392,10 +392,13 @@ export function usePullTrendyolOrders(
 ) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    // `days` (1–14) applies to orders only; claims keep the backend default.
+    mutationFn: (days?: number) =>
       bff<{ data: { syncJobId: string; duplicate: boolean } }>(
         `companies/${companyId}/channel-accounts/${accountId}/trendyol/${what}-pull`,
-        { method: 'POST' },
+        what === 'orders' && days !== undefined
+          ? { method: 'POST', body: { days } }
+          : { method: 'POST' },
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
   });

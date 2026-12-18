@@ -158,6 +158,12 @@ describe('matchBffRoute', () => {
     });
   });
 
+  it('forwards the days body on the Trendyol orders pull, not on claims', () => {
+    const acc = `companies/${ID}/channel-accounts/${ID}/trendyol`;
+    expect(match('POST', `${acc}/orders-pull`)).toMatchObject({ body: true });
+    expect(match('POST', `${acc}/claims-pull`)).not.toMatchObject({ body: true });
+  });
+
   it('forwards bodies on catalog writes, never on DELETE', () => {
     expect(match('POST', 'products')).toMatchObject({ body: true });
     expect(match('PUT', `products/${ID}/variants/${ID}/prices/list`)).toMatchObject({ body: true });

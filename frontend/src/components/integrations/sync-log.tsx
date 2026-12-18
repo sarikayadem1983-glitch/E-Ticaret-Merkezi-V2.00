@@ -70,6 +70,7 @@ export function SyncLog({
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
+  const [orderDays, setOrderDays] = useState('14');
 
   return (
     <div className="space-y-3">
@@ -165,14 +166,27 @@ export function SyncLog({
           </Button>
         )}
         {channel === 'trendyol' && (
+          <Select value={orderDays} onValueChange={setOrderDays}>
+            <SelectTrigger className="w-32" aria-label="Sipariş çekme aralığı">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">Son 1 gün</SelectItem>
+              <SelectItem value="3">Son 3 gün</SelectItem>
+              <SelectItem value="7">Son 7 gün</SelectItem>
+              <SelectItem value="14">Son 14 gün</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        {channel === 'trendyol' && (
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={orders.isPending}
-            title="Son 3 günün paketleri sipariş olarak alınır; stok durumlara göre ayrılır veya düşülür. Trendyol'da hiçbir şey değişmez."
+            title="Seçilen aralıktaki (en çok 14 gün) paketler sipariş olarak alınır; stok durumlara göre ayrılır veya düşülür. Trendyol'da hiçbir şey değişmez."
             onClick={() =>
-              orders.mutate(undefined, {
+              orders.mutate(Number(orderDays), {
                 onSuccess: (r) =>
                   toast.success(
                     r.data.duplicate
