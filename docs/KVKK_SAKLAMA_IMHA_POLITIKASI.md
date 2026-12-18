@@ -1,6 +1,6 @@
 # Kişisel Veri Saklama ve İmha Politikası (TASLAK)
 
-> **Durum:** Taslak (2026-12-06). Hukuki inceleme tamamlanmadan yürürlüğe girmez. Aydınlatma metni `PRIVACY_NOTICE_DRAFT=true` olarak kalır.
+> **Durum:** Taslak (2026-12-06). Hukuki inceleme tamamlanmadan yürürlüğe girmez. Kullanıcı hukuki onayı 2026-12-18'de verdi; `PRIVACY_NOTICE_DRAFT=false` (taslak bandı kalktı). Politika metni ayrıca taslak durumundadır.
 > Dayanak: 6698 sayılı KVKK m.7, Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik (Yönetmelik), KVKK m.9 (yurt dışı aktarım).
 
 ## 1. Veri sorumlusu
