@@ -9,7 +9,7 @@
 export const PRIVACY_NOTICE_VERSION = '2026-12-15-taslak-3';
 
 /** True until a lawyer approves the text; the page shows a draft banner. */
-export const PRIVACY_NOTICE_DRAFT = true;
+export const PRIVACY_NOTICE_DRAFT = false;
 
 /** Data controller (veri sorumlusu) identity, shown as separate fields. */
 export const DATA_CONTROLLER = {
