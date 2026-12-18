@@ -51,7 +51,8 @@ import {
   useProducts,
 } from '@/hooks/catalog';
 import { useLowStock } from '@/hooks/inventory';
-import { useCompanies } from '@/hooks/queries';
+import { useVariantProfits } from '@/hooks/product-profit';
+import { useCompanies, useSession } from '@/hooks/queries';
 import { bff, errorMessage } from '@/lib/api';
 import { STATUS_LABEL } from '@/lib/catalog';
 import { formatAmount, LIST_CHANNEL } from '@/lib/money';
@@ -73,13 +74,22 @@ function listPrice(p: Product): string {
   return `${many ? 'en az ' : ''}${formatAmount(min.amount, min.currency)}`;
 }
 
-type ColumnKey = 'company' | 'barcode' | 'variants' | 'price';
+type ColumnKey = 'company' | 'barcode' | 'variants' | 'price' | 'cost' | 'desi' | 'profit';
 const COLUMN_LABEL: Record<ColumnKey, string> = {
   company: 'Firma',
   barcode: 'Barkod',
   variants: 'Varyant sayısı',
   price: 'Liste fiyatı',
+  cost: 'Alış',
+  desi: 'Desi',
+  profit: 'Net kâr (Trendyol)',
 };
+
+/** Cost-related columns need products:write; the backend checks again. */
+const COST_COLUMNS: ColumnKey[] = ['cost', 'profit'];
+
+const money = (v: string | null | undefined, currency = 'TRY') =>
+  v === null || v === undefined ? '—' : formatAmount(v, currency);
 
 /** One-row list queries: only meta.total is used (KPI cards and category chips). */
 function useCounts(
@@ -119,7 +129,12 @@ export default function ProductsPage() {
     barcode: false,
     variants: true,
     price: true,
+    cost: true,
+    desi: true,
+    profit: true,
   });
+  const [quick, setQuick] = useState<'all' | 'loss' | 'target'>('all');
+  const [targetPct, setTargetPct] = useState(10);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -139,17 +154,37 @@ export default function ProductsPage() {
   const categories = useCategories();
   const brands = useBrands();
   const lowStock = useLowStock(filters.companyId);
+  const session = useSession();
+  const perms = session.data?.user.permissions ?? [];
+  const canCost = perms.includes('*') || perms.includes('products:write');
   const companyName = new Map((companies.data?.data ?? []).map((c) => [c.id, c.legalName]));
   const perPage = filters.perPage ?? PER_PAGE;
   const total = list.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / perPage));
-  const rows = list.data?.data ?? [];
+  const base = list.data?.data ?? [];
+  const wantProfit = canCost && (cols.cost || cols.profit || quick !== 'all');
+  const profits = useVariantProfits(
+    base.flatMap((p) => (p.variants[0] ? [p.variants[0].id] : [])),
+    'trendyol',
+    wantProfit,
+  );
+  const profitOf = (p: Product) => (p.variants[0] ? profits[p.variants[0].id] : undefined);
+  // Loss / target filters narrow the loaded page only (cost data is read per variant).
+  const rows = base.filter((p) => {
+    if (quick === 'all') return true;
+    const pr = profitOf(p);
+    if (!pr) return false;
+    const net = Number(pr.result.netProfit);
+    if (quick === 'loss') return net < 0;
+    return pr.purchaseCost !== null && net < (Number(pr.purchaseCost) * targetPct) / 100;
+  });
   const filtered =
     filters.search !== '' ||
     filters.status !== 'all' ||
     filters.companyId !== '' ||
     filters.categoryId !== '' ||
-    filters.brandId !== '';
+    filters.brandId !== '' ||
+    quick !== 'all';
 
   const cats = (categories.data ?? []).slice(0, 12);
   const counts = useCounts(filters, [
@@ -269,6 +304,18 @@ export default function ProductsPage() {
               </option>
             ))}
           </NativeSelect>
+          {canCost && (
+            <NativeSelect
+              aria-label="Hızlı filtre"
+              className="w-52"
+              value={quick}
+              onChange={(e) => setQuick(e.target.value as typeof quick)}
+            >
+              <option value="all">Kâr: tümü</option>
+              <option value="loss">Zararda satılanlar</option>
+              <option value="target">Hedef kârın altındakiler</option>
+            </NativeSelect>
+          )}
           <NativeSelect
             aria-label="Kategori"
             className="w-48"
@@ -317,7 +364,9 @@ export default function ProductsPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuLabel>Tabloda göster</DropdownMenuLabel>
-              {(Object.keys(COLUMN_LABEL) as ColumnKey[]).map((k) => (
+              {(Object.keys(COLUMN_LABEL) as ColumnKey[])
+                .filter((k) => canCost || !COST_COLUMNS.includes(k))
+                .map((k) => (
                 <DropdownMenuCheckboxItem
                   key={k}
                   checked={cols[k]}
@@ -327,6 +376,19 @@ export default function ProductsPage() {
                   {COLUMN_LABEL[k]}
                 </DropdownMenuCheckboxItem>
               ))}
+              {canCost && (
+                <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm" onKeyDown={(e) => e.stopPropagation()}>
+                  Hedef kâr (alışın %)
+                  <Input
+                    type="number"
+                    min={0}
+                    max={500}
+                    value={targetPct}
+                    onChange={(e) => setTargetPct(Math.max(0, Math.min(500, Number(e.target.value) || 0)))}
+                    className="h-8 w-20"
+                  />
+                </label>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setAdding('category')}>Kategori ekle</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setAdding('brand')}>Marka ekle</DropdownMenuItem>
@@ -419,6 +481,9 @@ export default function ProductsPage() {
                   {cols.barcode && <TableHead className="border-l px-4">Barkod</TableHead>}
                   {cols.variants && <TableHead className="border-l px-4">Varyant</TableHead>}
                   {cols.price && <TableHead className="border-l px-4">Liste fiyatı</TableHead>}
+                  {canCost && cols.cost && <TableHead className="border-l px-4">Alış</TableHead>}
+                  {cols.desi && <TableHead className="border-l px-4">Desi</TableHead>}
+                  {canCost && cols.profit && <TableHead className="border-l px-4">Net kâr</TableHead>}
                   <TableHead className="border-l px-4">Durum</TableHead>
                   <TableHead className="w-32 border-l px-4">İşlem</TableHead>
                 </TableRow>
@@ -461,6 +526,32 @@ export default function ProductsPage() {
                     {cols.price && (
                       <TableCell className="border-l px-4 font-semibold tabular-nums">
                         {listPrice(p)}
+                      </TableCell>
+                    )}
+                    {canCost && cols.cost && (
+                      <TableCell className="border-l px-4 tabular-nums">
+                        {money(profitOf(p)?.purchaseCost, profitOf(p)?.currency)}
+                      </TableCell>
+                    )}
+                    {cols.desi && (
+                      <TableCell className="border-l px-4 tabular-nums">
+                        {p.variants[0]?.desi ?? '—'}
+                      </TableCell>
+                    )}
+                    {canCost && cols.profit && (
+                      <TableCell className="border-l px-4 font-semibold tabular-nums">
+                        {(() => {
+                          const pr = profitOf(p);
+                          if (!pr) return '—';
+                          if (pr.missingCost) return <span className="text-xs font-normal text-muted-foreground">alış yok</span>;
+                          const net = Number(pr.result.netProfit);
+                          return (
+                            <span className={net >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                              {net >= 0 ? '+' : ''}
+                              {formatAmount(pr.result.netProfit, pr.currency)}
+                            </span>
+                          );
+                        })()}
                       </TableCell>
                     )}
                     <TableCell className="border-l px-4">
