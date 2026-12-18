@@ -37,7 +37,7 @@ test('mobile: product form, variant generation and prices (CAT-04)', async ({ pa
   await expect(page.getByText('Henüz ürün yok')).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
 
-  await page.getByRole('link', { name: 'Yeni ürün' }).click();
+  await page.getByRole('link', { name: 'Tekil Ürün Ekle', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Yeni ürün' })).toBeVisible();
   await page.getByLabel('Firma*').selectOption({ label: 'Katalog Test Ltd' });
   await page.getByLabel('Ürün adı*').fill('Pamuklu Tişört');
