@@ -257,6 +257,67 @@ export class OrdersService {
   }
 
   /**
+   * SHP-04: data for our own printable cargo label. Needs orders:read on the
+   * order's company and customers:pii (the customer's name, phone and address
+   * are personal data; the read is audited by CustomersService). Nothing here
+   * is stored or logged.
+   */
+  async shippingLabel(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id },
+      select: {
+        companyId: true,
+        channel: true,
+        cargoProvider: true,
+        trackingNo: true,
+        externalOrderNo: true,
+        customerId: true,
+        items: {
+          select: { name: true, quantity: true },
+          orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
+        },
+      },
+    });
+    if (!order) throw notFound();
+    await this.assertPermission(user, order.companyId, READ);
+    if (!order.trackingNo) {
+      throw new UnprocessableEntityException({
+        code: 'CARGO_TRACKING_MISSING',
+        message:
+          'Siparişin kargo takip numarası henüz yok; siparişleri yeniden çekin',
+      });
+    }
+    const missingAddress = () =>
+      new UnprocessableEntityException({
+        code: 'SHIPPING_ADDRESS_MISSING',
+        message: 'Siparişin teslimat adresi yok veya silinmiş',
+      });
+    if (!order.customerId) throw missingAddress();
+    const ship = await this.customers.shippingForLabel(user, order.customerId);
+    if (!ship) throw missingAddress();
+    const companyName =
+      (await this.companies.namesByIds([order.companyId])).get(
+        order.companyId,
+      ) ?? '';
+    return {
+      data: {
+        channel: order.channel,
+        cargoProvider: order.cargoProvider,
+        trackingNo: order.trackingNo,
+        externalOrderNo: order.externalOrderNo,
+        companyName,
+        customer: { name: ship.name, phone: ship.phone },
+        address: {
+          text: ship.address,
+          district: ship.district,
+          city: ship.city,
+        },
+        items: order.items,
+      },
+    };
+  }
+
+  /**
    * INT-TY-03c: what a channel package-status write needs (status, lines with
    * the marketplace line ids). Needs orders:write on the order's company
    * (404 / 403 as elsewhere). Other modules get these fields only here.

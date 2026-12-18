@@ -179,6 +179,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
   // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
   { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
+  // SHP-04: data of our own printable cargo label (customer name, phone, address: audited, needs customers:pii).
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/shipping-label$`) },
   // Permanent PDF link of the order's sent invoice (opened by the browser, not proxied).
   { method: 'GET', path: new RegExp(`^orders/${UUID}/invoice-link$`) },
   // INT-TY-03c: WRITES the package status to Trendyol (live; backend gates it).

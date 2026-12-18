@@ -12,6 +12,8 @@ import {
   LifeBuoy,
   Megaphone,
   Package,
+  Printer,
+  Receipt,
   ShoppingCart,
   Sparkles,
   Tag,
@@ -64,6 +66,13 @@ const EINVOICE_ITEM = {
   icon: FileText,
 };
 
+/** Bulk shortcuts under Siparişler; the backend checks every action again. */
+const BULK_ITEMS = [
+  { href: '/orders?bulk=label', label: 'Toplu etiket yazdır', icon: Printer, need: 'orders:read' },
+  { href: '/orders?bulk=invoice', label: 'Toplu fatura kes', icon: Receipt, need: 'orders:write' },
+  { href: '/e-invoices?tab=pending', label: 'Toplu e-fatura kes', icon: FileText, need: 'einvoice:manage' },
+];
+
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
@@ -100,6 +109,10 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="space-y-1">
           {items.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
+            const bulk =
+              href === '/orders'
+                ? BULK_ITEMS.filter((b) => perms.includes('*') || perms.includes(b.need))
+                : [];
             return (
               <li key={href}>
                 <Link
@@ -122,6 +135,22 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                     </span>
                   )}
                 </Link>
+                {bulk.length > 0 && (
+                  <ul className="mt-1 space-y-0.5 border-l border-sidebar-foreground/20 pl-3 ml-5">
+                    {bulk.map(({ href: to, label: text, icon: SubIcon }) => (
+                      <li key={to}>
+                        <Link
+                          href={to}
+                          onClick={onNavigate}
+                          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                        >
+                          <SubIcon className="size-4" aria-hidden />
+                          {text}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             );
           })}

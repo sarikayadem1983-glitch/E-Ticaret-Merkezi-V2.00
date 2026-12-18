@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,6 +22,7 @@ import {
   CreateOrderDto,
   ListOrdersQuery,
 } from './orders.dto.js';
+import { CUSTOMERS_PII } from '../customers/customers.service.js';
 import { OrdersService, READ, WRITE } from './orders.service.js';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
@@ -38,6 +40,17 @@ export class OrdersController {
   @RequirePermissions(READ)
   list(@CurrentUser() user: AuthUser, @Query() q: ListOrdersQuery) {
     return this.orders.list(user, q, {}, { activeCompaniesOnly: true });
+  }
+
+  /** SHP-04: personal data of the label; needs orders:read and customers:pii. */
+  @Get(':id/shipping-label')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions(READ, CUSTOMERS_PII)
+  shippingLabel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.orders.shippingLabel(user, id);
   }
 
   @Get(':id')
