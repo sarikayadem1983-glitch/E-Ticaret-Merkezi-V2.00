@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,7 +22,12 @@ import {
   CreateOrderDto,
   ListOrdersQuery,
 } from './orders.dto.js';
+import { CUSTOMERS_PII } from '../customers/customers.service.js';
+import { RateLimiterService } from '../rate-limit/rate-limiter.service.js';
 import { OrdersService, READ, WRITE } from './orders.service.js';
+
+/** SHP-04: one PII read per label; a 50-label job must still pass. */
+export const LABEL_LIMIT = { limit: 60, windowMs: 60_000 };
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
@@ -31,13 +37,28 @@ const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
  */
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly hits: RateLimiterService,
+  ) {}
 
   @Get()
   @Products('pazarvision', 'faturakes')
   @RequirePermissions(READ)
   list(@CurrentUser() user: AuthUser, @Query() q: ListOrdersQuery) {
     return this.orders.list(user, q, {}, { activeCompaniesOnly: true });
+  }
+
+  /** SHP-04: personal data of the label; needs orders:read and customers:pii. */
+  @Get(':id/shipping-label')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions(READ, CUSTOMERS_PII)
+  async shippingLabel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+  ) {
+    await this.hits.hit(`shipping-label:${user.sub}`, LABEL_LIMIT);
+    return this.orders.shippingLabel(user, id);
   }
 
   @Get(':id')

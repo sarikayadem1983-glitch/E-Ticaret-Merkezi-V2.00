@@ -8,6 +8,7 @@ import {
   MoreHorizontal,
   Package,
   Plus,
+  Printer,
   Receipt,
   Search,
   ShoppingCart,
@@ -15,10 +16,12 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { LabelPrintDialog } from '@/components/orders/label-print-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -52,6 +55,7 @@ import { type OrderListParams, useOrders } from '@/hooks/orders';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
+import { canPrintLabel } from '@/lib/shipping-label';
 import {
   type BulkResult,
   canCargoLabel,
@@ -96,6 +100,29 @@ function ChannelBadge({ channel }: { channel: string }) {
 }
 
 export default function OrdersPage() {
+  return (
+    <Suspense>
+      <OrdersView />
+    </Suspense>
+  );
+}
+
+const BULK_HELP = {
+  label: {
+    title: 'Toplu etiket yazdır',
+    text: 'Kargo takip numarası olan siparişleri seçin, ardından “Etiket oluştur / yazdır”a basın.',
+    eligible: canPrintLabel,
+  },
+  invoice: {
+    title: 'Toplu fatura kes',
+    text: 'Fatura kesilecek siparişleri seçin, ardından “Toplu fatura kes”e basın (onay istenir).',
+    eligible: canIssueInvoice,
+  },
+} as const;
+
+function OrdersView() {
+  const bulkParam = useSearchParams().get('bulk');
+  const bulk = bulkParam === 'label' || bulkParam === 'invoice' ? BULK_HELP[bulkParam] : null;
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState<Omit<OrderListParams, 'page'>>({
     search: '',
@@ -110,6 +137,7 @@ export default function OrdersPage() {
     ids: new Set(),
   });
   const [confirm, setConfirm] = useState<Order[] | null>(null);
+  const [labelFor, setLabelFor] = useState<Order[] | null>(null);
   const [busy, setBusy] = useState<{ kind: ActionKind; done: number; total: number } | null>(
     null,
   );
@@ -251,6 +279,9 @@ export default function OrdersPage() {
         <DropdownMenuItem disabled={!canCargoLabel(o)} onSelect={() => ask('cargo', [o])}>
           <Truck className="size-4" aria-hidden /> Kargo etiketi indir
         </DropdownMenuItem>
+        <DropdownMenuItem disabled={!canPrintLabel(o)} onSelect={() => setLabelFor([o])}>
+          <Printer className="size-4" aria-hidden /> Kargo etiketi oluştur
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -323,6 +354,21 @@ export default function OrdersPage() {
           </NativeSelect>
         </div>
 
+        {bulk && (
+          <div className="flex flex-wrap items-center gap-3 border-b bg-brand-orange/10 px-4 py-2.5 text-sm">
+            <span className="font-medium text-brand-navy">{bulk.title}:</span>
+            <span className="text-muted-foreground">{bulk.text}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              onClick={() => setSelected(new Set(rows.filter(bulk.eligible).map((o) => o.id)))}
+            >
+              Sayfadaki uygun siparişleri seç ({rows.filter(bulk.eligible).length})
+            </Button>
+          </div>
+        )}
+
         {chosen.length > 0 && (
           <div
             role="toolbar"
@@ -355,6 +401,21 @@ export default function OrdersPage() {
               onClick={() => ask('cargo', chosen)}
             >
               <Truck className="size-4" aria-hidden /> Toplu kargo etiketi
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => {
+                const printable = chosen.filter(canPrintLabel);
+                if (printable.length === 0) {
+                  toast.error('Seçili siparişlerde kargo takip numarası yok; etiket oluşturulamaz.');
+                  return;
+                }
+                setLabelFor(printable);
+              }}
+            >
+              <Printer className="size-4" aria-hidden /> Etiket oluştur / yazdır
             </Button>
             {busy && (
               <span className="text-sm" role="status">
@@ -585,6 +646,7 @@ export default function OrdersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <LabelPrintDialog orders={labelFor} onClose={() => setLabelFor(null)} />
     </>
   );
 }

@@ -250,6 +250,56 @@ describe('CustomersService (CRM-01)', () => {
     expect(event).not.toMatch(/Ayşe|gmail|Atatürk|532/);
   });
 
+  it('shippingForLabel needs customers:pii, audits field names only (SHP-04)', async () => {
+    const denied = setup({ pii: false });
+    const id1 = await denied.run(() =>
+      denied.svc.upsertFromChannel(denied.tx as never, denied.input),
+    );
+    await expect(
+      denied.run(() => denied.svc.shippingForLabel(denied.user, id1)),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(denied.audit.record).not.toHaveBeenCalled();
+
+    const t = setup({ pii: true });
+    const id = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    const label = await t.run(() => t.svc.shippingForLabel(t.user, id));
+    expect(label).toEqual({
+      name: 'Ayşe Nur Yılmaz',
+      phone: '+90 532 123 45 67',
+      address: 'Atatürk Cad. No:1 D:2',
+      district: 'Kadıköy',
+      city: 'İstanbul',
+    });
+    expect(t.audit.record).toHaveBeenCalledTimes(1);
+    const event = JSON.stringify(t.audit.record.mock.calls[0]);
+    expect(event).toContain('PII_READ');
+    expect(event).toContain('shipping_label');
+    expect(event).not.toMatch(/Ayşe|gmail|Atatürk|532|Kadıköy/);
+  });
+
+  it('shippingForLabel is null without a stored address or after erasure (SHP-04)', async () => {
+    const t = setup({ pii: true });
+    const noAddr = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, {
+        ...t.input,
+        externalCustomerId: '888',
+        pii: { ...PII, shipping: null },
+      }),
+    );
+    expect(
+      await t.run(() => t.svc.shippingForLabel(t.user, noAddr)),
+    ).toBeNull();
+    const id = await t.run(() =>
+      t.svc.upsertFromChannel(t.tx as never, t.input),
+    );
+    await t.run(() => t.svc.anonymize(t.user, id));
+    t.audit.record.mockClear();
+    expect(await t.run(() => t.svc.shippingForLabel(t.user, id))).toBeNull();
+    expect(t.audit.record).not.toHaveBeenCalled();
+  });
+
   it('a ciphertext copied to another customer does not decrypt', async () => {
     const t = setup({ pii: true });
     const a = await t.run(() =>

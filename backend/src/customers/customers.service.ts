@@ -383,6 +383,43 @@ export class CustomersService {
     return { data: { ...view, pii } };
   }
 
+  /**
+   * SHP-04: the shipping block a printed cargo label needs. Same access as a
+   * reveal (customers:pii, audited as PII_READ with field names only). Returns
+   * null when there is no stored (or no longer stored) shipping address.
+   */
+  async shippingForLabel(user: AuthUser, id: string, orderId?: string) {
+    const row = await this.load(user, id, CUSTOMERS_PII);
+    const pii = this.decrypt(row);
+    const ship = pii?.shipping;
+    if (!pii || !ship?.address) return null;
+    const name =
+      ship.fullName ??
+      ([pii.firstName, pii.lastName].filter(Boolean).join(' ') || null);
+    const label = {
+      name,
+      phone: ship.phone ?? pii.phone,
+      address: ship.address,
+      district: ship.district,
+      city: ship.city,
+    };
+    await this.audit.record({
+      action: 'PII_READ',
+      module: 'customers',
+      entityType: 'Customer',
+      entityId: row.id,
+      after: {
+        purpose: 'shipping_label',
+        orderId,
+        fields: Object.entries(label)
+          .filter(([, v]) => v)
+          .map(([k]) => k)
+          .sort(),
+      },
+    });
+    return label;
+  }
+
   /** KVKK erasure: irreversible; the row stays so orders keep their reference. */
   async anonymize(user: AuthUser, id: string) {
     const row = await this.load(user, id, CUSTOMERS_PII);

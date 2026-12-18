@@ -1,8 +1,9 @@
 'use client';
 
-import { Download } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { LabelPrintDialog } from '@/components/orders/label-print-dialog';
 import { Button } from '@/components/ui/button';
 import { downloadFile, errorMessage } from '@/lib/api';
 import { safeTrackingUrl } from '@/lib/orders';
@@ -11,6 +12,7 @@ import type { Order } from '@/lib/types';
 /** Cargo provider, tracking number and the marketplace label download (SHP-02). */
 export function CargoSection({ order }: { order: Order }) {
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
   if (order.channel === 'manual') return null;
   const link = safeTrackingUrl(order.trackingUrl);
   const canLabel = order.channel === 'trendyol' && order.trackingNo !== null;
@@ -55,14 +57,21 @@ export function CargoSection({ order }: { order: Order }) {
               )}
             </dd>
           </dl>
-          {canLabel && (
-            <Button variant="outline" className="min-h-10" disabled={busy} onClick={download}>
-              <Download className="size-4" aria-hidden />
-              Kargo etiketi indir
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-10" onClick={() => setPrinting(true)}>
+              <Printer className="size-4" aria-hidden />
+              Etiketi oluştur / yazdır
             </Button>
-          )}
+            {canLabel && (
+              <Button variant="outline" className="min-h-10" disabled={busy} onClick={download}>
+                <Download className="size-4" aria-hidden />
+                Kargo etiketi indir
+              </Button>
+            )}
+          </div>
         </div>
       )}
+      <LabelPrintDialog orders={printing ? [order] : null} onClose={() => setPrinting(false)} />
     </section>
   );
 }
