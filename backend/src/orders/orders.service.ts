@@ -159,6 +159,7 @@ export class OrdersService {
     user: AuthUser,
     q: ListOrdersQuery,
     except: { ids?: string[]; statuses?: OrderStatus[] } = {},
+    opts: { activeCompaniesOnly?: boolean } = {},
   ) {
     const scope = await this.access.companyScope(user, READ);
     let companyIds: string[] | undefined;
@@ -184,6 +185,8 @@ export class OrdersService {
       ...(except.ids?.length ? { NOT: { id: { in: except.ids } } } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),
+      // Orders of passive companies stay in the DB but are not listed.
+      ...(opts.activeCompaniesOnly ? { company: { isActive: true } } : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({

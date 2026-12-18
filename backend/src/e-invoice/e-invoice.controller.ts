@@ -5,6 +5,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -236,6 +237,14 @@ export class EInvoicesController {
   @RequirePermissions(MANAGE)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateEInvoiceDto) {
     return this.service.createDraft(user, dto);
+  }
+
+  /** Permanent PDF link of the order's sent invoice (integrator, read-only). */
+  @Get('orders/:orderId/invoice-link')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions(MANAGE)
+  invoicePdfLink(@CurrentUser() user: AuthUser, @Param('orderId', uuid) orderId: string) {
+    return this.service.pdfLinkForOrder(user, orderId);
   }
 
   @Get('e-invoices/:id')

@@ -37,7 +37,7 @@ export class OrdersController {
   @Products('pazarvision', 'faturakes')
   @RequirePermissions(READ)
   list(@CurrentUser() user: AuthUser, @Query() q: ListOrdersQuery) {
-    return this.orders.list(user, q);
+    return this.orders.list(user, q, {}, { activeCompaniesOnly: true });
   }
 
   @Get(':id')

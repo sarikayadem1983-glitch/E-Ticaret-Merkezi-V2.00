@@ -1,13 +1,43 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Plus, Search, ShoppingCart } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileDown,
+  FileText,
+  MoreHorizontal,
+  Package,
+  Plus,
+  Receipt,
+  Search,
+  ShoppingCart,
+  Truck,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -22,9 +52,47 @@ import { type OrderListParams, useOrders } from '@/hooks/orders';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
+import {
+  type BulkResult,
+  canCargoLabel,
+  issueInvoice,
+  openInvoicePdf,
+  orderLabel,
+  runSequential,
+  saveCargoLabel,
+} from '@/lib/order-actions';
 import { channelName, formatDateTime, ORDER_STATUS_LABEL } from '@/lib/orders';
+import type { Order } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 const PER_PAGE = 20;
+
+type ActionKind = 'invoice' | 'cargo' | 'download';
+
+const ACTION_TEXT: Record<ActionKind, { title: string; done: string }> = {
+  invoice: { title: 'Fatura kes', done: 'fatura kesildi' },
+  cargo: { title: 'Kargo etiketi', done: 'etiket indirildi' },
+  download: { title: 'Fatura indir', done: 'fatura açıldı' },
+};
+
+const CHANNEL_STYLE: Record<string, string> = {
+  trendyol: 'bg-orange-50 text-orange-700 ring-orange-200',
+  hepsiburada: 'bg-amber-50 text-amber-800 ring-amber-200',
+  manual: 'bg-slate-50 text-slate-700 ring-slate-200',
+};
+
+function ChannelBadge({ channel }: { channel: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1',
+        CHANNEL_STYLE[channel] ?? CHANNEL_STYLE.manual,
+      )}
+    >
+      {channelName(channel)}
+    </span>
+  );
+}
 
 export default function OrdersPage() {
   const [input, setInput] = useState('');
@@ -36,6 +104,15 @@ export default function OrdersPage() {
     perPage: PER_PAGE,
   });
   const [page, setPage] = useState(1);
+  const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
+    scope: '',
+    ids: new Set(),
+  });
+  const [confirm, setConfirm] = useState<Order[] | null>(null);
+  const [busy, setBusy] = useState<{ kind: ActionKind; done: number; total: number } | null>(
+    null,
+  );
+  const [report, setReport] = useState<{ kind: ActionKind; result: BulkResult } | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -52,19 +129,118 @@ export default function OrdersPage() {
 
   const list = useOrders({ ...filters, page });
   const session = useSession();
-  const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
+  // Passive companies are not offered: their orders are not listed either.
+  const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const companyName = new Map((companies.data?.data ?? []).map((c) => [c.id, c.legalName]));
   // The backend decides per company; this only hides a button a viewer cannot use.
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('orders:write');
   const total = list.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const rows = list.data?.data ?? [];
+  const rows = useMemo(() => list.data?.data ?? [], [list.data]);
   const filtered =
     filters.search !== '' ||
     filters.status !== 'all' ||
     filters.companyId !== '' ||
     filters.channel !== '';
+
+  // A selection never outlives the page or filter it was made on.
+  const scope = `${page}|${JSON.stringify(filters)}`;
+  const selected = useMemo(
+    () => (picked.scope === scope ? picked.ids : new Set<string>()),
+    [picked, scope],
+  );
+  const setSelected = (next: Set<string>) => setPicked({ scope, ids: next });
+
+  const chosen = rows.filter((o) => selected.has(o.id));
+  const allOnPage = rows.length > 0 && chosen.length === rows.length;
+  const someOnPage = chosen.length > 0 && !allOnPage;
+  const toggle = (id: string, on: boolean) => {
+    const n = new Set(selected);
+    if (on) n.add(id);
+    else n.delete(id);
+    setSelected(n);
+  };
+  const toggleAll = (on: boolean) => setSelected(on ? new Set(rows.map((o) => o.id)) : new Set());
+
+  const run = async (kind: ActionKind, orders: Order[]) => {
+    const eligible =
+      kind === 'cargo'
+        ? orders.filter(canCargoLabel)
+        : kind === 'download'
+          ? orders.filter(
+              (o) => o.status === 'invoiced' || o.status === 'shipped' || o.status === 'delivered',
+            )
+          : orders;
+    const skipped = orders.length - eligible.length;
+    if (eligible.length === 0) {
+      toast.error(
+        kind === 'cargo'
+          ? 'Seçili siparişlerde indirilebilir kargo etiketi yok (yalnız takip numaralı Trendyol siparişleri).'
+          : 'Seçili siparişlerde indirilecek kesilmiş fatura yok.',
+      );
+      return;
+    }
+    setBusy({ kind, done: 0, total: eligible.length });
+    const fn =
+      kind === 'invoice' ? issueInvoice : kind === 'cargo' ? saveCargoLabel : openInvoicePdf;
+    const result = await runSequential(eligible, fn, (done, t) =>
+      setBusy({ kind, done, total: t }),
+    );
+    setBusy(null);
+    setConfirm(null);
+    if (skipped > 0) {
+      result.failed.push({
+        label: `${skipped} sipariş`,
+        message: 'Bu işlem için uygun değil, atlandı.',
+      });
+    }
+    if (result.failed.length === 0 && orders.length === 1) {
+      toast.success(`1 ${ACTION_TEXT[kind].done}.`);
+    } else {
+      setReport({ kind, result });
+    }
+    if (result.ok > 0) void list.refetch();
+  };
+
+  // Invoices go to GİB and cannot be undone: always ask first.
+  const ask = (kind: ActionKind, orders: Order[]) =>
+    kind === 'invoice' ? setConfirm(orders) : void run(kind, orders);
+
+  const menu = (o: Order) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="size-9"
+          aria-label={`${orderLabel(o)} işlemleri`}
+          disabled={busy !== null}
+        >
+          <MoreHorizontal className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem asChild>
+          <Link href={`/orders/${o.id}`}>
+            <FileText className="size-4" aria-hidden /> Siparişi aç
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {canWrite && (
+          <DropdownMenuItem onSelect={() => ask('invoice', [o])}>
+            <Receipt className="size-4" aria-hidden /> Fatura kes
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => ask('download', [o])}>
+          <FileDown className="size-4" aria-hidden /> Fatura indir
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={!canCargoLabel(o)} onSelect={() => ask('cargo', [o])}>
+          <Truck className="size-4" aria-hidden /> Kargo etiketi indir
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   return (
     <>
@@ -83,8 +259,8 @@ export default function OrdersPage() {
         }
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
-        <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div className="grid gap-3 border-b bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative sm:col-span-2 lg:col-span-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -96,7 +272,7 @@ export default function OrdersPage() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Pazaryeri sipariş no"
               aria-label="Sipariş ara"
-              className="h-10 pl-9"
+              className="h-10 bg-background pl-9"
             />
           </div>
           <NativeSelect
@@ -134,6 +310,56 @@ export default function OrdersPage() {
           </NativeSelect>
         </div>
 
+        {chosen.length > 0 && (
+          <div
+            role="toolbar"
+            aria-label="Toplu işlemler"
+            className="flex flex-wrap items-center gap-2 border-b bg-brand-navy px-4 py-2.5 text-white"
+          >
+            <span className="mr-2 text-sm font-medium">{chosen.length} sipariş seçili</span>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="brand"
+                disabled={busy !== null}
+                onClick={() => ask('invoice', chosen)}
+              >
+                <Receipt className="size-4" aria-hidden /> Toplu fatura kes
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => ask('download', chosen)}
+            >
+              <FileDown className="size-4" aria-hidden /> Toplu fatura indir
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => ask('cargo', chosen)}
+            >
+              <Truck className="size-4" aria-hidden /> Toplu kargo etiketi
+            </Button>
+            {busy && (
+              <span className="text-sm" role="status">
+                {ACTION_TEXT[busy.kind].title}: {busy.done}/{busy.total}
+              </span>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto text-white hover:bg-white/10 hover:text-white"
+              onClick={() => setSelected(new Set())}
+              aria-label="Seçimi temizle"
+            >
+              <X className="size-4" aria-hidden /> Temizle
+            </Button>
+          </div>
+        )}
+
         {list.isError ? (
           <Alert variant="destructive" className="m-4 w-auto">
             <AlertDescription>{errorMessage(list.error)}</AlertDescription>
@@ -160,60 +386,91 @@ export default function OrdersPage() {
           <>
             <Table className="hidden md:table">
               <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">Tarih</TableHead>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableHead className="w-10 pl-4">
+                    <Checkbox
+                      aria-label="Sayfadaki tüm siparişleri seç"
+                      checked={allOnPage ? true : someOnPage ? 'indeterminate' : false}
+                      onCheckedChange={(v) => toggleAll(v === true)}
+                    />
+                  </TableHead>
+                  <TableHead>Tarih</TableHead>
                   <TableHead>Sipariş</TableHead>
                   <TableHead>Kanal</TableHead>
                   <TableHead>Firma</TableHead>
                   <TableHead className="text-right">Tutar</TableHead>
                   <TableHead>Durum</TableHead>
+                  <TableHead className="w-12 pr-4" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((o) => (
-                  <TableRow key={o.id}>
-                    <TableCell className="pl-4 whitespace-nowrap tabular-nums">
+                  <TableRow key={o.id} data-state={selected.has(o.id) ? 'selected' : undefined}>
+                    <TableCell className="pl-4">
+                      <Checkbox
+                        aria-label={`${orderLabel(o)} seç`}
+                        checked={selected.has(o.id)}
+                        onCheckedChange={(v) => toggle(o.id, v === true)}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatDateTime(o.orderedAt)}
                     </TableCell>
                     <TableCell className="font-medium">
-                      <Link href={`/orders/${o.id}`} className="hover:underline">
-                        {o.externalOrderNo ?? `#${o.id.slice(0, 8)}`}
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="inline-flex items-center gap-2 text-brand-navy hover:underline"
+                      >
+                        <Package className="size-4 text-muted-foreground" aria-hidden />
+                        {orderLabel(o)}
                       </Link>
                     </TableCell>
-                    <TableCell>{channelName(o.channel)}</TableCell>
-                    <TableCell>{companyName.get(o.companyId) ?? '—'}</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell>
+                      <ChannelBadge channel={o.channel} />
+                    </TableCell>
+                    <TableCell className="max-w-56 truncate">
+                      {companyName.get(o.companyId) ?? '—'}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
                       {formatAmount(o.total, o.currency)}
                     </TableCell>
                     <TableCell>
                       <OrderStatusBadge status={o.status} />
                     </TableCell>
+                    <TableCell className="pr-4 text-right">{menu(o)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             <ul className="divide-y md:hidden">
               {rows.map((o) => (
-                <li key={o.id}>
-                  <Link href={`/orders/${o.id}`} className="block p-4 hover:bg-muted/60">
+                <li key={o.id} className="flex items-start gap-3 p-4">
+                  <Checkbox
+                    className="mt-1"
+                    aria-label={`${orderLabel(o)} seç`}
+                    checked={selected.has(o.id)}
+                    onCheckedChange={(v) => toggle(o.id, v === true)}
+                  />
+                  <Link href={`/orders/${o.id}`} className="block min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="font-medium">
-                        {o.externalOrderNo ?? `#${o.id.slice(0, 8)}`}
+                      <span className="font-medium break-all text-brand-navy">
+                        {orderLabel(o)}
                       </span>
                       <OrderStatusBadge status={o.status} />
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {channelName(o.channel)} · {formatDateTime(o.orderedAt)}
+                    <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                      <ChannelBadge channel={o.channel} /> {formatDateTime(o.orderedAt)}
                     </p>
                     <p className="mt-0.5 flex justify-between gap-3 text-sm">
                       <span className="truncate text-muted-foreground">
                         {companyName.get(o.companyId) ?? '—'}
                       </span>
-                      <span className="font-medium tabular-nums">
+                      <span className="font-semibold tabular-nums">
                         {formatAmount(o.total, o.currency)}
                       </span>
                     </p>
                   </Link>
+                  {menu(o)}
                 </li>
               ))}
             </ul>
@@ -250,6 +507,53 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={confirm !== null} onOpenChange={(o) => !o && busy === null && setConfirm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{confirm?.length} sipariş için fatura kesilsin mi?</DialogTitle>
+            <DialogDescription>
+              Faturalar entegratör üzerinden GİB&apos;e gönderilir ve geri alınamaz. Faturası zaten
+              kesilmiş siparişler hata olarak raporlanır.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={busy !== null} onClick={() => setConfirm(null)}>
+              Vazgeç
+            </Button>
+            <Button
+              variant="brand"
+              disabled={busy !== null}
+              onClick={() => confirm && void run('invoice', confirm)}
+            >
+              {busy ? `${busy.done}/${busy.total}` : 'Faturaları kes'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={report !== null} onOpenChange={(o) => !o && setReport(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{report && ACTION_TEXT[report.kind].title} sonucu</DialogTitle>
+            <DialogDescription>
+              {report?.result.ok} başarılı, {report?.result.failed.length} sorunlu.
+            </DialogDescription>
+          </DialogHeader>
+          {report && report.result.failed.length > 0 && (
+            <ul className="max-h-60 space-y-1 overflow-y-auto text-sm">
+              {report.result.failed.map((f, i) => (
+                <li key={i} className="rounded-md bg-red-50 px-3 py-2 text-red-800">
+                  <span className="font-medium">{f.label}:</span> {f.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setReport(null)}>Tamam</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

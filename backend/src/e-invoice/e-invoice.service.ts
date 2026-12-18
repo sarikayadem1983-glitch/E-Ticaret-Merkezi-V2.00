@@ -623,6 +623,44 @@ export class EInvoiceService {
     return { data: invoiceView(await this.load(id)) };
   }
 
+  /**
+   * Permanent HTTPS PDF link of the order's sent sales invoice, fetched live from
+   * the integrator (read-only). Nothing is stored or logged.
+   */
+  async pdfLinkForOrder(user: AuthUser, orderId: string) {
+    await this.assertManager(user);
+    const row = await this.prisma.eInvoice.findFirst({
+      where: { orderId, invoiceType: 'SATIS', status: 'sent' },
+      orderBy: { sentAt: 'desc' },
+    });
+    if (!row) {
+      throw new ConflictException({
+        code: 'EINVOICE_NOT_SENT',
+        message: 'Bu sipariş için kesilmiş fatura yok',
+      });
+    }
+    const [company] = await this.companies.activeByIds([row.companyId]);
+    if (!company) throw notFound();
+    if (row.kind !== 'efatura' && row.kind !== 'earsiv') {
+      throw invalid(
+        'EINVOICE_KIND_UNKNOWN',
+        'Fatura türü bilinmediği için indirme bağlantısı alınamadı; entegratör portalından indirin',
+      );
+    }
+    const c = await this.credentialsFor(row.accountId);
+    const provider = this.provider(c.provider);
+    let url: string;
+    try {
+      url = await provider.permanentUrl(c.creds, row.kind, row.ettn);
+    } catch {
+      throw new ServiceUnavailableException({
+        code: 'EINVOICE_LINK_FAILED',
+        message: 'Entegratörden fatura bağlantısı alınamadı; biraz sonra tekrar deneyin',
+      });
+    }
+    return { data: { url } };
+  }
+
   /** Draft from an order: amounts from the engine; one not-cancelled invoice per order. */
   async createDraft(user: AuthUser, dto: CreateEInvoiceDto) {
     await this.assertManager(user);

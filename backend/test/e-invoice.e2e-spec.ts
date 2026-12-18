@@ -260,6 +260,17 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     }
   });
 
+  it('invoice-link: refused without a sent invoice, without a token and across tenants', async () => {
+    const orderId = await newOrder();
+    expect((await http().get(`/api/v1/orders/${orderId}/invoice-link`)).status).toBe(401);
+    const none = await http().get(`/api/v1/orders/${orderId}/invoice-link`).set(bearer(tokenA));
+    expect(none.status).toBe(409);
+    expect(none.body.code ?? none.body.error?.code).toBe('EINVOICE_NOT_SENT');
+    await draft(orderId).expect(201);
+    expect((await http().get(`/api/v1/orders/${orderId}/invoice-link`).set(bearer(tokenA))).status).toBe(409);
+    expect((await http().get(`/api/v1/orders/${orderId}/invoice-link`).set(bearer(tokenB))).status).toBe(409);
+  });
+
   it('concurrent issue: exactly one request sends; result written once', async () => {
     const orderId = await newOrder();
     const id = (await draft(orderId).expect(201)).body.data.id as string;
