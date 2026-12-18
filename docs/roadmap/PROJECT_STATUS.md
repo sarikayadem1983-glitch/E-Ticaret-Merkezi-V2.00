@@ -326,7 +326,7 @@ Tamamlananlar (FKC-04, PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM
 | 7 | INT-TY-01b-2 | Yeni ürün oluşturma (kod dev'de; ilk canlı deneme tek ürünle, kullanıcı onayıyla) | Prod alan adı + `PUBLIC_IMAGE_BASE_URL` / `LISTING_IMAGE_SECRET` |
 | 8 | OPS-03 / 4b | Prod altyapı: WAL/PITR, uzak şifreli kopya, zamanlayıcı; Natro teklifi, sunucu, DNS, kurumsal posta + SenderTR (`PROD_KURULUM_PLANI.md` §15) | Satın alma, DNS, gönderim, altyapı kararı kullanıcıda |
 | 9 | OPS-05 | Boş alanlar dolduruldu, başvuru adresi `info@pazarvision.com.tr` (2026-12-15). Kalan: hukuki onay sonrası `PRIVACY_NOTICE_DRAFT=false`; posta kutusu ve sunucunun Türkiye barındırması teyidi (metin bunu iddia ediyor) | Hukuki inceleme, prod kurulumu |
-| 10 | USR-18 | `_mig_snapshot_*` temizliği (`password_md5` içerir; KVKK) | Ayrı onaylı iş; silme kararı bekliyor |
+| 10 | USR-18 | `_mig_snapshot_*` temizliği: **yapıldı 2026-12-18** (5 tablo dev DB'den silindi, kullanıcı onayıyla). Silinmeden önce `tm-backups/usr18-snapshots-20261218/snapshots.dump` alındı (`password_md5` içerir; KVKK gereği elle silinmeli). `down.sql` artık çalışmaz | Dump dosyasının silinmesi |
 | 11 | Temizlik | Dev DB'deki `fkc06-*@smoke.local` test tenant'ları | Silme için ayrı kullanıcı onayı |
 
 **Dış iş (kullanıcı, hemen):** Trendyol satıcı hesabı, API anahtarı ve stage erişimi / IP whitelist başvurusu — MVP'nin ana dış kapısı, en geç ≈ 2026-12-14 (INT-TY-01 başlangıcı).
