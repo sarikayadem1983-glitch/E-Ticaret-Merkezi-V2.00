@@ -62,6 +62,17 @@ export class ListOrdersQuery {
   @MaxLength(50)
   channel?: string;
 
+  /** Order date range, inclusive, Istanbul days (YYYY-MM-DD). */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  date_from?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  date_to?: string;
+
   /** Marketplace order number (prefix match). */
   @IsOptional()
   @Transform(trim)

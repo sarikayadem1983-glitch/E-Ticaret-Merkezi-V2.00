@@ -1,4 +1,5 @@
 import { bff, downloadFile, errorMessage } from '@/lib/api';
+import { markLabelsPrinted } from '@/lib/label-printed';
 import type { Order } from '@/lib/types';
 
 export interface BulkFailure {
@@ -56,7 +57,12 @@ function saveBlob(blob: Blob, fileName: string): void {
 export async function saveCargoLabel(o: Order): Promise<void> {
   const { blob, fileName } = await downloadFile(`orders/${o.id}/cargo-label`);
   saveBlob(blob, fileName);
+  markLabelsPrinted([o.id]);
 }
+
+/** The order has an issued invoice (status moves to invoiced, then shipped/delivered). */
+export const hasInvoice = (o: Order): boolean =>
+  o.status === 'invoiced' || o.status === 'shipped' || o.status === 'delivered';
 
 /** Permanent PDF link of the order's sent invoice (integrator, read-only). */
 export async function invoicePdfUrl(o: Order): Promise<string> {

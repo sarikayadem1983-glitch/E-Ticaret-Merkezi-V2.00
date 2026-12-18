@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { errorMessage } from '@/lib/api';
+import { markLabelsPrinted } from '@/lib/label-printed';
 import { orderLabel } from '@/lib/order-actions';
 import { fetchShippingLabel, MAX_LABELS, type ShippingLabelData } from '@/lib/shipping-label';
 import type { Order } from '@/lib/types';
@@ -117,7 +118,10 @@ export function LabelPrintDialog({
             <Button variant="outline" onClick={onClose}>
               Kapat
             </Button>
-            <Button variant="brand" disabled={count === 0} onClick={() => window.print()}>
+            <Button variant="brand" disabled={count === 0} onClick={() => {
+                window.print();
+                markLabelsPrinted(loaded!.labels.map((l) => l.order.id));
+              }}>
               <Printer className="size-4" aria-hidden />
               Yazdır{count > 1 ? ` (${count})` : ''}
             </Button>
