@@ -293,7 +293,7 @@ export class OrdersService {
         message: 'Siparişin teslimat adresi yok veya silinmiş',
       });
     if (!order.customerId) throw missingAddress();
-    const ship = await this.customers.shippingForLabel(user, order.customerId);
+    const ship = await this.customers.shippingForLabel(user, order.customerId, id);
     if (!ship) throw missingAddress();
     const companyName =
       (await this.companies.namesByIds([order.companyId])).get(

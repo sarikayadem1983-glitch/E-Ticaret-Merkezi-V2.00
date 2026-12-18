@@ -53,6 +53,7 @@ export function LabelPrintDialog({
     void (async () => {
       const out: Loaded = { labels: [], failed: [] };
       for (const order of orders.slice(0, MAX_LABELS)) {
+        if (cancelled) return;
         try {
           out.labels.push({ order, data: await fetchShippingLabel(order.id) });
         } catch (e) {

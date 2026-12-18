@@ -388,7 +388,7 @@ export class CustomersService {
    * reveal (customers:pii, audited as PII_READ with field names only). Returns
    * null when there is no stored (or no longer stored) shipping address.
    */
-  async shippingForLabel(user: AuthUser, id: string) {
+  async shippingForLabel(user: AuthUser, id: string, orderId?: string) {
     const row = await this.load(user, id, CUSTOMERS_PII);
     const pii = this.decrypt(row);
     const ship = pii?.shipping;
@@ -410,6 +410,7 @@ export class CustomersService {
       entityId: row.id,
       after: {
         purpose: 'shipping_label',
+        orderId,
         fields: Object.entries(label)
           .filter(([, v]) => v)
           .map(([k]) => k)
