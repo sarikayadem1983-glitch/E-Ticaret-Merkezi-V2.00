@@ -1,8 +1,13 @@
 'use client';
 
 import {
+  Building2,
+  CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
+  Eye,
   FileDown,
   FileText,
   MoreHorizontal,
@@ -11,7 +16,9 @@ import {
   Printer,
   Receipt,
   Search,
+  ShoppingBag,
   ShoppingCart,
+  Store,
   Truck,
   X,
 } from 'lucide-react';
@@ -38,6 +45,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -54,12 +63,14 @@ import {
 import { type OrderListParams, useOrders } from '@/hooks/orders';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
+import { usePrintedLabels } from '@/lib/label-printed';
 import { formatAmount } from '@/lib/money';
 import { canPrintLabel } from '@/lib/shipping-label';
 import {
   type BulkResult,
   canCargoLabel,
   canIssueInvoice,
+  hasInvoice,
   invoicePdfUrl,
   issueInvoice,
   orderLabel,
@@ -70,7 +81,7 @@ import { channelName, formatDateTime, ORDER_STATUS_LABEL } from '@/lib/orders';
 import type { Order } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 
 type ActionKind = 'invoice' | 'cargo' | 'download';
 
@@ -107,6 +118,234 @@ export default function OrdersPage() {
   );
 }
 
+const OK_CLS = 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+const NO_CLS = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
+
+type CountKey = 'all' | 'created' | 'picking' | 'shipped' | 'delivered' | 'cancelled';
+
+const TABS: { key: CountKey; status: OrderListParams['status']; label: string }[] = [
+  { key: 'all', status: 'all', label: 'Tümü' },
+  { key: 'picking', status: 'picking', label: 'Hazırlanıyor' },
+  { key: 'shipped', status: 'shipped', label: 'Kargoda' },
+  { key: 'delivered', status: 'delivered', label: 'Teslim Edildi' },
+  { key: 'cancelled', status: 'cancelled', label: 'İptal' },
+];
+
+const STAT_CARDS = [
+  {
+    key: 'all',
+    title: 'Toplam Sipariş',
+    hint: 'Tüm siparişler',
+    chip: 'bg-slate-100 text-slate-700',
+    icon: 'bg-slate-100 text-slate-600',
+    Icon: ShoppingBag,
+  },
+  {
+    key: 'picking',
+    title: 'Hazırlanıyor',
+    hint: 'Hazırlık aşamasında',
+    chip: 'bg-orange-50 text-orange-700',
+    icon: 'bg-orange-50 text-orange-500',
+    Icon: Package,
+  },
+  {
+    key: 'shipped',
+    title: 'Kargoda',
+    hint: 'Yolda',
+    chip: 'bg-sky-50 text-sky-700',
+    icon: 'bg-sky-50 text-sky-600',
+    Icon: Truck,
+  },
+  {
+    key: 'invoicePending',
+    title: 'Fatura Bekleyen',
+    hint: 'Yeni + hazırlanıyor',
+    chip: 'bg-red-50 text-red-700',
+    icon: 'bg-red-50 text-red-500',
+    Icon: FileText,
+  },
+] as const;
+
+/** 1 … 4 5 6 … 25: page numbers with gaps (null). */
+function pageItems(page: number, pages: number): (number | null)[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages));
+  const out: (number | null)[] = [];
+  let prev = 0;
+  for (const p of [...keep].sort((a, b) => a - b)) {
+    if (p - prev > 1) out.push(null);
+    out.push(p);
+    prev = p;
+  }
+  return out;
+}
+
+/** CSV of the rows on screen; cells starting with a formula character are neutralised. */
+function exportCsv(rows: Order[], companyName: Map<string, string>): void {
+  const cell = (v: string) => {
+    const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const lines = [
+    ['Sipariş no', 'Tarih', 'Kanal', 'Firma', 'Tutar', 'Para birimi', 'Durum', 'Takip no'],
+    ...rows.map((o) => [
+      orderLabel(o),
+      o.orderedAt,
+      channelName(o.channel),
+      companyName.get(o.companyId) ?? '',
+      o.total,
+      o.currency,
+      ORDER_STATUS_LABEL[o.status],
+      o.trackingNo ?? '',
+    ]),
+  ].map((r) => r.map(cell).join(';'));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'siparisler.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+
+/** Icon-only filter: a button that opens a radio list; orange when a filter is active. */
+function FilterIcon({
+  Icon,
+  label,
+  value,
+  onChange,
+  options,
+  neutral = '',
+}: {
+  Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
+  neutral?: string;
+}) {
+  const active = value !== neutral;
+  const current = options.find(([v]) => v === value)?.[1] ?? label;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(
+            'relative h-10 shrink-0 gap-1.5 px-3 font-normal',
+            active && 'border-brand-orange bg-brand-orange/10 text-brand-orange',
+          )}
+          title={`${label}: ${current}`}
+          aria-label={`${label} filtresi: ${current}`}
+        >
+          <Icon className="size-4" aria-hidden />
+          <span className="hidden max-w-32 truncate lg:inline">{active ? current : label}</span>
+          <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+          {active && (
+            <span className="absolute top-1 right-1 size-2 rounded-full bg-brand-orange" aria-hidden />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
+        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+          {options.map(([v, l]) => (
+            <DropdownMenuRadioItem key={v} value={v}>
+              {l}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Date range filter: presets and two date inputs. */
+function DateFilter({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+}) {
+  const active = from !== '' || to !== '';
+  const lastDays = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (n - 1));
+    onChange(isoDay(d), isoDay(new Date()));
+  };
+  const presets: [string, () => void][] = [
+    ['Bugün', () => lastDays(1)],
+    ['Son 7 gün', () => lastDays(7)],
+    ['Son 14 gün', () => lastDays(14)],
+    ['Son 30 gün', () => lastDays(30)],
+  ];
+  const text = active ? `${from || '…'} – ${to || '…'}` : 'Tarih';
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(
+            'relative h-10 shrink-0 gap-1.5 px-3 font-normal',
+            active && 'border-brand-orange bg-brand-orange/10 text-brand-orange',
+          )}
+          title={`Tarih: ${text}`}
+          aria-label={`Tarih filtresi: ${text}`}
+        >
+          <CalendarDays className="size-4" aria-hidden />
+          <span className="hidden max-w-40 truncate lg:inline">{text}</span>
+          <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+          {active && (
+            <span className="absolute top-1 right-1 size-2 rounded-full bg-brand-orange" aria-hidden />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {presets.map(([l, fn]) => (
+          <DropdownMenuItem key={l} onSelect={fn}>
+            {l}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <div className="space-y-2 p-2" onKeyDown={(e) => e.stopPropagation()}>
+          <label className="block text-xs text-muted-foreground">
+            Başlangıç
+            <Input
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => onChange(e.target.value, to)}
+              className="mt-1 h-9"
+            />
+          </label>
+          <label className="block text-xs text-muted-foreground">
+            Bitiş
+            <Input
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => onChange(from, e.target.value)}
+              className="mt-1 h-9"
+            />
+          </label>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={!active} onSelect={() => onChange('', '')}>
+          <X className="size-4" aria-hidden /> Tarihi temizle
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const BULK_HELP = {
   label: {
     title: 'Toplu etiket yazdır',
@@ -132,6 +371,8 @@ function OrdersView() {
     perPage: PER_PAGE,
   });
   const [page, setPage] = useState(1);
+  const [labelFilter, setLabelFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
     scope: '',
     ids: new Set(),
@@ -162,6 +403,7 @@ function OrdersView() {
 
   const list = useOrders({ ...filters, page });
   const session = useSession();
+  const printed = usePrintedLabels();
   // Passive companies are not offered: their orders are not listed either.
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const companyName = new Map((companies.data?.data ?? []).map((c) => [c.id, c.legalName]));
@@ -169,16 +411,58 @@ function OrdersView() {
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('orders:write');
   const total = list.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const rows = useMemo(() => list.data?.data ?? [], [list.data]);
+  const perPage = filters.perPage ?? PER_PAGE;
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  // Tab and card counts: one-row queries, only meta.total is used.
+  const useCount = (status: OrderListParams['status']) =>
+    useOrders({
+      page: 1,
+      perPage: 1,
+      search: '',
+      status,
+      companyId: filters.companyId,
+      channel: filters.channel,
+      dateFrom: filters.dateFrom,
+      dateTo: filters.dateTo,
+    }).data?.meta.total;
+  const cAll = useCount('all');
+  const cCreated = useCount('created');
+  const cPicking = useCount('picking');
+  const cShipped = useCount('shipped');
+  const cDelivered = useCount('delivered');
+  const cCancelled = useCount('cancelled');
+  const counts: Record<string, number | undefined> = {
+    all: cAll,
+    created: cCreated,
+    picking: cPicking,
+    shipped: cShipped,
+    delivered: cDelivered,
+    cancelled: cCancelled,
+    invoicePending:
+      cCreated === undefined || cPicking === undefined ? undefined : cCreated + cPicking,
+  };
+  // Label and invoice state are not server filters: they narrow the loaded page only.
+  const rows = useMemo(
+    () =>
+      (list.data?.data ?? []).filter(
+        (o) =>
+          (labelFilter === 'all' || (labelFilter === 'yes') === printed.has(o.id)) &&
+          (invoiceFilter === 'all' || (invoiceFilter === 'yes') === hasInvoice(o)),
+      ),
+    [list.data, labelFilter, invoiceFilter, printed],
+  );
   const filtered =
+    labelFilter !== 'all' ||
+    invoiceFilter !== 'all' ||
+    !!filters.dateFrom ||
+    !!filters.dateTo ||
     filters.search !== '' ||
     filters.status !== 'all' ||
     filters.companyId !== '' ||
     filters.channel !== '';
 
   // A selection never outlives the page or filter it was made on.
-  const scope = `${page}|${JSON.stringify(filters)}`;
+  const scope = `${page}|${JSON.stringify(filters)}|${labelFilter}|${invoiceFilter}`;
   const selected = useMemo(
     () => (picked.scope === scope ? picked.ids : new Set<string>()),
     [picked, scope],
@@ -286,26 +570,120 @@ function OrdersView() {
     </DropdownMenu>
   );
 
+  const rowActions = (o: Order) => {
+    const printedNow = printed.has(o.id);
+    const invoiced = hasInvoice(o);
+    const iconBtn = 'size-9 border';
+    return (
+      <div className="flex items-center justify-start gap-1.5">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(iconBtn, printedNow ? OK_CLS : NO_CLS)}
+          disabled={busy !== null || !canPrintLabel(o)}
+          title={printedNow ? 'Etiket yazdırıldı (tekrar yazdır)' : 'Etiket yazdırılmadı (yazdır)'}
+          aria-label={`${orderLabel(o)} kargo etiketi yazdır`}
+          onClick={() => setLabelFor([o])}
+        >
+          <Printer className="size-4" aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(iconBtn, invoiced ? OK_CLS : NO_CLS)}
+          disabled={busy !== null || (!invoiced && !(canWrite && canIssueInvoice(o)))}
+          title={invoiced ? 'Fatura oluşturuldu (bağlantıyı aç)' : 'Fatura oluşturulmadı (kes)'}
+          aria-label={`${orderLabel(o)} ${invoiced ? 'faturayı aç' : 'fatura kes'}`}
+          onClick={() => ask(invoiced ? 'download' : 'invoice', [o])}
+        >
+          <FileText className="size-4" aria-hidden />
+        </Button>
+        <Button asChild variant="ghost" size="sm" className={cn(iconBtn, 'text-muted-foreground')}>
+          <Link href={`/orders/${o.id}`} aria-label={`${orderLabel(o)} siparişi aç`}>
+            <Eye className="size-4" aria-hidden />
+          </Link>
+        </Button>
+        {menu(o)}
+      </div>
+    );
+  };
+
   return (
     <>
       <PageHeader
         title="Siparişler"
-        description="Pazaryeri ve elle girilen siparişler"
+        description="Pazaryeri ve manuel sipariş yönetimi"
         actions={
-          canWrite && (
-            <Button asChild variant="brand">
-              <Link href="/orders/new">
-                <Plus className="size-4" aria-hidden />
-                Elle sipariş
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/orders?bulk=label">
+                <Printer className="size-4" aria-hidden />
+                Toplu Etiket
               </Link>
             </Button>
-          )
+            <Button asChild variant="outline" size="sm">
+              <Link href="/orders?bulk=invoice">
+                <FileText className="size-4" aria-hidden />
+                Toplu Fatura
+              </Link>
+            </Button>
+            {canWrite && (
+              <Button asChild variant="brand" size="sm">
+                <Link href="/orders/new">
+                  <Plus className="size-4" aria-hidden />
+                  Elle Sipariş
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
 
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {STAT_CARDS.map((c) => (
+          <div key={c.title} className="flex items-center justify-between rounded-xl border bg-card p-5 shadow-xs">
+            <div>
+              <p className="text-sm text-muted-foreground">{c.title}</p>
+              <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
+                {counts[c.key] ?? '—'}
+              </p>
+              <span className={cn('mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium', c.chip)}>
+                {c.hint}
+              </span>
+            </div>
+            <span className={cn('flex size-11 items-center justify-center rounded-full', c.icon)}>
+              <c.Icon className="size-5" aria-hidden />
+            </span>
+          </div>
+        ))}
+      </div>
+
       <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
-        <div className="grid gap-3 border-b bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative sm:col-span-2 lg:col-span-1">
+        <div role="tablist" aria-label="Sipariş durumu" className="flex gap-6 overflow-x-auto border-b px-5">
+          {TABS.map((t) => {
+            const on = filters.status === t.status;
+            return (
+              <button
+                key={t.status}
+                role="tab"
+                aria-selected={on}
+                type="button"
+                onClick={() => set('status', t.status)}
+                className={cn(
+                  '-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium transition-colors',
+                  on
+                    ? 'border-brand-orange text-brand-orange'
+                    : 'border-transparent text-muted-foreground hover:text-brand-navy',
+                )}
+              >
+                {t.label} ({counts[t.key] ?? '…'})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 border-b p-4">
+          <div className="relative min-w-0 flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -314,44 +692,76 @@ function OrdersView() {
               type="search"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Pazaryeri sipariş no"
+              placeholder="Sipariş no ara..."
               aria-label="Sipariş ara"
               className="h-10 bg-background pl-9"
             />
           </div>
-          <NativeSelect
-            aria-label="Durum"
-            value={filters.status}
-            onChange={(e) => set('status', e.target.value as OrderListParams['status'])}
-          >
-            <option value="all">Tüm durumlar</option>
-            {Object.entries(ORDER_STATUS_LABEL).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Firma"
+          <DateFilter
+            from={filters.dateFrom ?? ''}
+            to={filters.dateTo ?? ''}
+            onChange={(from, to) => {
+              setFilters((f) => ({ ...f, dateFrom: from, dateTo: to }));
+              setPage(1);
+            }}
+          />
+          <FilterIcon
+            Icon={Building2}
+            label="Tüm firmalar"
             value={filters.companyId}
-            onChange={(e) => set('companyId', e.target.value)}
-          >
-            <option value="">Tüm firmalar</option>
-            {(companies.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.legalName}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Kanal"
+            onChange={(v) => set('companyId', v)}
+            options={[
+              ['', 'Tüm firmalar'],
+              ...(companies.data?.data ?? []).map((c): [string, string] => [c.id, c.legalName]),
+            ]}
+          />
+          <FilterIcon
+            Icon={Store}
+            label="Tüm kanallar"
             value={filters.channel}
-            onChange={(e) => set('channel', e.target.value)}
+            onChange={(v) => set('channel', v)}
+            options={[
+              ['', 'Tüm kanallar'],
+              ['trendyol', 'Trendyol'],
+              ['manual', 'Elle'],
+            ]}
+          />
+          <FilterIcon
+            Icon={Truck}
+            label="Kargo"
+            value={labelFilter}
+            onChange={(v) => setLabelFilter(v as 'all' | 'yes' | 'no')}
+            options={[
+              ['all', 'Kargo: tümü'],
+              ['yes', 'Kargolandı (etiket yazdırıldı)'],
+              ['no', 'Kargolanmadı (etiket yazdırılmadı)'],
+            ]}
+            neutral="all"
+          />
+          <FilterIcon
+            Icon={FileText}
+            label="Fatura"
+            value={invoiceFilter}
+            onChange={(v) => setInvoiceFilter(v as 'all' | 'yes' | 'no')}
+            options={[
+              ['all', 'Fatura: tümü'],
+              ['yes', 'Fatura kesildi'],
+              ['no', 'Fatura kesilmedi'],
+            ]}
+            neutral="all"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10 shrink-0 gap-1.5 px-3 font-normal"
+            disabled={rows.length === 0}
+            title="Dışa Aktar"
+            aria-label="Dışa Aktar"
+            onClick={() => exportCsv(rows, companyName)}
           >
-            <option value="">Tüm kanallar</option>
-            <option value="trendyol">Trendyol</option>
-            <option value="manual">Elle</option>
-          </NativeSelect>
+            <Download className="size-4" aria-hidden />
+            <span className="hidden lg:inline">Dışa Aktar</span>
+          </Button>
         </div>
 
         {bulk && (
@@ -468,13 +878,11 @@ function OrdersView() {
                       onCheckedChange={(v) => toggleAll(v === true)}
                     />
                   </TableHead>
-                  <TableHead>Tarih</TableHead>
-                  <TableHead>Sipariş</TableHead>
-                  <TableHead>Kanal</TableHead>
-                  <TableHead>Firma</TableHead>
-                  <TableHead className="text-right">Tutar</TableHead>
-                  <TableHead>Durum</TableHead>
-                  <TableHead className="w-12 pr-4" />
+                  <TableHead className="border-l px-4 text-left">Sipariş &amp; Tarih</TableHead>
+                  <TableHead className="border-l px-4 text-left">Kanal &amp; Firma</TableHead>
+                  <TableHead className="w-36 border-l px-4 text-left">Tutar</TableHead>
+                  <TableHead className="w-40 border-l px-4 text-left">Durum</TableHead>
+                  <TableHead className="w-52 border-l px-4 text-left">İşlemler</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -487,31 +895,30 @@ function OrdersView() {
                         onCheckedChange={(v) => toggle(o.id, v === true)}
                       />
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                      {formatDateTime(o.orderedAt)}
-                    </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="border-l px-4 text-left">
                       <Link
                         href={`/orders/${o.id}`}
-                        className="inline-flex items-center gap-2 text-brand-navy hover:underline"
+                        className="font-semibold text-brand-navy hover:underline"
                       >
-                        <Package className="size-4 text-muted-foreground" aria-hidden />
                         {orderLabel(o)}
                       </Link>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(o.orderedAt)}
+                      </p>
                     </TableCell>
-                    <TableCell>
-                      <ChannelBadge channel={o.channel} />
+                    <TableCell className="border-l px-4 text-left">
+                      <p className="text-sm">{channelName(o.channel)}</p>
+                      <p className="max-w-56 truncate text-sm uppercase">
+                        {companyName.get(o.companyId) ?? '—'}
+                      </p>
                     </TableCell>
-                    <TableCell className="max-w-56 truncate">
-                      {companyName.get(o.companyId) ?? '—'}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">
+                    <TableCell className="border-l px-4 text-left font-semibold tabular-nums">
                       {formatAmount(o.total, o.currency)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="border-l px-4 text-left">
                       <OrderStatusBadge status={o.status} />
                     </TableCell>
-                    <TableCell className="pr-4 text-right">{menu(o)}</TableCell>
+                    <TableCell className="border-l px-4">{rowActions(o)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -525,11 +932,14 @@ function OrdersView() {
                     checked={selected.has(o.id)}
                     onCheckedChange={(v) => toggle(o.id, v === true)}
                   />
-                  <Link href={`/orders/${o.id}`} className="block min-w-0 flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="font-medium break-all text-brand-navy">
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="font-medium break-all text-brand-navy"
+                      >
                         {orderLabel(o)}
-                      </span>
+                      </Link>
                       <OrderStatusBadge status={o.status} />
                     </div>
                     <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
@@ -543,8 +953,8 @@ function OrdersView() {
                         {formatAmount(o.total, o.currency)}
                       </span>
                     </p>
-                  </Link>
-                  {menu(o)}
+                    <div className="mt-2 flex justify-end">{rowActions(o)}</div>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -552,32 +962,65 @@ function OrdersView() {
         )}
 
         {total > 0 && (
-          <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
             <span className="text-muted-foreground">
-              {total} sipariş · Sayfa {page}/{pages}
+              Gösterilen: {(page - 1) * perPage + 1}-{Math.min(page * perPage, total)} / {total}{' '}
+              sipariş
             </span>
-            <div className="flex gap-2">
+            <nav aria-label="Sayfalama" className="flex items-center gap-1">
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="size-10"
+                className="size-8"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
                 aria-label="Önceki sayfa"
               >
                 <ChevronLeft className="size-4" />
               </Button>
+              {pageItems(page, pages).map((p, i) =>
+                p === null ? (
+                  <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    key={p}
+                    variant={p === page ? 'brand' : 'ghost'}
+                    size="sm"
+                    className="size-8 p-0"
+                    aria-current={p === page ? 'page' : undefined}
+                    onClick={() => setPage(p)}
+                  >
+                    {p}
+                  </Button>
+                ),
+              )}
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="size-10"
+                className="size-8"
                 disabled={page >= pages}
                 onClick={() => setPage((p) => p + 1)}
                 aria-label="Sonraki sayfa"
               >
                 <ChevronRight className="size-4" />
               </Button>
-            </div>
+            </nav>
+            <label className="flex items-center gap-2 text-muted-foreground">
+              Sayfa başına:
+              <NativeSelect
+                aria-label="Sayfa başına"
+                value={String(perPage)}
+                onChange={(e) => set('perPage', Number(e.target.value))}
+              >
+                {[10, 20, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
           </div>
         )}
       </div>

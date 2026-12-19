@@ -185,6 +185,24 @@ export class OrdersService {
       ...(except.ids?.length ? { NOT: { id: { in: except.ids } } } : {}),
       ...(q.channel ? { channel: q.channel } : {}),
       ...(q.search ? { externalOrderNo: { startsWith: q.search } } : {}),
+      // Istanbul calendar days, both ends inclusive.
+      ...(q.date_from || q.date_to
+        ? {
+            orderedAt: {
+              ...(q.date_from
+                ? { gte: new Date(`${q.date_from}T00:00:00+03:00`) }
+                : {}),
+              ...(q.date_to
+                ? {
+                    lt: new Date(
+                      new Date(`${q.date_to}T00:00:00+03:00`).getTime() +
+                        86_400_000,
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {}),
       // Orders of passive companies stay in the DB but are not listed.
       ...(opts.activeCompaniesOnly ? { company: { isActive: true } } : {}),
     };

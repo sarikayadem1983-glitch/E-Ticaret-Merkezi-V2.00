@@ -1,7 +1,9 @@
 'use client';
 
+import { Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { InfoCard } from '@/components/orders/info-card';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -100,17 +102,21 @@ export function TrendyolStatusSection({ order, canWrite }: { order: Order; canWr
   };
 
   return (
-    <section aria-label="Trendyol durumu" className="rounded-xl border bg-card p-4 shadow-xs">
-      <h2 className="text-sm font-medium text-brand-navy">Trendyol’a durum bildir</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+    <InfoCard icon={Megaphone} tone="violet" title="Trendyol’da durum bildir">
+      <p className="text-muted-foreground">
         Bu işlemler canlı mağazaya yazılır ve geri alınamaz.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {actions.map((a) => (
           <Button
             key={a}
-            variant={a === 'unsupplied' ? 'outline' : 'secondary'}
-            className="min-h-10"
+            variant="outline"
+            size="sm"
+            className={
+              a === 'unsupplied'
+                ? 'rounded-full'
+                : 'rounded-full border-indigo-300 text-indigo-700'
+            }
             disabled={send.isPending}
             onClick={() => setAction(a)}
           >
@@ -179,6 +185,6 @@ export function TrendyolStatusSection({ order, canWrite }: { order: Order; canWr
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </InfoCard>
   );
 }

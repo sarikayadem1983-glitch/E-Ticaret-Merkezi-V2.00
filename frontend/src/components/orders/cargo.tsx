@@ -1,8 +1,9 @@
 'use client';
 
-import { Download, Printer } from 'lucide-react';
+import { Download, Printer, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { InfoCard } from '@/components/orders/info-card';
 import { LabelPrintDialog } from '@/components/orders/label-print-dialog';
 import { Button } from '@/components/ui/button';
 import { downloadFile, errorMessage } from '@/lib/api';
@@ -35,19 +36,18 @@ export function CargoSection({ order }: { order: Order }) {
   };
 
   return (
-    <section aria-label="Kargo" className="rounded-xl border bg-card p-4 shadow-xs">
-      <h2 className="text-sm font-medium text-brand-navy">Kargo</h2>
+    <InfoCard icon={Truck} tone="indigo" title="Kargo">
       {order.trackingNo === null ? (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           Pazaryeri henüz kargo takip numarası atamadı; siparişleri yeniden çekince görünür.
         </p>
       ) : (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <div className="space-y-3">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Firma</dt>
-            <dd>{order.cargoProvider ?? '—'}</dd>
+            <dd className="font-medium">{order.cargoProvider ?? '—'}</dd>
             <dt className="text-muted-foreground">Takip no</dt>
-            <dd className="font-mono">
+            <dd className="font-mono break-all">
               {link ? (
                 <a href={link} target="_blank" rel="noopener noreferrer" className="underline">
                   {order.trackingNo}
@@ -58,20 +58,31 @@ export function CargoSection({ order }: { order: Order }) {
             </dd>
           </dl>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setPrinting(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setPrinting(true)}
+            >
               <Printer className="size-4" aria-hidden />
-              Etiketi oluştur / yazdır
+              Etiket yazdır
             </Button>
             {canLabel && (
-              <Button variant="outline" className="min-h-10" disabled={busy} onClick={download}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                disabled={busy}
+                onClick={download}
+              >
                 <Download className="size-4" aria-hidden />
-                Kargo etiketi indir
+                Etiket indir
               </Button>
             )}
           </div>
         </div>
       )}
       <LabelPrintDialog orders={printing ? [order] : null} onClose={() => setPrinting(false)} />
-    </section>
+    </InfoCard>
   );
 }

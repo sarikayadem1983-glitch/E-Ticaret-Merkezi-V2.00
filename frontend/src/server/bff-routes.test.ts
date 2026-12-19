@@ -324,6 +324,9 @@ describe('matchBffRoute', () => {
         'page=1&per_page=20&search=TY&status=created&company_id=x&channel=manual',
       ),
     ).toMatchObject({ ok: true, body: false });
+    expect(
+      match('GET', 'orders', 'page=1&per_page=10&date_from=2026-12-01&date_to=2026-12-18'),
+    ).toMatchObject({ ok: true, body: false });
     expect(match('GET', `orders/${ID}`).ok).toBe(true);
     expect(match('POST', 'orders')).toMatchObject({ ok: true, body: true });
     expect(match('POST', `orders/${ID}/status`)).toMatchObject({ ok: true, body: true });

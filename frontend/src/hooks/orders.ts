@@ -23,6 +23,9 @@ export interface OrderListParams {
   status: OrderStatus | 'all';
   companyId: string;
   channel: string;
+  /** Order date range, YYYY-MM-DD, inclusive. */
+  dateFrom?: string;
+  dateTo?: string;
   /** CRM-02: one customer's order history. */
   customerId?: string;
 }
@@ -36,6 +39,8 @@ export function useOrders(p: OrderListParams) {
   if (p.status !== 'all') params.set('status', p.status);
   if (p.companyId) params.set('company_id', p.companyId);
   if (p.channel) params.set('channel', p.channel);
+  if (p.dateFrom) params.set('date_from', p.dateFrom);
+  if (p.dateTo) params.set('date_to', p.dateTo);
   if (p.customerId) params.set('customer_id', p.customerId);
   return useQuery({
     queryKey: orderKeys.list(Object.fromEntries(params)),

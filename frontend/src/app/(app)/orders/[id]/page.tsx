@@ -1,15 +1,26 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  FileText,
+  Info,
+  Package,
+  Search,
+  ShoppingBag,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { IconTile, InfoCard } from '@/components/orders/info-card';
 import { ReturnsSection } from '@/components/orders/returns';
 import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
-import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -32,6 +44,7 @@ import {
 import { useChangeOrderStatus, useOrder, useReserveOrder } from '@/hooks/orders';
 import { useCompany, useSession } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
+import { hasInvoice, invoicePdfUrl } from '@/lib/order-actions';
 import { formatAmount } from '@/lib/money';
 import {
   channelName,
@@ -55,6 +68,9 @@ export default function OrderPage() {
   const reserve = useReserveOrder(id);
   const company = useCompany(order.data?.companyId ?? '');
   const [confirm, setConfirm] = useState<OrderStatus | null>(null);
+  const [q, setQ] = useState('');
+  const [invoiceUrl, setInvoiceUrl] = useState<string | null>(null);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('orders:write');
   const canStock = perms.includes('*') || perms.includes('inventory:write');
@@ -90,8 +106,26 @@ export default function OrderPage() {
       },
     });
 
+  const needle = q.trim().toLowerCase();
+  const items = needle
+    ? o.items.filter((i) => i.name.toLowerCase().includes(needle) || i.sku.toLowerCase().includes(needle))
+    : o.items;
+  const showStock = canStock && RESERVABLE.includes(o.status);
+  const invoiced = hasInvoice(o);
+
+  const openInvoice = async () => {
+    setInvoiceBusy(true);
+    try {
+      setInvoiceUrl(await invoicePdfUrl(o));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setInvoiceBusy(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Link
         href="/orders"
         className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -99,69 +133,105 @@ export default function OrderPage() {
         <ArrowLeft className="size-4" aria-hidden />
         Siparişler
       </Link>
-      <PageHeader
-        title={title}
-        description={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={o.status} />
+
+      <section className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-indigo-50 via-white to-orange-50 p-6 shadow-sm">
+        <div className="flex items-center gap-5">
+          <IconTile icon={ShoppingBag} tone="orange" className="size-20 rounded-3xl bg-white shadow-sm [&_svg]:size-10" />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold break-all text-brand-navy sm:text-3xl">{title}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <OrderStatusBadge status={o.status} />
+              <span className="text-foreground/80">
+                {channelName(o.channel)} · {formatDateTime(o.orderedAt)}
+                {company.data ? ` · ${company.data.legalName}` : ''}
+              </span>
+            </p>
+          </div>
+        </div>
+        {o.channel !== 'manual' && (
+          <p className="mt-4 flex items-start gap-2 rounded-full bg-white/70 px-4 py-2 text-sm text-muted-foreground ring-1 ring-indigo-100">
+            <Info className="mt-0.5 size-4 shrink-0 text-indigo-500" aria-hidden />
             <span>
-              {channelName(o.channel)} · {formatDateTime(o.orderedAt)}
-              {company.data ? ` · ${company.data.legalName}` : ''}
+              Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
+              {o.channel === 'trendyol'
+                ? ' Trendyol’a yalnızca “Trendyol’da durum bildir” ile, onayınızla bilgi gönderilir.'
+                : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
             </span>
-          </span>
-        }
-      />
-
-      {o.channel !== 'manual' && (
-        <Alert>
-          <AlertDescription>
-            Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
-            {o.channel === 'trendyol'
-              ? ' Trendyol’a yalnızca aşağıdaki “Trendyol’a durum bildir” ile, onayınızla bilgi gönderilir.'
-              : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <CargoSection order={o} />
-
-      <TrendyolStatusSection order={o} canWrite={canWrite} />
-
-      {canStock && RESERVABLE.includes(o.status) && o.stockReserved && (
-        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-xs">
-          Stok ayrıldı; kargoya verilince düşülür, iptalde serbest kalır.
-        </p>
-      )}
-      {canStock && RESERVABLE.includes(o.status) && !o.stockReserved && (
-        <section aria-label="Stok" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs">
-          <p className="text-sm text-muted-foreground">
-            Stok, firmanın varsayılan deposundan ayrılır; kargoya verilince düşülür, iptalde serbest kalır.
           </p>
-          <Button
-            variant="outline"
-            className="min-h-10"
-            disabled={reserve.isPending}
-            onClick={() =>
-              reserve.mutate(undefined, {
-                onSuccess: () => toast.success('Stok ayrıldı'),
-                onError: (e) => toast.error(errorMessage(e)),
-              })
-            }
-          >
-            Stok ayır
-          </Button>
-        </section>
-      )}
+        )}
+      </section>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <CargoSection order={o} />
+        <TrendyolStatusSection order={o} canWrite={canWrite} />
+        {showStock && (
+          <InfoCard icon={CheckCircle2} tone="green" title="Stok işlemleri">
+            {o.stockReserved ? (
+              <p className="text-muted-foreground">
+                Stok ayrıldı; kargoya verilince düşülür, iptalde serbest kalır.
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">
+                  Stok, firmanın varsayılan deposundan ayrılır; kargoya verilince düşülür.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-full border-emerald-300 text-emerald-700"
+                  disabled={reserve.isPending}
+                  onClick={() =>
+                    reserve.mutate(undefined, {
+                      onSuccess: () => toast.success('Stok ayrıldı'),
+                      onError: (e) => toast.error(errorMessage(e)),
+                    })
+                  }
+                >
+                  Stok ayır
+                </Button>
+              </>
+            )}
+          </InfoCard>
+        )}
+        <InfoCard icon={FileText} tone="orange" title="Fatura">
+          {invoiced ? (
+            <>
+              <p className="text-muted-foreground">Fatura kesildi; görüntüle veya indir.</p>
+              {invoiceUrl ? (
+                <Button asChild variant="outline" size="sm" className="mt-3 rounded-full border-orange-300 text-orange-600">
+                  <a href={invoiceUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="size-4" aria-hidden /> Faturayı aç
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-full border-orange-300 text-orange-600"
+                  disabled={invoiceBusy}
+                  onClick={() => void openInvoice()}
+                >
+                  Fatura Görüntüle
+                </Button>
+              )}
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              Fatura henüz kesilmedi. Siparişler listesinden kesebilirsiniz.
+            </p>
+          )}
+        </InfoCard>
+      </div>
 
       {next.length > 0 && (
-        <section aria-label="Durum değiştir" className="rounded-xl border bg-card p-4 shadow-xs">
-          <h2 className="text-sm font-medium text-brand-navy">Durumu değiştir</h2>
+        <section aria-label="Durum değiştir" className="rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 className="font-semibold text-brand-navy">Durumu değiştir</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {next.map((s) => (
               <Button
                 key={s}
                 variant={FINAL_STATUSES.includes(s) ? 'outline' : 'secondary'}
-                className="min-h-10"
+                className="min-h-10 rounded-full"
                 disabled={change.isPending}
                 onClick={() => (FINAL_STATUSES.includes(s) ? setConfirm(s) : apply(s))}
               >
@@ -172,28 +242,59 @@ export default function OrderPage() {
         </section>
       )}
 
-      <section className="rounded-xl border bg-card shadow-xs">
-        <h2 className="border-b px-4 py-3 text-sm font-medium text-brand-navy">Ürünler</h2>
+      <section className="rounded-2xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="flex items-center gap-4">
+            <IconTile icon={Package} tone="indigo" />
+            <div>
+              <h2 className="text-lg font-semibold text-brand-navy">Ürünler</h2>
+              <p className="text-sm text-muted-foreground">Siparişinizde yer alan ürünler</p>
+            </div>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Ürün ara..."
+              aria-label="Üründe ara"
+              className="h-10 rounded-full bg-background pl-9"
+            />
+          </div>
+        </div>
         <Table className="hidden md:table">
           <TableHeader>
-            <TableRow>
-              <TableHead className="pl-4">Ürün</TableHead>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="pl-5">Ürün</TableHead>
               <TableHead>SKU</TableHead>
               <TableHead className="text-right">Adet</TableHead>
               <TableHead className="text-right">Birim fiyat</TableHead>
               <TableHead className="text-right">İndirim</TableHead>
               <TableHead className="text-right">KDV</TableHead>
-              <TableHead className="pr-4 text-right">Tutar</TableHead>
+              <TableHead className="pr-5 text-right">Tutar</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {o.items.map((i) => (
+            {items.map((i) => (
               <TableRow key={i.id}>
-                <TableCell className="pl-4 font-medium">
-                  {i.name}
-                  {!i.variantId && (
-                    <span className="ml-2 text-xs text-amber-700">(eşleşmedi)</span>
-                  )}
+                <TableCell className="pl-5">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground">
+                      <Package className="size-5" aria-hidden />
+                    </span>
+                    <span className="font-semibold text-brand-navy">
+                      {i.name}
+                      {!i.variantId && (
+                        <span className="ml-2 rounded-full border border-orange-300 px-2 py-0.5 text-xs font-normal text-orange-600">
+                          eşleşmedi
+                        </span>
+                      )}
+                    </span>
+                  </div>
                 </TableCell>
                 <TableCell className="font-mono text-xs">{i.sku}</TableCell>
                 <TableCell className="text-right tabular-nums">{i.quantity}</TableCell>
@@ -206,15 +307,22 @@ export default function OrderPage() {
                 <TableCell className="text-right tabular-nums">
                   {i.vatRate === null ? '—' : `%${i.vatRate.replace(/\.00$/, '')}`}
                 </TableCell>
-                <TableCell className="pr-4 text-right font-medium tabular-nums">
+                <TableCell className="pr-5 text-right font-semibold tabular-nums">
                   {formatAmount(i.lineTotal, o.currency)}
                 </TableCell>
               </TableRow>
             ))}
+            {items.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                  Eşleşen ürün yok.
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
         <ul className="divide-y md:hidden">
-          {o.items.map((i) => (
+          {items.map((i) => (
             <li key={i.id} className="p-4">
               <div className="flex justify-between gap-3">
                 <span className="font-medium">{i.name}</span>
@@ -230,7 +338,7 @@ export default function OrderPage() {
             </li>
           ))}
         </ul>
-        <dl className="space-y-1 border-t px-4 py-3 text-sm">
+        <dl className="ml-auto max-w-sm space-y-1.5 px-5 py-4 text-sm">
           {(
             [
               ['Ara toplam', o.subtotal],
@@ -242,35 +350,43 @@ export default function OrderPage() {
             .filter(([label, v]) => label === 'Ara toplam' || v !== '0.00')
             .map(([label, v]) => (
               <div key={label} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{label}</dt>
+                <dt>{label}</dt>
                 <dd className="tabular-nums">{formatAmount(v, o.currency)}</dd>
               </div>
             ))}
-          <div className="flex justify-between gap-3 pt-1 font-semibold">
+          <div className="flex justify-between gap-3 border-t pt-2 text-lg font-bold text-brand-navy">
             <dt>Toplam</dt>
             <dd className="tabular-nums">{formatAmount(o.total, o.currency)}</dd>
           </div>
         </dl>
       </section>
 
-      <ReturnsSection order={o} canWrite={canWrite} canStock={canStock} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ReturnsSection order={o} canWrite={canWrite} canStock={canStock} />
 
-      <section className="rounded-xl border bg-card shadow-xs">
-        <h2 className="border-b px-4 py-3 text-sm font-medium text-brand-navy">Durum geçmişi</h2>
-        <ol className="divide-y">
-          {[...o.statusHistory].reverse().map((h) => (
-            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-2">
-                {isOrderStatus(h.toStatus) ? <OrderStatusBadge status={h.toStatus} /> : h.toStatus}
-                <span className="text-muted-foreground">
-                  {HISTORY_SOURCE_LABEL[h.source] ?? h.source}
+        <section className="rounded-2xl border bg-card shadow-sm">
+          <div className="flex items-center gap-4 border-b p-5">
+            <IconTile icon={Clock} tone="violet" />
+            <h2 className="text-lg font-semibold text-brand-navy">Durum geçmişi</h2>
+          </div>
+          <ol className="divide-y">
+            {[...o.statusHistory].reverse().map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                <span className="inline-flex items-center gap-2">
+                  {isOrderStatus(h.toStatus) ? <OrderStatusBadge status={h.toStatus} /> : h.toStatus}
+                  <span className="text-muted-foreground">
+                    {HISTORY_SOURCE_LABEL[h.source] ?? h.source}
+                  </span>
                 </span>
-              </span>
-              <span className="tabular-nums text-muted-foreground">{formatDateTime(h.changedAt)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+                <span className="inline-flex items-center gap-1 tabular-nums text-muted-foreground">
+                  {formatDateTime(h.changedAt)}
+                  <ChevronRight className="size-4" aria-hidden />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
 
       <Dialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <DialogContent>

@@ -76,6 +76,8 @@ export interface Variant {
   productId: string;
   sku: string;
   barcode: string | null;
+  /** Volumetric shipping weight; null = not set. */
+  desi?: string | null;
   attributes: VariantAttribute[];
   prices: VariantPrice[];
   createdAt: string;

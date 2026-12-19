@@ -12,12 +12,15 @@ import {
   LifeBuoy,
   Megaphone,
   Package,
+  Plus,
   Printer,
   Receipt,
   ShoppingCart,
   Sparkles,
   Tag,
+  SlidersHorizontal,
   Truck,
+  Upload,
   UserRound,
   Users,
   Zap,
@@ -73,6 +76,13 @@ const BULK_ITEMS = [
   { href: '/e-invoices?tab=pending', label: 'Toplu e-fatura kes', icon: FileText, need: 'einvoice:manage' },
 ];
 
+/** Product portal shortcuts under Ürünler; the backend checks every action again. */
+const PRODUCT_ITEMS = [
+  { href: '/products/new', label: 'Tekil ürün ekle', icon: Plus, need: 'products:write' },
+  { href: '/products/import', label: 'Toplu ürün ekle', icon: Upload, need: 'products:write' },
+  { href: '/attributes', label: 'Özellikler', icon: SlidersHorizontal, need: 'products:read' },
+];
+
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
@@ -112,7 +122,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             const bulk =
               href === '/orders'
                 ? BULK_ITEMS.filter((b) => perms.includes('*') || perms.includes(b.need))
-                : [];
+                : href === '/products'
+                  ? PRODUCT_ITEMS.filter((b) => perms.includes('*') || perms.includes(b.need))
+                  : [];
             return (
               <li key={href}>
                 <Link

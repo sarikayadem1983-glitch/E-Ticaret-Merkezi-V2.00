@@ -172,7 +172,15 @@ const ROUTES: readonly BffRoute[] = [
   {
     method: 'GET',
     path: /^orders$/,
-    query: [...LIST_QUERY, 'status', 'company_id', 'channel', 'customer_id'],
+    query: [
+      ...LIST_QUERY,
+      'status',
+      'company_id',
+      'channel',
+      'customer_id',
+      'date_from',
+      'date_to',
+    ],
   },
   { method: 'GET', path: new RegExp(`^orders/${UUID}$`) },
   { method: 'POST', path: /^orders$/, body: true },

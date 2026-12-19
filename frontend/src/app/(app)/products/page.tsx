@@ -1,6 +1,21 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Package, Plus, Search } from 'lucide-react';
+import { useQueries } from '@tanstack/react-query';
+import {
+  Boxes,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileEdit,
+  Layers,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Settings2,
+  Tag,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { NativeSelect, ProductStatusBadge } from '@/components/catalog/common';
@@ -9,6 +24,15 @@ import { ExportButton } from '@/components/export-button';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -20,18 +44,23 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  catalogKeys,
   type ProductListParams,
   useBrands,
   useCategories,
   useProducts,
 } from '@/hooks/catalog';
-import { useCompanies } from '@/hooks/queries';
-import { errorMessage } from '@/lib/api';
+import { useLowStock } from '@/hooks/inventory';
+import { useVariantProfits } from '@/hooks/product-profit';
+import { useCompanies, useSession } from '@/hooks/queries';
+import { bff, errorMessage } from '@/lib/api';
 import { STATUS_LABEL } from '@/lib/catalog';
 import { formatAmount, LIST_CHANNEL } from '@/lib/money';
-import type { Product } from '@/lib/types';
+import { pageItems } from '@/lib/pagination';
+import type { Page, Product } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 
 /** Lowest list price among the variants, or "—". Compared as strings of equal scale. */
 function listPrice(p: Product): string {
@@ -43,6 +72,44 @@ function listPrice(p: Product): string {
   const min = prices.reduce((m, x) => (key(x.amount) < key(m.amount) ? x : m));
   const many = new Set(prices.map((x) => x.amount)).size > 1;
   return `${many ? 'en az ' : ''}${formatAmount(min.amount, min.currency)}`;
+}
+
+type ColumnKey = 'company' | 'barcode' | 'variants' | 'price' | 'cost' | 'desi' | 'profit';
+const COLUMN_LABEL: Record<ColumnKey, string> = {
+  company: 'Firma',
+  barcode: 'Barkod',
+  variants: 'Varyant sayısı',
+  price: 'Liste fiyatı',
+  cost: 'Alış',
+  desi: 'Desi',
+  profit: 'Net kâr (Trendyol)',
+};
+
+/** Cost-related columns need products:write; the backend checks again. */
+const COST_COLUMNS: ColumnKey[] = ['cost', 'profit'];
+
+const money = (v: string | null | undefined, currency = 'TRY') =>
+  v === null || v === undefined ? '—' : formatAmount(v, currency);
+
+/** One-row list queries: only meta.total is used (KPI cards and category chips). */
+function useCounts(
+  base: { companyId: string; brandId: string },
+  sets: { key: string; status?: string; categoryId?: string }[],
+): Record<string, number | undefined> {
+  const results = useQueries({
+    queries: sets.map((s) => {
+      const params = new URLSearchParams({ page: '1', per_page: '1' });
+      if (s.status) params.set('status', s.status);
+      if (s.categoryId) params.set('category_id', s.categoryId);
+      if (base.companyId) params.set('company_id', base.companyId);
+      if (base.brandId) params.set('brand_id', base.brandId);
+      return {
+        queryKey: catalogKeys.productList(Object.fromEntries(params)),
+        queryFn: () => bff<Page<Product>>(`products?${params}`),
+      };
+    }),
+  });
+  return Object.fromEntries(sets.map((s, i) => [s.key, results[i].data?.meta.total]));
 }
 
 export default function ProductsPage() {
@@ -57,6 +124,17 @@ export default function ProductsPage() {
   });
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState<TaxonomyKind | null>(null);
+  const [cols, setCols] = useState<Record<ColumnKey, boolean>>({
+    company: true,
+    barcode: false,
+    variants: true,
+    price: true,
+    cost: true,
+    desi: true,
+    profit: true,
+  });
+  const [quick, setQuick] = useState<'all' | 'loss' | 'target'>('all');
+  const [targetPct, setTargetPct] = useState(10);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -75,52 +153,131 @@ export default function ProductsPage() {
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const categories = useCategories();
   const brands = useBrands();
-  const companyName = new Map(
-    (companies.data?.data ?? []).map((c) => [c.id, c.legalName]),
-  );
+  const lowStock = useLowStock(filters.companyId);
+  const session = useSession();
+  const perms = session.data?.user.permissions ?? [];
+  const canCost = perms.includes('*') || perms.includes('products:write');
+  const companyName = new Map((companies.data?.data ?? []).map((c) => [c.id, c.legalName]));
+  const perPage = filters.perPage ?? PER_PAGE;
   const total = list.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const rows = list.data?.data ?? [];
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const base = list.data?.data ?? [];
+  const wantProfit = canCost && (cols.cost || cols.profit || quick !== 'all');
+  const profits = useVariantProfits(
+    base.flatMap((p) => (p.variants[0] ? [p.variants[0].id] : [])),
+    'trendyol',
+    wantProfit,
+  );
+  const profitOf = (p: Product) => (p.variants[0] ? profits[p.variants[0].id] : undefined);
+  // Loss / target filters narrow the loaded page only (cost data is read per variant).
+  const rows = base.filter((p) => {
+    if (quick === 'all') return true;
+    const pr = profitOf(p);
+    if (!pr) return false;
+    const net = Number(pr.result.netProfit);
+    if (quick === 'loss') return net < 0;
+    return pr.purchaseCost !== null && net < (Number(pr.purchaseCost) * targetPct) / 100;
+  });
   const filtered =
     filters.search !== '' ||
     filters.status !== 'all' ||
     filters.companyId !== '' ||
     filters.categoryId !== '' ||
-    filters.brandId !== '';
+    filters.brandId !== '' ||
+    quick !== 'all';
+
+  const cats = (categories.data ?? []).slice(0, 12);
+  const counts = useCounts(filters, [
+    { key: 'all' },
+    { key: 'active', status: 'active' },
+    { key: 'draft', status: 'draft' },
+    ...cats.map((c) => ({ key: `cat:${c.id}`, categoryId: c.id })),
+  ]);
+  const allCount = counts.all;
+  const activeCount = counts.active;
+  const lowCount = lowStock.data?.length;
+
+  const cards = [
+    {
+      title: 'Toplam ürün',
+      value: allCount,
+      hint: 'Katalogdaki ürünler',
+      hintCls: 'text-emerald-600',
+      icon: Package,
+      tone: 'bg-orange-50 text-orange-500',
+    },
+    {
+      title: 'Satışta',
+      value: activeCount,
+      hint:
+        allCount && activeCount !== undefined
+          ? `%${Math.round((activeCount / allCount) * 100)} ürün aktif`
+          : 'Aktif ürünler',
+      hintCls: 'text-emerald-600',
+      icon: CheckCircle2,
+      tone: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      title: 'Stok azalan',
+      value: lowCount,
+      hint: lowCount === 0 ? 'Sorun yok' : 'Eşiğin altında',
+      hintCls: lowCount ? 'text-red-600' : 'text-emerald-600',
+      icon: Boxes,
+      tone: 'bg-sky-50 text-sky-600',
+    },
+    {
+      title: 'Taslak',
+      value: counts.draft,
+      hint: counts.draft ? 'Yayınlanmayı bekliyor' : 'Taslak yok',
+      hintCls: counts.draft ? 'text-amber-600' : 'text-emerald-600',
+      icon: FileEdit,
+      tone: 'bg-violet-50 text-violet-600',
+    },
+  ];
 
   return (
     <>
       <PageHeader
         title="Ürünler"
-        description="Firmalarınızın ürünleri, varyantları ve fiyatları"
+        description="Ürün kataloğunuzu, stok durumunuzu ve pazaryeri görünürlüğünüzü yönetin."
         actions={
           <>
-            <Button type="button" variant="outline" onClick={() => setAdding('category')}>
-              Kategori ekle
+            <Button asChild variant="outline" size="sm">
+              <Link href="/products/import">Toplu Ürün Ekle</Link>
             </Button>
-            <Button type="button" variant="outline" onClick={() => setAdding('brand')}>
-              Marka ekle
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/attributes">Özellikler</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/products/import">İçe aktar</Link>
-            </Button>
-            <ExportButton kind="products" companyId={filters.companyId || undefined} />
-            <Button asChild variant="brand">
+            <Button asChild variant="brand" size="sm">
               <Link href="/products/new">
                 <Plus className="size-4" aria-hidden />
-                Yeni ürün
+                Tekil Ürün Ekle
               </Link>
             </Button>
           </>
         }
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
-        <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="relative sm:col-span-2 lg:col-span-1">
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((c) => (
+          <div
+            key={c.title}
+            className="flex items-center justify-between rounded-2xl border bg-card p-5 shadow-sm"
+          >
+            <div>
+              <p className="text-sm text-muted-foreground">{c.title}</p>
+              <p className="mt-1 text-3xl font-bold text-brand-navy tabular-nums">
+                {c.value ?? '—'}
+              </p>
+              <p className={cn('mt-1 text-xs font-medium', c.hintCls)}>{c.hint}</p>
+            </div>
+            <span className={cn('flex size-11 items-center justify-center rounded-full', c.tone)}>
+              <c.icon className="size-5" aria-hidden />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 border-b p-4">
+          <div className="relative min-w-60 flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -129,37 +286,39 @@ export default function ProductsPage() {
               type="search"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ad, SKU veya barkod"
+              placeholder="Ürün adı, SKU veya barkod ara…"
               aria-label="Ürün ara"
               className="h-10 pl-9"
             />
           </div>
           <NativeSelect
             aria-label="Durum"
+            className="w-44"
             value={filters.status}
             onChange={(e) => set('status', e.target.value as ProductListParams['status'])}
           >
-            <option value="all">Tüm durumlar</option>
+            <option value="all">Tüm ürünler</option>
             {Object.entries(STATUS_LABEL).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
             ))}
           </NativeSelect>
-          <NativeSelect
-            aria-label="Firma"
-            value={filters.companyId}
-            onChange={(e) => set('companyId', e.target.value)}
-          >
-            <option value="">Tüm firmalar</option>
-            {(companies.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.legalName}
-              </option>
-            ))}
-          </NativeSelect>
+          {canCost && (
+            <NativeSelect
+              aria-label="Hızlı filtre"
+              className="w-52"
+              value={quick}
+              onChange={(e) => setQuick(e.target.value as typeof quick)}
+            >
+              <option value="all">Kâr: tümü</option>
+              <option value="loss">Zararda satılanlar</option>
+              <option value="target">Hedef kârın altındakiler</option>
+            </NativeSelect>
+          )}
           <NativeSelect
             aria-label="Kategori"
+            className="w-48"
             value={filters.categoryId}
             onChange={(e) => set('categoryId', e.target.value)}
           >
@@ -171,7 +330,21 @@ export default function ProductsPage() {
             ))}
           </NativeSelect>
           <NativeSelect
+            aria-label="Firma"
+            className="w-48"
+            value={filters.companyId}
+            onChange={(e) => set('companyId', e.target.value)}
+          >
+            <option value="">Tüm firmalar</option>
+            {(companies.data?.data ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.legalName}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
             aria-label="Marka"
+            className="w-40"
             value={filters.brandId}
             onChange={(e) => set('brandId', e.target.value)}
           >
@@ -182,7 +355,99 @@ export default function ProductsPage() {
               </option>
             ))}
           </NativeSelect>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-10 gap-1.5">
+                <Settings2 className="size-4" aria-hidden /> Araçlar
+                <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel>Tabloda göster</DropdownMenuLabel>
+              {(Object.keys(COLUMN_LABEL) as ColumnKey[])
+                .filter((k) => canCost || !COST_COLUMNS.includes(k))
+                .map((k) => (
+                <DropdownMenuCheckboxItem
+                  key={k}
+                  checked={cols[k]}
+                  onCheckedChange={(v) => setCols((c) => ({ ...c, [k]: v === true }))}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {COLUMN_LABEL[k]}
+                </DropdownMenuCheckboxItem>
+              ))}
+              {canCost && (
+                <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm" onKeyDown={(e) => e.stopPropagation()}>
+                  Hedef kâr (alışın %)
+                  <Input
+                    type="number"
+                    min={0}
+                    max={500}
+                    value={targetPct}
+                    onChange={(e) => setTargetPct(Math.max(0, Math.min(500, Number(e.target.value) || 0)))}
+                    className="h-8 w-20"
+                  />
+                </label>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setAdding('category')}>Kategori ekle</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAdding('brand')}>Marka ekle</DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/attributes">Özellikler</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/products/import">İçe aktar</Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <div className="p-1">
+                <ExportButton kind="products" companyId={filters.companyId || undefined} />
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+
+        <nav aria-label="Kategoriler" className="flex flex-wrap gap-2 border-b px-4 py-3">
+          <button
+            type="button"
+            onClick={() => set('categoryId', '')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors',
+              filters.categoryId === ''
+                ? 'border-brand-orange bg-brand-orange text-white'
+                : 'bg-background text-brand-navy hover:bg-muted',
+            )}
+          >
+            <Layers className="size-4" aria-hidden /> Tümü
+            <span className="rounded-full bg-white/90 px-1.5 text-xs text-brand-navy">
+              {allCount ?? '…'}
+            </span>
+          </button>
+          {cats.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => set('categoryId', c.id)}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors',
+                filters.categoryId === c.id
+                  ? 'border-brand-orange bg-brand-orange text-white'
+                  : 'bg-background text-brand-navy hover:bg-muted',
+              )}
+            >
+              <Tag className="size-4" aria-hidden /> {c.name}
+              <span className="rounded-full bg-muted px-1.5 text-xs text-brand-navy">
+                {counts[`cat:${c.id}`] ?? '…'}
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setAdding('category')}
+            className="inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-sm font-semibold text-brand-orange hover:bg-brand-orange/10"
+          >
+            <Plus className="size-4" aria-hidden /> Kategori
+          </button>
+        </nav>
 
         {list.isError ? (
           <Alert variant="destructive" className="m-4 w-auto">
@@ -198,48 +463,106 @@ export default function ProductsPage() {
           <div className="px-4 py-16 text-center">
             <Package className="mx-auto size-10 text-brand-orange" aria-hidden />
             <p className="mt-3 font-medium text-brand-navy">
-              {filtered ? 'Sonuç bulunamadı' : 'Henüz ürün yok'}
+              {filtered ? 'Aramanıza/filtrenize uyan ürün yok.' : 'Henüz ürün yok'}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {filtered
                 ? 'Arama veya filtreleri değiştirmeyi deneyin.'
-                : 'İlk ürününüzü ekleyerek başlayın.'}
+                : '“Tekil Ürün Ekle” ile başlayın ya da içe aktarın.'}
             </p>
           </div>
         ) : (
           <>
             <Table className="hidden md:table">
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableHead className="pl-4">Ürün</TableHead>
-                  <TableHead>Firma</TableHead>
-                  <TableHead>SKU</TableHead>
-                  <TableHead className="text-right">Varyant</TableHead>
-                  <TableHead className="text-right">Liste fiyatı</TableHead>
-                  <TableHead>Durum</TableHead>
+                  {cols.company && <TableHead className="border-l px-4">Firma</TableHead>}
+                  {cols.barcode && <TableHead className="border-l px-4">Barkod</TableHead>}
+                  {cols.variants && <TableHead className="border-l px-4">Varyant</TableHead>}
+                  {cols.price && <TableHead className="border-l px-4">Liste fiyatı</TableHead>}
+                  {canCost && cols.cost && <TableHead className="border-l px-4">Alış</TableHead>}
+                  {cols.desi && <TableHead className="border-l px-4">Desi</TableHead>}
+                  {canCost && cols.profit && <TableHead className="border-l px-4">Net kâr</TableHead>}
+                  <TableHead className="border-l px-4">Durum</TableHead>
+                  <TableHead className="w-32 border-l px-4">İşlem</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="pl-4 font-medium">
-                      <Link href={`/products/${p.id}`} className="hover:underline">
-                        {p.name}
-                      </Link>
+                    <TableCell className="pl-4">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground">
+                          <Package className="size-5" aria-hidden />
+                        </span>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/products/${p.id}`}
+                            className="block font-semibold text-brand-navy hover:underline"
+                          >
+                            {p.name}
+                          </Link>
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {p.variants[0]?.sku ?? '—'}
+                            {p.variants.length > 1 && ' …'}
+                          </span>
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell>{companyName.get(p.companyId) ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {p.variants[0]?.sku ?? '—'}
-                      {p.variants.length > 1 && ' …'}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {p.variants.length}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {listPrice(p)}
-                    </TableCell>
-                    <TableCell>
+                    {cols.company && (
+                      <TableCell className="border-l px-4">
+                        {companyName.get(p.companyId) ?? '—'}
+                      </TableCell>
+                    )}
+                    {cols.barcode && (
+                      <TableCell className="border-l px-4 font-mono text-xs">
+                        {p.variants[0]?.barcode ?? '—'}
+                      </TableCell>
+                    )}
+                    {cols.variants && (
+                      <TableCell className="border-l px-4 tabular-nums">{p.variants.length}</TableCell>
+                    )}
+                    {cols.price && (
+                      <TableCell className="border-l px-4 font-semibold tabular-nums">
+                        {listPrice(p)}
+                      </TableCell>
+                    )}
+                    {canCost && cols.cost && (
+                      <TableCell className="border-l px-4 tabular-nums">
+                        {money(profitOf(p)?.purchaseCost, profitOf(p)?.currency)}
+                      </TableCell>
+                    )}
+                    {cols.desi && (
+                      <TableCell className="border-l px-4 tabular-nums">
+                        {p.variants[0]?.desi ?? '—'}
+                      </TableCell>
+                    )}
+                    {canCost && cols.profit && (
+                      <TableCell className="border-l px-4 font-semibold tabular-nums">
+                        {(() => {
+                          const pr = profitOf(p);
+                          if (!pr) return '—';
+                          if (pr.missingCost) return <span className="text-xs font-normal text-muted-foreground">alış yok</span>;
+                          const net = Number(pr.result.netProfit);
+                          return (
+                            <span className={net >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                              {net >= 0 ? '+' : ''}
+                              {formatAmount(pr.result.netProfit, pr.currency)}
+                            </span>
+                          );
+                        })()}
+                      </TableCell>
+                    )}
+                    <TableCell className="border-l px-4">
                       <ProductStatusBadge status={p.status} />
+                    </TableCell>
+                    <TableCell className="border-l px-4">
+                      <Button asChild size="sm" variant="brand">
+                        <Link href={`/products/${p.id}`}>
+                          <Pencil className="size-3.5" aria-hidden /> Düzenle
+                        </Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -267,32 +590,65 @@ export default function ProductsPage() {
         )}
 
         {total > 0 && (
-          <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
             <span className="text-muted-foreground">
-              {total} ürün · Sayfa {page}/{pages}
+              Gösterilen: {(page - 1) * perPage + 1}-{Math.min(page * perPage, total)} / {total} ürün
             </span>
-            <div className="flex gap-2">
+            <nav aria-label="Sayfalama" className="flex items-center gap-1">
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="size-10"
+                className="size-8"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
                 aria-label="Önceki sayfa"
               >
                 <ChevronLeft className="size-4" />
               </Button>
+              {pageItems(page, pages).map((p, i) =>
+                p === null ? (
+                  <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    key={p}
+                    variant={p === page ? 'brand' : 'ghost'}
+                    size="sm"
+                    className="size-8 p-0"
+                    aria-current={p === page ? 'page' : undefined}
+                    onClick={() => setPage(p)}
+                  >
+                    {p}
+                  </Button>
+                ),
+              )}
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="size-10"
+                className="size-8"
                 disabled={page >= pages}
                 onClick={() => setPage((p) => p + 1)}
                 aria-label="Sonraki sayfa"
               >
                 <ChevronRight className="size-4" />
               </Button>
-            </div>
+            </nav>
+            <label className="flex items-center gap-2 text-muted-foreground">
+              Sayfa başına:
+              <NativeSelect
+                aria-label="Sayfa başına"
+                className="w-20"
+                value={String(perPage)}
+                onChange={(e) => set('perPage', Number(e.target.value))}
+              >
+                {[10, 20, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
           </div>
         )}
       </div>
