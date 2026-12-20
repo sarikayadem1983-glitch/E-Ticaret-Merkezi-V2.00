@@ -33,6 +33,8 @@ test('mobile: product form, variant generation and prices (CAT-04)', async ({ pa
 
   // Menu → Ürünler
   await page.getByRole('button', { name: 'Menüyü aç' }).click();
+  // Ürünler sits under the Çatı Depo & Stok branch of the menu tree.
+  await page.getByRole('button', { name: 'Çatı Depo & Stok alt menüsü' }).click();
   await page.getByRole('link', { name: 'Ürünler' }).click();
   await expect(page.getByText('Henüz ürün yok')).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);

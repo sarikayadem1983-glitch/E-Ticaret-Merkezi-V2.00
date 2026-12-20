@@ -7,6 +7,8 @@ test('mobile: navigation drawer and company cards', async ({ page }) => {
   // Client data has loaded, so the page is hydrated and the menu button is live.
   await expect(page.getByText('Henüz firma eklenmedi')).toBeVisible();
   await page.getByRole('button', { name: 'Menüyü aç' }).click();
+  // Firmalar sits under the Entegrasyonlar & Portal branch of the menu tree.
+  await page.getByRole('button', { name: 'Entegrasyonlar & Portal alt menüsü' }).click();
   await page.getByRole('link', { name: 'Firmalar' }).click();
   await expect(page).toHaveURL(/\/companies$/);
   await expect(page.getByRole('heading', { name: 'Firmalar' })).toBeVisible();

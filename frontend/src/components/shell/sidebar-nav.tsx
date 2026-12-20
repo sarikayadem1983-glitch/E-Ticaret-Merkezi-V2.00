@@ -1,47 +1,39 @@
 'use client';
 
 import {
-  BadgeCheck,
   BarChart3,
-  Bell,
+  BadgeCheck,
   Boxes,
   Building2,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   DatabaseBackup,
   FileText,
   LayoutDashboard,
-  LifeBuoy,
-  Megaphone,
   MessageSquareText,
-  Package,
   PackageCheck,
   Palette,
   Plug,
-  Plus,
-  Printer,
   Radar,
-  Receipt,
   Scale,
   ShoppingCart,
-  SlidersHorizontal,
   Sparkles,
   Store,
   Tag,
-  Truck,
-  Upload,
+  Workflow,
+  LifeBuoy,
   UserRound,
   Users,
-  Workflow,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 import { useProductScope } from '@/components/product-scope-provider';
 import { usePlan, useSession } from '@/hooks/queries';
 import { useUnreadCount } from '@/hooks/notifications';
-import { EXTRA_ITEMS, NAV_GROUPS, type NavEntry } from '@/lib/nav-groups';
+import { NAV_GROUPS, type NavChild, type NavEntry } from '@/lib/nav-groups';
 import { unreadLabel } from '@/lib/notifications';
 import { BRANDS, menuScope } from '@/lib/product-scope';
 import { cn } from '@/lib/utils';
@@ -64,76 +56,31 @@ const ICONS: Record<string, LucideIcon> = {
   Plug,
   DatabaseBackup,
   Palette,
-  Building2,
-  Package,
-  Truck,
-  Megaphone,
-  Zap,
-  Bell,
-  UserRound,
 };
 
-/** Only the owner/manager sees these; the backend checks again. */
-const USERS_ITEM: NavEntry = {
+/** FaturaKes menüsü düz kalır (ağaç yok). */
+const FK_ICONS: Record<string, LucideIcon> = {
+  FileText,
+  Building2,
+  Users,
+  BadgeCheck,
+  LifeBuoy,
+  UserRound,
+};
+const FK_USERS: NavEntry = {
   href: '/users',
   label: 'Kullanıcılar',
   icon: 'Users',
 };
-const PLAN_ITEM: NavEntry = {
-  href: '/plan',
-  label: 'Paket',
-  icon: 'BadgeCheck',
-};
-const SUPPORT_ITEM: NavEntry = {
+const FK_PLAN: NavEntry = { href: '/plan', label: 'Paket', icon: 'BadgeCheck' };
+const FK_SUPPORT: NavEntry = {
   href: '/support-access',
   label: 'Destek erişimi',
   icon: 'LifeBuoy',
 };
-const MORE_ICONS: Record<string, LucideIcon> = { Users, BadgeCheck, LifeBuoy };
 
-/** Bulk shortcuts under Siparişler; the backend checks every action again. */
-const BULK_ITEMS = [
-  {
-    href: '/orders?bulk=label',
-    label: 'Toplu etiket yazdır',
-    icon: Printer,
-    need: 'orders:read',
-  },
-  {
-    href: '/orders?bulk=invoice',
-    label: 'Toplu fatura kes',
-    icon: Receipt,
-    need: 'orders:write',
-  },
-  {
-    href: '/e-invoices?tab=pending',
-    label: 'Toplu e-fatura kes',
-    icon: FileText,
-    need: 'einvoice:manage',
-  },
-];
-
-/** Product portal shortcuts under Ürünler; the backend checks every action again. */
-const PRODUCT_ITEMS = [
-  {
-    href: '/products/new',
-    label: 'Tekil ürün ekle',
-    icon: Plus,
-    need: 'products:write',
-  },
-  {
-    href: '/products/import',
-    label: 'Toplu ürün ekle',
-    icon: Upload,
-    need: 'products:write',
-  },
-  {
-    href: '/attributes',
-    label: 'Özellikler',
-    icon: SlidersHorizontal,
-    need: 'products:read',
-  },
-];
+/** Ağaçtaki sayfa yolu (sorgu parametresi olmadan). */
+const pathOf = (href: string) => href.split('?')[0];
 
 function Badge({
   kind,
@@ -180,8 +127,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { sidebarCollapsed, toggleSidebar } = useUi();
   // The mobile drawer is always full width.
   const collapsed = sidebarCollapsed && !onNavigate;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  const groups = faturakes
+  const groups: { title: string; items: NavEntry[] }[] = faturakes
     ? [
         {
           title: 'FATURAKES',
@@ -196,28 +144,34 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 ]
               : []),
             { href: '/companies', label: 'Firmalar', icon: 'Building2' },
-            ...(manage ? [USERS_ITEM, PLAN_ITEM, SUPPORT_ITEM] : []),
+            ...(manage ? [FK_USERS, FK_PLAN, FK_SUPPORT] : []),
             { href: '/profile', label: 'Profil', icon: 'UserRound' },
-          ] as NavEntry[],
-        },
-      ]
-    : [
-        ...NAV_GROUPS.map((g) => ({
-          ...g,
-          items: g.items.filter((i) => can(i.need)),
-        })),
-        {
-          title: 'DİĞER',
-          items: [
-            ...EXTRA_ITEMS.slice(0, 1),
-            ...(manage ? [USERS_ITEM] : []),
-            ...EXTRA_ITEMS.slice(1),
-            ...(manage ? [PLAN_ITEM, SUPPORT_ITEM] : []),
           ],
         },
-      ].filter((g) => g.items.length > 0);
+      ]
+    : NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((i) => can(i.need)),
+      })).filter((g) => g.items.length > 0);
 
-  const iconOf = (name: string) => ICONS[name] ?? MORE_ICONS[name] ?? Package;
+  const iconOf = (name: string) => ICONS[name] ?? FK_ICONS[name] ?? FileText;
+
+  /** Üyenin görebildiği alt menüler. */
+  const visibleChildren = (item: NavEntry): NavChild[] =>
+    faturakes
+      ? []
+      : (item.children ?? []).filter(
+          (c) => can(c.need) && (!c.manageOnly || manage),
+        );
+
+  const isActivePath = (href: string) => {
+    const p = pathOf(href);
+    return pathname === p || pathname.startsWith(`${p}/`);
+  };
+  /** Bu dal açık mı: kullanıcının seçimi varsa o, yoksa etkin sayfa bu dalda mı. */
+  const isOpen = (item: NavEntry, kids: NavChild[]) =>
+    open[item.href] ??
+    (isActivePath(item.href) || kids.some((c) => pathname === pathOf(c.href)));
 
   return (
     <div className="flex h-full flex-col border-r border-[var(--border-default)] bg-white text-[var(--text-body)]">
@@ -267,58 +221,96 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = iconOf(item.icon);
-                const active =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
-                const sub =
-                  item.href === '/orders'
-                    ? BULK_ITEMS.filter((b) => can(b.need))
-                    : item.href === '/products'
-                      ? PRODUCT_ITEMS.filter((b) => can(b.need))
-                      : [];
+                const kids = visibleChildren(item);
+                const expanded = kids.length > 0 && isOpen(item, kids);
+                const active = isActivePath(item.href);
+                const panel = `nav-${item.href.replace(/\W+/g, '-')}`;
                 return (
                   <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={onNavigate}
-                      aria-current={active ? 'page' : undefined}
-                      title={collapsed ? item.label : undefined}
-                      className={cn(
-                        'relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
-                        collapsed && 'justify-center px-0',
-                        active
-                          ? 'bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]'
-                          : 'font-medium hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]',
+                    <div className="relative flex items-center">
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={
+                          pathname === item.href ? 'page' : undefined
+                        }
+                        title={collapsed ? item.label : undefined}
+                        className={cn(
+                          'relative flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
+                          collapsed && 'justify-center px-0',
+                          active
+                            ? 'bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]'
+                            : 'font-medium hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]',
+                        )}
+                      >
+                        {active && (
+                          <span
+                            aria-hidden
+                            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r bg-[var(--accent-orange-hover)]"
+                          />
+                        )}
+                        <Icon className="size-[18px] shrink-0" aria-hidden />
+                        {!collapsed && (
+                          <>
+                            <span className="min-w-0 truncate">
+                              {item.label}
+                            </span>
+                            <Badge kind={item.badge} unread={unreadText} />
+                          </>
+                        )}
+                      </Link>
+                      {!collapsed && kids.length > 0 && (
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={panel}
+                          aria-label={`${item.label} alt menüsü`}
+                          onClick={() =>
+                            setOpen((o) => ({ ...o, [item.href]: !expanded }))
+                          }
+                          className="ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-[var(--text-muted)] hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              'size-4 transition-transform',
+                              expanded && 'rotate-180',
+                            )}
+                            aria-hidden
+                          />
+                        </button>
                       )}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden
-                          className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r bg-[var(--accent-orange-hover)]"
-                        />
-                      )}
-                      <Icon className="size-[18px] shrink-0" aria-hidden />
-                      {!collapsed && (
-                        <>
-                          {item.label}
-                          <Badge kind={item.badge} unread={unreadText} />
-                        </>
-                      )}
-                    </Link>
-                    {!collapsed && sub.length > 0 && (
-                      <ul className="mt-0.5 ml-5 space-y-0.5 border-l border-[var(--border-default)] pl-3">
-                        {sub.map(({ href: to, label: text, icon: SubIcon }) => (
-                          <li key={to}>
-                            <Link
-                              href={to}
-                              onClick={onNavigate}
-                              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
-                            >
-                              <SubIcon className="size-3.5" aria-hidden />
-                              {text}
-                            </Link>
-                          </li>
-                        ))}
+                    </div>
+                    {!collapsed && expanded && (
+                      <ul
+                        id={panel}
+                        className="mt-0.5 mb-1 ml-[21px] space-y-0.5 border-l border-[var(--border-default)]"
+                      >
+                        {kids.map((c) => {
+                          const childActive =
+                            !c.href.includes('?') &&
+                            pathname === pathOf(c.href);
+                          return (
+                            <li key={c.href} className="relative">
+                              <span
+                                aria-hidden
+                                className="absolute top-1/2 left-0 h-px w-3 bg-[var(--border-default)]"
+                              />
+                              <Link
+                                href={c.href}
+                                onClick={onNavigate}
+                                aria-current={childActive ? 'page' : undefined}
+                                className={cn(
+                                  'ml-4 block rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
+                                  childActive
+                                    ? 'bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]'
+                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]',
+                                )}
+                              >
+                                {c.label}
+                              </Link>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </li>
