@@ -912,6 +912,7 @@ function OrdersView() {
                   <TableHead className="border-l px-4 text-left">Sipariş &amp; Tarih</TableHead>
                   <TableHead className="border-l px-4 text-left">Kanal &amp; Firma</TableHead>
                   <TableHead className="w-36 border-l px-4 text-left">Tutar</TableHead>
+                  <TableHead className="w-32 border-l px-4 text-left">Net kâr</TableHead>
                   <TableHead className="w-40 border-l px-4 text-left">Durum</TableHead>
                   <TableHead className="w-52 border-l px-4 text-left">İşlemler</TableHead>
                 </TableRow>
@@ -950,6 +951,24 @@ function OrdersView() {
                     </TableCell>
                     <TableCell className="border-l px-4 text-left font-semibold tabular-nums">
                       {formatAmount(o.total, o.currency)}
+                    </TableCell>
+                    <TableCell className="border-l px-4 text-left tabular-nums">
+                      {o.netProfit === null ? (
+                        <span className="text-muted-foreground" title="Henüz hesaplanmadı">
+                          —
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            className={`font-semibold ${Number(o.netProfit) < 0 ? 'text-red-600' : 'text-emerald-700'}`}
+                          >
+                            {formatAmount(o.netProfit, o.currency)}
+                          </span>
+                          {o.profitMargin !== null && (
+                            <span className="block text-xs text-muted-foreground">%{o.profitMargin}</span>
+                          )}
+                        </>
+                      )}
                     </TableCell>
                     <TableCell className="border-l px-4 text-left">
                       <OrderStatusBadge status={o.status} />
