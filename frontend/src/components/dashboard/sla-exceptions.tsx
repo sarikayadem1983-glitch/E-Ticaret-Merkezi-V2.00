@@ -1,0 +1,207 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { MarketplaceBadge } from '@/components/marketplace-badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { bff, errorMessage } from '@/lib/api';
+import { formatAmount } from '@/lib/money';
+
+interface Radar {
+  under1h: number;
+  under4h: number;
+  under8h: number;
+  overdue: number;
+}
+
+interface ExceptionRow {
+  id: string;
+  channel: string;
+  externalOrderNo: string | null;
+  currency: string;
+  total: string;
+  slaDeadline: string | null;
+  netProfit: string | null;
+  profitMargin: string | null;
+  exceptionType: ExceptionType;
+  exceptionNote: string | null;
+}
+
+export type ExceptionType =
+  'SLA_CRITICAL' | 'LOSS_ORDER' | 'MISSING_ADDRESS' | 'STOCK_CONFLICT';
+
+export const EXCEPTION_LABEL: Record<
+  ExceptionType,
+  { text: string; tone: string }
+> = {
+  SLA_CRITICAL: { text: 'SLA kritik', tone: 'bg-red-50 text-red-700' },
+  STOCK_CONFLICT: {
+    text: 'Stok çakışması',
+    tone: 'bg-amber-50 text-amber-700',
+  },
+  MISSING_ADDRESS: { text: 'Eksik adres', tone: 'bg-amber-50 text-amber-700' },
+  LOSS_ORDER: { text: 'Zararına sipariş', tone: 'bg-red-50 text-red-700' },
+};
+
+/** Whole minutes left (negative when late), as "2 sa 10 dk" or "35 dk gecikti". */
+export function timeLeft(deadline: string | null, now: number): string {
+  if (!deadline) return '—';
+  const mins = Math.round((new Date(deadline).getTime() - now) / 60_000);
+  const abs = Math.abs(mins);
+  const text =
+    abs >= 60 ? `${Math.floor(abs / 60)} sa ${abs % 60} dk` : `${abs} dk`;
+  return mins < 0 ? `${text} gecikti` : text;
+}
+
+const BUCKETS: { key: keyof Radar; label: string; tone: string }[] = [
+  { key: 'overdue', label: 'Geciken', tone: 'border-l-red-600 text-red-700' },
+  {
+    key: 'under1h',
+    label: '1 saat içinde',
+    tone: 'border-l-red-400 text-red-600',
+  },
+  {
+    key: 'under4h',
+    label: '4 saat içinde',
+    tone: 'border-l-amber-500 text-amber-700',
+  },
+  {
+    key: 'under8h',
+    label: '8 saat içinde',
+    tone: 'border-l-sky-500 text-sky-700',
+  },
+];
+
+/** PH2: SLA radar (ship-by deadlines) and the exception queue of unshipped orders. */
+export function SlaExceptions() {
+  const radar = useQuery({
+    queryKey: ['dashboard', 'sla-radar'],
+    queryFn: () => bff<{ data: Radar }>('dashboard/sla-radar'),
+    select: (r) => r.data,
+    refetchInterval: 60_000,
+  });
+  const exceptions = useQuery({
+    queryKey: ['orders', 'exceptions'],
+    queryFn: () =>
+      bff<{ data: ExceptionRow[]; meta: { total: number } }>(
+        'orders/exceptions?page=1&per_page=8',
+      ),
+    refetchInterval: 60_000,
+  });
+  const now = exceptions.dataUpdatedAt || 0;
+
+  // 403 (no orders:read) or an empty tenant: nothing useful to show, so stay out of the way.
+  if (radar.isError && exceptions.isError) return null;
+
+  return (
+    <section
+      aria-label="SLA radarı ve istisnalar"
+      className="mt-6 grid gap-6 lg:grid-cols-5"
+    >
+      <div className="saas-card lg:col-span-2">
+        <div className="border-b px-5 py-4">
+          <h2 className="font-display text-[15px] font-bold text-brand-navy">
+            SLA Radarı
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Kargoya verilmesi gereken siparişler (kümülatif)
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 p-5">
+          {BUCKETS.map((b) => (
+            <div
+              key={b.key}
+              className={`rounded-lg border border-l-4 p-3 ${b.tone}`}
+            >
+              {radar.isLoading ? (
+                <Skeleton className="h-7 w-10" />
+              ) : (
+                <p className="num font-display text-2xl font-bold">
+                  {radar.data ? radar.data[b.key] : '—'}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">{b.label}</p>
+            </div>
+          ))}
+        </div>
+        {radar.isError && (
+          <p role="alert" className="px-5 pb-4 text-xs text-red-600">
+            {errorMessage(radar.error)}
+          </p>
+        )}
+      </div>
+
+      <div className="saas-card lg:col-span-3">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <div>
+            <h2 className="font-display text-[15px] font-bold text-brand-navy">
+              İstisna Kuyruğu
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {exceptions.data
+                ? `${exceptions.data.meta.total} sipariş dikkat bekliyor`
+                : 'En acil siparişler'}
+            </p>
+          </div>
+          <Link
+            href="/orders"
+            className="text-xs font-medium text-brand-orange-600 hover:underline"
+          >
+            Siparişler
+          </Link>
+        </div>
+        {exceptions.isLoading ? (
+          <div className="space-y-2 p-5">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        ) : exceptions.isError ? (
+          <p role="alert" className="p-5 text-sm text-red-600">
+            {errorMessage(exceptions.error)}
+          </p>
+        ) : exceptions.data && exceptions.data.data.length === 0 ? (
+          <p className="p-5 text-sm text-muted-foreground">
+            Dikkat bekleyen sipariş yok.
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {exceptions.data?.data.map((e) => {
+              const label = EXCEPTION_LABEL[e.exceptionType];
+              return (
+                <li key={e.id}>
+                  <Link
+                    href={`/orders/${e.id}`}
+                    className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
+                  >
+                    <MarketplaceBadge channel={e.channel} />
+                    <span className="min-w-0 flex-1">
+                      <span className="num block truncate text-sm font-medium">
+                        {e.externalOrderNo ?? e.id.slice(0, 8)}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {e.exceptionNote ??
+                          `Süre: ${timeLeft(e.slaDeadline, now)}`}
+                      </span>
+                    </span>
+                    {e.netProfit !== null && (
+                      <span
+                        className={`num text-xs font-semibold ${Number(e.netProfit) < 0 ? 'text-red-600' : 'text-emerald-700'}`}
+                      >
+                        {formatAmount(e.netProfit, e.currency)}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${label.tone}`}
+                    >
+                      {label.text}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

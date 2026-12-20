@@ -1,136 +1,131 @@
 /**
- * Otomasyon Kuralları (Rules Engine) servis katmanı. Şimdilik sahte veri.
- * Önerilen uçlar: GET/POST /api/v1/automation-rules, PATCH /api/v1/automation-rules/:id (aktif/pasif),
- * POST /api/v1/automation-rules/simulate. Tablo: automation_rules(tenant_id, name, conditions jsonb,
- * actions jsonb, active, created_at).
+ * Otomasyon Kuralları: gerçek API (`/api/v1/rules`) istemcisi. Sunucu doğrular; buradaki
+ * seçenekler yalnız hazır koşul/aksiyon şablonlarını JSON'a çevirir.
  */
-export type Condition =
-  'loss' | 'same-customer' | 'heavy-desi' | 'critical-stock';
-export type Action =
-  'pause-listing' | 'merge-shipment' | 'route-cargo' | 'raise-price';
+import { bff } from '@/lib/api';
+
+export type Operator = '<' | '<=' | '>' | '>=' | '==' | '!=';
+export interface Condition {
+  field: string;
+  operator: Operator;
+  value: number | string | boolean;
+}
+export interface Action {
+  type: string;
+  [key: string]: unknown;
+}
+export type RuleCategory = 'ORDER' | 'SHIPPING' | 'CATALOG' | 'FINANCE';
 
 export interface Rule {
   id: string;
   name: string;
-  description: string;
-  condition: Condition;
-  action: Action;
-  active: boolean;
+  category: RuleCategory;
+  isActive: boolean;
+  priority: number;
+  conditions: Condition[];
+  actions: Action[];
+  isSystem: boolean;
 }
 
-export const CONDITION_LABELS: Record<Condition, string> = {
-  loss: 'Net kâr < 0 (zararına satış)',
-  'same-customer': 'Aynı müşteriden 24 saatte 2+ sipariş',
-  'heavy-desi': 'Desi ≥ 20',
-  'critical-stock': 'Satılabilir stok ≤ 3',
-};
-
-export const ACTION_LABELS: Record<Action, string> = {
-  'pause-listing': 'Satışı durdur ve uyar',
-  'merge-shipment': 'Siparişleri tek pakette birleştir',
-  'route-cargo': 'Ağır desi kargosuna yönlendir',
-  'raise-price': 'Fiyatı %5 artır ve başlığa "Son Adetler" ekle',
-};
-
-export const STARTER_RULES: Rule[] = [
-  {
-    id: 'r1',
-    name: 'Zararına Satış Koruması',
-    description: 'Net kâr sıfırın altına düşen ürünün satışını durdurur.',
-    condition: 'loss',
-    action: 'pause-listing',
-    active: true,
-  },
-  {
-    id: 'r2',
-    name: 'Akıllı Kargo Birleştirme',
-    description: 'Aynı müşterinin yakın siparişlerini tek kolide gönderir.',
-    condition: 'same-customer',
-    action: 'merge-shipment',
-    active: true,
-  },
-  {
-    id: 'r3',
-    name: 'Ağır Desi Kargo Yönlendirme',
-    description: 'Yüksek desili siparişleri uygun kargo firmasına yönlendirir.',
-    condition: 'heavy-desi',
-    action: 'route-cargo',
-    active: false,
-  },
-  {
-    id: 'r4',
-    name: 'Kritik Stok Fiyat & Başlık Kuralı',
-    description: 'Stok azalınca fiyatı artırır ve başlığı günceller.',
-    condition: 'critical-stock',
-    action: 'raise-price',
-    active: true,
-  },
-];
-
-export interface SampleOrder {
-  orderNo: string;
-  netProfit: number;
-  customer: string;
-  desi: number;
-  availableStock: number;
+export interface SimulationResult {
+  rules: number;
+  orders: number;
+  lines: {
+    entityId: string;
+    entityLabel: string;
+    ruleName: string;
+    action: string;
+  }[];
+  note: string;
 }
 
-export const SAMPLE_ORDERS: SampleOrder[] = [
-  {
-    orderNo: 'TY-1048213',
-    netProfit: -12.5,
-    customer: 'Ayşe Y.',
-    desi: 4,
-    availableStock: 40,
-  },
-  {
-    orderNo: 'HB-7730021',
-    netProfit: 86,
-    customer: 'Mehmet K.',
-    desi: 24,
-    availableStock: 2,
-  },
-  {
-    orderNo: 'N11-55012',
-    netProfit: 41,
-    customer: 'Ayşe Y.',
-    desi: 3,
-    availableStock: 15,
-  },
-];
+export const RULES_KEY = ['rule-engine', 'rules'] as const;
 
-const MATCH: Record<
-  Condition,
-  (o: SampleOrder, all: SampleOrder[]) => boolean
-> = {
-  loss: (o) => o.netProfit < 0,
-  'same-customer': (o, all) =>
-    all.filter((x) => x.customer === o.customer).length >= 2,
-  'heavy-desi': (o) => o.desi >= 20,
-  'critical-stock': (o) => o.availableStock <= 3,
-};
-
-/** Pure dry run: no rule changes anything, it only describes what would happen. */
-export function simulateRules(
-  rules: Rule[],
-  orders: SampleOrder[] = SAMPLE_ORDERS,
-): string[] {
-  const log: string[] = [];
-  for (const o of orders) {
-    for (const r of rules) {
-      if (r.active && MATCH[r.condition](o, orders))
-        log.push(
-          `[${o.orderNo}] "${r.name}" tetiklendi → ${ACTION_LABELS[r.action]}`,
-        );
-    }
-  }
-  const active = rules.filter((r) => r.active).length;
-  log.push(
-    `Simülasyon bitti: ${active} aktif kural, ${orders.length} örnek sipariş, ${log.length} tetikleme. Gerçek veri değişmedi.`,
+export const fetchRules = () =>
+  bff<{ data: Rule[] }>('rules').then((r) => r.data);
+export const toggleRule = (id: string) =>
+  bff<{ data: Rule }>(`rules/${id}/toggle`, { method: 'PATCH' }).then(
+    (r) => r.data,
   );
-  return log;
-}
+export const deleteRule = (id: string) =>
+  bff<void>(`rules/${id}`, { method: 'DELETE' });
+export const simulateRules = () =>
+  bff<{ data: SimulationResult }>('rules/simulate', { method: 'POST' }).then(
+    (r) => r.data,
+  );
+export const createRule = (body: {
+  name: string;
+  category: RuleCategory;
+  conditions: Condition[];
+  actions: Action[];
+}) =>
+  bff<{ data: Rule }>('rules', { method: 'POST', body }).then((r) => r.data);
 
-export async function fetchRules(): Promise<Rule[]> {
-  return structuredClone(STARTER_RULES);
+/** Hazır şablonlar: "yeni kural" penceresindeki seçenekler. */
+export const CONDITION_PRESETS: Record<
+  string,
+  { label: string; category: RuleCategory; condition: Condition }
+> = {
+  loss: {
+    label: 'Net kâr marjı < %0 (zararına satış)',
+    category: 'FINANCE',
+    condition: { field: 'profit_margin', operator: '<', value: 0 },
+  },
+  lowMargin: {
+    label: 'Net kâr marjı < %10',
+    category: 'FINANCE',
+    condition: { field: 'profit_margin', operator: '<', value: 10 },
+  },
+  sameCustomer: {
+    label: 'Aynı müşteriden 2 saatte 2+ sipariş',
+    category: 'SHIPPING',
+    condition: { field: 'same_customer_orders_2h', operator: '>=', value: 2 },
+  },
+};
+
+export const ACTION_PRESETS: Record<string, { label: string; action: Action }> =
+  {
+    hold: { label: 'Faturayı durdur', action: { type: 'HOLD_INVOICE' } },
+    flag: {
+      label: 'İstisna kuyruğuna al',
+      action: { type: 'FLAG_EXCEPTION', note: 'Kural tetiklendi' },
+    },
+  };
+
+const OP_TEXT: Record<Operator, string> = {
+  '<': '<',
+  '<=': '≤',
+  '>': '>',
+  '>=': '≥',
+  '==': '=',
+  '!=': '≠',
+};
+const FIELD_TEXT: Record<string, string> = {
+  profit_margin: 'Net kâr marjı (%)',
+  net_profit: 'Net kâr',
+  order_total: 'Sipariş tutarı',
+  same_customer_orders_2h: 'Aynı müşteri, 2 saatte sipariş',
+  desi: 'Desi',
+  atp_stock: 'Satılabilir stok',
+  channel: 'Kanal',
+};
+
+export const describeCondition = (c: Condition) =>
+  `${FIELD_TEXT[c.field] ?? c.field} ${OP_TEXT[c.operator]} ${String(c.value)}`;
+
+export function describeAction(a: Action): string {
+  switch (a.type) {
+    case 'HOLD_INVOICE':
+      return 'Faturayı durdur';
+    case 'FLAG_EXCEPTION':
+      return `İstisna kuyruğuna al${typeof a.note === 'string' ? `: ${a.note}` : ''}`;
+    case 'SET_CARRIER':
+      return `Kargoyu ${String(a.carrier)} yap`;
+    case 'RAISE_PRICE_PERCENT':
+      return `Fiyatı %${String(a.value)} artır`;
+    case 'ADD_TITLE_SUFFIX':
+      return `Başlığa "${String(a.value)}" ekle`;
+    default:
+      return a.type;
+  }
 }
