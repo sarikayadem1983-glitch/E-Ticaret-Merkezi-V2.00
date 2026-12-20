@@ -822,6 +822,39 @@ export class ProfitService {
     };
   }
 
+  /**
+   * Calculates net profit for the newest orders that never had it. One order at a time through the
+   * same path as the single-order button, so access checks and numbers are identical; an order the
+   * member may not calculate counts as failed instead of stopping the batch.
+   */
+  async backfillEconomics(user: AuthUser, limit = 50) {
+    const { ids, remaining } = await this.orders.idsMissingEconomics(
+      user,
+      limit,
+    );
+    let updated = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        const { data } = await this.recalculateEconomics(user, id);
+        if (data.excluded) skipped++;
+        else updated++;
+      } catch {
+        failed++;
+      }
+    }
+    return {
+      data: {
+        processed: ids.length,
+        updated,
+        skipped,
+        failed,
+        remaining: Math.max(remaining - updated, 0),
+      },
+    };
+  }
+
   /** One query per rule: right for a single order. */
   private directLookup() {
     return {

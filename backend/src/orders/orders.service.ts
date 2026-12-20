@@ -1133,6 +1133,31 @@ export class OrdersService {
   }
 
   /**
+   * Orders of the member's companies whose net profit was never calculated (cancelled and
+   * unsupplied orders never enter profit). Newest first; `remaining` counts all of them.
+   */
+  async idsMissingEconomics(
+    user: AuthUser,
+    limit: number,
+  ): Promise<{ ids: string[]; remaining: number }> {
+    const where = {
+      ...(await this.scopedCompanyFilter(user)),
+      netProfit: null,
+      status: { notIn: ['cancelled', 'unsupplied'] },
+    };
+    const [rows, remaining] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        select: { id: true },
+        orderBy: [{ orderedAt: 'desc' }, { id: 'asc' }],
+        take: Math.min(Math.max(limit, 1), 100),
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    return { ids: rows.map((r) => r.id), remaining };
+  }
+
+  /**
    * PH2-03: stores the calculated economics and the detected exception of one order. Called by
    * trusted services only (ProfitService); it never changes status, stock or the channel.
    */
