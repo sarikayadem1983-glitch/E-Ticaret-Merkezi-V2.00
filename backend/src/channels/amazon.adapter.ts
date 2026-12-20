@@ -117,7 +117,7 @@ export class AmazonAdapter implements ChannelAdapter {
   /** Login with Amazon: exchanges the refresh token for a short-lived access token. */
   private async accessToken(c: Credentials): Promise<string> {
     const key = createHash('sha256')
-      .update(c.lwaClientId + '\0' + c.refreshToken)
+      .update(c.lwaClientId + '\0' + c.lwaClientSecret + '\0' + c.refreshToken)
       .digest('hex');
     const hit = this.tokens.get(key);
     if (hit && hit.until > Date.now()) return hit.token;
@@ -150,6 +150,8 @@ export class AmazonAdapter implements ChannelAdapter {
     const ttl = record(body) ? Number(body.expires_in) : NaN;
     if (typeof token !== 'string' || !token || token.length > 4000)
       return invalid();
+    for (const [k, v] of this.tokens)
+      if (v.until <= Date.now()) this.tokens.delete(k);
     this.tokens.set(key, {
       token,
       until:
