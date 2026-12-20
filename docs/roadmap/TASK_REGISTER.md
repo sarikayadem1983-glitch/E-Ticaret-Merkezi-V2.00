@@ -523,9 +523,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | CRM-02 | Müşteri UI: liste, detay, sipariş geçmişi | DONE-MERGED (PR #115; dev `c0d13f9`) | 2 | FAST | #114 üstüne kurulu |
 | CRM-03 | Tedarikçi ve satın alma siparişi (stok girişine bağlı) | DONE-MERGED (PR #223) | 4 | STANDARD | Öneri (onay bekliyor) |
 | CMP-01 | Kanal kampanya/indirim yönetimi (planlı fiyat değişimi, geri alma) | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
-| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | IN-PROGRESS | 2,5 | STANDARD | Öneri (onay bekliyor) |
-| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
-| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | PLANNED | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-01 | Maliyet ve gider modeli: ürün maliyeti, komisyon tablosu, kargo, sabit gider dağıtımı | DONE-MERGED (PR #189/#190) | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-02 | Sipariş ve ürün bazlı kâr hesaplama (iade/iptal etkisi dahil) | DONE-MERGED (PR #191) | 2,5 | STANDARD | Öneri (onay bekliyor) |
+| PRF-03 | Kârlılık raporu UI (ürün, kanal, dönem) | DONE-MERGED (PR #192) | 2,5 | STANDARD | Öneri (onay bekliyor) |
 | STL-01 | Hakediş/finans verisi çekme (Trendyol, Hepsiburada finans API'leri) | DONE-MERGED | 5 | STANDARD | Tamamlandı (2026-12-11) |
 | STL-02 | Mutabakat motoru: beklenen (sipariş − komisyon − kesinti) vs ödenen | DONE-MERGED | 4 | STANDARD | Tamamlandı (2026-12-11) |
 | STL-03 | Fark raporu ve UI | DONE-MERGED | 3 | STANDARD | Tamamlandı (2026-12-11) |
