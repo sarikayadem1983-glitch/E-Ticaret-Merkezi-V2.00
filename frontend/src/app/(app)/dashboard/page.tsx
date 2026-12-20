@@ -122,7 +122,7 @@ export default function DashboardPage() {
 
       <SlaExceptions />
 
-      <section aria-label="Firma özeti" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Firma özeti" className="mt-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Toplam firma"
           value={summary.data?.total}
