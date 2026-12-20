@@ -1,0 +1,35 @@
+# V2.0 arayüz: backend bağlama notları
+
+Durum (2026-12-20): Tasarım sistemi, 16 portallı menü ve yeni sayfalar merge edildi (PR #339, #340). Yeni sayfalar örnek veri kullanır. Veri `frontend/src/services/*` altında; sayfalar bu dosyalardaki fonksiyonları çağırır. Gerçek API bağlarken yalnızca bu dosyalar değişir.
+
+Kurallar: her tablo `tenant_id` taşır, her sorgu `tenant_id` ile filtrelenir, modüller birbirinin tablosuna doğrudan erişmez.
+
+## Paketleme Asistanı (`/packing`, `services/packing.ts`)
+- `GET /api/v1/packing/queue`: bekleyen ve paketlenen siparişler, satır başına `sku`, `barcode`, `required`, `scanned`.
+- `POST /api/v1/packing/:orderId/scan` gövde `{ barcode }`: sunucu doğrular, sayacı artırır, yanlış ürün için 422 döner.
+- `POST /api/v1/packing/:orderId/complete`: son ürün okununca etiket ve fatura işini kuyruğa alır (mevcut kargo etiketi ve e-fatura servisleri).
+- Tablolar: `packing_sessions(id, tenant_id, order_id, status, started_at, completed_at, user_id)`, `packing_scans(id, tenant_id, session_id, barcode, result, scanned_at)`.
+- Barkod-SKU eşlemesi mevcut varyant barkodundan gelir; yeni tablo gerekmez.
+
+## Otomasyon Kuralları (`/rules`, `services/rules.ts`)
+- `GET/POST /api/v1/automation-rules`, `PATCH /api/v1/automation-rules/:id` (aktif/pasif), `POST /api/v1/automation-rules/simulate` (kuru çalıştırma, veri değiştirmez).
+- Tablo: `automation_rules(id, tenant_id, name, conditions jsonb, actions jsonb, active, created_by, created_at)`.
+- Mevcut `/automations` (eski) ile birleştirme kararı gerekir; şimdilik ikisi yan yana.
+- Eylemler fiyat veya satış durumu değiştirdiği için çalıştırma ayrı onaylı iş olmalı; simülasyon önce.
+
+## Kargo SLA ve istisna kuyruğu (Komuta Merkezi, henüz yapılmadı)
+- Sipariş tablosunda pazaryerinden gelen `ship_by` (son kargolama zamanı) alanı gerekir; sayaç istemcide hesaplanır.
+- `GET /api/v1/orders/exceptions`: SLA < 1 saat, zararına satış veya eksik adres.
+
+## Net kâr / True Landed Cost (Siparişler, henüz yapılmadı)
+- `GET /api/v1/orders/:id/landed-cost`: satış, COGS, komisyon, kargo+desi, ambalaj, tahmini iade payı, reklam/ACOS kalemleri. Kaynaklar mevcut kâr raporu servisleri; yeni tablo gerekmez, yalnızca sipariş başına hesap ucu.
+- Listeye `netProfit` ve `netMarginPct` alanı eklenmeli (sütun için).
+
+## Stok tükenme tahmini (Çatı Depo, henüz yapılmadı)
+- Günlük satış hızı için son 14 günün satır bazlı satışı gerekir: `GET /api/v1/stock/velocity`. Güvenlik stoğu zaten "Eşik" alanı olarak vardır; ATP = eldeki − ayrılmış − eşik.
+
+## Entegrasyonlar, Yedekleme, Mutabakat, Rakip takibi (`services/ops.ts`)
+- Entegrasyon durumu: mevcut kanal hesabı ve bağlantı testi uçlarından türetilir (`sync/connection-test`).
+- Yedekleme: `GET/POST /api/v1/system/backups`, `GET /api/v1/system/health`. Platform yöneticisine özel yetki; tenant verisi karıştırılmaz.
+- Mutabakat: `GET /api/v1/finance/reconciliation` (pazaryeri hak ediş ekstresi ile beklenen tutar). Mevcut `reports/settlements` verisi kaynak olabilir.
+- Rakip takibi: `competitors(id, tenant_id, url, store, created_at)`, `competitor_snapshots(competitor_id, taken_at, price, stock, sales_estimate)`. Dış sayfayı okumak hukuki ve teknik değerlendirme ister; onaysız canlı kazıma yapılmaz.
