@@ -179,7 +179,7 @@ export default function ProfitReportPage() {
           {totals.map((t) => (
             <div
               key={t.currency}
-              className="rounded-xl border bg-card p-4 shadow-xs sm:col-span-2 lg:col-span-4"
+              className="saas-card p-4 shadow-xs sm:col-span-2 lg:col-span-4"
             >
               <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-medium uppercase">{t.currency} Özeti</span>
@@ -229,7 +229,7 @@ export default function ProfitReportPage() {
         </div>
       )}
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <Label htmlFor="profit-from" className="text-xs">

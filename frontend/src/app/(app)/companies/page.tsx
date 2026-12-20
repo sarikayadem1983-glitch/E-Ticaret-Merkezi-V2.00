@@ -70,7 +70,7 @@ export default function CompaniesPage() {
         }
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search

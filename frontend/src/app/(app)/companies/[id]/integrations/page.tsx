@@ -108,7 +108,7 @@ export default function IntegrationsPage() {
       />
 
       {accounts.data.length === 0 ? (
-        <section className="rounded-xl border bg-card p-8 text-center shadow-xs">
+        <section className="saas-card p-8 text-center shadow-xs">
           <Plug className="mx-auto size-8 text-muted-foreground" aria-hidden />
           <p className="mt-3 font-medium">Henüz bağlı pazaryeri hesabı yok</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -121,7 +121,7 @@ export default function IntegrationsPage() {
             const result = results[account.id];
             const definition = definitions.data.find((d) => d.code === account.channel);
             return (
-              <section key={account.id} className="rounded-xl border bg-card shadow-xs">
+              <section key={account.id} className="saas-card">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
                   <div>
                     <h2 className="font-semibold text-brand-navy">{account.name}</h2>

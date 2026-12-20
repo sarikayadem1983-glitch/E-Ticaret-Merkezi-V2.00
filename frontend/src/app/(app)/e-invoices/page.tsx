@@ -403,7 +403,7 @@ function EInvoicesView() {
           <AlertDescription>Fatura kesmek için önce bir firma ekleyin.</AlertDescription>
         </Alert>
       ) : (
-        <div className="rounded-xl border bg-card shadow-xs">
+        <div className="saas-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
             <div role="tablist" aria-label="e-Fatura görünümü" className="flex gap-1">
               {(

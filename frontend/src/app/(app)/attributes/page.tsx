@@ -34,7 +34,7 @@ export default function AttributesPage() {
         description="Renk, beden gibi varyant eksenleri. Tüm firmalar ortak kullanır; ekleme yalnızca mağaza yöneticisine açıktır."
       />
       <form
-        className="mb-6 grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-[1fr_2fr_auto] sm:items-end"
+        className="mb-6 grid gap-3 saas-card p-4 shadow-xs sm:grid-cols-[1fr_2fr_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
@@ -77,7 +77,7 @@ export default function AttributesPage() {
       ) : attributes.isLoading ? (
         <Skeleton className="h-32 w-full" />
       ) : (attributes.data ?? []).length === 0 ? (
-        <div className="rounded-xl border bg-card px-4 py-16 text-center">
+        <div className="saas-card px-4 py-16 text-center">
           <Tags className="mx-auto size-10 text-brand-orange" aria-hidden />
           <p className="mt-3 font-medium text-brand-navy">Henüz özellik yok</p>
         </div>
@@ -96,7 +96,7 @@ function AttributeCard({ attribute }: { attribute: Attribute }) {
   const add = useAddAttributeValue(attribute.id);
   const [value, setValue] = useState('');
   return (
-    <li className="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
+    <li className="space-y-3 saas-card p-4 shadow-xs">
       <h2 className="font-semibold text-brand-navy">{attribute.name}</h2>
       <div className="flex flex-wrap gap-2">
         {attribute.values.map((v) => (

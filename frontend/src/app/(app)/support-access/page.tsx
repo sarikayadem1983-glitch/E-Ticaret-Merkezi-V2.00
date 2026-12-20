@@ -66,7 +66,7 @@ export default function SupportAccessPage() {
         </Alert>
       )}
       {waiting && (
-        <section className="space-y-2 rounded-xl border bg-card p-5 shadow-xs">
+        <section className="space-y-2 saas-card p-5 shadow-xs">
           <p className="text-sm">Onaylamak için parolanızı yeniden girin.</p>
           <Input
             aria-label="Parola"
@@ -94,7 +94,7 @@ export default function SupportAccessPage() {
           {query.data?.map((g) => (
             <li
               key={g.id}
-              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm"
+              className="flex flex-wrap items-center gap-3 saas-card p-4 text-sm"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{g.reason}</p>

@@ -66,7 +66,7 @@ export function InvitationsPanel() {
   const rows = invitations.data ?? [];
 
   return (
-    <section className="mt-6 rounded-xl border bg-card shadow-xs" aria-labelledby="invitations-title">
+    <section className="mt-6 saas-card" aria-labelledby="invitations-title">
       <h2 id="invitations-title" className="border-b px-4 py-3 font-medium text-brand-navy">
         Bekleyen davetler
       </h2>

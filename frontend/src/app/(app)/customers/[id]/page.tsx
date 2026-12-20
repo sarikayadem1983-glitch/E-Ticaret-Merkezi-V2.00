@@ -164,7 +164,7 @@ export default function CustomerPage() {
         </Alert>
       )}
 
-      <section aria-label="Müşteri bilgileri" className="rounded-xl border bg-card p-4 shadow-xs">
+      <section aria-label="Müşteri bilgileri" className="saas-card p-4 shadow-xs">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium text-brand-navy">İletişim</h2>
           {pii && (
@@ -208,7 +208,7 @@ export default function CustomerPage() {
       </section>
 
       {canOrders && (
-      <section aria-label="Sipariş geçmişi" className="rounded-xl border bg-card shadow-xs">
+      <section aria-label="Sipariş geçmişi" className="saas-card">
         <h2 className="border-b p-4 font-medium text-brand-navy">Sipariş geçmişi</h2>
         {orders.isError ? (
           <Alert variant="destructive" className="m-4 w-auto">

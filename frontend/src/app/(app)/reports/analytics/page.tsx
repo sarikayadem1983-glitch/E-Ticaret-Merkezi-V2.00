@@ -150,7 +150,7 @@ export default function AdvancedAnalyticsPage() {
       />
 
       {/* Filter Bar */}
-      <div className="mb-6 rounded-xl border bg-card p-4 shadow-xs">
+      <div className="mb-6 saas-card p-4 shadow-xs">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <Label htmlFor="an-from" className="text-xs">
@@ -227,7 +227,7 @@ export default function AdvancedAnalyticsPage() {
         </div>
       ) : summary ? (
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">Toplam Sipariş</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {summary.totalOrders}
@@ -236,7 +236,7 @@ export default function AdvancedAnalyticsPage() {
               {summary.activeChannels} aktif kanal
             </div>
           </div>
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">
               Toplam Ciro / Ort. Sepet
             </div>
@@ -255,7 +255,7 @@ export default function AdvancedAnalyticsPage() {
                 : formatAmount('0.00', 'TRY')}
             </div>
           </div>
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">İade Oranı</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               %{summary.overallReturnRatePct}
@@ -264,7 +264,7 @@ export default function AdvancedAnalyticsPage() {
               {summary.returnedOrders} iade sipariş
             </div>
           </div>
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">
               Tekrar Müşteri Oranı
             </div>
@@ -279,7 +279,7 @@ export default function AdvancedAnalyticsPage() {
       ) : null}
 
       {/* Channel Comparison */}
-      <div className="mb-6 rounded-xl border bg-card shadow-xs">
+      <div className="mb-6 saas-card">
         <div className="flex items-center gap-2 border-b px-4 py-3 font-medium">
           <Layers className="size-4 text-muted-foreground" aria-hidden />
           <span>Kanal Karşılaştırması</span>
@@ -331,7 +331,7 @@ export default function AdvancedAnalyticsPage() {
       </div>
 
       {/* Period Trend */}
-      <div className="mb-6 rounded-xl border bg-card shadow-xs">
+      <div className="mb-6 saas-card">
         <div className="flex items-center gap-2 border-b px-4 py-3 font-medium">
           <LineChart className="size-4 text-muted-foreground" aria-hidden />
           <span>Dönem Trendi</span>
@@ -382,7 +382,7 @@ export default function AdvancedAnalyticsPage() {
       </div>
 
       {/* Customer Cohorts */}
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="flex items-center gap-2 border-b px-4 py-3 font-medium">
           <Users className="size-4 text-muted-foreground" aria-hidden />
           <span>Müşteri Kohort Analizi</span>

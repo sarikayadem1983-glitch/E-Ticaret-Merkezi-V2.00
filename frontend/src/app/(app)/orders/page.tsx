@@ -672,7 +672,7 @@ function OrdersView() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {STAT_CARDS.map((c) => (
-          <div key={c.title} className="flex items-center justify-between rounded-xl border bg-card p-5 shadow-xs">
+          <div key={c.title} className="flex items-center justify-between saas-card p-5 shadow-xs">
             <div>
               <p className="text-sm text-muted-foreground">{c.title}</p>
               <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
@@ -689,7 +689,7 @@ function OrdersView() {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="overflow-hidden saas-card">
         <div role="tablist" aria-label="Sipariş durumu" className="flex gap-6 overflow-x-auto border-b px-5">
           {TABS.map((t) => {
             const on = filters.status === t.status;

@@ -37,7 +37,7 @@ export default function UsersPage() {
         description="Mağazanıza erişebilen kişiler ve rolleri"
         actions={canManage && <InviteDialog canGrantAdmin={actorIsOwner} />}
       />
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         {users.isError ? (
           <Alert variant="destructive" className="m-4 w-auto">
             <AlertDescription>{errorMessage(users.error)}</AlertDescription>

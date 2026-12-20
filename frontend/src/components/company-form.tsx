@@ -132,7 +132,7 @@ export function CompanyForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
+    <form onSubmit={submit} noValidate className="saas-card p-5 shadow-xs sm:p-6">
       {error && (
         <Alert variant="destructive" className="mb-6">
           <AlertDescription>{error}</AlertDescription>

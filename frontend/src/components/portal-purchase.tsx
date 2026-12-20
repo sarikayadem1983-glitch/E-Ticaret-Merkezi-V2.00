@@ -67,7 +67,7 @@ export function PortalPurchase() {
   const total = chosen.reduce((sum, p) => sum + p.priceKurus, 0);
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+    <section className="space-y-3 saas-card p-4 shadow-xs sm:p-6">
       <h2 className="text-base font-semibold text-brand-navy">Portallar</h2>
       {data.testPayments && (
         <p className="text-sm text-muted-foreground">
