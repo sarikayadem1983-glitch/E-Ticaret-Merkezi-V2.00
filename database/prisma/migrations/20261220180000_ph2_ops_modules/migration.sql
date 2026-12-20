@@ -113,6 +113,8 @@ CREATE UNIQUE INDEX "pack_sessions_open_order_key" ON "pack_sessions"("tenant_id
 CREATE UNIQUE INDEX "pack_session_items_tenant_id_session_id_barcode_key" ON "pack_session_items"("tenant_id", "session_id", "barcode");
 CREATE UNIQUE INDEX "rule_engine_rules_tenant_id_id_key" ON "rule_engine_rules"("tenant_id", "id");
 CREATE INDEX "rule_engine_rules_active_idx" ON "rule_engine_rules"("tenant_id", "category", "priority") WHERE "is_active" AND "deleted_at" IS NULL;
+-- One starter rule per name and tenant, so the seed (and the lazy seed for new tenants) is idempotent.
+CREATE UNIQUE INDEX "rule_engine_rules_system_name_key" ON "rule_engine_rules"("tenant_id", "name") WHERE "is_system" AND "deleted_at" IS NULL;
 CREATE INDEX "rule_engine_logs_tenant_id_executed_at_idx" ON "rule_engine_logs"("tenant_id", "executed_at" DESC);
 
 ALTER TABLE "pack_sessions"
@@ -149,7 +151,8 @@ CROSS JOIN (VALUES
   ('Kritik Stok Fiyat & Başlık Kuralı', 'CATALOG', 4,
    '[{"field":"atp_stock","operator":"<","value":5}]',
    '[{"type":"RAISE_PRICE_PERCENT","value":10},{"type":"ADD_TITLE_SUFFIX","value":"Son Ürünler"}]')
-) AS r("name", "category", "priority", "conditions", "actions");
+) AS r("name", "category", "priority", "conditions", "actions")
+ON CONFLICT ("tenant_id", "name") WHERE "is_system" AND "deleted_at" IS NULL DO NOTHING;
 
 DO $$
 BEGIN
