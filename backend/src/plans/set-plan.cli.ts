@@ -19,20 +19,28 @@ async function main(): Promise<number> {
     return 2;
   }
   process.env.QUEUE_WORKERS = 'false';
-  let app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>> | undefined;
+  let app:
+    | Awaited<ReturnType<typeof NestFactory.createApplicationContext>>
+    | undefined;
   try {
     app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error', 'warn'],
     });
     const plans = app.get(PlansService);
-    const r = await TenantContext.run(tenantId, () => plans.changePlan(plan, reason));
+    const r = await TenantContext.run(tenantId, () =>
+      plans.changePlan(plan, reason),
+    );
     console.log(
-      r.from === r.to ? `Plan zaten ${r.to}` : `Plan değişti: ${r.from} -> ${r.to}`,
+      r.from === r.to
+        ? `Plan zaten ${r.to}`
+        : `Plan değişti: ${r.from} -> ${r.to}`,
     );
     return 0;
   } catch (e) {
     // Only our own (HTTP) errors are shown; anything else may carry query text.
-    console.error(e instanceof HttpException ? e.message : 'Hata: plan değiştirilemedi');
+    console.error(
+      e instanceof HttpException ? e.message : 'Hata: plan değiştirilemedi',
+    );
     return 1;
   } finally {
     await app?.close();

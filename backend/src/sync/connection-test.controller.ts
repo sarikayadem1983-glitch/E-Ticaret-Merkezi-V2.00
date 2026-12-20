@@ -103,7 +103,8 @@ export class ConnectionTestController {
     const account = await this.channels.get(user, companyId, id);
     if (
       account.data.channel === 'hepsiburada' ||
-      account.data.channel === 'n11'
+      account.data.channel === 'n11' ||
+      account.data.channel === 'amazon'
     ) {
       await this.channels.assertPortal(account.data.channel);
     }

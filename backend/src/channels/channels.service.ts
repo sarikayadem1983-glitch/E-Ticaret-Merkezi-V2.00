@@ -374,7 +374,8 @@ export class ChannelsService {
   /** Current tenant: rows still not under the active KEK (R-30 verification). */
   async pendingRewrap(): Promise<number> {
     const { activeKekId } = this.requireCipher();
-    return (await this.repository.findForRewrap(activeKekId, null, 1000)).length;
+    return (await this.repository.findForRewrap(activeKekId, null, 1000))
+      .length;
   }
 
   /**
