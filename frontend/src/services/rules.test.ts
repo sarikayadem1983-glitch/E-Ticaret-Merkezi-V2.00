@@ -1,21 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { STARTER_RULES, simulateRules } from './rules';
+import {
+  ACTION_PRESETS,
+  CONDITION_PRESETS,
+  describeAction,
+  describeCondition,
+} from './rules';
 
-describe('simulateRules', () => {
-  it('fires only active rules that match and reports a summary', () => {
-    const log = simulateRules(STARTER_RULES);
+describe('rule text', () => {
+  it('describes known conditions and falls back to the raw field', () => {
     expect(
-      log.some((l) => l.includes('TY-1048213') && l.includes('Zararına Satış')),
-    ).toBe(true);
+      describeCondition({ field: 'profit_margin', operator: '<', value: 10 }),
+    ).toBe('Net kâr marjı (%) < 10');
     expect(
-      log.some((l) => l.includes('HB-7730021') && l.includes('Kritik Stok')),
-    ).toBe(true);
-    expect(log.some((l) => l.includes('Ağır Desi'))).toBe(false); // pasif
-    expect(log.at(-1)).toContain('Gerçek veri değişmedi');
+      describeCondition({ field: 'desi', operator: '>=', value: 20 }),
+    ).toBe('Desi ≥ 20');
+    expect(
+      describeCondition({ field: 'x_y', operator: '==', value: 'a' }),
+    ).toBe('x_y = a');
   });
 
-  it('is silent when every rule is off', () => {
-    const off = STARTER_RULES.map((r) => ({ ...r, active: false }));
-    expect(simulateRules(off)).toHaveLength(1);
+  it('describes every action the starter rules use', () => {
+    expect(describeAction({ type: 'HOLD_INVOICE' })).toBe('Faturayı durdur');
+    expect(
+      describeAction({ type: 'SET_CARRIER', carrier: 'Yurtiçi Kargo' }),
+    ).toBe('Kargoyu Yurtiçi Kargo yap');
+    expect(describeAction({ type: 'RAISE_PRICE_PERCENT', value: 10 })).toBe(
+      'Fiyatı %10 artır',
+    );
+    expect(describeAction({ type: 'UNKNOWN' })).toBe('UNKNOWN');
+  });
+
+  it('dialog presets only produce shapes the backend accepts', () => {
+    for (const p of Object.values(CONDITION_PRESETS)) {
+      expect(['ORDER', 'SHIPPING', 'CATALOG', 'FINANCE']).toContain(p.category);
+      expect(p.condition.field).toMatch(/^[a-z_0-9]+$/);
+    }
+    for (const a of Object.values(ACTION_PRESETS)) {
+      expect(a.action.type).toMatch(/^[A-Z_]+$/);
+    }
   });
 });
