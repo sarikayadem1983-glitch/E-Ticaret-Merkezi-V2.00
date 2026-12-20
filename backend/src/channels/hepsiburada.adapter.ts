@@ -11,7 +11,16 @@ export type Source = 'listings' | 'catalog';
 export interface Listing {
   hbSku: string;
   merchantSku: string;
+  /** Current sale price and sellable stock; only when the response carries valid ones. */
+  price?: string;
+  stock?: number;
 }
+export interface InventoryItem {
+  hepsiburadaSku: string;
+  availableStock: number;
+  price: number;
+}
+export type UploadStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 
 function base(value: string) {
   const url = new URL(value);
@@ -28,6 +37,9 @@ function base(value: string) {
   )
     throw new Error('Invalid Hepsiburada base URL');
   return url.href.replace(/\/$/, '');
+}
+function text(v: unknown): string {
+  return typeof v === 'string' ? v : '';
 }
 function invalid(): never {
   throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
@@ -67,7 +79,18 @@ function parse(body: unknown, source: Source): ListingPage {
       Array.from(hbSku + merchantSku).some((ch) => ch.charCodeAt(0) < 32)
     )
       return [];
-    return [{ hbSku, merchantSku }];
+    const item: Listing = { hbSku, merchantSku };
+    const price = row.price ?? row.Price;
+    const stock = row.availableStock ?? row.AvailableStock;
+    const priceText =
+      typeof price === 'number' || typeof price === 'string'
+        ? String(price)
+        : '';
+    if (/^\d{1,9}(\.\d{1,2})?$/.test(priceText) && Number(priceText) > 0)
+      item.price = priceText;
+    if (typeof stock === 'number' && Number.isInteger(stock) && stock >= 0)
+      item.stock = stock;
+    return [item];
   });
   return { items, count: rows.length };
 }
@@ -130,6 +153,112 @@ export class HepsiburadaAdapter implements ChannelAdapter {
         throw e;
       });
       return parse(body, source);
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+  private headers(c: Credentials, json = false): Record<string, string> {
+    return {
+      Authorization:
+        'Basic ' +
+        Buffer.from(c.username + ':' + c.password).toString('base64'),
+      'User-Agent': c.userAgent,
+      Accept: 'application/json',
+      ...(json ? { 'Content-Type': 'application/json' } : {}),
+    };
+  }
+  private checkCredentials(c: Credentials) {
+    if (
+      !this.definition.credentialFields.every(
+        (f) => c[f.key] && (!f.pattern || f.pattern.test(c[f.key])),
+      )
+    )
+      throw new SyncError('CHANNEL_AUTH_FAILED', 'auth');
+  }
+  /** WRITES stock and price (Hepsiburada inventory upload); returns the upload id. */
+  async updateInventory(
+    c: Credentials,
+    items: readonly InventoryItem[],
+  ): Promise<string> {
+    this.checkCredentials(c);
+    if (items.length === 0 || items.length > 50)
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    try {
+      const response = await fetch(
+        this.listings +
+          '/listings/merchantid/' +
+          c.merchantId +
+          '/inventory-uploads',
+        {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: this.headers(c, true),
+          body: JSON.stringify(items),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch(() => null);
+      const id = record(body) ? (body.id ?? body.Id) : undefined;
+      if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) return invalid();
+      return id;
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+  /** Per-SKU outcome of an inventory upload. */
+  async uploadResult(
+    c: Credentials,
+    uploadId: string,
+  ): Promise<{ completed: boolean; items: Map<string, UploadStatus> }> {
+    this.checkCredentials(c);
+    if (!/^[\w-]{1,64}$/.test(uploadId))
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    try {
+      const response = await fetch(
+        this.listings +
+          '/listings/merchantid/' +
+          c.merchantId +
+          '/inventory-uploads/id/' +
+          uploadId,
+        {
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          headers: this.headers(c),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch(() => null);
+      if (!record(body)) return invalid();
+      const rows = body.listings ?? body.items ?? body.Items;
+      const items = new Map<string, UploadStatus>();
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (!record(row)) continue;
+        const sku = row.hepsiburadaSku ?? row.HepsiburadaSku;
+        const status = text(row.status ?? row.Status).toUpperCase();
+        if (typeof sku !== 'string') continue;
+        items.set(
+          sku,
+          status === 'DONE' || status === 'SUCCESS' || status === 'SUCCEEDED'
+            ? 'SUCCESS'
+            : status === 'FAILED' || status === 'ERROR'
+              ? 'FAILED'
+              : 'PENDING',
+        );
+      }
+      const state = text(body.status ?? body.Status).toUpperCase();
+      return {
+        completed: ['DONE', 'COMPLETED', 'SUCCESS', 'FAILED'].includes(state),
+        items,
+      };
     } catch (e) {
       if (e instanceof SyncError) throw e;
       throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
