@@ -55,7 +55,7 @@ export function BulkActions({
   const [kind, setKind] = useState<Kind | null>(null);
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [report, setReport] = useState<{ kind: Kind; result: BulkResult } | null>(null);
-  const [mode, setMode] = useState<'set' | 'percent'>('percent');
+  const [mode, setMode] = useState<'set' | 'percent' | 'target'>('percent');
   const [value, setValue] = useState('');
   const [categoryId, setCategoryId] = useState('');
 
@@ -66,7 +66,9 @@ export function BulkActions({
     kind === 'price'
       ? mode === 'set'
         ? cents !== null && cents > 0
-        : /^-?\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) !== 0
+        : mode === 'target'
+          ? /^\d{1,3}(\.\d{1,2})?$/.test(value)
+          : /^-?\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) !== 0
       : kind === 'desi'
         ? DESI.test(value)
         : kind === 'category' || kind === 'delete';
@@ -85,7 +87,11 @@ export function BulkActions({
     let result: BulkResult;
     if (kind === 'price') {
       const change: PriceChange =
-        mode === 'set' ? { mode: 'set', amount: value } : { mode: 'percent', pct: value };
+        mode === 'set'
+          ? { mode: 'set', amount: value }
+          : mode === 'target'
+            ? { mode: 'target', pct: value }
+            : { mode: 'percent', pct: value };
       result = await bulkSetPrice(selected, change, progress);
     } else if (kind === 'category') {
       result = await bulkSetCategory(selected, categoryId || null, progress);
@@ -156,23 +162,26 @@ export function BulkActions({
                 aria-label="Fiyat değişikliği türü"
                 value={mode}
                 onChange={(e) => {
-                  setMode(e.target.value as 'set' | 'percent');
+                  setMode(e.target.value as 'set' | 'percent' | 'target');
                   setValue('');
                 }}
               >
                 <option value="percent">Yüzde artır / azalt (liste fiyatı)</option>
                 <option value="set">Yeni liste fiyatı yaz</option>
+                <option value="target">Hedef kâra göre yaz (alışın %)</option>
               </NativeSelect>
               <Input
                 inputMode="decimal"
                 value={value}
                 onChange={(e) => setValue(e.target.value.trim().replace(',', '.'))}
-                placeholder={mode === 'percent' ? 'Örn. 10 veya -5' : 'Örn. 199.90'}
-                aria-label={mode === 'percent' ? 'Yüzde' : 'Yeni fiyat'}
+                placeholder={
+                  mode === 'set' ? 'Örn. 199.90' : mode === 'target' ? 'Örn. 25' : 'Örn. 10 veya -5'
+                }
+                aria-label={mode === 'set' ? 'Yeni fiyat' : 'Yüzde'}
               />
               <p className="text-sm text-muted-foreground">
                 Yalnızca liste fiyatı güncellenir; pazaryerine gönderilmez. Liste fiyatı olmayan
-                varyantlar yüzde değişikliğinde atlanır.
+                varyantlar yüzde değişikliğinde, alış maliyeti olmayanlar hedef kârda atlanır.
               </p>
             </div>
           )}
