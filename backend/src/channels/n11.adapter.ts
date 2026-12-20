@@ -12,7 +12,16 @@ export interface N11Listing {
   n11Id: string;
   /** Seller stock code; matches the local variant SKU. */
   stockCode: string;
+  /** Current sale price and stock; only when the response carries valid ones. */
+  price?: string;
+  stock?: number;
 }
+export interface N11StockPriceItem {
+  stockCode: string;
+  quantity: number;
+  salePrice: number;
+}
+export type N11TaskStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 export interface N11Page {
   items: N11Listing[];
   /** Rows in the response, usable or not. 0 ends the listing. */
@@ -64,7 +73,17 @@ function parse(body: unknown): N11Page {
     if (!record(row)) return [];
     const n11Id = ident(row.id ?? row.n11ProductId ?? row.productId);
     const stockCode = ident(row.stockCode ?? row.sellerCode);
-    return n11Id && stockCode ? [{ n11Id, stockCode }] : [];
+    if (!n11Id || !stockCode) return [];
+    const item: N11Listing = { n11Id, stockCode };
+    const raw = row.salePrice ?? row.price;
+    const priceText =
+      typeof raw === 'number' || typeof raw === 'string' ? String(raw) : '';
+    if (/^\d{1,9}(\.\d{1,2})?$/.test(priceText) && Number(priceText) > 0)
+      item.price = priceText;
+    const qty = row.quantity ?? row.stock;
+    if (typeof qty === 'number' && Number.isInteger(qty) && qty >= 0)
+      item.stock = qty;
+    return [item];
   });
   return { items, count: rows.length };
 }
@@ -109,6 +128,116 @@ export class N11Adapter implements ChannelAdapter {
         throw e;
       });
       return parse(body);
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+
+  private headers(c: Credentials, json = false): Record<string, string> {
+    return {
+      appkey: c.appKey,
+      appsecret: c.appSecret,
+      Accept: 'application/json',
+      ...(json ? { 'Content-Type': 'application/json' } : {}),
+    };
+  }
+  private checkCredentials(c: Credentials) {
+    if (
+      !this.definition.credentialFields.every(
+        (f) => c[f.key] && (!f.pattern || f.pattern.test(c[f.key])),
+      )
+    )
+      throw new SyncError('CHANNEL_AUTH_FAILED', 'auth');
+  }
+
+  /** WRITES stock and sale price (asynchronous n11 task); returns the task id. */
+  async updateStockPrice(
+    c: Credentials,
+    items: readonly N11StockPriceItem[],
+  ): Promise<string> {
+    this.checkCredentials(c);
+    if (items.length === 0 || items.length > 50)
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    try {
+      const response = await fetch(
+        this.api + '/ms/product/tasks/price-stock-update',
+        {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: this.headers(c, true),
+          body: JSON.stringify({
+            payload: {
+              skus: items.map((i) => ({
+                stockCode: i.stockCode,
+                quantity: i.quantity,
+                salePrice: i.salePrice,
+                currencyType: 'TL',
+              })),
+            },
+          }),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch(() => null);
+      const id = record(body) ? (body.id ?? body.taskId) : undefined;
+      const text = typeof id === 'number' ? String(id) : id;
+      if (typeof text !== 'string' || !/^[\w-]{1,64}$/.test(text))
+        return invalid();
+      return text;
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+
+  /** Per stock-code outcome of an update task. */
+  async taskResult(
+    c: Credentials,
+    taskId: string,
+  ): Promise<{ completed: boolean; items: Map<string, N11TaskStatus> }> {
+    this.checkCredentials(c);
+    if (!/^[\w-]{1,64}$/.test(taskId))
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    try {
+      const response = await fetch(
+        this.api + '/ms/product/task-details/' + taskId,
+        {
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          headers: this.headers(c),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch(() => null);
+      if (!record(body)) return invalid();
+      const rows = body.skus ?? body.items ?? body.content;
+      const items = new Map<string, N11TaskStatus>();
+      const str = (v: unknown) => (typeof v === 'string' ? v : '');
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (!record(row) || typeof row.stockCode !== 'string') continue;
+        const st = str(row.status).toUpperCase();
+        items.set(
+          row.stockCode,
+          st === 'SUCCESS' || st === 'DONE' || st === 'COMPLETED'
+            ? 'SUCCESS'
+            : st === 'FAILED' || st === 'REJECT' || st === 'ERROR'
+              ? 'FAILED'
+              : 'PENDING',
+        );
+      }
+      const state = str(body.status).toUpperCase();
+      return {
+        completed: ['DONE', 'COMPLETED', 'SUCCESS', 'FAILED'].includes(state),
+        items,
+      };
     } catch (e) {
       if (e instanceof SyncError) throw e;
       throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
