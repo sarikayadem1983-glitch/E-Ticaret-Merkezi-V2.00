@@ -14,7 +14,8 @@ CREATE TABLE "competitors" (
 
     CONSTRAINT "competitors_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "competitors_name_not_blank" CHECK (length(btrim("name")) > 0),
-    CONSTRAINT "competitors_store_not_blank" CHECK (length(btrim("store")) > 0)
+    CONSTRAINT "competitors_store_not_blank" CHECK (length(btrim("store")) > 0),
+    CONSTRAINT "competitors_url_http" CHECK ("url" IS NULL OR "url" ~* '^https?://')
 );
 
 CREATE TABLE "competitor_snapshots" (

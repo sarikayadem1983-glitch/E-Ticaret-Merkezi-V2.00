@@ -23,8 +23,10 @@ const MODULE = 'competitors';
 const ENTITY = 'Competitor';
 /** Readings older than this never change a figure shown on the page. */
 const HISTORY_DAYS = 60;
-const MAX_COMPETITORS = 200;
-const MAX_SNAPSHOTS = 20_000;
+const MAX_COMPETITORS = 100;
+/** Readings are append-only, so each competitor gets a quota. */
+const MAX_SNAPSHOTS_PER_COMPETITOR = 1000;
+const MAX_SNAPSHOTS = MAX_COMPETITORS * 200;
 
 const notFound = () =>
   new NotFoundException({ code: 'NOT_FOUND', message: 'Rakip bulunamadı' });
@@ -59,9 +61,9 @@ export class CompetitorsService {
       });
   }
 
-  async list() {
+  async list(onlyId?: string) {
     const competitors = await this.prisma.competitor.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, ...(onlyId ? { id: onlyId } : {}) },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: MAX_COMPETITORS,
     });
@@ -78,7 +80,8 @@ export class CompetitorsService {
             price: true,
             stockQty: true,
           },
-          orderBy: { capturedAt: 'asc' },
+          // Newest first: if the cap is ever hit, the oldest readings are the ones dropped.
+          orderBy: { capturedAt: 'desc' },
           take: MAX_SNAPSHOTS,
         })
       : [];
@@ -105,6 +108,12 @@ export class CompetitorsService {
     await this.assertWriter(user);
     const tenantId = TenantContext.requireTenantId();
     const row = await this.prisma.$transaction(async (tx) => {
+      const active = await tx.competitor.count({ where: { deletedAt: null } });
+      if (active >= MAX_COMPETITORS)
+        throw new BadRequestException({
+          code: 'COMPETITOR_LIMIT',
+          message: `En fazla ${MAX_COMPETITORS} rakip takip edilebilir`,
+        });
       const created = await tx.competitor.create({
         data: {
           tenantId,
@@ -132,7 +141,7 @@ export class CompetitorsService {
   /** One manual reading. Needs a price or a stock figure; a reading cannot be dated in the future. */
   async addSnapshot(user: AuthUser, id: string, dto: AddSnapshotDto) {
     await this.assertWriter(user);
-    if (dto.price === undefined && dto.stockQty === undefined)
+    if (dto.price == null && dto.stockQty == null)
       throw new BadRequestException({
         code: 'EMPTY_SNAPSHOT',
         message: 'Fiyat veya stok girin',
@@ -143,6 +152,11 @@ export class CompetitorsService {
         code: 'FUTURE_SNAPSHOT',
         message: 'Okuma tarihi gelecekte olamaz',
       });
+    if (capturedAt.getTime() < Date.now() - HISTORY_DAYS * 86_400_000)
+      throw new BadRequestException({
+        code: 'OLD_SNAPSHOT',
+        message: `Okuma tarihi en fazla ${HISTORY_DAYS} gün öncesi olabilir`,
+      });
     const tenantId = TenantContext.requireTenantId();
     await this.prisma.$transaction(async (tx) => {
       const competitor = await tx.competitor.findFirst({
@@ -150,6 +164,14 @@ export class CompetitorsService {
         select: { id: true },
       });
       if (!competitor) throw notFound();
+      const used = await tx.competitorSnapshot.count({
+        where: { competitorId: id },
+      });
+      if (used >= MAX_SNAPSHOTS_PER_COMPETITOR)
+        throw new BadRequestException({
+          code: 'SNAPSHOT_LIMIT',
+          message: 'Bu rakip için okuma sınırına ulaşıldı',
+        });
       const snap = await tx.competitorSnapshot.create({
         data: {
           tenantId,
@@ -204,7 +226,7 @@ export class CompetitorsService {
   }
 
   private async one(id: string) {
-    const { data } = await this.list();
+    const { data } = await this.list(id);
     const found = data.find((c) => c.id === id);
     if (!found) throw notFound();
     return { data: found };
