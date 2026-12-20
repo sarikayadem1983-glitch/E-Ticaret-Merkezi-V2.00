@@ -988,6 +988,46 @@ export class OrdersService {
     };
   }
 
+  /** PH2: the latest orders as rule-engine facts (read only, member's companies). */
+  async recentForRules(user: AuthUser, take: number) {
+    const rows = await this.prisma.order.findMany({
+      where: await this.scopedCompanyFilter(user),
+      select: {
+        id: true,
+        channel: true,
+        externalOrderNo: true,
+        total: true,
+        netProfit: true,
+        profitMargin: true,
+        customerId: true,
+        orderedAt: true,
+      },
+      orderBy: [{ orderedAt: 'desc' }, { id: 'desc' }],
+      take: Math.min(Math.max(take, 1), 100),
+    });
+    const TWO_HOURS = 2 * 3_600_000;
+    return rows.map((r) => ({
+      id: r.id,
+      label: r.externalOrderNo ?? r.id.slice(0, 8),
+      facts: {
+        channel: r.channel,
+        order_total: Number(r.total.toFixed(2)),
+        net_profit:
+          r.netProfit === null ? null : Number(r.netProfit.toFixed(2)),
+        profit_margin:
+          r.profitMargin === null ? null : Number(r.profitMargin.toFixed(2)),
+        same_customer_orders_2h: r.customerId
+          ? rows.filter(
+              (o) =>
+                o.customerId === r.customerId &&
+                Math.abs(o.orderedAt.getTime() - r.orderedAt.getTime()) <=
+                  TWO_HOURS,
+            ).length
+          : null,
+      },
+    }));
+  }
+
   /**
    * PH2-03: stores the calculated economics and the detected exception of one order. Called by
    * trusted services only (ProfitService); it never changes status, stock or the channel.
