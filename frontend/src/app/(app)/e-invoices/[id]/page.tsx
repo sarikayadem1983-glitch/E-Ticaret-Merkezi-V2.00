@@ -151,7 +151,7 @@ export default function EInvoiceDetailPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-xl border bg-card p-4 shadow-xs lg:col-span-2">
+        <section className="saas-card p-4 shadow-xs lg:col-span-2">
           <h2 className="mb-3 font-semibold text-brand-navy">Kalemler</h2>
           <Table>
             <TableHeader>
@@ -189,7 +189,7 @@ export default function EInvoiceDetailPage() {
             </dd>
           </dl>
         </section>
-        <section className="rounded-xl border bg-card p-4 shadow-xs">
+        <section className="saas-card p-4 shadow-xs">
           <h2 className="mb-3 font-semibold text-brand-navy">Durum</h2>
           <dl className="space-y-3">
             <Item label="Durum" value={<InvoiceStateBadge invoice={i} />} />

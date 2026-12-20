@@ -343,7 +343,7 @@ export default function CampaignsPage() {
       )}
 
       {/* Filters */}
-      <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3">
+      <div className="grid gap-4 saas-card p-4 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="campaign-company">Firma</Label>
           <NativeSelect
@@ -398,7 +398,7 @@ export default function CampaignsPage() {
       {/* Create Campaign Form */}
       {canWrite && companyId && (
         <form
-          className="space-y-4 rounded-xl border bg-card p-5"
+          className="space-y-4 saas-card p-5"
           onSubmit={(e) => {
             e.preventDefault();
             createMutation.mutate();
@@ -559,7 +559,7 @@ export default function CampaignsPage() {
       )}
 
       {/* Campaigns List */}
-      <div className="rounded-xl border bg-card">
+      <div className="saas-card">
         {campaignsQuery.isLoading ? (
           <div className="space-y-3 p-5">
             <Skeleton className="h-10 w-full" />

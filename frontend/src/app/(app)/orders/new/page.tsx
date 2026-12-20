@@ -164,7 +164,7 @@ export default function NewOrderPage() {
         description="Telefon, mağaza veya web sitesi siparişi. Pazaryerine hiçbir şey gönderilmez."
       />
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2">
+      <section className="grid gap-4 saas-card p-4 shadow-xs sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="company">Firma</Label>
           <NativeSelect id="company" value={companyId} onChange={(e) => changeCompany(e.target.value)}>
@@ -189,7 +189,7 @@ export default function NewOrderPage() {
       </section>
 
       {companyId && (
-        <section className="rounded-xl border bg-card shadow-xs">
+        <section className="saas-card">
           <div className="border-b p-4">
             <Label htmlFor="product-search">Ürün ekle</Label>
             <div className="relative mt-2">
@@ -243,7 +243,7 @@ export default function NewOrderPage() {
       )}
 
       {lines.length > 0 && (
-        <section className="rounded-xl border bg-card shadow-xs">
+        <section className="saas-card">
           <h2 className="border-b px-4 py-3 text-sm font-medium text-brand-navy">Sipariş kalemleri</h2>
           <ul className="divide-y">
             {lines.map((l, i) => {

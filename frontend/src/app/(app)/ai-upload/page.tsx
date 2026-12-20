@@ -298,7 +298,7 @@ export default function AiUploadPage() {
 
       {/* Quota & Cost Summary */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-4">
+        <div className="saas-card p-4">
           <div className="text-xs text-muted-foreground">
             Aylık AI İstek Kotası ({usage?.period ?? '—'})
           </div>
@@ -322,7 +322,7 @@ export default function AiUploadPage() {
           )}
         </div>
 
-        <div className="rounded-xl border bg-card p-4">
+        <div className="saas-card p-4">
           <div className="text-xs text-muted-foreground">Toplam Token</div>
           <div className="mt-1 text-2xl font-semibold">
             {usageQuery.isLoading
@@ -331,7 +331,7 @@ export default function AiUploadPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border bg-card p-4">
+        <div className="saas-card p-4">
           <div className="text-xs text-muted-foreground">
             Tahmini Aylık Maliyet
           </div>
@@ -344,7 +344,7 @@ export default function AiUploadPage() {
       </div>
 
       {/* Company & Filter Bar */}
-      <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
+      <div className="grid gap-4 saas-card p-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="ai-company">Firma</Label>
           <NativeSelect
@@ -383,7 +383,7 @@ export default function AiUploadPage() {
       {canWrite && companyId && (
         <div className="grid gap-4 lg:grid-cols-3">
           <form
-            className="space-y-4 rounded-xl border bg-card p-5 lg:col-span-2"
+            className="space-y-4 saas-card p-5 lg:col-span-2"
             onSubmit={(e) => {
               e.preventDefault();
               generateMutation.mutate();
@@ -453,7 +453,7 @@ export default function AiUploadPage() {
             </div>
           </form>
 
-          <div className="flex flex-col justify-between space-y-4 rounded-xl border bg-card p-5">
+          <div className="flex flex-col justify-between space-y-4 saas-card p-5">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-primary" />
@@ -510,7 +510,7 @@ export default function AiUploadPage() {
             </AlertDescription>
           </Alert>
         ) : (suggestionsQuery.data ?? []).length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+          <div className="saas-card p-8 text-center text-sm text-muted-foreground">
             Henüz kayıtlı AI ürün önerisi bulunmuyor.
           </div>
         ) : (
@@ -519,7 +519,7 @@ export default function AiUploadPage() {
             return (
               <div
                 key={s.id}
-                className="space-y-3 rounded-xl border bg-card p-5"
+                className="space-y-3 saas-card p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

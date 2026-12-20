@@ -199,7 +199,7 @@ export default function SettlementsReconciliationPage() {
       />
 
       {/* Filter Bar */}
-      <div className="mb-6 rounded-xl border bg-card p-4 shadow-xs">
+      <div className="mb-6 saas-card p-4 shadow-xs">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1">
             <Label htmlFor="stl-company" className="text-xs">
@@ -313,7 +313,7 @@ export default function SettlementsReconciliationPage() {
         </div>
       ) : summary ? (
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">Sipariş Brüt</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {formatAmount(summary.totalOrderGross, 'TRY')}
@@ -323,7 +323,7 @@ export default function SettlementsReconciliationPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">Beklenen Net</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {formatAmount(summary.totalExpectedNet, 'TRY')}
@@ -333,7 +333,7 @@ export default function SettlementsReconciliationPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">Ödenen Net</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {formatAmount(summary.totalPaidNet, 'TRY')}
@@ -343,7 +343,7 @@ export default function SettlementsReconciliationPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">Toplam Fark</div>
             <div
               className={cn(
@@ -366,7 +366,7 @@ export default function SettlementsReconciliationPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">
               Eşleşmeyen Hakediş
             </div>
@@ -381,7 +381,7 @@ export default function SettlementsReconciliationPage() {
       ) : null}
 
       {/* Main Reconciliation Table */}
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2 font-medium">
             <Scale className="size-4 text-muted-foreground" aria-hidden />
@@ -470,7 +470,7 @@ export default function SettlementsReconciliationPage() {
 
       {/* Unmatched Settlements Section */}
       {unmatched.length > 0 && (
-        <div className="mt-6 rounded-xl border bg-card shadow-xs">
+        <div className="mt-6 saas-card">
           <div className="flex items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2 font-medium text-amber-800">
               <AlertTriangle className="size-4" aria-hidden />

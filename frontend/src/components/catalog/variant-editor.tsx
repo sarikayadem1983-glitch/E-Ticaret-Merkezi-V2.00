@@ -55,7 +55,7 @@ export function VariantEditor({
   const [adding, setAdding] = useState(false);
 
   return (
-    <section aria-labelledby="variants-title" className="rounded-xl border bg-card shadow-xs">
+    <section aria-labelledby="variants-title" className="saas-card">
       <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 id="variants-title" className="font-semibold text-brand-navy">

@@ -182,7 +182,7 @@ function PlanPageContent() {
         <>
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Usage card */}
-            <div className="space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6 lg:col-span-2">
+            <div className="space-y-4 saas-card p-4 shadow-xs sm:p-6 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-lg font-semibold text-brand-navy">{plan.data.name} paketi</p>
                 {statusMeta && (
@@ -242,7 +242,7 @@ function PlanPageContent() {
             </div>
 
             {/* Subscription lifecycle card */}
-            <div className="flex flex-col justify-between space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <div className="flex flex-col justify-between space-y-4 saas-card p-4 shadow-xs sm:p-6">
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-brand-navy">
                   <ShieldCheck className="size-5 text-brand-orange" aria-hidden />
@@ -376,7 +376,7 @@ function PlanPageContent() {
                   <div
                     key={offer.code}
                     className={cn(
-                      'flex flex-col justify-between rounded-xl border bg-card p-5 shadow-xs',
+                      'flex flex-col justify-between saas-card p-5 shadow-xs',
                       offer.recommended && 'border-brand-orange ring-1 ring-brand-orange/30',
                     )}
                   >
@@ -434,7 +434,7 @@ function PlanPageContent() {
 
           {/* Recent checkout sessions */}
           {recentSessions.length > 0 && (
-            <section className="space-y-3 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+            <section className="space-y-3 saas-card p-4 shadow-xs sm:p-6">
               <h2 className="text-base font-semibold text-brand-navy">Son Ödeme Oturumları</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">

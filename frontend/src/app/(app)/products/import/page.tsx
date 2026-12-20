@@ -172,7 +172,7 @@ export default function ProductImportPage() {
         }
       />
 
-      <section className="space-y-2 rounded-xl border bg-card p-4 text-sm shadow-xs">
+      <section className="space-y-2 saas-card p-4 text-sm shadow-xs">
         <p className="font-medium text-brand-navy">Dosya biçimi</p>
         <ul className="list-inside list-disc space-y-1 text-muted-foreground">
           <li>Her satır bir varyanttır; aynı ürün adlı satırlar tek ürünün varyantları olur.</li>
@@ -192,7 +192,7 @@ export default function ProductImportPage() {
         </ul>
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2">
+      <section className="grid gap-4 saas-card p-4 shadow-xs sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="company">Firma</Label>
           <NativeSelect
@@ -223,7 +223,7 @@ export default function ProductImportPage() {
         </div>
       </section>
 
-      <section className="space-y-2 rounded-xl border bg-card p-4 shadow-xs">
+      <section className="space-y-2 saas-card p-4 shadow-xs">
         <Label htmlFor="url">ya da CSV dosyasının adresi (https)</Label>
         <div className="flex flex-wrap gap-2">
           <input
@@ -295,7 +295,7 @@ export default function ProductImportPage() {
       </div>
 
       {report && (
-        <section className="rounded-xl border bg-card shadow-xs">
+        <section className="saas-card">
           <div className="border-b px-4 py-3 text-sm">
             {report.dryRun ? (
               clean ? (

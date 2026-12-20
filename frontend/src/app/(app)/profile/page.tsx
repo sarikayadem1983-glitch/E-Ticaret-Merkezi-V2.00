@@ -29,7 +29,7 @@ export default function ProfilePage() {
     <>
       <PageHeader title="Profil" description="Hesap ve oturum bilgileriniz" />
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="rounded-xl border bg-card p-6 text-center shadow-xs">
+        <section className="saas-card p-6 text-center shadow-xs">
           {user ? (
             <>
               <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-navy text-xl font-semibold text-white">
@@ -51,7 +51,7 @@ export default function ProfilePage() {
             Çıkış yap
           </Button>
         </section>
-        <section className="rounded-xl border bg-card shadow-xs lg:col-span-2">
+        <section className="saas-card lg:col-span-2">
           <h2 className="border-b px-5 py-4 font-semibold text-brand-navy">
             Hesap bilgileri
           </h2>
@@ -137,7 +137,7 @@ function PrivacySection() {
   });
 
   return (
-    <section className="rounded-xl border bg-card shadow-xs lg:col-span-3">
+    <section className="saas-card lg:col-span-3">
       <h2 className="border-b px-5 py-4 font-semibold text-brand-navy">
         Kişisel verileriniz (KVKK)
       </h2>

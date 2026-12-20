@@ -280,7 +280,7 @@ export default function CompanyEInvoicePage() {
       />
 
       {accounts.data.length === 0 ? (
-        <div className="rounded-xl border bg-card px-4 py-16 text-center shadow-xs">
+        <div className="saas-card px-4 py-16 text-center shadow-xs">
           <Plug className="mx-auto size-10 text-brand-orange" aria-hidden />
           <p className="mt-3 font-medium text-brand-navy">Entegratör hesabı yok</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -290,7 +290,7 @@ export default function CompanyEInvoicePage() {
       ) : (
         <ul className="space-y-3">
           {accounts.data.map((a) => (
-            <li key={a.id} className="rounded-xl border bg-card p-4 shadow-xs">
+            <li key={a.id} className="saas-card p-4 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{PROVIDERS[a.provider] ?? a.provider}</p>

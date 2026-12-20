@@ -46,7 +46,7 @@ export default function AssistantPage() {
           title="Bugün ne yapmalıyım?"
           description="AI Mağaza Asistanı · Salt-okunur ilk sürüm"
         />
-        <div className="rounded-xl border bg-card p-8">
+        <div className="saas-card p-8">
           <h2 className="font-semibold">Önce bir firma seç</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Üst menüdeki firma seçiciyi kullan. Tüm firmaların verileri bu
@@ -239,7 +239,7 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
               </p>
             </section>
             <aside className="space-y-4">
-              <section className="rounded-xl border bg-card p-5">
+              <section className="saas-card p-5">
                 <h2 className="flex items-center gap-2 font-semibold text-brand-navy">
                   <Sparkles className="size-4" aria-hidden />
                   Önerileri birlikte inceleyelim
@@ -309,7 +309,7 @@ function AssistantWorkspace({ identity }: { identity: AssistantIdentity }) {
                   </p>
                 )}
               </section>
-              <section className="rounded-xl border bg-card p-5">
+              <section className="saas-card p-5">
                 <h2 className="flex items-center gap-2 text-sm font-semibold">
                   <Database className="size-4" aria-hidden />
                   Kaynakların durumu
@@ -360,7 +360,7 @@ function Advice({
   toggle: () => void;
 }) {
   return (
-    <article className="rounded-xl border bg-card p-5 shadow-xs">
+    <article className="saas-card p-5 shadow-xs">
       <div className="mb-3 flex items-center gap-2 text-xs">
         <span
           className={

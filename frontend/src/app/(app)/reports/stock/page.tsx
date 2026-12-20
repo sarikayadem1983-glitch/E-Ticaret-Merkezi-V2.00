@@ -84,7 +84,7 @@ export default function StockReportPage() {
         description="Stok değeri güncel alış maliyetiyle (KDV hariç) hesaplanır; satış, dönemdeki net sipariş çıkışıdır."
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-3">
           <div className="space-y-1">
             <Label htmlFor="days" className="text-xs">

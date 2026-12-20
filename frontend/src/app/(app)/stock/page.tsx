@@ -145,7 +145,7 @@ export default function StockPage() {
         </Alert>
       )}
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
           <div
             role="tablist"

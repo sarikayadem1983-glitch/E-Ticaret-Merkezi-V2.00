@@ -173,7 +173,7 @@ export function TwoFactorSection({ canManageUsers }: TwoFactorSectionProps) {
   const st = statusQuery.data;
 
   return (
-    <section className="rounded-xl border bg-card shadow-xs lg:col-span-3">
+    <section className="saas-card lg:col-span-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-brand-navy" />

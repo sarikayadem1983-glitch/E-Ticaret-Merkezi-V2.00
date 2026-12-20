@@ -48,7 +48,7 @@ export function ImportJobsPanel({ companyId }: { companyId: string }) {
 
   if (!companyId) return null;
   return (
-    <section aria-label="Kuyruktaki içe aktarmalar" className="rounded-xl border bg-card shadow-xs">
+    <section aria-label="Kuyruktaki içe aktarmalar" className="saas-card">
       <h2 className="border-b px-4 py-3 font-medium text-brand-navy">
         Büyük dosya içe aktarmaları
       </h2>

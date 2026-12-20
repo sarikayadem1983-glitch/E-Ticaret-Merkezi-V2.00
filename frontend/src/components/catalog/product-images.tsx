@@ -74,7 +74,7 @@ export function ProductImages({ product, readOnly }: { product: Product; readOnl
   };
 
   return (
-    <section aria-label="Görseller" className="space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
+    <section aria-label="Görseller" className="space-y-4 saas-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-brand-navy">Görseller ({list.length})</h2>

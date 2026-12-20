@@ -139,7 +139,7 @@ export default function AdSpendPage() {
         }
       />
 
-      <section className="space-y-2 rounded-xl border bg-card p-4 shadow-xs">
+      <section className="space-y-2 saas-card p-4 shadow-xs">
         <Label htmlFor="ad-company">Firma</Label>
         <NativeSelect
           id="ad-company"
@@ -161,7 +161,7 @@ export default function AdSpendPage() {
       </section>
 
       {canWrite && companyId && (
-        <section className="space-y-4 rounded-xl border bg-card p-4 text-sm shadow-xs">
+        <section className="space-y-4 saas-card p-4 text-sm shadow-xs">
           <ul className="list-inside list-disc space-y-1 text-muted-foreground">
             {Object.entries(AD_SPEND_COLUMN_LABEL).map(([key, label]) => (
               <li key={key}>
@@ -221,7 +221,7 @@ export default function AdSpendPage() {
         </section>
       )}
 
-      <section className="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
+      <section className="space-y-3 saas-card p-4 shadow-xs">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="ad-from">Başlangıç tarihi</Label>

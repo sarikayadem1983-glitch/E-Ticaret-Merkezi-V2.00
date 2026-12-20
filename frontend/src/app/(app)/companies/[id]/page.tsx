@@ -38,7 +38,7 @@ function Item({ label, value }: { label: string; value: React.ReactNode }) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card shadow-xs">
+    <section className="saas-card">
       <h2 className="border-b px-5 py-4 font-semibold text-brand-navy">{title}</h2>
       <dl className="grid gap-5 p-5 sm:grid-cols-2">{children}</dl>
     </section>

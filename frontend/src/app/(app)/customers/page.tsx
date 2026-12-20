@@ -64,7 +64,7 @@ export default function CustomersPage() {
         description="Pazaryeri siparişlerinden gelen müşteriler; kişisel veriler maskeli gösterilir"
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-2">
           <div>
             <div className="relative">

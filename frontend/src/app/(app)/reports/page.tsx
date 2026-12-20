@@ -142,7 +142,7 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="saas-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <Label htmlFor="from" className="text-xs">

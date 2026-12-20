@@ -138,7 +138,7 @@ export function ProductForm({
 
   return (
     <>
-    <form onSubmit={submit} noValidate className="space-y-6 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+    <form onSubmit={submit} noValidate className="space-y-6 saas-card p-4 shadow-xs sm:p-6">
       {formError && (
         <Alert variant="destructive">
           <AlertDescription>{formError}</AlertDescription>

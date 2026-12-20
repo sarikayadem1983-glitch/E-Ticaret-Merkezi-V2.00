@@ -122,12 +122,12 @@ export default function RestockPage() {
         </p>
       )}
       {report.data && rows.length === 0 && (
-        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-xs">
+        <p className="saas-card p-4 text-sm text-muted-foreground shadow-xs">
           Şu an sipariş verilmesi gereken ürün yok.
         </p>
       )}
       {rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+        <div className="overflow-x-auto saas-card">
           <Table>
             <TableHeader>
               <TableRow>
