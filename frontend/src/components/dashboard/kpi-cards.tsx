@@ -83,6 +83,13 @@ export function KpiCards() {
     sub: string;
     tone: 'navy' | 'orange' | 'green' | 'amber' | 'red';
   }[];
+  const ACCENT = {
+    navy: 'border-l-[3px] border-l-[var(--accent-orange)]',
+    orange: 'border-l-[3px] border-l-[var(--accent-orange)]',
+    green: 'border-l-[3px] border-l-[var(--finance-green)]',
+    amber: 'border-l-[3px] border-l-[var(--warn-amber)]',
+    red: 'border-l-[3px] border-l-[var(--danger-red)]',
+  };
   const tones = {
     navy: 'bg-brand-navy-50 text-brand-navy',
     orange: 'bg-brand-orange-50 text-brand-orange-600',
@@ -93,14 +100,14 @@ export function KpiCards() {
   return (
     <section aria-label="Bugün" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {cards.map(({ key, label, icon: Icon, href, value, sub, tone }) => (
-        <Link key={key} href={href} className="rounded-xl border bg-card p-5 shadow-xs transition-colors hover:bg-muted/40">
+        <Link key={key} href={href} className={cn('saas-card p-5 transition-colors hover:bg-[var(--bg-canvas)]', ACCENT[tone])}>
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-muted-foreground">{label}</p>
             <span className={cn('grid size-9 place-items-center rounded-lg', tones[tone])}>
               <Icon className="size-4.5" aria-hidden />
             </span>
           </div>
-          <p className="mt-2 truncate text-2xl font-semibold text-brand-navy tabular-nums">{value}</p>
+          <p className="font-display mt-2 truncate text-2xl font-bold text-[var(--text-primary)] tabular-nums">{value}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>
         </Link>
       ))}

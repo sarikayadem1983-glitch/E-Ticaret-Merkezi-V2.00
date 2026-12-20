@@ -39,7 +39,7 @@ function StatCard({
     muted: 'bg-muted text-muted-foreground',
   };
   return (
-    <div className="rounded-xl border bg-card p-5 shadow-xs">
+    <div className="saas-card p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         <span className={cn('grid size-9 place-items-center rounded-lg', tones[tone])}>
@@ -144,9 +144,9 @@ export default function DashboardPage() {
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <section className="rounded-xl border bg-card shadow-xs lg:col-span-3">
+        <section className="saas-card lg:col-span-3">
           <div className="flex items-center justify-between border-b px-5 py-4">
-            <h2 className="font-semibold text-brand-navy">Firmalar</h2>
+            <h2 className="font-display text-[15px] font-bold text-brand-navy">Firmalar</h2>
             <Link
               href="/companies"
               className="inline-flex items-center gap-1 text-sm font-medium text-brand-navy hover:underline"
@@ -196,9 +196,9 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="rounded-xl border bg-card shadow-xs lg:col-span-2">
+        <section className="saas-card lg:col-span-2">
           <div className="border-b px-5 py-4">
-            <h2 className="font-semibold text-brand-navy">Modüller</h2>
+            <h2 className="font-display text-[15px] font-bold text-brand-navy">Modüller</h2>
             <p className="text-xs text-muted-foreground">Kullanıma açık modüller</p>
           </div>
           <ul className="divide-y">
