@@ -129,7 +129,7 @@ export class AmazonController {
         channelAccountId,
         kind: AMAZON_STOCK_PRICE_PUSH,
         payload: { ...payload },
-        idempotencyKey: `amazon-stock-price-push:${new Date().toISOString().slice(0, 16)}:${selection}`,
+        idempotencyKey: `amazon-stock-price-push:${new Date().toISOString().slice(0, 15)}:${selection}`,
       }),
     };
   }

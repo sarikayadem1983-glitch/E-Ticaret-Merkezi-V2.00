@@ -56,6 +56,10 @@ function record(v: unknown): v is Record<string, unknown> {
 function text(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
+/** Marketplaces we write prices for, with their currency (Turkey only for now). */
+const WRITE_CURRENCY: Readonly<Record<string, string>> = {
+  A33AVAJ2PDY3EV: 'TRY',
+};
 const SKU = /^[\x21-\x7E ]{1,40}$/;
 
 function parseListings(body: unknown): AmazonPage {
@@ -237,6 +241,9 @@ export class AmazonAdapter implements ChannelAdapter {
   ): Promise<AmazonUpdateResult> {
     if (!SKU.test(item.sku) || item.quantity < 0 || !(item.price > 0))
       throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    const currency = WRITE_CURRENCY[c.marketplaceId ?? ''];
+    if (!currency)
+      throw new SyncError('MARKETPLACE_NOT_SUPPORTED', 'permanent');
     const path =
       '/listings/2021-08-01/items/' +
       encodeURIComponent(c.sellerId ?? '') +
@@ -264,7 +271,7 @@ export class AmazonAdapter implements ChannelAdapter {
           value: [
             {
               marketplace_id: c.marketplaceId,
-              currency: 'TRY',
+              currency,
               our_price: [{ schedule: [{ value_with_tax: item.price }] }],
             },
           ],
