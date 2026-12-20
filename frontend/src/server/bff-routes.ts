@@ -39,6 +39,8 @@ const ROUTES: readonly BffRoute[] = [
     query: ['page', 'per_page', 'search', 'status'],
   },
   { method: 'GET', path: /^companies\/summary$/ },
+  // Sistem sağlığı (veritabanı + kuyruk durumu); herkese açık uç, gizli bilgi yok.
+  { method: 'GET', path: /^health$/ },
   { method: 'GET', path: new RegExp(`^companies/${UUID}$`) },
   { method: 'POST', path: /^companies$/, body: true },
   { method: 'PATCH', path: new RegExp(`^companies/${UUID}$`), body: true },
