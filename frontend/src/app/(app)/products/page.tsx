@@ -17,8 +17,9 @@ import {
   Tag,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NativeSelect, ProductStatusBadge } from '@/components/catalog/common';
+import { BulkActions } from '@/components/catalog/bulk-actions';
 import { TaxonomyDialog, type TaxonomyKind } from '@/components/catalog/taxonomy-dialog';
 import { ExportButton } from '@/components/export-button';
 import { PageHeader } from '@/components/page-header';
@@ -33,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -133,6 +135,10 @@ export default function ProductsPage() {
     desi: true,
     profit: true,
   });
+  const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
+    scope: '',
+    ids: new Set(),
+  });
   const [quick, setQuick] = useState<'all' | 'loss' | 'target'>('all');
   const [targetPct, setTargetPct] = useState(10);
 
@@ -185,6 +191,24 @@ export default function ProductsPage() {
     filters.categoryId !== '' ||
     filters.brandId !== '' ||
     quick !== 'all';
+
+  // A selection never outlives the page or filter it was made on.
+  const scope = `${page}|${JSON.stringify(filters)}|${quick}`;
+  const selectedIds = useMemo(
+    () => (picked.scope === scope ? picked.ids : new Set<string>()),
+    [picked, scope],
+  );
+  const chosen = rows.filter((p) => selectedIds.has(p.id));
+  const allOnPage = rows.length > 0 && chosen.length === rows.length;
+  const someOnPage = chosen.length > 0 && !allOnPage;
+  const toggle = (id: string, on: boolean) => {
+    const n = new Set(selectedIds);
+    if (on) n.add(id);
+    else n.delete(id);
+    setPicked({ scope, ids: n });
+  };
+  const toggleAll = (on: boolean) =>
+    setPicked({ scope, ids: on ? new Set(rows.map((p) => p.id)) : new Set() });
 
   const cats = (categories.data ?? []).slice(0, 12);
   const counts = useCounts(filters, [
@@ -449,6 +473,14 @@ export default function ProductsPage() {
           </button>
         </nav>
 
+        {canCost && chosen.length > 0 && (
+          <BulkActions
+            selected={chosen}
+            categories={categories.data ?? []}
+            onClear={() => setPicked({ scope, ids: new Set() })}
+          />
+        )}
+
         {list.isError ? (
           <Alert variant="destructive" className="m-4 w-auto">
             <AlertDescription>{errorMessage(list.error)}</AlertDescription>
@@ -476,7 +508,16 @@ export default function ProductsPage() {
             <Table className="hidden md:table">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="pl-4">Ürün</TableHead>
+                  {canCost && (
+                    <TableHead className="w-10 pl-4">
+                      <Checkbox
+                        aria-label="Sayfadaki tüm ürünleri seç"
+                        checked={allOnPage ? true : someOnPage ? 'indeterminate' : false}
+                        onCheckedChange={(v) => toggleAll(v === true)}
+                      />
+                    </TableHead>
+                  )}
+                  <TableHead className={canCost ? 'px-4' : 'pl-4'}>Ürün</TableHead>
                   {cols.company && <TableHead className="border-l px-4">Firma</TableHead>}
                   {cols.barcode && <TableHead className="border-l px-4">Barkod</TableHead>}
                   {cols.variants && <TableHead className="border-l px-4">Varyant</TableHead>}
@@ -490,8 +531,17 @@ export default function ProductsPage() {
               </TableHeader>
               <TableBody>
                 {rows.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="pl-4">
+                  <TableRow key={p.id} data-state={selectedIds.has(p.id) ? 'selected' : undefined}>
+                    {canCost && (
+                      <TableCell className="w-10 pl-4">
+                        <Checkbox
+                          aria-label={`${p.name} seç`}
+                          checked={selectedIds.has(p.id)}
+                          onCheckedChange={(v) => toggle(p.id, v === true)}
+                        />
+                      </TableCell>
+                    )}
+                    <TableCell className={canCost ? 'px-4' : 'pl-4'}>
                       <div className="flex items-center gap-3">
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground">
                           <Package className="size-5" aria-hidden />
