@@ -23,8 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { OrderStatusBadge } from '@/components/orders/common';
@@ -90,25 +91,6 @@ const ACTION_TEXT: Record<ActionKind, { title: string; done: string }> = {
   cargo: { title: 'Kargo etiketi', done: 'etiket indirildi' },
   download: { title: 'Fatura indir', done: 'fatura bağlantısı alındı' },
 };
-
-const CHANNEL_STYLE: Record<string, string> = {
-  trendyol: 'bg-orange-50 text-orange-700 ring-orange-200',
-  hepsiburada: 'bg-amber-50 text-amber-800 ring-amber-200',
-  manual: 'bg-slate-50 text-slate-700 ring-slate-200',
-};
-
-function ChannelBadge({ channel }: { channel: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1',
-        CHANNEL_STYLE[channel] ?? CHANNEL_STYLE.manual,
-      )}
-    >
-      {channelName(channel)}
-    </span>
-  );
-}
 
 export default function OrdersPage() {
   return (
@@ -532,6 +514,37 @@ function OrdersView() {
   const ask = (kind: ActionKind, orders: Order[]) =>
     kind === 'invoice' ? setConfirm(orders) : void run(kind, orders);
 
+  // Keyboard shortcuts (J/K move, Space selects, E label, F invoice, Enter detail).
+  const router = useRouter();
+  const [activeIdx, setActiveIdx] = useState(-1);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        el?.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]')
+      )
+        return;
+      const key = e.key.toLowerCase();
+      if (key === 'j') setActiveIdx((i) => Math.min(rows.length - 1, i + 1));
+      else if (key === 'k') setActiveIdx((i) => Math.max(0, i - 1));
+      else {
+        const row = rows[activeIdx];
+        if (!row) return;
+        if (key === ' ') {
+          e.preventDefault();
+          toggle(row.id, !selected.has(row.id));
+        } else if (key === 'enter') router.push(`/orders/${row.id}`);
+        else if (key === 'e' && canWrite && busy === null) ask('cargo', [row]);
+        else if (key === 'f' && canWrite && busy === null && canIssueInvoice(row)) ask('invoice', [row]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const menu = (o: Order) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -638,6 +651,24 @@ function OrdersView() {
           </>
         }
       />
+
+      <div
+        aria-label="Klavye kısayolları"
+        className="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-slate-900 px-4 py-2 text-xs text-slate-300 md:flex"
+      >
+        {[
+          ['J/K', 'Satır Gez'],
+          ['Space', 'Seç'],
+          ['E', 'Etiket'],
+          ['F', 'e-Fatura'],
+          ['Enter', 'Detay'],
+        ].map(([k, t]) => (
+          <span key={k} className="inline-flex items-center gap-1.5">
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-white">{k}</kbd>
+            {t}
+          </span>
+        ))}
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {STAT_CARDS.map((c) => (
@@ -868,7 +899,7 @@ function OrdersView() {
           </div>
         ) : (
           <>
-            <Table className="hidden md:table">
+            <Table className="ops-table hidden md:table">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableHead className="w-10 pl-4">
@@ -887,7 +918,12 @@ function OrdersView() {
               </TableHeader>
               <TableBody>
                 {rows.map((o) => (
-                  <TableRow key={o.id} data-state={selected.has(o.id) ? 'selected' : undefined}>
+                  <TableRow
+                    key={o.id}
+                    data-state={selected.has(o.id) ? 'selected' : undefined}
+                    className={rows[activeIdx]?.id === o.id ? 'kbd-active-row' : undefined}
+                    onClick={() => setActiveIdx(rows.findIndex((r) => r.id === o.id))}
+                  >
                     <TableCell className="pl-4">
                       <Checkbox
                         aria-label={`${orderLabel(o)} seç`}
@@ -907,7 +943,7 @@ function OrdersView() {
                       </p>
                     </TableCell>
                     <TableCell className="border-l px-4 text-left">
-                      <p className="text-sm">{channelName(o.channel)}</p>
+                      <MarketplaceBadge channel={o.channel} showName />
                       <p className="max-w-56 truncate text-sm uppercase">
                         {companyName.get(o.companyId) ?? '—'}
                       </p>
@@ -943,7 +979,7 @@ function OrdersView() {
                       <OrderStatusBadge status={o.status} />
                     </div>
                     <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                      <ChannelBadge channel={o.channel} /> {formatDateTime(o.orderedAt)}
+                      <MarketplaceBadge channel={o.channel} className="mr-1 align-middle" /> {formatDateTime(o.orderedAt)}
                     </p>
                     <p className="mt-0.5 flex justify-between gap-3 text-sm">
                       <span className="truncate text-muted-foreground">
