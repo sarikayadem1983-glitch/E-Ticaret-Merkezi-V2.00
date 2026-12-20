@@ -184,7 +184,7 @@ describe('Channel category mapping (e2e, CAT-06)', () => {
         .expect(422);
     }
     await http()
-      .put('/api/v1/channel-categories/amazon')
+      .put('/api/v1/channel-categories/ciceksepeti')
       .set(bearer(tokenA))
       .send(TREE)
       .expect(404);
