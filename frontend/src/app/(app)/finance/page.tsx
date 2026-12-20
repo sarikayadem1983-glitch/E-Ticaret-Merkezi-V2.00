@@ -1,17 +1,20 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
-import { RECON, reconStatus } from '@/services/ops';
-
-const PNL = [
-  ['Brüt satış', 142300],
-  ['Ürün maliyeti (COGS)', -78100],
-  ['Pazaryeri komisyonu', -16400],
-  ['Kargo', -9800],
-  ['Ambalaj', -2100],
-  ['Reklam', -6200],
-] as const;
+import { useCompanies } from '@/hooks/queries';
+import { bff, errorMessage } from '@/lib/api';
+import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
+import {
+  RECON_LABEL,
+  buildPnl,
+  toNumber,
+  type ProfitChannelRow,
+  type ReconRow,
+  type ReconSummary,
+} from '@/services/finance';
 
 const tl = (n: number) =>
   n.toLocaleString('tr-TR', {
@@ -20,85 +23,176 @@ const tl = (n: number) =>
     maximumFractionDigits: 2,
   });
 
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
 export default function FinancePage() {
-  const net = PNL.reduce((s, [, v]) => s + v, 0);
+  const [picked, setPicked] = useState('');
+  const companies = useCompanies({
+    page: 1,
+    search: '',
+    status: 'active',
+    perPage: 100,
+  });
+  const list = companies.data?.data ?? [];
+  const companyId = picked || list[0]?.id || '';
+
+  const [range] = useState(() => {
+    const to = new Date();
+    const from = new Date(to.getTime() - 30 * 86_400_000);
+    return { from: day(from), to: day(to) };
+  });
+
+  const pnl = useQuery({
+    queryKey: ['finance', 'pnl', companyId, range],
+    queryFn: () =>
+      bff<{ data: ProfitChannelRow[] }>(
+        `profit/report?from=${range.from}&to=${range.to}&group_by=channel&company_id=${companyId}`,
+      ),
+    enabled: !!companyId,
+  });
+  const recon = useQuery({
+    queryKey: ['finance', 'recon', companyId],
+    queryFn: () =>
+      bff<{ data: { rows: ReconRow[]; summary: ReconSummary } }>(
+        `companies/${companyId}/settlements/reconciliation?onlyDiscrepancies=true`,
+      ),
+    enabled: !!companyId,
+  });
+
+  const { lines, net } = buildPnl(pnl.data?.data ?? []);
+  const rows = (recon.data?.data.rows ?? []).slice(0, 50);
+  const summary = recon.data?.data.summary;
+
   return (
     <div>
       <PageHeader
         title="Kâr-Zarar & Mutabakat"
-        description="Aylık P&L ve pazaryeri hak ediş kontrolü."
+        description="Son 30 gün P&L ve pazaryeri hak ediş farkları."
       />
-      <p className="mb-4 rounded-lg bg-[var(--warn-amber-soft)] px-3 py-2 text-xs text-[var(--warn-amber-text)]">
-        Önizleme: rakamlar örnek veridir; gerçek P&L ve ekstre eşleştirme
-        sonraki aşamada bağlanacak.
-      </p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label htmlFor="fin-company" className="text-sm font-medium">
+          Firma
+        </label>
+        <select
+          id="fin-company"
+          value={companyId}
+          onChange={(e) => setPicked(e.target.value)}
+          className="h-9 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm"
+        >
+          {list.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.legalName}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="grid gap-4 lg:grid-cols-12">
-        <section className="saas-card p-5 lg:col-span-5" aria-label="Aylık P&L">
+        <section className="saas-card p-5 lg:col-span-5" aria-label="P&L">
           <h2 className="font-display mb-3 text-[15px] font-bold">
-            Aylık P&L (Aralık)
+            P&L ({range.from} – {range.to})
           </h2>
-          <dl className="space-y-2 text-sm">
-            {PNL.map(([k, v]) => (
-              <div key={k} className="flex justify-between">
-                <dt className="text-[var(--text-body)]">{k}</dt>
+          {pnl.isError ? (
+            <p role="alert" className="text-sm text-[var(--danger-red-dark)]">
+              {errorMessage(pnl.error)}
+            </p>
+          ) : (
+            <dl className="space-y-2 text-sm">
+              {lines.map(({ label, value }) => (
+                <div key={label} className="flex justify-between">
+                  <dt className="text-[var(--text-body)]">{label}</dt>
+                  <dd
+                    className={`tabular-nums ${value < 0 ? 'text-[var(--danger-red-dark)]' : ''}`}
+                  >
+                    {tl(value)}
+                  </dd>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
+                <dt>Net kâr</dt>
                 <dd
-                  className={`tabular-nums ${v < 0 ? 'text-[var(--danger-red-dark)]' : ''}`}
+                  className={`tabular-nums ${net >= 0 ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red-dark)]'}`}
                 >
-                  {tl(v)}
+                  {tl(net)}
                 </dd>
               </div>
-            ))}
-            <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
-              <dt>Net kâr</dt>
-              <dd
-                className={`tabular-nums ${net >= 0 ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red-dark)]'}`}
-              >
-                {tl(net)}
-              </dd>
-            </div>
-          </dl>
+            </dl>
+          )}
         </section>
         <section
           className="saas-card overflow-x-auto lg:col-span-7"
           aria-label="Hak ediş mutabakatı"
         >
           <h2 className="font-display border-b border-[var(--border-default)] px-4 py-3 text-[15px] font-bold">
-            Pazaryeri Hak Ediş & Mutabakat Kontrolü
+            Pazaryeri Hak Ediş Farkları
           </h2>
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Pazaryeri</th>
-                <th>Vade Tarihi</th>
-                <th>Beklenen</th>
-                <th>Pazaryeri Ekstresi</th>
-                <th>Fark / Durum</th>
-              </tr>
-            </thead>
-            <tbody>
-              {RECON.map((r) => {
-                const s = reconStatus(r);
-                return (
-                  <tr key={r.channel}>
-                    <td>
-                      <MarketplaceBadge code={r.channel} showName />
-                    </td>
-                    <td className="tabular-nums">{r.due}</td>
-                    <td className="tabular-nums">{tl(r.expected)}</td>
-                    <td className="tabular-nums">{tl(r.statement)}</td>
-                    <td>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${s.diff === 0 ? 'bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]' : 'bg-[var(--danger-red-soft)] text-[var(--danger-red-dark)]'}`}
-                      >
-                        {s.label}
-                        {s.diff !== 0 && ` ${tl(s.diff)}`}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {summary && (
+            <p className="border-b border-[var(--border-default)] px-4 py-2 text-xs text-[var(--text-muted)]">
+              {summary.orderCount} sipariş · {summary.underpaidCount} eksik ·{' '}
+              {summary.overpaidCount} fazla · {summary.unsettledCount} ödenmemiş
+              · toplam fark {tl(toNumber(summary.totalDiscrepancy))}
+            </p>
+          )}
+          {recon.isError ? (
+            <p
+              role="alert"
+              className="p-4 text-sm text-[var(--danger-red-dark)]"
+            >
+              {errorMessage(recon.error)}
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="p-4 text-sm text-[var(--text-muted)]">
+              {recon.isPending
+                ? 'Yükleniyor…'
+                : 'Fark yok ya da henüz hakediş verisi alınmadı.'}
+            </p>
+          ) : (
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Pazaryeri</th>
+                  <th>Sipariş no</th>
+                  <th>Beklenen</th>
+                  <th>Ödenen</th>
+                  <th>Fark / Durum</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const diff = toNumber(r.discrepancy);
+                  const known = r.channel in MARKETPLACES;
+                  return (
+                    <tr key={r.orderId}>
+                      <td>
+                        {known ? (
+                          <MarketplaceBadge
+                            code={r.channel as MarketplaceCode}
+                            showName
+                          />
+                        ) : (
+                          r.channel
+                        )}
+                      </td>
+                      <td className="tabular-nums">
+                        {r.externalOrderNo ?? '—'}
+                      </td>
+                      <td className="tabular-nums">
+                        {tl(toNumber(r.expectedNet))}
+                      </td>
+                      <td className="tabular-nums">
+                        {tl(toNumber(r.paidNet))}
+                      </td>
+                      <td>
+                        <span className="rounded-full bg-[var(--danger-red-soft)] px-2 py-0.5 text-xs font-medium text-[var(--danger-red-dark)] tabular-nums">
+                          {RECON_LABEL[r.status]}
+                          {diff !== 0 && ` ${tl(diff)}`}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </section>
       </div>
     </div>
