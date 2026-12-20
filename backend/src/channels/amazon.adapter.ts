@@ -17,6 +17,12 @@ export interface AmazonListing {
   /** Fulfillable quantity, when the listing carries one. */
   stock?: number;
 }
+export interface AmazonStockPriceItem {
+  sku: string;
+  quantity: number;
+  price: number;
+}
+export type AmazonUpdateResult = 'ACCEPTED' | 'INVALID' | 'SKIPPED_UNKNOWN';
 export interface AmazonPage {
   items: AmazonListing[];
   /** Rows in the response, usable or not. */
@@ -179,6 +185,104 @@ export class AmazonAdapter implements ChannelAdapter {
       if (e instanceof SyncError) throw e;
       throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
     }
+  }
+
+  private async send(
+    c: Credentials,
+    method: 'GET' | 'PATCH',
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; json: unknown }> {
+    this.checkCredentials(c);
+    try {
+      const token = await this.accessToken(c);
+      const response = await fetch(this.api + path, {
+        method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          'x-amz-access-token': token,
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return { status: 404, json: null };
+      }
+      if (!response.ok && response.status !== 400) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const json: unknown = await response.json().catch(() => null);
+      return { status: response.status, json };
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+
+  /**
+   * WRITES price and stock of ONE listing (Listings Items API, PATCH). The
+   * product type is read from the listing first (Amazon requires it). The
+   * answer is synchronous: ACCEPTED, INVALID, or SKIPPED_UNKNOWN when Amazon
+   * does not know the SKU.
+   */
+  async updateListing(
+    c: Credentials,
+    item: AmazonStockPriceItem,
+  ): Promise<AmazonUpdateResult> {
+    if (!SKU.test(item.sku) || item.quantity < 0 || !(item.price > 0))
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    const path =
+      '/listings/2021-08-01/items/' +
+      encodeURIComponent(c.sellerId ?? '') +
+      '/' +
+      encodeURIComponent(item.sku);
+    const mp = 'marketplaceIds=' + encodeURIComponent(c.marketplaceId ?? '');
+    const current = await this.send(
+      c,
+      'GET',
+      path + '?' + mp + '&includedData=summaries',
+    );
+    if (current.status === 404) return 'SKIPPED_UNKNOWN';
+    const summary =
+      record(current.json) && Array.isArray(current.json.summaries)
+        ? current.json.summaries[0]
+        : null;
+    const productType = record(summary) ? text(summary.productType) : '';
+    if (!/^[A-Z0-9_]{1,80}$/.test(productType)) return invalid();
+    const patched = await this.send(c, 'PATCH', path + '?' + mp, {
+      productType,
+      patches: [
+        {
+          op: 'replace',
+          path: '/attributes/purchasable_offer',
+          value: [
+            {
+              marketplace_id: c.marketplaceId,
+              currency: 'TRY',
+              our_price: [{ schedule: [{ value_with_tax: item.price }] }],
+            },
+          ],
+        },
+        {
+          op: 'replace',
+          path: '/attributes/fulfillment_availability',
+          value: [
+            {
+              fulfillment_channel_code: 'DEFAULT',
+              quantity: Math.trunc(item.quantity),
+            },
+          ],
+        },
+      ],
+    });
+    const status = record(patched.json) ? text(patched.json.status) : '';
+    return patched.status === 200 && status === 'ACCEPTED'
+      ? 'ACCEPTED'
+      : 'INVALID';
   }
 
   /** READ-ONLY: seller listings (Listings Items API, searchListingsItems), one page. */
