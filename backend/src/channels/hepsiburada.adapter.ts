@@ -20,6 +20,28 @@ export interface InventoryItem {
   availableStock: number;
   price: number;
 }
+export interface HbOrderLine {
+  externalLineId: string;
+  /** Hepsiburada SKU (matches the external id stored by INT-HB-01). */
+  hbSku: string;
+  merchantSku: string;
+  name: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+  status: string;
+}
+export interface HbOrder {
+  orderNumber: string;
+  orderedAt: Date;
+  currency: string;
+  lines: HbOrderLine[];
+}
+export interface HbOrderPage {
+  orders: HbOrder[];
+  /** Rows in the response, usable or not. 0 ends the listing. */
+  count: number;
+}
 export type UploadStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 
 function base(value: string) {
@@ -40,6 +62,82 @@ function base(value: string) {
 }
 function text(v: unknown): string {
   return typeof v === 'string' ? v : '';
+}
+/** Decimal money string with 2 digits, or null. Accepts numbers and numeric strings. */
+function money(v: unknown): string | null {
+  const raw = record(v) ? (v.amount ?? v.value) : v;
+  const n = typeof raw === 'string' ? Number(raw) : raw;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1e9)
+    return null;
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+function parseOrders(body: unknown): HbOrderPage {
+  const arrays: unknown[] = Array.isArray(body)
+    ? [body]
+    : record(body)
+      ? Object.values(body).filter(Array.isArray)
+      : [];
+  const rows = arrays[0];
+  if (arrays.length !== 1 || !Array.isArray(rows)) return invalid();
+  const orders = rows.flatMap((row: unknown): HbOrder[] => {
+    if (!record(row)) return [];
+    const orderNumber = row.orderNumber ?? row.OrderNumber;
+    const date = new Date(text(row.orderDate ?? row.OrderDate));
+    const rawLines = row.items ?? row.lineItems ?? row.Items;
+    if (
+      typeof orderNumber !== 'string' ||
+      !/^[\w.-]{1,64}$/.test(orderNumber) ||
+      Number.isNaN(date.getTime()) ||
+      !Array.isArray(rawLines) ||
+      rawLines.length === 0 ||
+      rawLines.length > 500
+    )
+      return [];
+    const lines: HbOrderLine[] = [];
+    let currency = 'TRY';
+    for (const l of rawLines) {
+      if (!record(l)) return [];
+      const id = l.lineItemId ?? l.id ?? l.LineItemId;
+      const externalLineId = typeof id === 'number' ? String(id) : id;
+      const hbSku = l.sku ?? l.hepsiburadaSku ?? l.HepsiburadaSku;
+      const merchantSku = l.merchantSku ?? l.MerchantSku;
+      const quantity = l.quantity ?? l.Quantity;
+      const unitPrice = money(l.price ?? l.unitPrice);
+      const lineTotal = money(l.totalPrice ?? l.TotalPrice);
+      if (record(l.price) && typeof l.price.currency === 'string')
+        currency = l.price.currency.toUpperCase();
+      if (
+        typeof externalLineId !== 'string' ||
+        !/^[\w.-]{1,64}$/.test(externalLineId) ||
+        typeof hbSku !== 'string' ||
+        !hbSku.trim() ||
+        hbSku.length > 64 ||
+        typeof merchantSku !== 'string' ||
+        merchantSku.length > 100 ||
+        typeof quantity !== 'number' ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 10_000 ||
+        unitPrice === null ||
+        lineTotal === null
+      )
+        return [];
+      lines.push({
+        externalLineId,
+        hbSku,
+        merchantSku,
+        name:
+          text(l.productName ?? l.name ?? l.ProductName).slice(0, 300) ||
+          merchantSku,
+        quantity,
+        unitPrice,
+        lineTotal,
+        status: text(l.status ?? l.Status ?? row.status ?? row.Status),
+      });
+    }
+    return [{ orderNumber, orderedAt: date, currency, lines }];
+  });
+  return { orders, count: rows.length };
 }
 function invalid(): never {
   throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
@@ -101,6 +199,9 @@ export class HepsiburadaAdapter implements ChannelAdapter {
     process.env.HEPSIBURADA_API_BASE ||
       'https://listing-external.hepsiburada.com',
   );
+  private readonly oms = base(
+    process.env.HEPSIBURADA_OMS_BASE || 'https://oms-external.hepsiburada.com',
+  );
   private readonly catalog = base(
     process.env.HEPSIBURADA_CATALOG_BASE || 'https://mpop.hepsiburada.com',
   );
@@ -153,6 +254,44 @@ export class HepsiburadaAdapter implements ChannelAdapter {
         throw e;
       });
       return parse(body, source);
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+  /** READ-ONLY order list (OMS) for a date range; `offset` pages through it. */
+  async listOrders(
+    c: Credentials,
+    q: { from: Date; to: Date; offset: number; limit: number },
+  ): Promise<HbOrderPage> {
+    this.checkCredentials(c);
+    try {
+      const url =
+        this.oms +
+        '/orders/merchantid/' +
+        c.merchantId +
+        '?offset=' +
+        q.offset +
+        '&limit=' +
+        q.limit +
+        '&begindate=' +
+        encodeURIComponent(q.from.toISOString()) +
+        '&enddate=' +
+        encodeURIComponent(q.to.toISOString());
+      const response = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+        headers: this.headers(c),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch((e: unknown) => {
+        if (e instanceof SyntaxError) return invalid();
+        throw e;
+      });
+      return parseOrders(body);
     } catch (e) {
       if (e instanceof SyncError) throw e;
       throw new SyncError('NETWORK_UNAVAILABLE', 'transient');

@@ -42,6 +42,8 @@ export interface SyncStats {
   priceGuard?: number;
   /** INT-TY-01b: not sent, name or description above Trendyol's limit. */
   tooLong?: number;
+  /** INT-HB-03: orders skipped because their status is unknown or the lines disagree. */
+  statusUnknown?: number;
   /** INT-TY-03: local orders moved to the channel's newer status. */
   statusChanged?: number;
   /** INT-TY-03: status change refused (invalid transition, stock shortage); retried next run. */
