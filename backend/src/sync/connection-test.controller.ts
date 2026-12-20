@@ -101,7 +101,10 @@ export class ConnectionTestController {
     @Param('id', uuid) id: string,
   ) {
     const account = await this.channels.get(user, companyId, id);
-    if (account.data.channel === 'hepsiburada') {
+    if (
+      account.data.channel === 'hepsiburada' ||
+      account.data.channel === 'n11'
+    ) {
       await this.channels.assertPortal(account.data.channel);
     }
     const adapter = this.adapters[account.data.channel];

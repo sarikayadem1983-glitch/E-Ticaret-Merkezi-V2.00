@@ -104,6 +104,26 @@ export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = [
       },
     ],
   },
+  {
+    code: 'n11',
+    name: 'n11',
+    credentialFields: [
+      {
+        key: 'appKey',
+        label: 'API anahtarı (appkey)',
+        secret: true,
+        maxLength: 200,
+        pattern: /^[ -~]+$/,
+      },
+      {
+        key: 'appSecret',
+        label: 'API şifresi (appsecret)',
+        secret: true,
+        maxLength: 200,
+        pattern: /^[ -~]+$/,
+      },
+    ],
+  },
 ];
 
 export function channelDefinition(code: string): ChannelDefinition | undefined {

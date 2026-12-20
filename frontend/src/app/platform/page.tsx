@@ -31,6 +31,7 @@ const PORTALS = [
   ['efatura', 'e-Fatura'],
   ['trendyol', 'Trendyol'],
   ['hepsiburada', 'Hepsiburada'],
+  ['n11', 'n11'],
 ] as const;
 
 class ApiError extends Error {
