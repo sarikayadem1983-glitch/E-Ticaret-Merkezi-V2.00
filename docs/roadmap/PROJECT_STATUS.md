@@ -49,6 +49,13 @@ Son güncelleme: 2026-12-20 (sipariş/ürün yeniden tasarım, ürün toplu işl
 
 | PR | İçerik | Merge | Migration |
 |---|---|---|---|
+| #329 | INT-HB-02 Hepsiburada stok/fiyat okuma + yazma | `1282252` | yok |
+| #331 | INT-HB-03a Hepsiburada sipariş çekme (okuma) | `ceebe91` | yok |
+| #330 | INT-N11-01 n11 bağlantı + ürün eşleme | `5a1d113` | yok |
+| #332 | INT-N11-02 n11 stok/fiyat okuma + yazma | `5fb33bc` | yok |
+| #334 | INT-N11-03a n11 sipariş çekme (okuma) | `1563d99` | yok |
+| #333 | INT-AMZ-01 Amazon SP-API bağlantı + listing eşleme (CRITICAL inceleme temiz) | `4787911` | yok |
+| #335 | INT-AMZ-02 Amazon stok/fiyat okuma + yazma (yalnız TR) | `b59485a` | yok |
 
 Önceki: #164, #162, #165, #166, #167, #168 2026-12-08'de dev `fef8c16`'ya deploy edildi. Önceki: #108–#112, #114, #115, #117 2026-11-30'da dev `c0d13f9`'a deploy edildi. Önceki: #103–#106 2026-11-27'de dev `e87ae50`'ye deploy edildi. #25–#30 (`5ac1401`) 2026-11-12'de dev'e deploy edildi. #6–#16 (`f010233`), #19 (`8fc7ae3`), #22 ve #23 (`0437c16`) 2026-10-30'da dev'e deploy edildi ve bu tablodan çıkarıldı; ayrıntı §3 ve §6.
 
@@ -419,6 +426,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-20 | **Kullanıcı kararı: Hepsiburada, Amazon ve n11 erteleme kaldırıldı, bugün başlatıldı.** HB-02, N11-01/02, AMZ-01/02 tamam; HB-03, N11-03, AMZ-03 yalnız sipariş çekme (okuma) dilimi; kargo/iptal/iade yazmaları, Amazon Feeds ile ürün oluşturma yapılmadı. Hiçbirinde canlı pazaryeri çağrısı yapılmadı: uç ve alan adları resmi dokümandan doğrulanmadı, canlı doğrulama gerekli. n11 ve Amazon portal fiyatı yer tutucu (kullanıcı kararı bekliyor). Kodu Claude yazdı (agy dosya değiştirmeden SUCCESS döndü). | #329–#336 | Her PR'da CI yeşil; yerel backend vitest ilgili paketler (HB 54, n11 23, Amazon 57); Amazon için bağımsız CRITICAL inceleme: blocker/high yok, 2 orta bulgu kapatıldı | Dev'e alınmadı |
 | 2026-12-20 | Ürünler toplu fiyat penceresine 3. kip: hedef kâra göre yaz (alış maliyeti + hedef %, maliyeti olmayan varyant atlanır). Görev ID'si yok; yalnız frontend, migration yok. Kodu Claude yazdı (agy SUCCESS dedi ama dosya değiştirmedi). | #326 (`60f331f`) | CI yeşil (backend, frontend, integration, imaj build, compose); yerel frontend vitest 406/406, typecheck ve eslint temiz | Dev'de (`60f331f`, dev sunucuları kodu canlı alır) |
 | 2026-12-20 | Siparişler listesi ve detay yeniden tasarımı (tarih filtresi, etiket/fatura rozetleri, kart düzeni); Ürünler sayfası eski Ürün Portalı düzenine uyarlandı (KPI kartları, kategori çipleri, kolon düğmeleri, sayfalama, maliyet/desi/net kâr kolonları, zarar/hedef marj filtreleri) ve toplu işlemler (fiyat, kategori, desi, silme). Görev ID'si yok; migration yok. | #323 (`c578e22`), #324 (`d30ef90`) | CI 7/7 yeşil (backend, frontend, integration, 3 imaj build, compose); CAT-04 mobil Playwright yerelde 1/1 | Dev'de (`d30ef90`, frontend dev sunucusu kodu canlı alır; backend yeniden başlatıldı) |
 | 2026-12-18 | SHP-04 kargo etiketi (100x150 mm, Code 128, `GET /orders/:id/shipping-label`: `orders:read`+`customers:pii`, `PII_READ` audit, dakikada 60 okuma sınırı) ve Siparişler altında toplu etiket/fatura/e-fatura menüsü → DONE-MERGED. CRITICAL: bağımsız inceleme blocker/high yok; orta bulgular (hız sınırı, audit'e sipariş no) ve iptalde istek durdurma düzeltildi. Pasif firma siparişinin etiketi ID ile alınabiliyor (mevcut `get`/`cargo-label` ile aynı). | [#321](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/321) | backend unit 1351/1351, SHP-04 e2e 5/5, frontend 400/400, CI 7/7 (integration ilk turda e-Fatura menü bağlantısı çakışmasıyla düştü, test `exact` yapılıp yeşil) | Dev `257aec0` (backend build + yeniden başlatma, `/api/v1/health` 200; migration yok) |
