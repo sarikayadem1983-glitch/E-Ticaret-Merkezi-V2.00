@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
+import { PickingListDialog } from '@/components/packing/picking-list-dialog';
 import { Button } from '@/components/ui/button';
 import { ApiError, errorMessage } from '@/lib/api';
 import {
@@ -95,6 +96,7 @@ export default function PackingPage() {
       <PageHeader
         title="Paketleme Asistanı"
         description="Barkod okutarak siparişi doğrula. Son ürünle sipariş paketlendi olur; etiket ve fatura ayrı oluşturulur."
+        actions={<PickingListDialog orders={orders} />}
       />
       {queue.isLoading ? (
         <p role="status" className="text-sm text-[var(--text-muted)]">

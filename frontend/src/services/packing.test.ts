@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nextBarcode, progress, type PackingLine } from './packing';
+import {
+  consolidatePicking,
+  nextBarcode,
+  progress,
+  type PackingLine,
+  type PackingOrder,
+} from './packing';
 
 const line = (
   sku: string,
@@ -31,5 +37,33 @@ describe('packing helpers', () => {
       'B-B',
     );
     expect(nextBarcode({ lines: [line('A', 1, 1)] })).toBeUndefined();
+  });
+});
+
+describe('consolidatePicking', () => {
+  const order = (id: string, lines: PackingOrder['lines']): PackingOrder => ({
+    id,
+    companyId: 'c',
+    channel: 'trendyol',
+    orderNo: id,
+    packStatus: 'IN_QUEUE',
+    slaDeadline: null,
+    lines,
+  });
+  it('sums remaining quantity per SKU across orders, sorted by SKU', () => {
+    const rows = consolidatePicking([
+      order('o1', [
+        { sku: 'B', name: 'Bee', barcode: '2', requiredQty: 2, scannedQty: 0 },
+        { sku: 'A', name: 'Ay', barcode: '1', requiredQty: 3, scannedQty: 1 },
+      ]),
+      order('o2', [
+        { sku: 'A', name: 'Ay', barcode: '1', requiredQty: 1, scannedQty: 0 },
+        { sku: 'C', name: 'Si', barcode: '3', requiredQty: 1, scannedQty: 1 },
+      ]),
+    ]);
+    expect(rows.map((r) => [r.sku, r.quantity, r.orderIds])).toEqual([
+      ['A', 3, ['o1', 'o2']],
+      ['B', 2, ['o1']],
+    ]);
   });
 });

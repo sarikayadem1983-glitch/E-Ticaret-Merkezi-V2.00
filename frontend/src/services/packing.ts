@@ -57,3 +57,39 @@ export function progress(order: Pick<PackingOrder, 'lines'>): {
 /** Barcode of the first line that still needs scans (manual confirm button). */
 export const nextBarcode = (order: Pick<PackingOrder, 'lines'>) =>
   order.lines.find((l) => l.scannedQty < l.requiredQty)?.barcode;
+
+export interface PickRow {
+  sku: string;
+  name: string;
+  barcode: string;
+  quantity: number;
+  orderIds: string[];
+}
+
+/**
+ * Toplama listesi: kuyruktaki siparişlerin henüz okutulmamış satırlarını SKU'ya göre
+ * birleştirir (raftan bir kerede toplamak için). Yalnız gösterim; sunucuya yazmaz.
+ */
+export function consolidatePicking(orders: PackingOrder[]): PickRow[] {
+  const bySku = new Map<string, PickRow>();
+  for (const o of orders) {
+    for (const l of o.lines) {
+      const left = l.requiredQty - l.scannedQty;
+      if (!(left > 0)) continue;
+      const row = bySku.get(l.sku);
+      if (row) {
+        row.quantity += left;
+        if (!row.orderIds.includes(o.id)) row.orderIds.push(o.id);
+      } else {
+        bySku.set(l.sku, {
+          sku: l.sku,
+          name: l.name,
+          barcode: l.barcode,
+          quantity: left,
+          orderIds: [o.id],
+        });
+      }
+    }
+  }
+  return [...bySku.values()].sort((a, b) => a.sku.localeCompare(b.sku));
+}
