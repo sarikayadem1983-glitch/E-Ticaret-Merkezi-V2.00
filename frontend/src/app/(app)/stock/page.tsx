@@ -1,5 +1,6 @@
 "use client";
 
+import { StockoutForecast } from "@/components/stock/stockout-forecast";
 import {
   AlertTriangle,
   Boxes,
@@ -144,6 +145,8 @@ export default function StockPage() {
           </AlertDescription>
         </Alert>
       )}
+
+      {tab === "all" && <StockoutForecast companyId={companyId} />}
 
       <div className="saas-card">
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
