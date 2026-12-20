@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { LabelPrintDialog } from '@/components/orders/label-print-dialog';
+import { LandedCostDrawer } from '@/components/orders/landed-cost-drawer';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -354,6 +355,7 @@ function OrdersView() {
   });
   const [page, setPage] = useState(1);
   const [labelFilter, setLabelFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [costFor, setCostFor] = useState<{ id: string; no: string | null } | null>(null);
   const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
     scope: '',
@@ -953,22 +955,29 @@ function OrdersView() {
                       {formatAmount(o.total, o.currency)}
                     </TableCell>
                     <TableCell className="border-l px-4 text-left tabular-nums">
-                      {o.netProfit === null ? (
-                        <span className="text-muted-foreground" title="Henüz hesaplanmadı">
-                          —
-                        </span>
-                      ) : (
-                        <>
-                          <span
-                            className={`font-semibold ${Number(o.netProfit) < 0 ? 'text-red-600' : 'text-emerald-700'}`}
-                          >
-                            {formatAmount(o.netProfit, o.currency)}
+                      <button
+                        type="button"
+                        onClick={() => setCostFor({ id: o.id, no: o.externalOrderNo })}
+                        aria-label="Maliyet dökümünü aç"
+                        className="rounded text-left hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
+                      >
+                        {o.netProfit === null ? (
+                          <span className="text-muted-foreground" title="Henüz hesaplanmadı; dökümü açmak için tıkla">
+                            —
                           </span>
-                          {o.profitMargin !== null && (
-                            <span className="block text-xs text-muted-foreground">%{o.profitMargin}</span>
-                          )}
-                        </>
-                      )}
+                        ) : (
+                          <>
+                            <span
+                              className={`font-semibold ${Number(o.netProfit) < 0 ? 'text-red-600' : 'text-emerald-700'}`}
+                            >
+                              {formatAmount(o.netProfit, o.currency)}
+                            </span>
+                            {o.profitMargin !== null && (
+                              <span className="block text-xs text-muted-foreground">%{o.profitMargin}</span>
+                            )}
+                          </>
+                        )}
+                      </button>
                     </TableCell>
                     <TableCell className="border-l px-4 text-left">
                       <OrderStatusBadge status={o.status} />
@@ -1145,6 +1154,11 @@ function OrdersView() {
         </DialogContent>
       </Dialog>
       <LabelPrintDialog orders={labelFor} onClose={() => setLabelFor(null)} />
+      <LandedCostDrawer
+        orderId={costFor?.id ?? null}
+        orderNo={costFor?.no ?? null}
+        onClose={() => setCostFor(null)}
+      />
     </>
   );
 }
