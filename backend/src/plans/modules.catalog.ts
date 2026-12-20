@@ -4,13 +4,20 @@ import { faturakesPlanFor, type TenantProducts } from './products.catalog.js';
  * OPS-04: the portals sold and switched one by one. A marketplace is listed only
  * once its integration exists. Prices come with the purchase flow.
  */
-export const MODULES = ['efatura', 'panel', 'trendyol', 'hepsiburada'] as const;
+export const MODULES = [
+  'efatura',
+  'panel',
+  'trendyol',
+  'hepsiburada',
+  'n11',
+] as const;
 export type ModuleCode = (typeof MODULES)[number];
 
 /** Marketplace portals; each needs the panel (products, stock, orders). */
 export const CHANNEL_MODULES: readonly ModuleCode[] = [
   'trendyol',
   'hepsiburada',
+  'n11',
 ];
 
 export const MODULE_LABELS: Record<ModuleCode, string> = {
@@ -18,6 +25,7 @@ export const MODULE_LABELS: Record<ModuleCode, string> = {
   panel: 'Panel (ürün, stok, sipariş)',
   trendyol: 'Trendyol',
   hepsiburada: 'Hepsiburada',
+  n11: 'n11',
 };
 
 /**
@@ -29,6 +37,7 @@ export const MODULE_PRICES_KURUS: Record<ModuleCode, number> = {
   panel: 49_900,
   trendyol: 14_900,
   hepsiburada: 14_900,
+  n11: 14_900,
 };
 
 export const MODULE_STATUSES = [
