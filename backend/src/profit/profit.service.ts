@@ -800,6 +800,28 @@ export class ProfitService {
     return { data: result };
   }
 
+  /**
+   * PH2-03: True Landed Cost of one order stored on the order (net profit, margin) together with
+   * the exception it implies. The numbers come from the same engine as the profit reports, so the
+   * list column and the report never disagree.
+   */
+  async recalculateEconomics(user: AuthUser, orderId: string) {
+    const { data } = await this.calculateOrderProfitById(user, orderId);
+    if (data.excluded) return { data: { excluded: true as const } };
+    const stored = await this.orders.setEconomics(orderId, {
+      netProfit: data.netProfit,
+      profitMargin: data.marginPct,
+    });
+    return {
+      data: {
+        excluded: false as const,
+        netProfit: data.netProfit,
+        profitMargin: data.marginPct,
+        exceptionType: stored.exceptionType,
+      },
+    };
+  }
+
   /** One query per rule: right for a single order. */
   private directLookup() {
     return {

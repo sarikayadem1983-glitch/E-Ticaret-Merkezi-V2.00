@@ -28,6 +28,26 @@ const AMOUNT_MESSAGE =
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
+/** PH2-03: exception queue paging. */
+export class ExceptionsQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  per_page: number = 20;
+
+  @IsOptional()
+  @IsUUID()
+  company_id?: string;
+}
+
 /** page/per_page like the other list endpoints. Query names are snake_case. */
 export class ListOrdersQuery {
   @IsOptional()
