@@ -21,6 +21,31 @@ export interface N11StockPriceItem {
   quantity: number;
   salePrice: number;
 }
+export interface N11OrderLine {
+  externalLineId: string;
+  /** n11 product id (matches the external id stored by INT-N11-01). */
+  n11Id: string;
+  stockCode: string;
+  name: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+  status: string;
+}
+export interface N11Order {
+  /** Shipment package id: one local order per package. */
+  packageId: string;
+  orderNumber: string;
+  orderedAt: Date;
+  currency: string;
+  status: string;
+  lines: N11OrderLine[];
+}
+export interface N11OrderPage {
+  orders: N11Order[];
+  /** Rows in the response, usable or not. 0 ends the listing. */
+  count: number;
+}
 export type N11TaskStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 export interface N11Page {
   items: N11Listing[];
@@ -43,6 +68,88 @@ function base(value: string) {
   )
     throw new Error('Invalid n11 base URL');
   return url.href.replace(/\/$/, '');
+}
+function money(v: unknown): string | null {
+  const raw = record(v) ? (v.amount ?? v.value) : v;
+  const n = typeof raw === 'string' ? Number(raw) : raw;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1e9)
+    return null;
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+function str(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+function parseOrders(body: unknown): N11OrderPage {
+  const arrays: unknown[] = Array.isArray(body)
+    ? [body]
+    : record(body)
+      ? Object.values(body).filter(Array.isArray)
+      : [];
+  const rows = arrays[0];
+  if (arrays.length !== 1 || !Array.isArray(rows)) return invalid();
+  const orders = rows.flatMap((row: unknown): N11Order[] => {
+    if (!record(row)) return [];
+    const packageId = ident(row.id ?? row.packageId);
+    const orderNumber = ident(row.orderNumber ?? row.orderId);
+    const rawDate = row.orderDate ?? row.createdDate ?? row.creationDate;
+    const date = new Date(typeof rawDate === 'number' ? rawDate : str(rawDate));
+    const rawLines = row.lines ?? row.orderItems ?? row.items;
+    if (
+      !packageId ||
+      !orderNumber ||
+      !/^[\w./-]{1,64}$/.test(packageId) ||
+      !/^[\w./-]{1,64}$/.test(orderNumber) ||
+      Number.isNaN(date.getTime()) ||
+      !Array.isArray(rawLines) ||
+      rawLines.length === 0 ||
+      rawLines.length > 500
+    )
+      return [];
+    const lines: N11OrderLine[] = [];
+    for (const l of rawLines) {
+      if (!record(l)) return [];
+      const externalLineId = ident(l.id ?? l.orderLineId ?? l.orderItemId);
+      const n11Id = ident(l.productId ?? l.n11ProductId);
+      const stockCode = ident(l.stockCode ?? l.sellerCode);
+      const quantity = l.quantity;
+      const unitPrice = money(l.price ?? l.unitPrice);
+      const lineTotal = money(l.dueAmount ?? l.totalPrice) ?? unitPrice;
+      if (
+        !externalLineId ||
+        !/^[\w./-]{1,64}$/.test(externalLineId) ||
+        !n11Id ||
+        !stockCode ||
+        typeof quantity !== 'number' ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 10_000 ||
+        unitPrice === null ||
+        lineTotal === null
+      )
+        return [];
+      lines.push({
+        externalLineId,
+        n11Id,
+        stockCode,
+        name: str(l.productName ?? l.name).slice(0, 300) || stockCode,
+        quantity,
+        unitPrice,
+        lineTotal,
+        status: str(l.status ?? l.orderItemStatus ?? row.status),
+      });
+    }
+    return [
+      {
+        packageId,
+        orderNumber,
+        orderedAt: date,
+        currency: 'TRY',
+        status: str(row.status ?? row.shipmentPackageStatus),
+        lines,
+      },
+    ];
+  });
+  return { orders, count: rows.length };
 }
 function invalid(): never {
   throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
@@ -94,6 +201,44 @@ export class N11Adapter implements ChannelAdapter {
   private readonly api = base(
     process.env.N11_API_BASE || 'https://api.n11.com',
   );
+
+  /** READ-ONLY shipment packages of a date range, one page (`page` starts at 0). */
+  async listPackages(
+    c: Credentials,
+    q: { from: Date; to: Date; page: number; size: number },
+  ): Promise<N11OrderPage> {
+    this.checkCredentials(c);
+    try {
+      const response = await fetch(
+        this.api +
+          '/rest/delivery/v1/shipmentPackages?startDate=' +
+          q.from.getTime() +
+          '&endDate=' +
+          q.to.getTime() +
+          '&page=' +
+          q.page +
+          '&size=' +
+          q.size,
+        {
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: this.headers(c),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      const body: unknown = await response.json().catch((e: unknown) => {
+        if (e instanceof SyntaxError) return invalid();
+        throw e;
+      });
+      return parseOrders(body);
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
 
   /** Seller product query, one page (`page` starts at 0). */
   async page(

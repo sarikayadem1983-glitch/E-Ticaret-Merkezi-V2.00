@@ -19,6 +19,7 @@ import { AccessService } from '../access/access.service.js';
 import { MANAGE } from '../channels/channels.service.js';
 import { SyncError } from '../sync/sync-errors.js';
 import { SyncService } from '../sync/sync.service.js';
+import { N11_ORDERS_PULL, parseOrdersPayload } from './n11-orders.sync.js';
 import {
   N11_STOCK_PRICE_PULL,
   N11_STOCK_PRICE_PUSH,
@@ -129,6 +130,43 @@ export class N11Controller {
         kind: N11_STOCK_PRICE_PUSH,
         payload: { ...payload },
         idempotencyKey: `n11-stock-price-push:${new Date().toISOString().slice(0, 16)}:${selection}`,
+      }),
+    };
+  }
+
+  /** INT-N11-03a: reads n11 shipment packages of the last 1-14 days into local orders (read-only towards n11). */
+  @Post('orders-pull')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async ordersPull(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) channelAccountId: string,
+    @Body() body: { days?: unknown },
+  ) {
+    let payload;
+    try {
+      payload = parseOrdersPayload({ days: body?.days ?? 3 });
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [{ field: 'days', message: '1–14 arası tam sayı' }],
+      });
+    }
+    await this.access.assertCompanyPermission(user, companyId, 'orders:write');
+    await this.access.assertCompanyPermission(
+      user,
+      companyId,
+      'inventory:write',
+    );
+    return {
+      data: await this.sync.start(user, {
+        companyId,
+        channelAccountId,
+        kind: N11_ORDERS_PULL,
+        payload: { ...payload },
+        idempotencyKey: `n11-orders-pull:${payload.days}:${new Date().toISOString().slice(0, 16)}`,
       }),
     };
   }
