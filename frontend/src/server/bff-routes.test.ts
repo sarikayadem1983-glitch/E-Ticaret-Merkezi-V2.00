@@ -16,6 +16,8 @@ describe('matchBffRoute', () => {
     ['GET', 'dashboard/sla-radar', 'company_id=x'],
     ['GET', 'orders/exceptions', 'page=1&per_page=20&company_id=x'],
     ['POST', `profit/orders/${ID}/economics`, ''],
+    ['GET', 'pickpack/queue', 'limit=30&company_id=x'],
+    ['POST', 'pickpack/scan', ''],
     ['GET', 'warehouse/atp', 'page=1&per_page=50'],
     ['GET', 'rules', ''],
     ['POST', 'rules', ''],
