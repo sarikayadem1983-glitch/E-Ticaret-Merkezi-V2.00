@@ -154,7 +154,7 @@ test.describe('company management', () => {
     await expect(page.getByRole('button', { name: 'Aktifleştir' })).toBeVisible();
 
     // Dashboard counts come from the backend
-    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await page.getByRole('link', { name: 'Komuta Merkezi' }).click();
     const summary = page.getByRole('region', { name: 'Firma özeti' });
     await expect(summary.getByText('Pasif firma').locator('..').locator('..')).toContainText('1');
   });
