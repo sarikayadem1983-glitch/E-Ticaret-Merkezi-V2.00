@@ -9,6 +9,10 @@ datasource db {
 }
 
 model Tenant {
+  packSessions PackSession[]
+  packSessionItems PackSessionItem[]
+  ruleEngineRules RuleEngineRule[]
+  ruleEngineLogs RuleEngineLog[]
   id        String    @id @default(uuid()) @db.Uuid
   name      String
   slug      String    @unique
@@ -191,6 +195,7 @@ model RefreshToken {
 
 /// A business (legal entity or sole trader) operated under a tenant. Never deleted, only deactivated.
 model Company {
+  ruleEngineRules RuleEngineRule[]
   id              String   @id @default(uuid()) @db.Uuid
   tenantId        String   @map("tenant_id") @db.Uuid
   legalName       String   @map("legal_name") @db.VarChar(250)
@@ -506,6 +511,11 @@ model ProductVariant {
   purchaseCostUpdatedAt DateTime? @map("purchase_cost_updated_at") @db.Timestamptz
   /// PRF-01: volumetric shipping weight (desi); null = 0 desi in profit calculations.
   desi      Decimal?  @db.Decimal(8, 2)
+  /// PH2-01: units never offered to channels (ATP = on_hand - reserved - safety_stock).
+  safetyStock          Int     @default(2) @map("safety_stock")
+  defaultPackagingCost Decimal @default(18) @map("default_packaging_cost") @db.Decimal(10, 2)
+  /// Percent of orders expected to come back.
+  estimatedReturnRate  Decimal @default(3.5) @map("estimated_return_rate") @db.Decimal(5, 2)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz
@@ -883,11 +893,29 @@ model Order {
   trackingUrl          String?  @map("tracking_url") @db.VarChar(500)
   /// CRM-01: personal data lives encrypted in customers, never on the order.
   customerId           String?  @map("customer_id") @db.Uuid
+  /// PH2-01: channel's ship-by deadline; null when the channel reports none.
+  slaDeadline          DateTime? @map("sla_deadline") @db.Timestamptz
+  packagingCost        Decimal  @default(0) @map("packaging_cost") @db.Decimal(10, 2)
+  estimatedReturnCost  Decimal  @default(0) @map("estimated_return_cost") @db.Decimal(10, 2)
+  acosCost             Decimal  @default(0) @map("acos_cost") @db.Decimal(10, 2)
+  /// Null until OrderEconomicsService has calculated the order.
+  netProfit            Decimal? @map("net_profit") @db.Decimal(12, 2)
+  profitMargin         Decimal? @map("profit_margin") @db.Decimal(8, 2)
+  /// SLA_CRITICAL | LOSS_ORDER | MISSING_ADDRESS | STOCK_CONFLICT (SQL CHECK)
+  exceptionType        String?  @map("exception_type") @db.VarChar(20)
+  exceptionNote        String?  @map("exception_note")
+  /// PENDING | IN_QUEUE | PACKING | PACKED (SQL CHECK)
+  packStatus           String   @default("PENDING") @map("pack_status") @db.VarChar(10)
+  labelPrinted         Boolean  @default(false) @map("label_printed")
+  labelPrintedAt       DateTime? @map("label_printed_at") @db.Timestamptz
+  invoiceCreated       Boolean  @default(false) @map("invoice_created")
+  invoiceCreatedAt     DateTime? @map("invoice_created_at") @db.Timestamptz
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   company        Company              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  packSessions   PackSession[]
   channelAccount ChannelAccount?      @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Restrict)
   customer       Customer?            @relation(fields: [tenantId, companyId, customerId], references: [tenantId, companyId, id], onDelete: Restrict)
   items          OrderItem[]
@@ -1972,4 +2000,90 @@ model AutomationSuggestion {
 
   @@index([tenantId, companyId, status, createdAt])
   @@map("automation_suggestions")
+}
+
+
+/// PH2-01: one packing run of an order. SQL-only: unique (tenant_id, order_id) WHERE status <> 'COMPLETED'.
+model PackSession {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  companyId          String    @map("company_id") @db.Uuid
+  orderId            String    @map("order_id") @db.Uuid
+  operatorId         String?   @map("operator_id") @db.Uuid
+  /// WAITING | SCANNING | COMPLETED (SQL CHECK)
+  status             String    @default("WAITING") @db.VarChar(10)
+  startedAt          DateTime? @map("started_at") @db.Timestamptz
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz
+  autoLabelTriggered Boolean   @default(false) @map("auto_label_triggered")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order             @relation(fields: [tenantId, companyId, orderId], references: [tenantId, companyId, id], onDelete: Restrict)
+  items  PackSessionItem[]
+
+  @@unique([tenantId, id])
+  @@map("pack_sessions")
+}
+
+model PackSessionItem {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  sessionId     String    @map("session_id") @db.Uuid
+  sku           String    @db.VarChar(100)
+  barcode       String    @db.VarChar(50)
+  requiredQty   Int       @map("required_qty")
+  /// 0 <= scanned_qty <= required_qty (SQL CHECK)
+  scannedQty    Int       @default(0) @map("scanned_qty")
+  lastScannedAt DateTime? @map("last_scanned_at") @db.Timestamptz
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  session PackSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, sessionId, barcode])
+  @@map("pack_session_items")
+}
+
+/// PH2-01: no-code rule engine. Not the AIE-03 AutomationRule (price suggestions). Rules are soft-deleted.
+model RuleEngineRule {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  /// Null: applies to every company of the tenant.
+  companyId      String?   @map("company_id") @db.Uuid
+  name           String    @db.VarChar(100)
+  /// ORDER | SHIPPING | CATALOG | FINANCE (SQL CHECK)
+  category       String    @db.VarChar(10)
+  isActive       Boolean   @default(true) @map("is_active")
+  priority       Int       @default(10)
+  conditionsJson Json      @map("conditions_json")
+  actionsJson    Json      @map("actions_json")
+  isSystem       Boolean   @default(false) @map("is_system")
+  createdBy      String?   @map("created_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company?          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  logs    RuleEngineLog[]
+
+  @@unique([tenantId, id])
+  @@map("rule_engine_rules")
+}
+
+/// Append-only: tm_app may only SELECT and INSERT.
+model RuleEngineLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  ruleId      String   @map("rule_id") @db.Uuid
+  /// ORDER | PRODUCT (SQL CHECK)
+  entityType  String   @map("entity_type") @db.VarChar(10)
+  entityId    String   @map("entity_id") @db.Uuid
+  actionTaken String   @map("action_taken") @db.VarChar(200)
+  isDryRun    Boolean  @default(false) @map("is_dry_run")
+  executedAt  DateTime @default(now()) @map("executed_at") @db.Timestamptz
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  rule   RuleEngineRule @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@map("rule_engine_logs")
 }
