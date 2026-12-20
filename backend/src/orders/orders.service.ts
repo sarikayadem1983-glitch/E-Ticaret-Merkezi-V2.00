@@ -29,6 +29,12 @@ import type {
   CreateOrderDto,
   ListOrdersQuery,
 } from './orders.dto.js';
+import {
+  detectException,
+  slaRadar,
+  sortExceptions,
+  type ExceptionType,
+} from '../ops-engines/order-economics.js';
 
 export const READ = 'orders:read';
 export const WRITE = 'orders:write';
@@ -311,7 +317,11 @@ export class OrdersService {
         message: 'Siparişin teslimat adresi yok veya silinmiş',
       });
     if (!order.customerId) throw missingAddress();
-    const ship = await this.customers.shippingForLabel(user, order.customerId, id);
+    const ship = await this.customers.shippingForLabel(
+      user,
+      order.customerId,
+      id,
+    );
     if (!ship) throw missingAddress();
     const companyName =
       (await this.companies.namesByIds([order.companyId])).get(
@@ -888,6 +898,143 @@ export class OrdersService {
       }
       return false;
     }
+  }
+
+  /** PH2-03: statuses in which the parcel has not left the seller yet. */
+  private static readonly UNSHIPPED = [
+    'awaiting',
+    'created',
+    'picking',
+    'invoiced',
+    'unpacked',
+    'repack',
+  ];
+
+  private async scopedCompanyFilter(user: AuthUser, companyId?: string) {
+    const scope = await this.access.companyScope(user, READ);
+    if (scope === null) return companyId ? { companyId } : {};
+    return {
+      companyId: {
+        in: companyId ? scope.filter((id) => id === companyId) : scope,
+      },
+    };
+  }
+
+  /** PH2-03: unshipped orders by time left to their ship-by deadline (1h, 4h, 8h, overdue). */
+  async slaRadar(user: AuthUser, companyId?: string) {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        ...(await this.scopedCompanyFilter(user, companyId)),
+        status: { in: OrdersService.UNSHIPPED },
+        slaDeadline: { not: null },
+      },
+      select: { slaDeadline: true, status: true },
+      take: 10_000,
+    });
+    return {
+      data: slaRadar(
+        rows.map((r) => ({
+          slaDeadline: r.slaDeadline,
+          shipped: false,
+          cancelled: false,
+        })),
+        new Date(),
+      ),
+    };
+  }
+
+  /** PH2-03: the exception queue, most urgent first. */
+  async listExceptions(
+    user: AuthUser,
+    q: { company_id?: string; page: number; per_page: number },
+  ) {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        ...(await this.scopedCompanyFilter(user, q.company_id)),
+        exceptionType: { not: null },
+        status: { notIn: ['cancelled', 'unsupplied', 'delivered', 'returned'] },
+      },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        externalOrderNo: true,
+        status: true,
+        currency: true,
+        total: true,
+        orderedAt: true,
+        slaDeadline: true,
+        netProfit: true,
+        profitMargin: true,
+        exceptionType: true,
+        exceptionNote: true,
+      },
+      orderBy: [{ orderedAt: 'desc' }],
+      take: 500,
+    });
+    const sorted = sortExceptions(
+      rows.map((r) => ({
+        ...r,
+        exceptionType: r.exceptionType as ExceptionType,
+        netProfit: r.netProfit?.toFixed(2) ?? null,
+        profitMargin: r.profitMargin?.toFixed(2) ?? null,
+        total: r.total.toFixed(2),
+      })),
+    );
+    const start = (q.page - 1) * q.per_page;
+    return {
+      data: sorted.slice(start, start + q.per_page),
+      meta: { page: q.page, per_page: q.per_page, total: sorted.length },
+    };
+  }
+
+  /**
+   * PH2-03: stores the calculated economics and the detected exception of one order. Called by
+   * trusted services only (ProfitService); it never changes status, stock or the channel.
+   */
+  async setEconomics(
+    orderId: string,
+    data: { netProfit: string; profitMargin: string | null; now?: Date },
+  ): Promise<{ exceptionType: ExceptionType | null }> {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId },
+      select: { status: true, slaDeadline: true, exceptionType: true },
+    });
+    if (!order) return { exceptionType: null };
+    const found = detectException(
+      {
+        netProfit: data.netProfit,
+        slaDeadline: order.slaDeadline,
+        shipped: !OrdersService.UNSHIPPED.includes(order.status),
+        cancelled:
+          order.status === 'cancelled' || order.status === 'unsupplied',
+        // Address text is encrypted customer data; completeness is not judged here.
+        addressComplete: null,
+      },
+      data.now ?? new Date(),
+    );
+    // A manually flagged STOCK_CONFLICT or MISSING_ADDRESS stays until its own flow clears it.
+    const keep =
+      order.exceptionType === 'STOCK_CONFLICT' ||
+      order.exceptionType === 'MISSING_ADDRESS';
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        netProfit: data.netProfit,
+        profitMargin: data.profitMargin,
+        ...(keep
+          ? {}
+          : {
+              exceptionType: found?.type ?? null,
+              exceptionNote: found?.note ?? null,
+            }),
+      },
+    });
+    return {
+      exceptionType: keep
+        ? (order.exceptionType as ExceptionType)
+        : (found?.type ?? null),
+    };
   }
 
   /** PRF-02: read-only order + items + approved returns for profit calculation. */

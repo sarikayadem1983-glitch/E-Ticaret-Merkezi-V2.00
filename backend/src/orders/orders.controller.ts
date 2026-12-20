@@ -20,6 +20,7 @@ import { ReserveOrderDto } from '../inventory/inventory.dto.js';
 import {
   ChangeStatusDto,
   CreateOrderDto,
+  ExceptionsQuery,
   ListOrdersQuery,
 } from './orders.dto.js';
 import { CUSTOMERS_PII } from '../customers/customers.service.js';
@@ -47,6 +48,13 @@ export class OrdersController {
   @RequirePermissions(READ)
   list(@CurrentUser() user: AuthUser, @Query() q: ListOrdersQuery) {
     return this.orders.list(user, q, {}, { activeCompaniesOnly: true });
+  }
+
+  /** PH2-03: exception queue (SLA, loss, address, stock), most urgent first. Declared before `:id`. */
+  @Get('exceptions')
+  @RequirePermissions(READ)
+  exceptions(@CurrentUser() user: AuthUser, @Query() q: ExceptionsQuery) {
+    return this.orders.listExceptions(user, q);
   }
 
   /** SHP-04: personal data of the label; needs orders:read and customers:pii. */

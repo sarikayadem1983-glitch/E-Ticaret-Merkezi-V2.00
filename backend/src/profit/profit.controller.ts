@@ -169,6 +169,17 @@ export class ProfitController {
     return this.profit.calculateOrderProfitById(user, orderId);
   }
 
+  /** PH2-03: stores net profit, margin and exception of the order (needs orders:read + products:write). */
+  @Post('orders/:orderId/economics')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('orders:read', 'products:write')
+  recalculateEconomics(
+    @CurrentUser() user: AuthUser,
+    @Param('orderId', uuid) orderId: string,
+  ) {
+    return this.profit.recalculateEconomics(user, orderId);
+  }
+
   @Get('report')
   @RequirePermissions('orders:read', 'products:write')
   profitReport(

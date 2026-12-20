@@ -1,0 +1,178 @@
+import { describe, expect, it, vi } from 'vitest';
+import { OrdersService } from './orders.service.js';
+
+const NOW = new Date('2026-12-20T12:00:00Z');
+const min = (m: number) => new Date(NOW.getTime() + m * 60_000);
+const user = { sub: 'u1' } as never;
+
+function build(prisma: Record<string, unknown>, scope: string[] | null = null) {
+  const access = { companyScope: vi.fn().mockResolvedValue(scope) };
+  return new OrdersService(
+    prisma as never,
+    access as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+}
+
+describe('OrdersService PH2-03', () => {
+  it('slaRadar counts only unshipped orders with a deadline and scopes the query', async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { slaDeadline: min(30), status: 'created' },
+      { slaDeadline: min(200), status: 'picking' },
+      { slaDeadline: min(-5), status: 'created' },
+    ]);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const svc = build({ order: { findMany } }, ['c1']);
+    const r = await svc.slaRadar(user);
+    vi.useRealTimers();
+    expect(r.data).toEqual({ under1h: 2, under4h: 3, under8h: 3, overdue: 1 });
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.companyId).toEqual({ in: ['c1'] });
+    expect(where.status.in).not.toContain('shipped');
+    expect(where.slaDeadline).toEqual({ not: null });
+  });
+
+  it('listExceptions orders by urgency, pages in memory and formats money', async () => {
+    const row = (id: string, type: string, sla: Date | null, net: string) => ({
+      id,
+      companyId: 'c1',
+      channel: 'trendyol',
+      externalOrderNo: id,
+      status: 'created',
+      currency: 'TRY',
+      total: { toFixed: () => '100.00' },
+      orderedAt: NOW,
+      slaDeadline: sla,
+      netProfit: { toFixed: () => net },
+      profitMargin: { toFixed: () => '-5.00' },
+      exceptionType: type,
+      exceptionNote: null,
+    });
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([
+        row('loss', 'LOSS_ORDER', null, '-9.00'),
+        row('sla', 'SLA_CRITICAL', min(10), '5.00'),
+      ]);
+    const svc = build({ order: { findMany } });
+    const r = await svc.listExceptions(user, { page: 1, per_page: 1 });
+    expect(r.data.map((x) => x.id)).toEqual(['sla']);
+    expect(r.meta).toEqual({ page: 1, per_page: 1, total: 2 });
+    expect(r.data[0].total).toBe('100.00');
+    expect(findMany.mock.calls[0][0].where.exceptionType).toEqual({
+      not: null,
+    });
+  });
+
+  it('setEconomics stores the numbers and flags a loss', async () => {
+    const update = vi.fn();
+    const findFirst = vi
+      .fn()
+      .mockResolvedValue({
+        status: 'created',
+        slaDeadline: null,
+        exceptionType: null,
+      });
+    const svc = build({ order: { findFirst, update } });
+    const r = await svc.setEconomics('o1', {
+      netProfit: '-3.20',
+      profitMargin: '-4.00',
+      now: NOW,
+    });
+    expect(r.exceptionType).toBe('LOSS_ORDER');
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      netProfit: '-3.20',
+      profitMargin: '-4.00',
+      exceptionType: 'LOSS_ORDER',
+    });
+  });
+
+  it('setEconomics clears a stale exception but keeps a manual one', async () => {
+    const update = vi.fn();
+    const stale = build({
+      order: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({
+            status: 'created',
+            slaDeadline: null,
+            exceptionType: 'LOSS_ORDER',
+          }),
+        update,
+      },
+    });
+    expect(
+      (
+        await stale.setEconomics('o1', {
+          netProfit: '9.00',
+          profitMargin: '9.00',
+          now: NOW,
+        })
+      ).exceptionType,
+    ).toBeNull();
+    expect(update.mock.calls[0][0].data.exceptionType).toBeNull();
+
+    const update2 = vi.fn();
+    const manual = build({
+      order: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({
+            status: 'created',
+            slaDeadline: null,
+            exceptionType: 'STOCK_CONFLICT',
+          }),
+        update: update2,
+      },
+    });
+    expect(
+      (
+        await manual.setEconomics('o1', {
+          netProfit: '-1.00',
+          profitMargin: '-1.00',
+          now: NOW,
+        })
+      ).exceptionType,
+    ).toBe('STOCK_CONFLICT');
+    expect(update2.mock.calls[0][0].data).not.toHaveProperty('exceptionType');
+  });
+
+  it('setEconomics ignores an unknown order and never flags a shipped one on SLA', async () => {
+    const update = vi.fn();
+    const none = build({
+      order: { findFirst: vi.fn().mockResolvedValue(null), update },
+    });
+    expect(
+      (await none.setEconomics('x', { netProfit: '1', profitMargin: null }))
+        .exceptionType,
+    ).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+    const shipped = build({
+      order: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({
+            status: 'shipped',
+            slaDeadline: min(-60),
+            exceptionType: null,
+          }),
+        update,
+      },
+    });
+    expect(
+      (
+        await shipped.setEconomics('o', {
+          netProfit: '5.00',
+          profitMargin: '5.00',
+          now: NOW,
+        })
+      ).exceptionType,
+    ).toBeNull();
+  });
+});
