@@ -72,6 +72,11 @@ const ORDER_FIELDS = {
   trackingNo: true,
   trackingUrl: true,
   customerId: true,
+  // PH2: stored economics and exception; null until the profit engine has run for the order.
+  netProfit: true,
+  profitMargin: true,
+  exceptionType: true,
+  slaDeadline: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OrderSelect;
@@ -119,6 +124,8 @@ const view = (o: OrderRow) => ({
   channelDiscountTotal: money(o.channelDiscountTotal),
   shippingTotal: money(o.shippingTotal),
   total: money(o.total),
+  netProfit: o.netProfit === null ? null : money(o.netProfit),
+  profitMargin: o.profitMargin === null ? null : money(o.profitMargin),
 });
 
 const detail = (o: DetailRow) => ({

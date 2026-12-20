@@ -187,6 +187,11 @@ export interface Order {
   cargoProvider: string | null;
   trackingNo: string | null;
   trackingUrl: string | null;
+  /** PH2: stored net profit and margin (percent); null until calculated. */
+  netProfit: string | null;
+  profitMargin: string | null;
+  exceptionType: 'SLA_CRITICAL' | 'LOSS_ORDER' | 'MISSING_ADDRESS' | 'STOCK_CONFLICT' | null;
+  slaDeadline: string | null;
   createdAt: string;
   updatedAt: string;
 }
