@@ -988,6 +988,31 @@ export class OrdersService {
     };
   }
 
+  /**
+   * PH2: units sold per variant over the last `days` days (cancelled and unsupplied orders do
+   * not count), for the sales-velocity forecast. Read only, scoped to the tenant by the client.
+   */
+  async soldUnitsByVariant(variantIds: string[], days: number) {
+    if (variantIds.length === 0) return new Map<string, number>();
+    const since = new Date(Date.now() - days * 86_400_000);
+    const rows = await this.prisma.orderItem.groupBy({
+      by: ['variantId'],
+      where: {
+        variantId: { in: variantIds },
+        order: {
+          orderedAt: { gte: since },
+          status: { notIn: ['cancelled', 'unsupplied'] },
+        },
+      },
+      _sum: { quantity: true },
+    });
+    return new Map(
+      rows.flatMap((r) =>
+        r.variantId ? [[r.variantId, r._sum.quantity ?? 0] as const] : [],
+      ),
+    );
+  }
+
   /** PH2: the latest orders as rule-engine facts (read only, member's companies). */
   async recentForRules(user: AuthUser, take: number) {
     const rows = await this.prisma.order.findMany({

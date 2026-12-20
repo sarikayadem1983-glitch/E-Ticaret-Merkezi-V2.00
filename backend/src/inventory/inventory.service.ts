@@ -193,6 +193,27 @@ export class InventoryService {
     };
   }
 
+  /**
+   * PH2: on hand and reserved per variant, summed over the member's readable warehouses.
+   * Read only; the caller adds safety stock and sales velocity.
+   */
+  async totalsByVariant(user: AuthUser, companyId?: string) {
+    const companyIds = await this.readableCompanies(user, companyId);
+    const sums = await this.prisma.stockLevel.groupBy({
+      by: ['variantId', 'companyId'],
+      where: companyIds ? { companyId: { in: companyIds } } : {},
+      _sum: { onHand: true, reserved: true },
+      orderBy: { variantId: 'asc' },
+      take: 5000,
+    });
+    return sums.map((s) => ({
+      variantId: s.variantId,
+      companyId: s.companyId,
+      onHand: s._sum.onHand ?? 0,
+      reserved: s._sum.reserved ?? 0,
+    }));
+  }
+
   /** Whether the company keeps stock at all (has any warehouse). */
   async usesStock(companyId: string, tx: PrismaTx): Promise<boolean> {
     return (await tx.warehouse.count({ where: { companyId } })) > 0;
