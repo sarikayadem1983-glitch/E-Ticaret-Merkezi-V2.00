@@ -252,7 +252,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                         <Icon className="size-[18px] shrink-0" aria-hidden />
                         {!collapsed && (
                           <>
-                            <span className="min-w-0 truncate">
+                            <span className="min-w-0 leading-tight">
                               {item.label}
                             </span>
                             <Badge kind={item.badge} unread={unreadText} />
