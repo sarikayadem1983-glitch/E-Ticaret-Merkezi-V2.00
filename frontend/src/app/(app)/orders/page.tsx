@@ -29,6 +29,7 @@ import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { EconomicsBackfillButton } from '@/components/orders/economics-backfill-button';
 import { LabelPrintDialog } from '@/components/orders/label-print-dialog';
 import { LandedCostDrawer } from '@/components/orders/landed-cost-drawer';
 import { PageHeader } from '@/components/page-header';
@@ -630,6 +631,7 @@ function OrdersView() {
         description="Pazaryeri ve manuel sipariş yönetimi"
         actions={
           <>
+            <EconomicsBackfillButton />
             <Button asChild variant="outline" size="sm">
               <Link href="/orders?bulk=label">
                 <Printer className="size-4" aria-hidden />
