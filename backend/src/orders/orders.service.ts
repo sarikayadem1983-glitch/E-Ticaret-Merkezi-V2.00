@@ -1013,6 +1013,72 @@ export class OrdersService {
     );
   }
 
+  /** PH2: the order lines the packing desk needs (no customer data). */
+  private static readonly PACK_SELECT = {
+    id: true,
+    companyId: true,
+    channel: true,
+    externalOrderNo: true,
+    status: true,
+    packStatus: true,
+    slaDeadline: true,
+    items: {
+      select: { sku: true, name: true, quantity: true, variantId: true },
+      orderBy: { createdAt: 'asc' },
+    },
+  } as const;
+
+  /** PH2: unshipped, not yet packed orders; most urgent ship-by first. */
+  async packingQueue(
+    user: AuthUser,
+    q: { company_id?: string; limit: number },
+  ) {
+    return this.prisma.order.findMany({
+      where: {
+        ...(await this.scopedCompanyFilter(user, q.company_id)),
+        status: { in: OrdersService.UNSHIPPED },
+        packStatus: { not: 'PACKED' },
+      },
+      select: OrdersService.PACK_SELECT,
+      orderBy: [
+        { slaDeadline: { sort: 'asc', nulls: 'last' } },
+        { orderedAt: 'asc' },
+        { id: 'asc' },
+      ],
+      take: Math.min(Math.max(q.limit, 1), 100),
+    });
+  }
+
+  /** PH2: one packable order for a member who may write orders of its company. */
+  async packableOrder(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id },
+      select: OrdersService.PACK_SELECT,
+    });
+    if (!order) throw notFound();
+    await this.assertPermission(user, order.companyId, WRITE);
+    if (!OrdersService.UNSHIPPED.includes(order.status as OrderStatus)) {
+      throw new ConflictException({
+        code: 'ORDER_NOT_PACKABLE',
+        message: 'Bu siparişin paketlenme aşaması geçti',
+      });
+    }
+    return order;
+  }
+
+  /** PH2: moves the pack status of an order; `tx` joins the caller's transaction. */
+  async setPackStatus(
+    id: string,
+    status: 'PACKING' | 'PACKED',
+    tx?: PrismaTx,
+  ): Promise<void> {
+    const client = (tx ?? this.prisma) as PrismaTx;
+    await client.order.updateMany({
+      where: { id },
+      data: { packStatus: status },
+    });
+  }
+
   /** PH2: the latest orders as rule-engine facts (read only, member's companies). */
   async recentForRules(user: AuthUser, take: number) {
     const rows = await this.prisma.order.findMany({
