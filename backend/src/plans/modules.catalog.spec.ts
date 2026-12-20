@@ -21,6 +21,7 @@ const open = (
 describe('effectiveModules (OPS-04 portals)', () => {
   it('keeps what existing tenants have today when there is no row', () => {
     expect(open(BOTH)).toEqual([
+      'amazon',
       'efatura',
       'hepsiburada',
       'n11',
@@ -29,6 +30,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
     ]);
     // FaturaKes pulls marketplace orders, so it shares the channel accounts.
     expect(open(ONLY_INVOICE)).toEqual([
+      'amazon',
       'efatura',
       'hepsiburada',
       'n11',
@@ -36,6 +38,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
     ]);
     // The panel has always included e-invoicing.
     expect(open({ pazarvisionEnabled: true, faturakesPlan: null })).toEqual([
+      'amazon',
       'efatura',
       'hepsiburada',
       'n11',
@@ -48,6 +51,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
     'a %s row closes the portal',
     (status) => {
       expect(open(BOTH, [row('trendyol', status)])).toEqual([
+        'amazon',
         'efatura',
         'hepsiburada',
         'n11',
@@ -58,7 +62,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
 
   it('an active row opens a portal the tenant did not have', () => {
     expect(open(ONLY_INVOICE, [row('panel', 'active')])).toEqual(
-      ['efatura', 'hepsiburada', 'n11', 'panel'].concat('trendyol'),
+      ['amazon', 'efatura', 'hepsiburada', 'n11', 'panel'].concat('trendyol'),
     );
   });
 
@@ -67,6 +71,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
     // A closed or unpaid panel row takes nothing from an invoice-only store.
     for (const status of ['disabled', 'ended', 'pending_payment']) {
       expect(open(ONLY_INVOICE, [row('panel', status)])).toEqual([
+        'amazon',
         'efatura',
         'hepsiburada',
         'n11',
@@ -91,6 +96,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
   it('an active row past its period is closed', () => {
     const ended = new Date('2026-12-14T11:59:59Z');
     expect(open(BOTH, [row('efatura', 'active', ended)])).toEqual([
+      'amazon',
       'hepsiburada',
       'n11',
       'panel',
@@ -100,6 +106,7 @@ describe('effectiveModules (OPS-04 portals)', () => {
 
   it('closes Hepsiburada independently', () => {
     expect(open(BOTH, [row('hepsiburada', 'disabled')])).toEqual([
+      'amazon',
       'efatura',
       'n11',
       'panel',
@@ -108,14 +115,25 @@ describe('effectiveModules (OPS-04 portals)', () => {
   });
   it('closes n11 independently', () => {
     expect(open(BOTH, [row('n11', 'disabled')])).toEqual([
+      'amazon',
       'efatura',
       'hepsiburada',
       'panel',
       'trendyol',
     ]);
   });
+  it('closes Amazon independently', () => {
+    expect(open(BOTH, [row('amazon', 'disabled')])).toEqual([
+      'efatura',
+      'hepsiburada',
+      'n11',
+      'panel',
+      'trendyol',
+    ]);
+  });
   it('ignores rows of unknown portals', () => {
     expect(open(ONLY_INVOICE, [row('unknown', 'active')])).toEqual([
+      'amazon',
       'efatura',
       'hepsiburada',
       'n11',

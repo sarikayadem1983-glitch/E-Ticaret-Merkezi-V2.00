@@ -1,0 +1,223 @@
+import { createHash } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import {
+  channelDefinition,
+  type ChannelAdapter,
+  type ConnectionResult,
+} from './channel-adapter.js';
+import { SyncError, httpFailure } from '../sync/sync-errors.js';
+
+type Credentials = Readonly<Record<string, string>>;
+export interface AmazonListing {
+  /** Seller SKU (stable external id; matches the local variant SKU). */
+  sku: string;
+  asin: string | null;
+  /** Current offer price, when the listing carries one. */
+  price?: string;
+  /** Fulfillable quantity, when the listing carries one. */
+  stock?: number;
+}
+export interface AmazonPage {
+  items: AmazonListing[];
+  /** Rows in the response, usable or not. */
+  count: number;
+  /** Token for the next page; null on the last one. */
+  nextToken: string | null;
+}
+
+function base(value: string, what: string) {
+  const url = new URL(value);
+  if (
+    (url.protocol !== 'https:' &&
+      !(
+        url.protocol === 'http:' &&
+        ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+      )) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new Error('Invalid Amazon ' + what + ' URL');
+  return url.href.replace(/\/$/, '');
+}
+function invalid(): never {
+  throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+}
+function record(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+function text(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+const SKU = /^[\x21-\x7E ]{1,40}$/;
+
+function parseListings(body: unknown): AmazonPage {
+  if (!record(body) || !Array.isArray(body.items)) return invalid();
+  const items = body.items.flatMap((row: unknown): AmazonListing[] => {
+    if (!record(row)) return [];
+    const sku = row.sku;
+    if (typeof sku !== 'string' || !SKU.test(sku) || sku.trim() !== sku)
+      return [];
+    const summary = Array.isArray(row.summaries) ? row.summaries[0] : null;
+    const asin = record(summary) ? text(summary.asin) : '';
+    const item: AmazonListing = {
+      sku,
+      asin: /^[A-Z0-9]{10}$/.test(asin) ? asin : null,
+    };
+    const offers = Array.isArray(row.offers) ? row.offers[0] : null;
+    const price =
+      record(offers) && record(offers.price) ? offers.price.amount : undefined;
+    const priceText =
+      typeof price === 'number' || typeof price === 'string'
+        ? String(price)
+        : '';
+    if (/^\d{1,9}(\.\d{1,2})?$/.test(priceText) && Number(priceText) > 0)
+      item.price = priceText;
+    const fulfillment = Array.isArray(row.fulfillmentAvailability)
+      ? row.fulfillmentAvailability[0]
+      : null;
+    const qty = record(fulfillment) ? fulfillment.quantity : undefined;
+    if (typeof qty === 'number' && Number.isInteger(qty) && qty >= 0)
+      item.stock = qty;
+    return [item];
+  });
+  const pagination = record(body.pagination) ? body.pagination : {};
+  const next = text(pagination.nextToken);
+  return {
+    items,
+    count: body.items.length,
+    nextToken: next && next.length <= 2000 ? next : null,
+  };
+}
+
+@Injectable()
+export class AmazonAdapter implements ChannelAdapter {
+  readonly definition = channelDefinition('amazon')!;
+  private readonly api = base(
+    process.env.AMAZON_SPAPI_BASE || 'https://sellingpartnerapi-eu.amazon.com',
+    'SP-API',
+  );
+  private readonly lwa = base(
+    process.env.AMAZON_LWA_BASE || 'https://api.amazon.com',
+    'LWA',
+  );
+  /** Access tokens live about an hour; cached per credential set, never logged. */
+  private readonly tokens = new Map<string, { token: string; until: number }>();
+
+  private checkCredentials(c: Credentials) {
+    if (
+      !this.definition.credentialFields.every(
+        (f) => c[f.key] && (!f.pattern || f.pattern.test(c[f.key])),
+      )
+    )
+      throw new SyncError('CHANNEL_AUTH_FAILED', 'auth');
+  }
+
+  /** Login with Amazon: exchanges the refresh token for a short-lived access token. */
+  private async accessToken(c: Credentials): Promise<string> {
+    const key = createHash('sha256')
+      .update(c.lwaClientId + '\0' + c.refreshToken)
+      .digest('hex');
+    const hit = this.tokens.get(key);
+    if (hit && hit.until > Date.now()) return hit.token;
+    const response = await fetch(this.lwa + '/auth/o2/token', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: c.refreshToken,
+        client_id: c.lwaClientId,
+        client_secret: c.lwaClientSecret,
+      }).toString(),
+    });
+    if (response.status === 400 || response.status === 401) {
+      await response.body?.cancel();
+      // invalid_grant / invalid_client: the stored credentials are wrong.
+      throw new SyncError('CHANNEL_AUTH_FAILED', 'auth');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw httpFailure(response.status, response.headers.get('retry-after'));
+    }
+    const body: unknown = await response.json().catch(() => null);
+    const token = record(body) ? body.access_token : undefined;
+    const ttl = record(body) ? Number(body.expires_in) : NaN;
+    if (typeof token !== 'string' || !token || token.length > 4000)
+      return invalid();
+    this.tokens.set(key, {
+      token,
+      until:
+        Date.now() + Math.max(60, Math.min(ttl || 3600, 3600) - 120) * 1000,
+    });
+    return token;
+  }
+
+  private async get(c: Credentials, path: string): Promise<unknown> {
+    this.checkCredentials(c);
+    try {
+      const token = await this.accessToken(c);
+      const response = await fetch(this.api + path, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+        headers: { 'x-amz-access-token': token, Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw httpFailure(response.status, response.headers.get('retry-after'));
+      }
+      return await response.json().catch((e: unknown) => {
+        if (e instanceof SyntaxError) return invalid();
+        throw e;
+      });
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      throw new SyncError('NETWORK_UNAVAILABLE', 'transient');
+    }
+  }
+
+  /** READ-ONLY: seller listings (Listings Items API, searchListingsItems), one page. */
+  async listings(
+    c: Credentials,
+    opts: { pageSize: number; pageToken?: string | null },
+  ): Promise<AmazonPage> {
+    const q = new URLSearchParams({
+      marketplaceIds: c.marketplaceId ?? '',
+      includedData: 'summaries,offers,fulfillmentAvailability',
+      pageSize: String(opts.pageSize),
+    });
+    if (opts.pageToken) q.set('pageToken', opts.pageToken);
+    const body = await this.get(
+      c,
+      '/listings/2021-08-01/items/' +
+        encodeURIComponent(c.sellerId ?? '') +
+        '?' +
+        q.toString(),
+    );
+    return parseListings(body);
+  }
+
+  async testConnection(c: Credentials): Promise<ConnectionResult> {
+    try {
+      this.checkCredentials(c);
+      await this.get(c, '/sellers/v1/marketplaceParticipations');
+      return { ok: true };
+    } catch (e) {
+      const code = e instanceof SyncError ? e.code : '';
+      return {
+        ok: false,
+        code:
+          code === 'CHANNEL_AUTH_FAILED'
+            ? 'INVALID_CREDENTIALS'
+            : code === 'CHANNEL_FORBIDDEN'
+              ? 'FORBIDDEN'
+              : 'UNAVAILABLE',
+      };
+    }
+  }
+}

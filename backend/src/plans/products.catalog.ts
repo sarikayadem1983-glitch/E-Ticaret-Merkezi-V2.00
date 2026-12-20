@@ -94,7 +94,8 @@ export function seatLimits(
 ): SeatLimits {
   const fk = faturakesPlanFor(t.faturakesPlan)?.limits ?? null;
   if (!fk) return pazarvision;
-  if (!t.pazarvisionEnabled) return { companies: fk.companies, users: fk.users };
+  if (!t.pazarvisionEnabled)
+    return { companies: fk.companies, users: fk.users };
   return {
     companies: higher(pazarvision.companies, fk.companies),
     users: higher(pazarvision.users, fk.users),

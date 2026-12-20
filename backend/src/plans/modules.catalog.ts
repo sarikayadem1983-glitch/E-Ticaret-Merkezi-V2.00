@@ -10,6 +10,7 @@ export const MODULES = [
   'trendyol',
   'hepsiburada',
   'n11',
+  'amazon',
 ] as const;
 export type ModuleCode = (typeof MODULES)[number];
 
@@ -18,6 +19,7 @@ export const CHANNEL_MODULES: readonly ModuleCode[] = [
   'trendyol',
   'hepsiburada',
   'n11',
+  'amazon',
 ];
 
 export const MODULE_LABELS: Record<ModuleCode, string> = {
@@ -26,6 +28,7 @@ export const MODULE_LABELS: Record<ModuleCode, string> = {
   trendyol: 'Trendyol',
   hepsiburada: 'Hepsiburada',
   n11: 'n11',
+  amazon: 'Amazon',
 };
 
 /**
@@ -38,6 +41,7 @@ export const MODULE_PRICES_KURUS: Record<ModuleCode, number> = {
   trendyol: 14_900,
   hepsiburada: 14_900,
   n11: 14_900,
+  amazon: 14_900,
 };
 
 export const MODULE_STATUSES = [

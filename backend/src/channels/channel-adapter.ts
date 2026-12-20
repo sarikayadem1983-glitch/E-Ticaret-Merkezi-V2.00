@@ -124,6 +124,47 @@ export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = [
       },
     ],
   },
+  {
+    code: 'amazon',
+    name: 'Amazon',
+    credentialFields: [
+      {
+        key: 'lwaClientId',
+        label: 'LWA Client ID',
+        secret: true,
+        maxLength: 200,
+        pattern: /^[ -~]+$/,
+      },
+      {
+        key: 'lwaClientSecret',
+        label: 'LWA Client Secret',
+        secret: true,
+        maxLength: 256,
+        pattern: /^[ -~]+$/,
+      },
+      {
+        key: 'refreshToken',
+        label: 'Refresh token',
+        secret: true,
+        maxLength: 1000,
+        pattern: /^[ -~]+$/,
+      },
+      {
+        key: 'sellerId',
+        label: 'Satıcı ID (Seller ID)',
+        secret: true,
+        maxLength: 20,
+        pattern: /^[A-Z0-9]{8,20}$/,
+      },
+      {
+        key: 'marketplaceId',
+        label: 'Marketplace ID',
+        secret: true,
+        maxLength: 20,
+        pattern: /^[A-Z0-9]{8,20}$/,
+      },
+    ],
+  },
 ];
 
 export function channelDefinition(code: string): ChannelDefinition | undefined {

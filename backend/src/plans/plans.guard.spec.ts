@@ -22,6 +22,9 @@ describe('plan writes', () => {
       .filter((f) => /\.setPlan\(/.test(readFileSync(f, 'utf8')))
       .map((f) => relative(root, f).split(sep).join('/'))
       .sort();
-    expect(callers).toEqual(['plans/plans.service.ts', 'tenants/tenants.service.ts']);
+    expect(callers).toEqual([
+      'plans/plans.service.ts',
+      'tenants/tenants.service.ts',
+    ]);
   });
 });

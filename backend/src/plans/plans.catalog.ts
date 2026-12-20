@@ -35,7 +35,12 @@ export const PLANS = [
   {
     code: 'business',
     name: 'Kurumsal',
-    limits: { companies: null, channelAccounts: null, products: null, users: null },
+    limits: {
+      companies: null,
+      channelAccounts: null,
+      products: null,
+      users: null,
+    },
   },
 ] as const satisfies readonly Plan[];
 
@@ -48,5 +53,8 @@ export function isPlanCode(code: unknown): code is PlanCode {
 
 /** The plan for a stored code; an unknown or missing code falls back to the default (fail-closed). */
 export function planFor(code: string | null | undefined): Plan {
-  return PLANS.find((p) => p.code === code) ?? PLANS.find((p) => p.code === DEFAULT_PLAN)!;
+  return (
+    PLANS.find((p) => p.code === code) ??
+    PLANS.find((p) => p.code === DEFAULT_PLAN)!
+  );
 }
