@@ -889,6 +889,16 @@ export class ProductsService {
     );
   }
 
+  /** PH2: barcodes of variants (null when a variant has none). */
+  async barcodes(ids: string[]): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.repository.prisma.productVariant.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, barcode: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.barcode]));
+  }
+
   /** PH2: per-variant safety stock (units never offered to channels). */
   async safetyStocks(ids: string[]): Promise<Map<string, number>> {
     if (ids.length === 0) return new Map();
