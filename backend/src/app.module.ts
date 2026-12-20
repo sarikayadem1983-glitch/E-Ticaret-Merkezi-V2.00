@@ -10,6 +10,7 @@ import { AiAssistantModule } from './ai-assistant/ai-assistant.module.js';
 import { AiEngineModule } from './ai-engine/ai-engine.module.js';
 import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AutomationsModule } from './automations/automations.module.js';
+import { RuleEngineModule } from './rule-engine/rule-engine.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
@@ -52,6 +53,7 @@ import { PlatformModule } from './platform/platform.module.js';
     AuditModule,
     AuthModule,
     AutomationsModule,
+    RuleEngineModule,
     PlatformModule,
     CompaniesModule,
     CatalogModule,
