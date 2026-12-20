@@ -249,7 +249,7 @@ test.describe('unauthorized access and session expiry', () => {
       '/api/bff/auth/refresh',
       '/api/bff/auth/logout',
       '/api/bff/audit-logs',
-      '/api/bff/health',
+      '/api/bff/metrics',
       '/api/bff/companies/..%2Fauth%2Fme',
       '/api/bff/companies/not-a-uuid',
     ]) {
