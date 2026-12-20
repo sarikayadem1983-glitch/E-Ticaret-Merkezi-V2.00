@@ -33,3 +33,20 @@ describe('product bulk price math', () => {
     expect(newListPrice('50.00', { mode: 'set', amount: '0' })).toBeNull();
   });
 });
+
+describe('target-profit price (old portal "Fiyatları hedefe göre yaz")', () => {
+  it('sets price to purchase cost plus target percent of cost', async () => {
+    const { priceFromTarget } = await import('./product-bulk');
+    expect(priceFromTarget('100.00', '25')).toBe('125.00');
+    expect(priceFromTarget('80.00', '12.5')).toBe('90.00');
+    expect(priceFromTarget('0.05', '10')).toBe('0.06');
+  });
+
+  it('returns null without a valid cost or target', async () => {
+    const { priceFromTarget } = await import('./product-bulk');
+    expect(priceFromTarget(null, '25')).toBeNull();
+    expect(priceFromTarget('0', '25')).toBeNull();
+    expect(priceFromTarget('100.00', 'x')).toBeNull();
+    expect(priceFromTarget('100.00', '-100')).toBeNull();
+  });
+});

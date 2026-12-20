@@ -64,11 +64,20 @@ export function applyPercent(amount: string, pct: string): string | null {
   return next > 0 ? fromCents(next) : null;
 }
 
-export type PriceChange = { mode: 'set'; amount: string } | { mode: 'percent'; pct: string };
+/** Purchase cost plus a target percent of the cost; null without a valid cost. */
+export function priceFromTarget(cost: string | null, targetPct: string): string | null {
+  return cost === null ? null : applyPercent(cost, targetPct);
+}
+
+export type PriceChange =
+  | { mode: 'set'; amount: string }
+  | { mode: 'percent'; pct: string }
+  | { mode: 'target'; pct: string };
 
 /** The new list price of a variant, or null when it cannot be computed (kept as skipped). */
 export function newListPrice(current: string | null, change: PriceChange): string | null {
   if (change.mode === 'set') return toCents(change.amount) ? change.amount : null;
+  if (change.mode === 'target') return null;
   return current === null ? null : applyPercent(current, change.pct);
 }
 
@@ -79,7 +88,16 @@ export async function bulkSetPrice(products: Product[], change: PriceChange, onP
     ({ v }) => v.sku,
     async ({ p, v }) => {
       const list = v.prices.find((x) => x.channel === LIST_CHANNEL);
-      const amount = newListPrice(list?.amount ?? null, change);
+      let amount: string | null;
+      if (change.mode === 'target') {
+        const cost = await bff<{ data: { amount: string } | null }>(
+          `products/${p.id}/variants/${v.id}/cost`,
+        );
+        if (!cost.data) throw new Error('Alış maliyeti yok');
+        amount = priceFromTarget(cost.data.amount, change.pct);
+      } else {
+        amount = newListPrice(list?.amount ?? null, change);
+      }
       if (amount === null) throw new Error('Liste fiyatı yok veya hesaplanamadı');
       await bff(`products/${p.id}/variants/${v.id}/prices/${LIST_CHANNEL}`, {
         method: 'PUT',
