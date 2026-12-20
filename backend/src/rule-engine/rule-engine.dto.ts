@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -36,11 +39,17 @@ export class CreateRuleEngineRuleDto {
   @Max(1000)
   priority?: number;
 
-  /** Validated by validateRuleShape: field, operator, value. */
-  conditions!: unknown;
+  /** Shape checked by validateRuleShape: field, operator, value. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  conditions!: unknown[];
 
-  /** Validated by validateRuleShape: a known action type each. */
-  actions!: unknown;
+  /** Shape checked by validateRuleShape: a known action type each. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  actions!: unknown[];
 
   @IsOptional()
   @IsUUID()

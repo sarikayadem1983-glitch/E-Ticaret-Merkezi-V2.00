@@ -141,18 +141,24 @@ export class PickPackService {
             operatorId: user.sub,
             status: 'SCANNING',
             startedAt: new Date(),
-            items: {
-              create: targets.map((t) => ({
-                tenantId,
-                sku: t.sku,
-                barcode: t.barcode,
-                requiredQty: t.requiredQty,
-              })),
-            },
           },
-          select: { id: true, items: true },
+          select: { id: true },
         });
-        session = created;
+        await tx.packSessionItem.createMany({
+          data: targets.map((t) => ({
+            tenantId,
+            sessionId: created.id,
+            sku: t.sku,
+            barcode: t.barcode,
+            requiredQty: t.requiredQty,
+          })),
+        });
+        session = {
+          id: created.id,
+          items: await tx.packSessionItem.findMany({
+            where: { sessionId: created.id },
+          }),
+        };
         await this.orders.setPackStatus(order.id, 'PACKING', tx);
       }
       const hit = session.items.find((i) => i.barcode === code);

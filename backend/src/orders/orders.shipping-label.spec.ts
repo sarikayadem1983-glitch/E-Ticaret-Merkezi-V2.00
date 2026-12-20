@@ -30,8 +30,7 @@ function setup(
     denyRead?: boolean;
   } = {},
 ) {
-  const order =
-    opts.order === null ? null : { ...ORDER, ...opts.order };
+  const order = opts.order === null ? null : { ...ORDER, ...opts.order };
   const prisma = { order: { findFirst: vi.fn(() => Promise.resolve(order)) } };
   const access = {
     assertCompanyPermission: vi.fn(() =>
@@ -79,7 +78,11 @@ describe('OrdersService.shippingLabel (SHP-04)', () => {
       },
       items: [{ name: 'Şarj Cihazı 45W', quantity: 2 }],
     });
-    expect(t.customers.shippingForLabel).toHaveBeenCalledWith(t.user, 'cu1', 'o1');
+    expect(t.customers.shippingForLabel).toHaveBeenCalledWith(
+      t.user,
+      'cu1',
+      'o1',
+    );
   });
 
   it('404 for an unknown order; 403 without orders:read, before touching PII', async () => {

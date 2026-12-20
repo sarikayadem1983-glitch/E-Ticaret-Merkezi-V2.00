@@ -1064,6 +1064,12 @@ export class OrdersService {
     });
     if (!order) throw notFound();
     await this.assertPermission(user, order.companyId, WRITE);
+    if (order.packStatus === 'PACKED') {
+      throw new ConflictException({
+        code: 'ALREADY_PACKED',
+        message: 'Bu sipariş zaten paketlendi',
+      });
+    }
     if (!OrdersService.UNSHIPPED.includes(order.status as OrderStatus)) {
       throw new ConflictException({
         code: 'ORDER_NOT_PACKABLE',
