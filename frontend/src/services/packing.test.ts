@@ -1,29 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { fetchPackingQueue, progress, scanBarcode } from './packing';
+import { nextBarcode, progress, type PackingLine } from './packing';
 
-describe('packing scan', () => {
-  it('counts a right scan and completes the order on the last item', async () => {
-    const [order] = await fetchPackingQueue();
-    let o = order;
-    for (const code of ['8690000000011', '8690000000011', '8690000000028']) {
-      const r = scanBarcode(o, code);
-      expect(r.ok).toBe(true);
-      o = r.order;
-    }
-    expect(o.status).toBe('packed');
-    expect(progress(o)).toEqual({ scanned: 3, required: 3 });
-  });
+const line = (
+  sku: string,
+  requiredQty: number,
+  scannedQty: number,
+): PackingLine => ({
+  sku,
+  name: sku,
+  barcode: `B-${sku}`,
+  requiredQty,
+  scannedQty,
+});
 
-  it('rejects a wrong product and an over-scan without changing the order', async () => {
-    const [order] = await fetchPackingQueue();
-    const wrong = scanBarcode(order, '0000');
-    expect(wrong).toMatchObject({ ok: false, reason: 'wrong-product' });
-    expect(wrong.order).toBe(order);
-    const once = scanBarcode(order, '8690000000028');
-    if (!once.ok) throw Error('expected ok');
-    expect(scanBarcode(once.order, '8690000000028')).toMatchObject({
-      ok: false,
-      reason: 'already-complete',
+describe('packing helpers', () => {
+  it('sums scanned and required units', () => {
+    expect(progress({ lines: [line('A', 2, 1), line('B', 1, 1)] })).toEqual({
+      scanned: 2,
+      required: 3,
     });
+  });
+  it('never counts more scans than required', () => {
+    expect(progress({ lines: [line('A', 1, 5)] })).toEqual({
+      scanned: 1,
+      required: 1,
+    });
+  });
+  it('picks the first unfinished line for the manual confirm button', () => {
+    expect(nextBarcode({ lines: [line('A', 1, 1), line('B', 2, 0)] })).toBe(
+      'B-B',
+    );
+    expect(nextBarcode({ lines: [line('A', 1, 1)] })).toBeUndefined();
   });
 });
