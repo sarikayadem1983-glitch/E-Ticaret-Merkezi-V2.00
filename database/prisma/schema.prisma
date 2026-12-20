@@ -12,6 +12,8 @@ model Tenant {
   packSessions PackSession[]
   packSessionItems PackSessionItem[]
   ruleEngineRules RuleEngineRule[]
+  competitors Competitor[]
+  competitorSnapshots CompetitorSnapshot[]
   ruleEngineLogs RuleEngineLog[]
   id        String    @id @default(uuid()) @db.Uuid
   name      String
@@ -2086,4 +2088,40 @@ model RuleEngineLog {
   rule   RuleEngineRule @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Restrict)
 
   @@map("rule_engine_logs")
+}
+
+/// Manually watched competitor listing (no marketplace scraping).
+model Competitor {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  name      String    @db.VarChar(120)
+  store     String    @db.VarChar(120)
+  url       String?   @db.VarChar(500)
+  createdBy String?   @map("created_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  snapshots CompetitorSnapshot[]
+
+  @@unique([tenantId, id])
+  @@map("competitors")
+}
+
+/// Append-only price/stock readings: tm_app may only SELECT and INSERT.
+model CompetitorSnapshot {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  competitorId String   @map("competitor_id") @db.Uuid
+  capturedAt   DateTime @map("captured_at") @db.Timestamptz
+  price        Decimal? @db.Decimal(12, 2)
+  stockQty     Int?     @map("stock_qty")
+  createdBy    String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  competitor Competitor @relation(fields: [tenantId, competitorId], references: [tenantId, id], onDelete: Restrict)
+
+  @@map("competitor_snapshots")
 }

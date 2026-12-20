@@ -237,6 +237,11 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^pickpack\/queue$/, query: ['company_id', 'limit'] },
   { method: 'POST', path: /^pickpack\/scan$/, body: true },
   { method: 'GET', path: /^warehouse\/atp$/, query: ['page', 'per_page', 'company_id'] },
+  // Manual competitor tracking (products:read / products:write, checked by the backend).
+  { method: 'GET', path: /^competitors$/ },
+  { method: 'POST', path: /^competitors$/, body: true },
+  { method: 'POST', path: new RegExp(`^competitors/${UUID}/snapshots$`), body: true },
+  { method: 'DELETE', path: new RegExp(`^competitors/${UUID}$`) },
   { method: 'GET', path: /^rules$/ },
   { method: 'POST', path: /^rules$/, body: true },
   { method: 'POST', path: /^rules\/simulate$/ },
