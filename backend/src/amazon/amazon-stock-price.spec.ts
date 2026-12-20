@@ -14,7 +14,7 @@ const credentials = {
   lwaClientSecret: 'secret-' + randomUUID(),
   refreshToken: 'Atzr|' + randomUUID(),
   sellerId: 'A1B2C3D4E5F6',
-  marketplaceId: 'A33AVAQ2FFQ1',
+  marketplaceId: 'A33AVAJ2PDY3EV',
 };
 const patches: { url: string; body: unknown }[] = [];
 let patchStatus = 'ACCEPTED';
@@ -126,6 +126,16 @@ it('updates one listing with the product type read from Amazon', async () => {
       },
     ],
   });
+});
+
+it('refuses to write prices on a marketplace without a known currency', async () => {
+  await expect(
+    adapter.updateListing(
+      { ...credentials, marketplaceId: 'ATVPDKIKX0DER' },
+      { sku: 'SKU-A', quantity: 1, price: 1 },
+    ),
+  ).rejects.toMatchObject({ code: 'MARKETPLACE_NOT_SUPPORTED' });
+  expect(patches).toHaveLength(0);
 });
 
 it('reports INVALID, unknown SKUs and bad input', async () => {
