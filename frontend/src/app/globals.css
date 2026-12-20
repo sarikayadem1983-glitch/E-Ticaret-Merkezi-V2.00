@@ -8,8 +8,9 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-heading: var(--font-jakarta), var(--font-inter), sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,51 +56,73 @@
 }
 
 :root {
-  /* Kurumsal renkler */
-  --brand-navy: #142c50;
-  --brand-navy-700: #0e2140;
-  --brand-navy-50: #eef2f8;
-  --brand-orange: #f47b20;
-  --brand-orange-600: #d9661a;
-  --brand-orange-50: #fef3ea;
+  /* V2.0 tasarım sistemi */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --border-default: #e2e8f0;
+  --border-table: #edf1f7;
+  --text-primary: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --accent-orange: #f97316;
+  --accent-orange-hover: #ea580c;
+  --accent-orange-soft: #fff7ed;
+  --finance-green: #10b981;
+  --finance-green-dark: #059669;
+  --finance-green-soft: #ecfdf5;
+  --finance-green-text: #047857;
+  --warn-amber: #f59e0b;
+  --warn-amber-soft: #fffbeb;
+  --warn-amber-text: #b45309;
+  --danger-red: #ef4444;
+  --danger-red-dark: #dc2626;
+  --danger-red-soft: #fef2f2;
+  --ai-indigo: #6366f1;
+  --ai-indigo-soft: #eef2ff;
+  --ai-indigo-text: #4338ca;
+
+  /* Eski sınıf adları yeni paleti gösterir; sayfalar bozulmadan yeni görünüme geçer. */
+  --brand-navy: #0f172a;
+  --brand-navy-700: #020617;
+  --brand-navy-50: #f1f5f9;
+  --brand-orange: #f97316;
+  --brand-orange-600: #ea580c;
+  --brand-orange-50: #fff7ed;
   --brand-white: #ffffff;
 
-  --background: #f6f8fb;
-  --foreground: #142c50;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #142c50;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #142c50;
-  /* Navy is the primary action colour: white text on it passes WCAG AA. */
-  --primary: #142c50;
+  --popover-foreground: #0f172a;
+  --primary: #f97316;
   --primary-foreground: #ffffff;
-  /* Orange is the accent. Text on orange is navy: white on #F47B20 fails AA contrast. */
-  --accent: #f47b20;
-  --accent-foreground: #142c50;
-  --secondary: #eef2f8;
-  --secondary-foreground: #142c50;
-  --muted: #eef2f8;
-  --muted-foreground: #556179;
-  --destructive: #c62828;
-  --border: #dde3ec;
-  --input: #cfd7e3;
-  --ring: #f47b20;
-  --chart-1: #142c50;
-  --chart-2: #f47b20;
-  --chart-3: #4a6fa5;
-  --chart-4: #f9b27a;
-  --chart-5: #8a9bb8;
+  --accent: #fff7ed;
+  --accent-foreground: #ea580c;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --destructive: #dc2626;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #f97316;
+  --chart-1: #f97316;
+  --chart-2: #10b981;
+  --chart-3: #6366f1;
+  --chart-4: #f59e0b;
+  --chart-5: #64748b;
   --radius: 0.625rem;
-  --sidebar: #142c50;
-  --sidebar-foreground: #dbe3f0;
-  --sidebar-primary: #f47b20;
-  --sidebar-primary-foreground: #142c50;
-  --sidebar-accent: #1d3a66;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #24426f;
-  --sidebar-ring: #f47b20;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #fff7ed;
+  --sidebar-primary-foreground: #ea580c;
+  --sidebar-accent: #f8fafc;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #f97316;
 }
-
 
 @layer base {
   * {
@@ -111,4 +134,69 @@
   html {
     @apply font-sans;
   }
+}
+
+@layer components {
+  .saas-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .ops-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .ops-table th {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #edf1f7;
+    padding: 10px 12px;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .ops-table td {
+    font-size: 13.5px;
+    color: #334155;
+    border-bottom: 1px solid #edf1f7;
+    border-right: 1px solid #edf1f7;
+    padding: 10px 12px;
+    vertical-align: middle;
+  }
+  .ops-table tbody tr:hover td {
+    background: #f8fafc;
+  }
+  .ops-table tr.kbd-active-row td,
+  .kbd-active-row {
+    background-color: #fff7ed !important;
+  }
+  .kbd-active-row {
+    outline: 2px solid #f97316;
+    outline-offset: -2px;
+  }
+  .drawer-panel {
+    max-width: 28rem;
+    box-shadow: -8px 0 28px rgba(15, 23, 42, 0.09);
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .font-display {
+    font-family: var(--font-jakarta), var(--font-inter), sans-serif;
+  }
+}
+
+@keyframes flash-red {
+  0% { background-color: rgba(239, 68, 68, 0.35); }
+  100% { background-color: transparent; }
+}
+.flash-red {
+  animation: flash-red 0.45s ease-out;
 }

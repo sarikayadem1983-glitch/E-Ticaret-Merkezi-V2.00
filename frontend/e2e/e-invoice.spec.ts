@@ -14,7 +14,7 @@ test.describe('e-Fatura (FKC-02)', () => {
     // Menu entry for einvoice:manage (owner has '*').
     await page.goto('/dashboard');
     await expect(
-      page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'e-Fatura', exact: true }),
+      page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Ön Muhasebe & Fatura', exact: true }),
     ).toBeVisible();
 
     await page.goto(`/companies/${companyId}/e-invoice`);
