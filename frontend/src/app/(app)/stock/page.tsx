@@ -284,7 +284,7 @@ export default function StockPage() {
           />
         ) : (
           <>
-            <Table className="hidden md:table">
+            <Table className="ops-table hidden md:table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Ürün</TableHead>
@@ -311,7 +311,9 @@ export default function StockPage() {
                       {l.reserved || "—"}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
-                      <span className="inline-flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-2 ${isLow(l) ? "text-[var(--danger-red-dark)]" : ""}`}
+                      >
                         {isLow(l) && <LowBadge />}
                         {l.available}
                       </span>
