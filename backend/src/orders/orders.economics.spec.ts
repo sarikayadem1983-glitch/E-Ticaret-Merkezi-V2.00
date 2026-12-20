@@ -6,7 +6,10 @@ const min = (m: number) => new Date(NOW.getTime() + m * 60_000);
 const user = { sub: 'u1' } as never;
 
 function build(prisma: Record<string, unknown>, scope: string[] | null = null) {
-  const access = { companyScope: vi.fn().mockResolvedValue(scope) };
+  const access = {
+    companyScope: vi.fn().mockResolvedValue(scope),
+    assertCompanyPermission: vi.fn().mockResolvedValue(undefined),
+  };
   return new OrdersService(
     prisma as never,
     access as never,
@@ -72,13 +75,11 @@ describe('OrdersService PH2-03', () => {
 
   it('setEconomics stores the numbers and flags a loss', async () => {
     const update = vi.fn();
-    const findFirst = vi
-      .fn()
-      .mockResolvedValue({
-        status: 'created',
-        slaDeadline: null,
-        exceptionType: null,
-      });
+    const findFirst = vi.fn().mockResolvedValue({
+      status: 'created',
+      slaDeadline: null,
+      exceptionType: null,
+    });
     const svc = build({ order: { findFirst, update } });
     const r = await svc.setEconomics('o1', {
       netProfit: '-3.20',
@@ -97,13 +98,11 @@ describe('OrdersService PH2-03', () => {
     const update = vi.fn();
     const stale = build({
       order: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({
-            status: 'created',
-            slaDeadline: null,
-            exceptionType: 'LOSS_ORDER',
-          }),
+        findFirst: vi.fn().mockResolvedValue({
+          status: 'created',
+          slaDeadline: null,
+          exceptionType: 'LOSS_ORDER',
+        }),
         update,
       },
     });
@@ -121,13 +120,11 @@ describe('OrdersService PH2-03', () => {
     const update2 = vi.fn();
     const manual = build({
       order: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({
-            status: 'created',
-            slaDeadline: null,
-            exceptionType: 'STOCK_CONFLICT',
-          }),
+        findFirst: vi.fn().mockResolvedValue({
+          status: 'created',
+          slaDeadline: null,
+          exceptionType: 'STOCK_CONFLICT',
+        }),
         update: update2,
       },
     });
@@ -155,13 +152,11 @@ describe('OrdersService PH2-03', () => {
     expect(update).not.toHaveBeenCalled();
     const shipped = build({
       order: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({
-            status: 'shipped',
-            slaDeadline: min(-60),
-            exceptionType: null,
-          }),
+        findFirst: vi.fn().mockResolvedValue({
+          status: 'shipped',
+          slaDeadline: min(-60),
+          exceptionType: null,
+        }),
         update,
       },
     });
@@ -174,5 +169,25 @@ describe('OrdersService PH2-03', () => {
         })
       ).exceptionType,
     ).toBeNull();
+  });
+});
+
+describe('OrdersService.packableOrder', () => {
+  it('refuses an order that is already PACKED and one that has shipped', async () => {
+    const mk = (row: unknown) =>
+      build({ order: { findFirst: vi.fn().mockResolvedValue(row) } });
+    const base = { id: 'o', companyId: 'c1', items: [] };
+    await expect(
+      mk({ ...base, status: 'created', packStatus: 'PACKED' }).packableOrder(
+        user,
+        'o',
+      ),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_PACKED' } });
+    await expect(
+      mk({ ...base, status: 'shipped', packStatus: 'PENDING' }).packableOrder(
+        user,
+        'o',
+      ),
+    ).rejects.toMatchObject({ response: { code: 'ORDER_NOT_PACKABLE' } });
   });
 });

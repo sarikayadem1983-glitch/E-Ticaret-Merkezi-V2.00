@@ -43,8 +43,7 @@ function build(
   return { svc, rule, audit, access, orders };
 }
 
-const run = <T>(fn: () => Promise<T>) =>
-  TenantContext.run(TENANT, fn);
+const run = <T>(fn: () => Promise<T>) => TenantContext.run(TENANT, fn);
 
 const dto = {
   name: 'Düşük marj',
