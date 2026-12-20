@@ -23,6 +23,27 @@ export interface AmazonStockPriceItem {
   price: number;
 }
 export type AmazonUpdateResult = 'ACCEPTED' | 'INVALID' | 'SKIPPED_UNKNOWN';
+export interface AmazonOrderLine {
+  externalLineId: string;
+  sku: string;
+  name: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+}
+export interface AmazonOrder {
+  amazonOrderId: string;
+  /** Amazon OrderStatus as sent (Unshipped, Shipped, Canceled ...). */
+  status: string;
+  orderedAt: Date;
+  currency: string;
+}
+export interface AmazonOrderPage {
+  orders: AmazonOrder[];
+  /** Rows in the response, usable or not. */
+  count: number;
+  nextToken: string | null;
+}
 export interface AmazonPage {
   items: AmazonListing[];
   /** Rows in the response, usable or not. */
@@ -283,6 +304,101 @@ export class AmazonAdapter implements ChannelAdapter {
     return patched.status === 200 && status === 'ACCEPTED'
       ? 'ACCEPTED'
       : 'INVALID';
+  }
+
+  /**
+   * READ-ONLY: orders created after `createdAfter` (Orders API v0). No buyer or
+   * address data is requested (restricted PII needs a Restricted Data Token and
+   * is not used).
+   */
+  async listOrders(
+    c: Credentials,
+    opts: { createdAfter: Date; nextToken?: string | null },
+  ): Promise<AmazonOrderPage> {
+    const q = new URLSearchParams(
+      opts.nextToken
+        ? { NextToken: opts.nextToken }
+        : {
+            MarketplaceIds: c.marketplaceId ?? '',
+            CreatedAfter: opts.createdAfter.toISOString(),
+            MaxResultsPerPage: '50',
+          },
+    );
+    const body = await this.get(c, '/orders/v0/orders?' + q.toString());
+    const payload = record(body) && record(body.payload) ? body.payload : null;
+    if (!payload || !Array.isArray(payload.Orders)) return invalid();
+    const orders = payload.Orders.flatMap((row: unknown): AmazonOrder[] => {
+      if (!record(row)) return [];
+      const id = text(row.AmazonOrderId);
+      const date = new Date(text(row.PurchaseDate));
+      const total = record(row.OrderTotal) ? row.OrderTotal : null;
+      const currency = total ? text(total.CurrencyCode).toUpperCase() : 'TRY';
+      if (
+        !/^\d{3}-\d{7}-\d{7}$/.test(id) ||
+        Number.isNaN(date.getTime()) ||
+        !/^[A-Z]{3}$/.test(currency)
+      )
+        return [];
+      return [
+        {
+          amazonOrderId: id,
+          status: text(row.OrderStatus),
+          orderedAt: date,
+          currency,
+        },
+      ];
+    });
+    const next = text(payload.NextToken);
+    return {
+      orders,
+      count: payload.Orders.length,
+      nextToken: next && next.length <= 2000 ? next : null,
+    };
+  }
+
+  /** READ-ONLY: line items of one order; null when any line is unusable. */
+  async orderItems(
+    c: Credentials,
+    amazonOrderId: string,
+  ): Promise<AmazonOrderLine[] | null> {
+    if (!/^\d{3}-\d{7}-\d{7}$/.test(amazonOrderId))
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    const body = await this.get(
+      c,
+      '/orders/v0/orders/' + amazonOrderId + '/orderItems',
+    );
+    const payload = record(body) && record(body.payload) ? body.payload : null;
+    if (!payload || !Array.isArray(payload.OrderItems)) return invalid();
+    const lines: AmazonOrderLine[] = [];
+    for (const row of payload.OrderItems) {
+      if (!record(row)) return null;
+      const id = text(row.OrderItemId);
+      const sku = text(row.SellerSKU);
+      const qty = row.QuantityOrdered;
+      const price = record(row.ItemPrice) ? Number(row.ItemPrice.Amount) : NaN;
+      if (
+        !/^[\w-]{1,64}$/.test(id) ||
+        !SKU.test(sku) ||
+        typeof qty !== 'number' ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 10_000 ||
+        !Number.isFinite(price) ||
+        price < 0 ||
+        price > 1e9
+      )
+        return null;
+      const total = Math.round(price * 100);
+      lines.push({
+        externalLineId: id,
+        sku,
+        name: text(row.Title).slice(0, 300) || sku,
+        quantity: qty,
+        unitPrice: (Math.round(total / qty) / 100).toFixed(2),
+        lineTotal: (total / 100).toFixed(2),
+      });
+    }
+    return lines.length > 0 && lines.length <= 500 ? lines : null;
   }
 
   /** READ-ONLY: seller listings (Listings Items API, searchListingsItems), one page. */
