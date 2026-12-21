@@ -12,6 +12,7 @@ import {
   FileText,
   MoreHorizontal,
   Package,
+  PackageCheck,
   Plus,
   Printer,
   Receipt,
@@ -80,6 +81,7 @@ import {
   runSequential,
   saveCargoLabel,
 } from '@/lib/order-actions';
+import { sendToPack, sendToPackMessage } from '@/services/packing';
 import { channelName, formatDateTime, ORDER_STATUS_LABEL } from '@/lib/orders';
 import type { Order } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -862,6 +864,23 @@ function OrdersView() {
             >
               <Printer className="size-4" aria-hidden /> Etiket oluştur / yazdır
             </Button>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy !== null}
+                onClick={() => {
+                  void sendToPack(chosen.map((o) => o.id))
+                    .then((r) => {
+                      toast.success(sendToPackMessage(r));
+                      void list.refetch();
+                    })
+                    .catch((e: unknown) => toast.error(errorMessage(e)));
+                }}
+              >
+                <PackageCheck className="size-4" aria-hidden /> Paketlemeye gönder
+              </Button>
+            )}
             {busy && (
               <span className="text-sm" role="status">
                 {ACTION_TEXT[busy.kind].title}: {busy.done}/{busy.total}

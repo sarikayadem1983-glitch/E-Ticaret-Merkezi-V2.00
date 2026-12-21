@@ -205,3 +205,12 @@ export class ChangeStatusDto {
   @IsIn(ORDER_STATUSES)
   status: OrderStatus;
 }
+
+/** PH2: orders the user sends to the packing desk in one click (max 100). */
+export class BulkSendToPackDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  orderIds!: string[];
+}

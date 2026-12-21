@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   consolidatePicking,
   nextBarcode,
+  sendToPackMessage,
   progress,
   type PackingLine,
   type PackingOrder,
@@ -65,5 +66,17 @@ describe('consolidatePicking', () => {
       ['A', 3, ['o1', 'o2']],
       ['B', 2, ['o1']],
     ]);
+  });
+});
+
+describe('sendToPackMessage', () => {
+  it('reports queued and skipped counts', () => {
+    expect(sendToPackMessage({ queued: 3, skipped: 0 })).toBe(
+      '3 sipariş paketleme kuyruğuna alındı.',
+    );
+    expect(sendToPackMessage({ queued: 2, skipped: 1 })).toBe(
+      '2 sipariş paketleme kuyruğuna alındı, 1 sipariş atlandı.',
+    );
+    expect(sendToPackMessage({ queued: 0, skipped: 2 })).toMatch(/hiçbiri/);
   });
 });

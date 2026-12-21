@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   Logger,
@@ -1077,6 +1078,45 @@ export class OrdersService {
       });
     }
     return order;
+  }
+
+  /**
+   * PH2: queues orders for the packing desk (PENDING -> IN_QUEUE). Only local state changes:
+   * nothing is sent to a marketplace, carrier or e-invoice provider. Orders of a company the
+   * member cannot write, shipped or already queued/packed orders are reported as skipped.
+   */
+  async sendToPack(user: AuthUser, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = await this.prisma.order.findMany({
+      where: { id: { in: unique } },
+      select: { id: true, companyId: true, status: true, packStatus: true },
+    });
+    const writable = new Map<string, boolean>();
+    for (const companyId of new Set(rows.map((r) => r.companyId))) {
+      try {
+        await this.assertPermission(user, companyId, WRITE);
+        writable.set(companyId, true);
+      } catch (error) {
+        if (error instanceof NotFoundException || error instanceof ForbiddenException) {
+          writable.set(companyId, false);
+        } else throw error;
+      }
+    }
+    const queueable = rows
+      .filter(
+        (r) =>
+          writable.get(r.companyId) === true &&
+          r.packStatus === 'PENDING' &&
+          OrdersService.UNSHIPPED.includes(r.status),
+      )
+      .map((r) => r.id);
+    if (queueable.length > 0) {
+      await this.prisma.order.updateMany({
+        where: { id: { in: queueable }, packStatus: 'PENDING' },
+        data: { packStatus: 'IN_QUEUE' },
+      });
+    }
+    return { queued: queueable.length, skipped: unique.length - queueable.length };
   }
 
   /** PH2: moves the pack status of an order; `tx` joins the caller's transaction. */
