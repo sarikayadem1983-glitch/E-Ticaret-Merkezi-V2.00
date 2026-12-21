@@ -95,10 +95,11 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        href: '/ai-assistant',
+        href: '/buybox',
         label: 'AI Mağaza & Buybox',
         icon: 'Store',
         badge: 'ai',
+        children: [{ href: '/ai-assistant', label: 'AI Asistan' }],
       },
       { href: '/competitors', label: 'AI Rakip Satış Takibi', icon: 'Radar' },
       { href: '/campaigns', label: 'Kampanya Yönetimi', icon: 'Tag' },
@@ -108,10 +109,11 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'MÜŞTERİ & İTİBAR',
     items: [
       {
-        href: '/customers',
+        href: '/qa-reviews',
         label: 'Soru-Cevap & Yorumlar',
         icon: 'MessageSquareText',
         badge: 'questions',
+        children: [{ href: '/customers', label: 'Müşteriler' }],
       },
     ],
   },
