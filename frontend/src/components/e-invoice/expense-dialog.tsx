@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -13,41 +13,62 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { errorMessage } from "@/lib/api";
+} from '@/components/ui/dialog';
+import { errorMessage } from '@/lib/api';
 import {
+  CATEGORY_LABEL,
   LEDGER_KEY,
-  addLedgerEntry,
+  TYPE_LABEL,
+  createLedgerEntry,
   fetchLedger,
+  normalizeCategory,
+  parseAmount,
+  removeLedgerEntry,
+  type LedgerCategory,
   type LedgerType,
-} from "@/services/ledger";
+} from '@/services/ledger';
 
 const field =
-  "h-9 w-full rounded-lg border border-[var(--border-default)] px-3 text-[13px]";
+  'h-9 w-full rounded-lg border border-[var(--border-default)] px-3 text-[13px]';
 const tl = (n: number) =>
-  new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(
-    n,
-  );
+  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n);
 
-/** "Yeni Fatura / Gider Ekle" modalı ve son elle kayıtlar (örnek veri). */
+/** "Yeni Fatura / Gider Ekle" modalı, elle girilen kayıtlar ve iade dönen kargo bedeli toplamı. */
 export function ExpenseDialog() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [desc, setDesc] = useState("");
-  const [type, setType] = useState<LedgerType>("Gider");
-  const [amount, setAmount] = useState("");
+  const [desc, setDesc] = useState('');
+  const [type, setType] = useState<LedgerType>('EXPENSE');
+  const [category, setCategory] = useState<LedgerCategory>('GENERAL');
+  const [amount, setAmount] = useState('');
+  const [orderRef, setOrderRef] = useState('');
   const list = useQuery({ queryKey: LEDGER_KEY, queryFn: fetchLedger });
+  const refresh = () => qc.invalidateQueries({ queryKey: LEDGER_KEY });
+
   const add = useMutation({
-    mutationFn: addLedgerEntry,
+    mutationFn: createLedgerEntry,
     onSuccess: () => {
-      toast.success("Kayıt eklendi (örnek: muhasebeye gönderilmedi)");
+      toast.success('Kayıt eklendi');
       setOpen(false);
-      setDesc("");
-      setAmount("");
-      void qc.invalidateQueries({ queryKey: LEDGER_KEY });
+      setDesc('');
+      setAmount('');
+      setOrderRef('');
+      setCategory('GENERAL');
+      void refresh();
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const remove = useMutation({
+    mutationFn: removeLedgerEntry,
+    onSuccess: () => {
+      toast.success('Kayıt silindi');
+      void refresh();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const entries = list.data?.data ?? [];
+  const returnTotal = list.data?.returnShippingTotal ?? 0;
 
   return (
     <>
@@ -62,18 +83,25 @@ export function ExpenseDialog() {
           <DialogHeader>
             <DialogTitle>Yeni Fatura / Gider Kaydı</DialogTitle>
             <DialogDescription>
-              Örnek veri: kayıt yalnız bu oturumda tutulur, Faz 2&apos;de
-              muhasebe entegrasyonuna bağlanacak.
+              Kayıt bu sistemde tutulur; BizimHesap veya başka bir muhasebe
+              sistemine gönderilmez.
             </DialogDescription>
           </DialogHeader>
           <form
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
+              const value = parseAmount(amount);
+              if (value === null) {
+                toast.error("Tutar 0'dan büyük bir sayı olmalı");
+                return;
+              }
               add.mutate({
-                desc,
+                description: desc.trim(),
                 type,
-                amount: Number(amount.replace(",", ".")),
+                category: normalizeCategory(type, category),
+                amount: value,
+                ...(orderRef.trim() ? { orderRef: orderRef.trim() } : {}),
               });
             }}
           >
@@ -81,6 +109,8 @@ export function ExpenseDialog() {
               Cari / Açıklama
               <input
                 required
+                minLength={2}
+                maxLength={200}
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 placeholder="Örn: Koli & Ambalaj Tedarik Faturası"
@@ -92,11 +122,15 @@ export function ExpenseDialog() {
                 Tür
                 <select
                   value={type}
-                  onChange={(e) => setType(e.target.value as LedgerType)}
+                  onChange={(e) => {
+                    const next = e.target.value as LedgerType;
+                    setType(next);
+                    setCategory((c) => normalizeCategory(next, c));
+                  }}
                   className={`${field} mt-1`}
                 >
-                  <option value="Gider">Gider</option>
-                  <option value="Gelir">Gelir</option>
+                  <option value="EXPENSE">{TYPE_LABEL.EXPENSE}</option>
+                  <option value="INCOME">{TYPE_LABEL.INCOME}</option>
                 </select>
               </label>
               <label className="block text-xs font-semibold text-slate-700">
@@ -111,12 +145,31 @@ export function ExpenseDialog() {
                 />
               </label>
             </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
+            <label className="block text-xs font-semibold text-slate-700">
+              Kategori
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as LedgerCategory)}
+                className={`${field} mt-1`}
               >
+                <option value="GENERAL">{CATEGORY_LABEL.GENERAL}</option>
+                <option value="RETURN_SHIPPING" disabled={type === 'INCOME'}>
+                  {CATEGORY_LABEL.RETURN_SHIPPING}
+                </option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Sipariş no (isteğe bağlı)
+              <input
+                maxLength={60}
+                value={orderRef}
+                onChange={(e) => setOrderRef(e.target.value)}
+                placeholder="Örn: TY-904821"
+                className={`${field} mt-1`}
+              />
+            </label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 İptal
               </Button>
               <Button type="submit" disabled={add.isPending}>
@@ -126,28 +179,73 @@ export function ExpenseDialog() {
           </form>
         </DialogContent>
       </Dialog>
-      {(list.data?.length ?? 0) > 0 && (
+      {entries.length > 0 && (
         <div className="saas-card mt-4 overflow-hidden">
-          <div className="border-b border-[var(--border-default)] px-4 py-2 text-xs font-semibold text-slate-600">
-            Elle girilen kayıtlar (örnek)
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] px-4 py-2 text-xs">
+            <span className="font-semibold text-slate-600">Elle girilen kayıtlar</span>
+            <span className="text-slate-500">
+              İade dönen kargo bedeli (toplam):{' '}
+              <strong className="tabular-nums text-[var(--danger-red)]">
+                {tl(returnTotal)}
+              </strong>
+            </span>
           </div>
-          <table className="ops-table">
-            <tbody>
-              {list.data!.map((e) => (
-                <tr key={e.id}>
-                  <td className="tabular-nums">{e.date}</td>
-                  <td>{e.desc}</td>
-                  <td className="text-center">{e.type}</td>
-                  <td
-                    className={`text-right font-bold tabular-nums ${e.type === "Gelir" ? "text-[var(--finance-green-dark)]" : "text-[var(--danger-red)]"}`}
-                  >
-                    {e.type === "Gider" ? "−" : ""}
-                    {tl(e.amount)}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th className="text-left">Tarih</th>
+                  <th className="text-left">Açıklama</th>
+                  <th className="text-center">Tür / Kategori</th>
+                  <th className="text-right">Tutar</th>
+                  <th className="w-10" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {entries.map((e) => (
+                  <tr key={e.id}>
+                    <td className="tabular-nums">{e.entryDate}</td>
+                    <td>
+                      {e.description}
+                      {e.orderRef && (
+                        <span className="ml-2 font-mono text-[11px] text-slate-400">
+                          #{e.orderRef}
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-center">
+                      {TYPE_LABEL[e.type]}
+                      {e.category === 'RETURN_SHIPPING' && (
+                        <span className="ml-1.5 rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--warn-amber-text)]">
+                          {CATEGORY_LABEL.RETURN_SHIPPING}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={`text-right font-bold tabular-nums ${e.type === 'INCOME' ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red)]'}`}
+                    >
+                      {e.type === 'EXPENSE' ? '−' : ''}
+                      {tl(e.amount)}
+                    </td>
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        aria-label="Kaydı sil"
+                        disabled={remove.isPending}
+                        onClick={() => {
+                          if (window.confirm('Bu kayıt silinsin mi?'))
+                            remove.mutate(e.id);
+                        }}
+                        className="text-slate-400 hover:text-[var(--danger-red)]"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </>

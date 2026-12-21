@@ -14,6 +14,7 @@ model Tenant {
   ruleEngineRules RuleEngineRule[]
   competitors Competitor[]
   competitorSnapshots CompetitorSnapshot[]
+  ledgerEntries LedgerEntry[]
   ruleEngineLogs RuleEngineLog[]
   id        String    @id @default(uuid()) @db.Uuid
   name      String
@@ -2124,4 +2125,29 @@ model CompetitorSnapshot {
   competitor Competitor @relation(fields: [tenantId, competitorId], references: [tenantId, id], onDelete: Restrict)
 
   @@map("competitor_snapshots")
+}
+
+/// Manually entered income/expense lines of the pre-accounting page. No accounting system is called.
+/// tm_app may SELECT, INSERT and UPDATE (soft delete); rows are never hard-deleted.
+model LedgerEntry {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  entryDate   DateTime  @map("entry_date") @db.Date
+  description String    @db.VarChar(200)
+  /// INCOME | EXPENSE
+  type        String    @db.VarChar(10)
+  /// GENERAL | RETURN_SHIPPING ("İade dönen kargo bedeli", expense only)
+  category    String    @default("GENERAL") @db.VarChar(20)
+  /// Optional order number the line refers to (typed by the member, not a foreign key).
+  orderRef    String?   @map("order_ref") @db.VarChar(60)
+  amount      Decimal   @db.Decimal(12, 2)
+  createdBy   String?   @map("created_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, entryDate(sort: Desc)], map: "ledger_entries_tenant_date_idx")
+  @@map("ledger_entries")
 }
