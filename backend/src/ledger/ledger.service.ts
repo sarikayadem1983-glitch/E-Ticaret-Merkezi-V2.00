@@ -15,7 +15,6 @@ import { TenantContext } from '../tenancy/tenant-context.js';
 import type { CreateLedgerEntryDto } from './ledger.dto.js';
 import {
   checkLedgerLine,
-  sumReturnShipping,
   type LedgerCategory,
   type LedgerType,
 } from './ledger-rules.js';
@@ -69,15 +68,27 @@ export class LedgerService {
       });
   }
 
-  /** Newest first. `returnShippingTotal` covers the listed window only. */
+  /** Newest first. `returnShippingTotal` covers ALL active return-shipping expenses, not just the listed window. */
   async list() {
-    const rows = await this.prisma.ledgerEntry.findMany({
-      where: { deletedAt: null },
-      orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
-      take: LIST_LIMIT,
-    });
-    const data = rows.map(view);
-    return { data, returnShippingTotal: sumReturnShipping(data) };
+    const [rows, sum] = await Promise.all([
+      this.prisma.ledgerEntry.findMany({
+        where: { deletedAt: null },
+        orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        take: LIST_LIMIT,
+      }),
+      this.prisma.ledgerEntry.aggregate({
+        where: {
+          deletedAt: null,
+          category: 'RETURN_SHIPPING',
+          type: 'EXPENSE',
+        },
+        _sum: { amount: true },
+      }),
+    ]);
+    return {
+      data: rows.map(view),
+      returnShippingTotal: Number(sum._sum.amount?.toString() ?? 0),
+    };
   }
 
   async create(user: AuthUser, dto: CreateLedgerEntryDto) {
@@ -90,7 +101,10 @@ export class LedgerService {
       now,
     );
     if (!check.ok)
-      throw new BadRequestException({ code: check.code, message: check.message });
+      throw new BadRequestException({
+        code: check.code,
+        message: check.message,
+      });
     const tenantId = TenantContext.requireTenantId();
     const row = await this.prisma.$transaction(async (tx) => {
       const used = await tx.ledgerEntry.count({ where: { deletedAt: null } });

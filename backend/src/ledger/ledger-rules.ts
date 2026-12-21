@@ -11,8 +11,7 @@ export const MAX_AMOUNT = 99_999_999.99;
 export const MAX_BACKDATE_DAYS = 366;
 
 export type LedgerCheck =
-  | { ok: true }
-  | { ok: false; code: string; message: string };
+  { ok: true } | { ok: false; code: string; message: string };
 
 export function checkLedgerLine(
   input: {
