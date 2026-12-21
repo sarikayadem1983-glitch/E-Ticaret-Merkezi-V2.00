@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { NativeSelect } from '@/components/catalog/common';
 import { InvoiceStateBadge } from '@/components/e-invoice/common';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { ExpenseDialog } from '@/components/e-invoice/expense-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -382,14 +383,17 @@ function EInvoicesView() {
         title="e-Fatura"
         description="Faturası kesilmemiş siparişler, taslaklar ve kesilen faturalar"
         actions={
-          companyId && (
+          <>
+            <ExpenseDialog />
+            {companyId && (
             <Button asChild variant="outline">
               <Link href={`/companies/${companyId}/e-invoice`}>
                 <Settings className="size-4" aria-hidden />
                 Entegratör ayarları
               </Link>
             </Button>
-          )
+            )}
+          </>
         }
       />
       {companies.isError ? (
