@@ -18,6 +18,7 @@ import {
 } from '../auth/decorators.js';
 import { ReserveOrderDto } from '../inventory/inventory.dto.js';
 import {
+  BulkSendToPackDto,
   ChangeStatusDto,
   CreateOrderDto,
   ExceptionsQuery,
@@ -80,6 +81,14 @@ export class OrdersController {
   @RequirePermissions(WRITE)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
     return this.orders.create(user, dto);
+  }
+
+  /** PH2: sends the selected orders to the packing desk queue (local state only). */
+  @Post('bulk/send-to-pack')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  sendToPack(@CurrentUser() user: AuthUser, @Body() dto: BulkSendToPackDto) {
+    return this.orders.sendToPack(user, dto.orderIds);
   }
 
   @Post(':id/reserve')

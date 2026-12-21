@@ -46,6 +46,7 @@ describe('matchBffRoute', () => {
     ['POST', 'competitors', ''],
     ['POST', `competitors/${ID}/snapshots`, ''],
     ['DELETE', `competitors/${ID}`, ''],
+    ['POST', 'orders/bulk/send-to-pack', ''],
     ['GET', 'ledger', ''],
     ['POST', 'ledger', ''],
     ['DELETE', `ledger/${ID}`, ''],

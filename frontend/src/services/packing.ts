@@ -93,3 +93,18 @@ export function consolidatePicking(orders: PackingOrder[]): PickRow[] {
   }
   return [...bySku.values()].sort((a, b) => a.sku.localeCompare(b.sku));
 }
+
+/** Seçili siparişleri paketleme kuyruğuna alır (yalnız yerel durum; pazaryerine bir şey gitmez). */
+export const sendToPack = (orderIds: string[]) =>
+  bff<{ queued: number; skipped: number }>('orders/bulk/send-to-pack', {
+    method: 'POST',
+    body: { orderIds },
+  });
+
+/** Toast metni: kaç sipariş kuyruğa alındı, kaçı uygun olmadığı için atlandı. */
+export function sendToPackMessage(r: { queued: number; skipped: number }): string {
+  if (r.queued === 0) return 'Seçili siparişlerin hiçbiri kuyruğa alınamadı (zaten kuyrukta, paketlenmiş veya kargolanmış).';
+  return r.skipped > 0
+    ? `${r.queued} sipariş paketleme kuyruğuna alındı, ${r.skipped} sipariş atlandı.`
+    : `${r.queued} sipariş paketleme kuyruğuna alındı.`;
+}

@@ -33,3 +33,7 @@ Kurallar: her tablo `tenant_id` taşır, her sorgu `tenant_id` ile filtrelenir, 
 - Yedekleme: `GET/POST /api/v1/system/backups`, `GET /api/v1/system/health`. Platform yöneticisine özel yetki; tenant verisi karıştırılmaz.
 - Mutabakat: `GET /api/v1/finance/reconciliation` (pazaryeri hak ediş ekstresi ile beklenen tutar). Mevcut `reports/settlements` verisi kaynak olabilir.
 - Rakip takibi: `competitors(id, tenant_id, url, store, created_at)`, `competitor_snapshots(competitor_id, taken_at, price, stock, sales_estimate)`. Dış sayfayı okumak hukuki ve teknik değerlendirme ister; onaysız canlı kazıma yapılmaz.
+
+## Toplu "Paketlemeye gönder" (Siparişler, yapıldı)
+- `POST /api/v1/orders/bulk/send-to-pack` (`orders:write`), gövde `{ orderIds: uuid[] }` (en çok 100). Yalnız `pack_status = PENDING` ve kargolanmamış siparişler `IN_QUEUE` olur; yanıt `{ queued, skipped }`. Yazma yetkisi şirket başına denetlenir, yetkisiz şirketin siparişi atlanır. Yalnız yerel durum değişir: pazaryerine, kargo firmasına veya e-fatura sağlayıcısına hiçbir çağrı gitmez.
+- Toplu etiket ve toplu fatura canlı dış işlem olduğu için `BulkOrderService` kapsamında yapılmadı; sipariş sayfasındaki mevcut tek tek akışları (onaylı) kullanılır. Toplama listesi istemcide `consolidatePicking` ile üretilir, sunucu ucu gerekmedi.
