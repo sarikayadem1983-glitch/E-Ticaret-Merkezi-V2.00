@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import { SidebarNav } from '@/components/shell/sidebar-nav';
-import { Topbar } from '@/components/shell/topbar';
+import { PortalBanner } from "@/components/shell/portal-banner";
+import { SidebarNav } from "@/components/shell/sidebar-nav";
+import { Topbar } from "@/components/shell/topbar";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
-} from '@/components/ui/sheet';
-import { useUi } from '@/stores/ui';
+} from "@/components/ui/sheet";
+import { useUi } from "@/stores/ui";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { mobileNavOpen, setMobileNavOpen, sidebarCollapsed } = useUi();
@@ -16,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <aside
-        className={`fixed inset-y-0 left-0 hidden lg:block ${sidebarCollapsed ? 'w-[68px]' : 'w-64'}`}
+        className={`fixed inset-y-0 left-0 hidden lg:block ${sidebarCollapsed ? "w-[68px]" : "w-64"}`}
       >
         <SidebarNav />
       </aside>
@@ -33,8 +34,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      <div className={sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-64'}>
+      <div className={sidebarCollapsed ? "lg:pl-[68px]" : "lg:pl-64"}>
         <Topbar />
+        <PortalBanner />
         <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>

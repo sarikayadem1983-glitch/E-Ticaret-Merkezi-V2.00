@@ -1,34 +1,35 @@
-'use client';
+"use client";
 
-import { Bell, CheckCircle2, Menu, Plus, Search } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { CompanySelector } from '@/components/shell/company-selector';
-import { TenantSelector } from '@/components/shell/tenant-selector';
-import { UserMenu } from '@/components/shell/user-menu';
-import { useProductScope } from '@/components/product-scope-provider';
-import { Button } from '@/components/ui/button';
-import { useUnreadCount } from '@/hooks/notifications';
-import { usePlan, useSession } from '@/hooks/queries';
-import { unreadLabel } from '@/lib/notifications';
-import { menuScope } from '@/lib/product-scope';
-import { useUi } from '@/stores/ui';
+import { CheckCircle2, Menu, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { AlertBell } from "@/components/shell/alert-bell";
+import { CompanySelector } from "@/components/shell/company-selector";
+import { TenantSelector } from "@/components/shell/tenant-selector";
+import { UserMenu } from "@/components/shell/user-menu";
+import { useProductScope } from "@/components/product-scope-provider";
+import { Button } from "@/components/ui/button";
+import { useUnreadCount } from "@/hooks/notifications";
+import { usePlan, useSession } from "@/hooks/queries";
+import { unreadLabel } from "@/lib/notifications";
+import { menuScope } from "@/lib/product-scope";
+import { useUi } from "@/stores/ui";
 
 /** Global search: Ctrl+K focuses it, Enter opens the orders page filtered by the text. */
 function GlobalSearch() {
   const ref = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         ref.current?.focus();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
     <form
@@ -65,7 +66,7 @@ export function Topbar() {
   const user = session.data?.user;
   const hostScope = useProductScope();
   const plan = usePlan(!!user);
-  const faturakes = menuScope(hostScope, plan.data?.products) === 'faturakes';
+  const faturakes = menuScope(hostScope, plan.data?.products) === "faturakes";
   const unread = useUnreadCount(!!user && !faturakes);
   const badge = unreadLabel(unread.data ?? 0);
 
@@ -93,18 +94,7 @@ export function Topbar() {
               <CheckCircle2 className="size-3.5" aria-hidden />
               Yedek: Bugün 03:00 ✓
             </Link>
-            <Link
-              href="/notifications"
-              aria-label="Bildirimler"
-              className="relative grid size-9 place-items-center rounded-lg text-[var(--text-body)] hover:bg-[var(--bg-canvas)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
-            >
-              <Bell className="size-5" aria-hidden />
-              {badge && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-[var(--danger-red)] px-1 text-center text-[10px] font-semibold text-white tabular-nums">
-                  {badge}
-                </span>
-              )}
-            </Link>
+            <AlertBell unread={badge} />
             <Link
               href="/ai-upload"
               className="hidden h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-orange)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--accent-orange-hover)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:ring-offset-2 focus-visible:outline-none sm:inline-flex"
