@@ -1,47 +1,58 @@
 /**
- * Ön Muhasebe: elle gelir/gider kaydı. Faz 2'de BizimHesap/muhasebe API'sine bağlanacak.
- * Şimdilik MOCK: kayıtlar yalnız bellekte tutulur, hiçbir muhasebe sistemine gönderilmez.
+ * Ön Muhasebe: elle gelir/gider kaydı. Gerçek API (`/api/v1/ledger`) istemcisi; kayıtlar
+ * yalnız bu sistemde tutulur, hiçbir muhasebe sistemine gönderilmez.
  */
-export type LedgerType = "Gider" | "Gelir";
+import { bff } from '@/lib/api';
+
+export type LedgerType = 'EXPENSE' | 'INCOME';
+export type LedgerCategory = 'GENERAL' | 'RETURN_SHIPPING';
+
 export interface LedgerEntry {
-  id: number;
-  date: string;
-  desc: string;
+  id: string;
+  entryDate: string;
+  description: string;
   type: LedgerType;
+  category: LedgerCategory;
+  orderRef: string | null;
   amount: number;
+  createdAt: string;
 }
 
-export const LEDGER_KEY = ["ledger", "manual"] as const;
-let entries: LedgerEntry[] = [];
-let seq = 1;
+export const LEDGER_KEY = ['ledger'] as const;
 
-/** Boş açıklamayı ve geçersiz tutarı reddeder; geçerliyse temiz değerleri döndürür. */
-export function validateEntry(desc: string, amount: number) {
-  const d = desc.trim();
-  if (!d) return { ok: false as const, error: "Açıklama gerekli" };
-  if (!Number.isFinite(amount) || amount <= 0)
-    return { ok: false as const, error: "Tutar 0'dan büyük olmalı" };
-  return { ok: true as const, desc: d, amount: Math.round(amount * 100) / 100 };
-}
+export const TYPE_LABEL: Record<LedgerType, string> = {
+  EXPENSE: 'Gider',
+  INCOME: 'Gelir',
+};
+export const CATEGORY_LABEL: Record<LedgerCategory, string> = {
+  GENERAL: 'Genel',
+  RETURN_SHIPPING: 'İade dönen kargo bedeli',
+};
 
-export async function fetchLedger(): Promise<LedgerEntry[]> {
-  return entries.map((e) => ({ ...e }));
-}
+export const fetchLedger = () =>
+  bff<{ data: LedgerEntry[]; returnShippingTotal: number }>('ledger');
 
-export async function addLedgerEntry(input: {
-  desc: string;
+export const createLedgerEntry = (body: {
+  description: string;
   type: LedgerType;
+  category: LedgerCategory;
   amount: number;
-}): Promise<LedgerEntry> {
-  const v = validateEntry(input.desc, input.amount);
-  if (!v.ok) throw new Error(v.error);
-  const e: LedgerEntry = {
-    id: seq++,
-    date: new Date().toISOString().slice(0, 10),
-    desc: v.desc,
-    type: input.type,
-    amount: v.amount,
-  };
-  entries = [e, ...entries];
-  return { ...e };
+  orderRef?: string;
+}) => bff<{ data: LedgerEntry }>('ledger', { method: 'POST', body });
+
+export const removeLedgerEntry = (id: string) =>
+  bff<void>(`ledger/${id}`, { method: 'DELETE' });
+
+/** İade dönen kargo bedeli yalnız gider olabilir: tür gelire çevrilirse kategori genele döner. */
+export function normalizeCategory(
+  type: LedgerType,
+  category: LedgerCategory,
+): LedgerCategory {
+  return type === 'INCOME' && category === 'RETURN_SHIPPING' ? 'GENERAL' : category;
+}
+
+/** Tutar kutusundaki metni sayıya çevirir (virgül veya nokta); geçersizse null. */
+export function parseAmount(text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'));
+  return Number.isFinite(n) && n > 0 && n <= 99_999_999.99 ? n : null;
 }

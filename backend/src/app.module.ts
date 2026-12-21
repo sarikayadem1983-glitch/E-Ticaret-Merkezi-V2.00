@@ -11,6 +11,7 @@ import { AiEngineModule } from './ai-engine/ai-engine.module.js';
 import { AiUploadModule } from './ai-upload/ai-upload.module.js';
 import { AutomationsModule } from './automations/automations.module.js';
 import { CompetitorsModule } from './competitors/competitors.module.js';
+import { LedgerModule } from './ledger/ledger.module.js';
 import { PickPackModule } from './pickpack/pickpack.module.js';
 import { RuleEngineModule } from './rule-engine/rule-engine.module.js';
 import { WarehouseModule } from './warehouse/warehouse.module.js';
@@ -59,6 +60,7 @@ import { PlatformModule } from './platform/platform.module.js';
     PickPackModule,
     RuleEngineModule,
     CompetitorsModule,
+    LedgerModule,
     WarehouseModule,
     PlatformModule,
     CompaniesModule,

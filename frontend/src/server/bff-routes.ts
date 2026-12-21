@@ -243,6 +243,10 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: /^competitors$/, body: true },
   { method: 'POST', path: new RegExp(`^competitors/${UUID}/snapshots$`), body: true },
   { method: 'DELETE', path: new RegExp(`^competitors/${UUID}$`) },
+  // Manual income/expense lines incl. "İade dönen kargo bedeli" (einvoice:manage, checked by the backend).
+  { method: 'GET', path: /^ledger$/ },
+  { method: 'POST', path: /^ledger$/, body: true },
+  { method: 'DELETE', path: new RegExp(`^ledger/${UUID}$`) },
   { method: 'GET', path: /^rules$/ },
   { method: 'POST', path: /^rules$/, body: true },
   { method: 'POST', path: /^rules\/simulate$/ },
