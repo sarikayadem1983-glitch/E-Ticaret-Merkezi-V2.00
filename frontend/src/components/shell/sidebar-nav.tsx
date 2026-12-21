@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   BarChart3,
@@ -26,18 +26,20 @@ import {
   UserRound,
   Users,
   type LucideIcon,
-} from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { useProductScope } from '@/components/product-scope-provider';
-import { usePlan, useSession } from '@/hooks/queries';
-import { useUnreadCount } from '@/hooks/notifications';
-import { NAV_GROUPS, type NavChild, type NavEntry } from '@/lib/nav-groups';
-import { unreadLabel } from '@/lib/notifications';
-import { BRANDS, menuScope } from '@/lib/product-scope';
-import { cn } from '@/lib/utils';
-import { useUi } from '@/stores/ui';
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { useProductScope } from "@/components/product-scope-provider";
+import { usePlan, useSession } from "@/hooks/queries";
+import { useQuery } from "@tanstack/react-query";
+import { QA_KEY, fetchQuestions, pendingCount } from "@/services/storefront";
+import { useUnreadCount } from "@/hooks/notifications";
+import { NAV_GROUPS, type NavChild, type NavEntry } from "@/lib/nav-groups";
+import { unreadLabel } from "@/lib/notifications";
+import { BRANDS, menuScope } from "@/lib/product-scope";
+import { cn } from "@/lib/utils";
+import { useUi } from "@/stores/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   LayoutDashboard,
@@ -68,40 +70,49 @@ const FK_ICONS: Record<string, LucideIcon> = {
   UserRound,
 };
 const FK_USERS: NavEntry = {
-  href: '/users',
-  label: 'Kullanıcılar',
-  icon: 'Users',
+  href: "/users",
+  label: "Kullanıcılar",
+  icon: "Users",
 };
-const FK_PLAN: NavEntry = { href: '/plan', label: 'Paket', icon: 'BadgeCheck' };
+const FK_PLAN: NavEntry = { href: "/plan", label: "Paket", icon: "BadgeCheck" };
 const FK_SUPPORT: NavEntry = {
-  href: '/support-access',
-  label: 'Destek erişimi',
-  icon: 'LifeBuoy',
+  href: "/support-access",
+  label: "Destek erişimi",
+  icon: "LifeBuoy",
 };
 
 /** Ağaçtaki sayfa yolu (sorgu parametresi olmadan). */
-const pathOf = (href: string) => href.split('?')[0];
+const pathOf = (href: string) => href.split("?")[0];
 
 function Badge({
   kind,
   unread,
+  questions = 0,
 }: {
-  kind: NavEntry['badge'];
+  kind: NavEntry["badge"];
   unread: string | null;
+  questions?: number;
 }) {
-  if (kind === 'ai')
+  if (kind === "questions" && questions > 0)
+    return (
+      <span className="ml-auto rounded-md bg-[var(--danger-red-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--danger-red)] tabular-nums">
+        {questions}
+        <span className="sr-only"> bekleyen soru</span>
+      </span>
+    );
+  if (kind === "ai")
     return (
       <span className="ml-auto rounded bg-[var(--ai-indigo-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ai-indigo-text)]">
         AI
       </span>
     );
-  if (kind === 'new')
+  if (kind === "new")
     return (
       <span className="ml-auto rounded bg-[var(--finance-green-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--finance-green-text)]">
         Yeni
       </span>
     );
-  if (kind === 'orders' && unread)
+  if (kind === "orders" && unread)
     return (
       <span className="ml-auto rounded-full bg-[var(--accent-orange)] px-1.5 text-[11px] font-semibold text-white tabular-nums">
         {unread}
@@ -117,13 +128,15 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const user = session.data?.user;
   const perms = user?.permissions ?? [];
   const can = (need?: string) =>
-    !need || perms.includes('*') || perms.includes(need);
+    !need || perms.includes("*") || perms.includes(need);
   const hostScope = useProductScope();
   const plan = usePlan(!!user);
-  const faturakes = menuScope(hostScope, plan.data?.products) === 'faturakes';
+  const faturakes = menuScope(hostScope, plan.data?.products) === "faturakes";
   const manage = !!user?.canManageUsers;
   const unread = useUnreadCount(!!user && !faturakes);
   const unreadText = unreadLabel(unread.data ?? 0);
+  const qa = useQuery({ queryKey: QA_KEY, queryFn: fetchQuestions });
+  const pendingQuestions = pendingCount(qa.data ?? []);
   const { sidebarCollapsed, toggleSidebar } = useUi();
   // The mobile drawer is always full width.
   const collapsed = sidebarCollapsed && !onNavigate;
@@ -132,20 +145,20 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const groups: { title: string; items: NavEntry[] }[] = faturakes
     ? [
         {
-          title: 'FATURAKES',
+          title: "FATURAKES",
           items: [
-            ...(can('einvoice:manage')
+            ...(can("einvoice:manage")
               ? [
                   {
-                    href: '/e-invoices',
-                    label: 'Ön Muhasebe & Fatura',
-                    icon: 'FileText',
+                    href: "/e-invoices",
+                    label: "Ön Muhasebe & Fatura",
+                    icon: "FileText",
                   },
                 ]
               : []),
-            { href: '/companies', label: 'Firmalar', icon: 'Building2' },
+            { href: "/companies", label: "Firmalar", icon: "Building2" },
             ...(manage ? [FK_USERS, FK_PLAN, FK_SUPPORT] : []),
-            { href: '/profile', label: 'Profil', icon: 'UserRound' },
+            { href: "/profile", label: "Profil", icon: "UserRound" },
           ],
         },
       ]
@@ -196,7 +209,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           <button
             type="button"
             onClick={toggleSidebar}
-            aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
+            aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
             className="ml-auto grid size-7 shrink-0 place-items-center rounded-md text-[var(--text-muted)] hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
           >
             {collapsed ? (
@@ -224,7 +237,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 const kids = visibleChildren(item);
                 const expanded = kids.length > 0 && isOpen(item, kids);
                 const active = isActivePath(item.href);
-                const panel = `nav-${item.href.replace(/\W+/g, '-')}`;
+                const panel = `nav-${item.href.replace(/\W+/g, "-")}`;
                 return (
                   <li key={item.href}>
                     <div className="relative flex items-center">
@@ -232,15 +245,15 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={
-                          pathname === item.href ? 'page' : undefined
+                          pathname === item.href ? "page" : undefined
                         }
                         title={collapsed ? item.label : undefined}
                         className={cn(
-                          'relative flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
-                          collapsed && 'justify-center px-0',
+                          "relative flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none",
+                          collapsed && "justify-center px-0",
                           active
-                            ? 'bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]'
-                            : 'font-medium hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]',
+                            ? "bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]"
+                            : "font-medium hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]",
                         )}
                       >
                         {active && (
@@ -255,7 +268,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                             <span className="min-w-0 leading-tight">
                               {item.label}
                             </span>
-                            <Badge kind={item.badge} unread={unreadText} />
+                            <Badge
+                              kind={item.badge}
+                              unread={unreadText}
+                              questions={pendingQuestions}
+                            />
                           </>
                         )}
                       </Link>
@@ -272,8 +289,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                         >
                           <ChevronDown
                             className={cn(
-                              'size-4 transition-transform',
-                              expanded && 'rotate-180',
+                              "size-4 transition-transform",
+                              expanded && "rotate-180",
                             )}
                             aria-hidden
                           />
@@ -287,7 +304,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                       >
                         {kids.map((c) => {
                           const childActive =
-                            !c.href.includes('?') &&
+                            !c.href.includes("?") &&
                             pathname === pathOf(c.href);
                           return (
                             <li key={c.href} className="relative">
@@ -298,12 +315,12 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                               <Link
                                 href={c.href}
                                 onClick={onNavigate}
-                                aria-current={childActive ? 'page' : undefined}
+                                aria-current={childActive ? "page" : undefined}
                                 className={cn(
-                                  'ml-4 block rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
+                                  "ml-4 block rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none",
                                   childActive
-                                    ? 'bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]'
-                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]',
+                                    ? "bg-[var(--accent-orange-soft)] font-semibold text-[var(--accent-orange-hover)]"
+                                    : "text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]",
                                 )}
                               >
                                 {c.label}
@@ -325,17 +342,17 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           href="/profile"
           onClick={onNavigate}
           className={cn(
-            'flex items-center gap-2.5 rounded-lg p-1.5 hover:bg-[var(--bg-canvas)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none',
-            collapsed && 'justify-center',
+            "flex items-center gap-2.5 rounded-lg p-1.5 hover:bg-[var(--bg-canvas)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none",
+            collapsed && "justify-center",
           )}
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--text-primary)] text-xs font-semibold text-white">
-            {(user?.name ?? '…')
+            {(user?.name ?? "…")
               .split(/\s+/)
               .filter(Boolean)
               .slice(0, 2)
-              .map((p) => p[0]?.toLocaleUpperCase('tr-TR'))
-              .join('')}
+              .map((p) => p[0]?.toLocaleUpperCase("tr-TR"))
+              .join("")}
           </span>
           {!collapsed && (
             <span className="min-w-0 leading-tight">
@@ -343,7 +360,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 {user?.name}
               </span>
               <span className="block truncate text-xs text-[var(--text-muted)]">
-                {user?.canManageUsers ? 'Yönetici' : 'Üye'}
+                {user?.canManageUsers ? "Yönetici" : "Üye"}
               </span>
             </span>
           )}
