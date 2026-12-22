@@ -442,6 +442,6 @@ Kapatılanlar:
 Açık (LOW / orta bağımlılık):
 
 - ORTA (kalıntı): henüz 2FA kurmamış bir yöneticinin parolasını ele geçiren kişi kendi doğrulayıcısını kurup erişebilir. 2026-12-16: 2FA açılınca hesap sahibine e-posta uyarısı gider (fark edilir, engellenmez); kurulumda e-posta kodu hâlâ eklenebilir.
-- Rapor dışa aktarma/içe aktarma için kullanıcı başına sınır ve konteyner bellek sınırı yok.
-- `HSTS_MAX_AGE` yayın sonrası yükseltilecek; `images.yml` PR derlemelerine `packages: write` veriyor.
+- Konteyner bellek sınırı yok. (Kapandı 2026-12-22: rapor, fatura ve kişisel veri dışa aktarma birlikte kullanıcı başına 20/dk; mutabakat, reklam gideri ve masaüstü FaturaKes içe aktarma birlikte 30/dk, 429.)
+- `HSTS_MAX_AGE` yayın sonrası yükseltilecek. (Kapandı 2026-12-22: `images.yml` PR derlemeleri yalnız `contents: read` alır; `packages: write` yalnız `main` yayın işinde.)
 - Frontend `exceljs` zincirinde 2 yüksek + 5 orta `npm audit` bulgusu: yalnız tarayıcıda `xlsx.load` kullanılıyor, etkilenen `unzipper` yolu çalışmıyor; güvenli sürüm derlemeyi kırdığı için yükseltilmedi (kabul edilen risk).

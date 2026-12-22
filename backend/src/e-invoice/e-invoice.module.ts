@@ -5,6 +5,7 @@ import { CompaniesModule } from '../companies/companies.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PlanLimitsModule } from '../plan-limits/plan-limits.module.js';
+import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { EInvoiceAccountsController, EInvoicesController } from './e-invoice.controller.js';
 import {
   HepsiburadaInvoiceLinkSender,
@@ -25,7 +26,7 @@ import { TrendyolEfaturamProvider } from './providers/trendyol-efaturam.provider
  * Live integrator calls need EINVOICE_LIVE_CALLS=true (default false; user approval).
  */
 @Module({
-  imports: [AccessModule, ChannelsModule, CompaniesModule, CustomersModule, OrdersModule, PlanLimitsModule],
+  imports: [AccessModule, ChannelsModule, CompaniesModule, CustomersModule, OrdersModule, PlanLimitsModule, RateLimitModule],
   controllers: [EInvoiceAccountsController, EInvoicesController],
   providers: [
     EInvoiceService,

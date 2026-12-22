@@ -14,6 +14,7 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../auth/decorators.js';
+import { BulkLimit } from '../rate-limit/bulk-limit.guard.js';
 import { ImportAdSpendDto, ListAdSpendQuery } from './ad-spend.dto.js';
 import { AdSpendService } from './ad-spend.service.js';
 
@@ -24,6 +25,7 @@ export class AdSpendController {
   constructor(private readonly adSpend: AdSpendService) {}
 
   @Post('import')
+  @BulkLimit('import')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('products:write')
   import(

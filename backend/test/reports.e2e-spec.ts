@@ -209,4 +209,31 @@ describe('Sales reports (e2e, RPT-01)', () => {
     expect(foreign.body.data).toEqual([]);
     await http().get('/api/v1/reports/sales').query(range).expect(401);
   });
+
+  it('limits whole-file exports per user, across reports; imports count apart', async () => {
+    const download = (path: string, token = tokenA) =>
+      http().get(path).query(range).set(bearer(token));
+    const sales = '/api/v1/reports/sales/export';
+    for (let i = 0; i < 19; i++) await download(sales).expect(200);
+    await http()
+      .get('/api/v1/reports/stock/export')
+      .set(bearer(tokenA))
+      .expect(200);
+    const refused = await download(sales).expect(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    await http()
+      .get('/api/v1/auth/me/export')
+      .set(bearer(tokenA))
+      .expect(429);
+
+    // The screen itself, an import and another user still work; no session stays 401.
+    await report({ ...range }).expect(200);
+    const imported = await http()
+      .post(`/api/v1/companies/${companyA}/settlements/import`)
+      .set(bearer(tokenA))
+      .send({});
+    expect(imported.status).toBe(422);
+    await download(sales, tokenB).expect(200);
+    await http().get(sales).query(range).expect(401);
+  }, 60_000);
 });

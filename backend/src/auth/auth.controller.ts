@@ -18,6 +18,7 @@ import {
   SwitchTenantDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { BulkLimit } from '../rate-limit/bulk-limit.guard.js';
 import { CaptchaService } from './captcha.service.js';
 import { AllowWithoutTwoFactor, type AuthUser, CurrentUser, Public, Products } from './decorators.js';
 import { PasswordBreachService } from './password-breach.service.js';
@@ -96,6 +97,7 @@ export class AuthController {
    * OPS-05: the caller's own personal data (KVKK m.11), as a JSON download.
    */
   @Get('me/export')
+  @BulkLimit('export')
   async exportMe(@CurrentUser() user: AuthUser) {
     return { data: await this.privacy.exportOwnData(user.sub) };
   }
