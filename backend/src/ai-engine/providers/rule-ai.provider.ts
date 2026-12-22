@@ -136,10 +136,15 @@ function rgbToTurkishColor(r: number, g: number, b: number): string {
   return 'Pembe';
 }
 
+/** Below this share of the center, a color on a bright background is not trusted alone. */
+const MIN_FOREGROUND_RATIO = 0.25;
+
 interface VisualColorAnalysis {
   dominantColor: string;
   dominanceRatio: number;
   brightBackground: boolean;
+  /** Share of the center that differs from a bright background; 1 without one. */
+  foregroundRatio: number;
 }
 
 /**
@@ -209,6 +214,7 @@ async function analyzeImagePixels(
       dominantColor,
       dominanceRatio: maxCount / sampled,
       brightBackground,
+      foregroundRatio: foreground.length / center.length,
     };
   } catch {
     return null;
@@ -408,6 +414,16 @@ export class RuleAiProvider implements AiProvider {
       visual?.brightBackground &&
       color.value === 'Beyaz' &&
       !textColorMatches.includes('Beyaz')
+    ) {
+      color.confidence = Math.min(color.confidence, 0.55);
+    }
+    // A mostly white center: the counted color may be only a shadow or a logo on a
+    // white product, so without the text naming it, it needs a human look too (R-38).
+    if (
+      visual?.brightBackground &&
+      visual.foregroundRatio < MIN_FOREGROUND_RATIO &&
+      color.value !== null &&
+      !textColorMatches.includes(color.value)
     ) {
       color.confidence = Math.min(color.confidence, 0.55);
     }

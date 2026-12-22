@@ -37,6 +37,8 @@ const READ_TIMEOUT_MS = 30_000;
 /** Separate limits: a slowly sent body holds a reading slot, never a decoding one. */
 const readGate = new UploadGate(24, 4);
 const decodeGate = new UploadGate(6, 2);
+/** A body that was already sent waits this long for a decoding slot before the 503 (R-28). */
+const DECODE_WAIT_MS = 5_000;
 
 const tooLarge = () =>
   new PayloadTooLargeException({
@@ -121,10 +123,15 @@ export class ImagesController {
       });
     }
     await this.images.assertUploadable(user, id, q.variant_id);
-    const body = await readGate.run(user.tid, () => readBody(req));
-    return decodeGate.run(user.tid, () =>
-      this.images.upload(user, id, q.variant_id, body),
-    );
+    // The reading slot is kept while waiting, so waiting bodies stay within its limit.
+    return readGate.run(user.tid, async () => {
+      const body = await readBody(req);
+      return decodeGate.run(
+        user.tid,
+        () => this.images.upload(user, id, q.variant_id, body),
+        DECODE_WAIT_MS,
+      );
+    });
   }
 
   @Put('order')
