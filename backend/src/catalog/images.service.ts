@@ -234,12 +234,16 @@ export class ImagesService {
   private async assertRoom(productId: string, tx: PrismaTx): Promise<Row[]> {
     const rows = await this.rows(productId, tx);
     if (rows.length >= MAX_IMAGES_PER_PRODUCT) {
-      throw conflict(
-        'IMAGE_LIMIT',
-        `Bir ürüne en çok ${MAX_IMAGES_PER_PRODUCT} görsel eklenebilir`,
-      );
+      throw this.imageLimit();
     }
     return rows;
+  }
+
+  private imageLimit() {
+    return conflict(
+      'IMAGE_LIMIT',
+      `Bir ürüne en çok ${MAX_IMAGES_PER_PRODUCT} görsel eklenebilir`,
+    );
   }
 
   private record(
@@ -288,11 +292,13 @@ export class ImagesService {
     const tenantId = TenantContext.requireTenantId();
     const contentSha256 = sha256Hex(input);
     // A full product refuses a new file before any decoding, but still answers a repeated one.
+    // Count first: the row that filled the product is then visible to the hash lookup.
     const db = this.repository.prisma;
     if (
+      (await this.rows(productId, db)).length >= MAX_IMAGES_PER_PRODUCT &&
       !(await this.findByHash(productId, variantId ?? null, contentSha256, db))
     ) {
-      await this.assertRoom(productId, db);
+      throw this.imageLimit();
     }
     const image = await processImage(input);
     const storageKey = await this.storage.put(
