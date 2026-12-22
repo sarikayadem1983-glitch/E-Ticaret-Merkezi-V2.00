@@ -35,6 +35,7 @@ import { ReportsModule } from './reports/reports.module.js';
 import { SettlementsModule } from './settlements/settlements.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
 import { ChannelQuestionsModule } from './channel-questions/channel-questions.module.js';
+import { ChannelBuyboxModule } from './channel-buybox/channel-buybox.module.js';
 import { RecoveryModule } from './recovery/recovery.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
 import { RequestContextMiddleware } from './common/request-context.middleware.js';
@@ -88,6 +89,7 @@ import { PlatformModule } from './platform/platform.module.js';
     DashboardModule,
     ChannelsModule,
     ChannelQuestionsModule,
+    ChannelBuyboxModule,
     RecoveryModule,
     HealthModule,
     InvitationsModule,

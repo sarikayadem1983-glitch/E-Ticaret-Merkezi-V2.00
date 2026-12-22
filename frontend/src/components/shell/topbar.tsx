@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Menu, Plus, Search } from "lucide-react";
+import { Activity, Menu, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -89,10 +89,10 @@ export function Topbar() {
           <>
             <Link
               href="/system"
-              className="hidden items-center gap-1.5 rounded-full bg-[var(--finance-green-soft)] px-2.5 py-1 text-xs font-medium text-[var(--finance-green-text)] lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 lg:inline-flex"
             >
-              <CheckCircle2 className="size-3.5" aria-hidden />
-              Yedek: Bugün 03:00 ✓
+              <Activity className="size-3.5" aria-hidden />
+              Sistem durumu
             </Link>
             <AlertBell unread={badge} />
             <Link

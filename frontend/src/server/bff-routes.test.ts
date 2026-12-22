@@ -201,6 +201,20 @@ describe('matchBffRoute', () => {
     ).toEqual({ ok: false, status: 404 });
   });
 
+  it('allows read-only channel-buybox listing and buybox-pull without a body', () => {
+    const acc = `companies/${ID}/channel-accounts/${ID}/trendyol`;
+    expect(match('POST', `${acc}/buybox-pull`)).toMatchObject({ ok: true, body: false });
+    expect(match('GET', `${acc}/buybox-pull`)).toEqual({ ok: false, status: 404 });
+    expect(
+      match('GET', 'channel-buybox', `status=LOST&page=1&per_page=20&company_id=${ID}`),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'channel-buybox')).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'channel-buybox', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+    expect(match('POST', 'channel-buybox')).toEqual({ ok: false, status: 404 });
+    expect(match('DELETE', `channel-buybox/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('PATCH', `channel-buybox/${ID}`)).toEqual({ ok: false, status: 404 });
+  });
+
   it('forwards bodies on catalog writes, never on DELETE', () => {
     expect(match('POST', 'products')).toMatchObject({ body: true });
     expect(match('PUT', `products/${ID}/variants/${ID}/prices/list`)).toMatchObject({ body: true });
@@ -234,6 +248,7 @@ describe('matchBffRoute', () => {
       ['POST', `${acc}/${ID}/trendyol/orders-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/questions-pull`, ''],
+      ['POST', `${acc}/${ID}/trendyol/buybox-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/stock-price-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/content-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims/c-1/approve`, ''],

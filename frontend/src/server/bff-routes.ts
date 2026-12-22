@@ -164,6 +164,13 @@ const ROUTES: readonly BffRoute[] = [
     path: /^channel-questions$/,
     query: ['status', 'page', 'per_page', 'company_id'],
   },
+  // Trendyol Buybox: read-only pull (no body) and scoped listing (no price writes).
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/buybox-pull$`) },
+  {
+    method: 'GET',
+    path: /^channel-buybox$/,
+    query: ['status', 'page', 'per_page', 'company_id'],
+  },
   // INT-TY-03c-2: Trendyol claims waiting for the seller (live read) and approve/reject (live write).
   { method: 'GET', path: new RegExp(`^${ACCOUNT}/trendyol/claims/waiting$`), query: ['days'] },
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/approve$`), body: true },

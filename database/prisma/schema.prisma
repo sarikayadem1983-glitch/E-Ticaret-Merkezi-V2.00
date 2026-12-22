@@ -52,6 +52,7 @@ model Tenant {
   variantPrices             VariantPrice[]
   channelAccounts           ChannelAccount[]
   channelQuestions          ChannelQuestion[]
+  channelBuybox             ChannelBuybox[]
   channelCategories         ChannelCategory[]
   channelCategoryAttributes ChannelCategoryAttribute[]
   categoryChannelMappings   CategoryChannelMapping[]
@@ -224,6 +225,7 @@ model Company {
   products        Product[]
   channelAccounts ChannelAccount[]
   channelQuestions ChannelQuestion[]
+  channelBuybox   ChannelBuybox[]
   eInvoiceAccounts EInvoiceAccount[]
   eInvoices       EInvoice[]
   syncJobs        SyncJob[]
@@ -539,6 +541,7 @@ model ProductVariant {
   campaignItems     CampaignItem[]
   purchaseOrderLines PurchaseOrderLine[]
   automationSuggestions AutomationSuggestion[]
+  channelBuybox     ChannelBuybox[]
 
   adSpends AdSpend[]
 
@@ -659,6 +662,7 @@ model ChannelAccount {
   syncJobs            SyncJob[]
   channelExternalRefs ChannelExternalRef[]
   channelQuestions    ChannelQuestion[]
+  channelBuybox       ChannelBuybox[]
   orders              Order[]
   customers           Customer[]
   settlementItems     SettlementItem[]
@@ -2184,4 +2188,33 @@ model ChannelQuestion {
   @@unique([tenantId, channelAccountId, externalId])
   @@index([tenantId, companyId, status, askedAt(sort: Desc)])
   @@map("channel_questions")
+}
+
+/// Marketplace Buybox readings synced read-only from channels.
+/// SQL-only: CHECK constraints requiring buybox_order > 0 and prices > 0 when non-null.
+model ChannelBuybox {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  channelAccountId  String   @map("channel_account_id") @db.Uuid
+  channel           String   @db.VarChar(50)
+  variantId         String   @map("variant_id") @db.Uuid
+  barcode           String   @db.VarChar(100)
+  buyboxOrder       Int?     @map("buybox_order")
+  buyboxPrice       Decimal? @map("buybox_price") @db.Decimal(12, 2)
+  secondPrice       Decimal? @map("second_price") @db.Decimal(12, 2)
+  thirdPrice        Decimal? @map("third_price") @db.Decimal(12, 2)
+  hasMultipleSeller Boolean? @map("has_multiple_seller")
+  checkedAt         DateTime @map("checked_at") @db.Timestamptz
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company        Company        @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  channelAccount ChannelAccount @relation(fields: [tenantId, companyId, channelAccountId], references: [tenantId, companyId, id], onDelete: Restrict)
+  variant        ProductVariant @relation(fields: [tenantId, companyId, variantId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, channelAccountId, variantId])
+  @@index([tenantId, companyId, buyboxOrder])
+  @@map("channel_buybox")
 }

@@ -19,7 +19,9 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { TrendyolOrdersSync } from './trendyol-orders.sync.js';
 import { TrendyolClaimsSync } from './trendyol-claims.sync.js';
 import { TrendyolQuestionsSync } from './trendyol-questions.sync.js';
+import { TrendyolBuyboxSync } from './trendyol-buybox.sync.js';
 import { ChannelQuestionsModule } from '../channel-questions/channel-questions.module.js';
+import { ChannelBuyboxModule } from '../channel-buybox/channel-buybox.module.js';
 import { TrendyolContentPush } from './trendyol-content-push.sync.js';
 import { TrendyolLabelController } from './trendyol-label.controller.js';
 import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
@@ -49,6 +51,7 @@ import { TrendyolWebhookService } from './trendyol-webhook.service.js';
     InventoryModule,
     OrdersModule,
     ChannelQuestionsModule,
+    ChannelBuyboxModule,
     ChannelsModule,
     CompaniesModule,
     RateLimitModule,
@@ -79,6 +82,7 @@ import { TrendyolWebhookService } from './trendyol-webhook.service.js';
     TrendyolOrdersSync,
     TrendyolClaimsSync,
     TrendyolQuestionsSync,
+    TrendyolBuyboxSync,
     TrendyolContentPush,
     TrendyolCategoriesSync,
     TrendyolProductCreate,
