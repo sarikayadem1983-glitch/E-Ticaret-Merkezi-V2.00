@@ -179,10 +179,26 @@ describe('matchBffRoute', () => {
     });
   });
 
-  it('forwards the days body on the Trendyol orders pull, not on claims', () => {
+  it('forwards the days body on the Trendyol orders and questions pulls, not on claims', () => {
     const acc = `companies/${ID}/channel-accounts/${ID}/trendyol`;
     expect(match('POST', `${acc}/orders-pull`)).toMatchObject({ body: true });
+    expect(match('POST', `${acc}/questions-pull`)).toMatchObject({ ok: true, body: true });
     expect(match('POST', `${acc}/claims-pull`)).not.toMatchObject({ body: true });
+    expect(match('GET', `${acc}/questions-pull`)).toEqual({ ok: false, status: 404 });
+  });
+
+  it('allows read-only channel-questions listing and refuses writes or unknown query params', () => {
+    expect(
+      match('GET', 'channel-questions', `status=WAITING&page=1&per_page=20&company_id=${ID}`),
+    ).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'channel-questions')).toMatchObject({ ok: true, body: false });
+    expect(match('GET', 'channel-questions', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+    expect(match('POST', 'channel-questions')).toEqual({ ok: false, status: 404 });
+    expect(match('DELETE', `channel-questions/${ID}`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `channel-questions/${ID}/answer`)).toEqual({ ok: false, status: 404 });
+    expect(
+      match('POST', `companies/${ID}/channel-accounts/${ID}/trendyol/questions/${ID}/answers`),
+    ).toEqual({ ok: false, status: 404 });
   });
 
   it('forwards bodies on catalog writes, never on DELETE', () => {
@@ -217,6 +233,7 @@ describe('matchBffRoute', () => {
       ['POST', `${acc}/${ID}/trendyol/stock-price-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/orders-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims-pull`, ''],
+      ['POST', `${acc}/${ID}/trendyol/questions-pull`, ''],
       ['POST', `${acc}/${ID}/trendyol/stock-price-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/content-push`, ''],
       ['POST', `${acc}/${ID}/trendyol/claims/c-1/approve`, ''],

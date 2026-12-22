@@ -27,6 +27,7 @@ import {
   useImportTrendyolProducts,
   usePullTrendyolOrders,
   usePullTrendyolProducts,
+  usePullTrendyolQuestions,
   usePullTrendyolStockPrice,
   useRetrySyncJob,
   useSyncJobs,
@@ -70,6 +71,7 @@ export function SyncLog({
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
+  const questions = usePullTrendyolQuestions(companyId, accountId);
   const [orderDays, setOrderDays] = useState('14');
 
   return (
@@ -220,6 +222,28 @@ export function SyncLog({
             }
           >
             {"İadeleri Trendyol'dan oku"}
+          </Button>
+        )}
+        {channel === 'trendyol' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={questions.isPending}
+            title="Son 30 günün müşteri soruları salt okuma ile çekilir. Trendyol'da hiçbir şey değişmez."
+            onClick={() =>
+              questions.mutate(undefined, {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'Soru çekme işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            Soruları çek
           </Button>
         )}
         <Select value={status} onValueChange={(v) => setStatus(v as SyncStatus | 'all')}>

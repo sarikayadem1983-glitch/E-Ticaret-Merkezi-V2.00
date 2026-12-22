@@ -296,3 +296,13 @@ Migration `20261216100000_cmp02_ad_spend`. Yalnız ekleme; dev veritabanına uyg
 ## AIE-03 otomasyon kuralları (2026-12-16)
 
 `automation_rules` (firma, kanal, stok koşulu, yüzde, açık/kapalı) ve `automation_suggestions` (kural, varyant, liste/mevcut/önerilen fiyat, durum, karar veren). Composite tenant yabancı anahtarları; `CHECK`: yüzde -50…100, kanal ≠ `list`, eşik ≥ 0, tutarlar > 0. Kısmi tekil indeks `(tenant_id, rule_id, variant_id) WHERE status = 'pending'`. `tm_app`: yalnız `SELECT, INSERT, UPDATE`. Migration `20261216110000_aie03_automation_rules` (geri alma: `down.sql`).
+
+## Pazaryeri müşteri soruları (`channel_questions`)
+
+Migration `20261222110000_channel_questions`. Yalnız ekleme; mevcut tablolara dokunmaz.
+
+- `channel_questions`: `id`, `tenant_id`, `company_id`, `channel_account_id`, `channel` (`VARCHAR(50)`), `external_id` (`VARCHAR(40)`), `status` (`WAITING | ANSWERED | REPORTED | REJECTED | UNANSWERED`, CHECK), `question_text` (`TEXT`), `product_name` (`VARCHAR(500)`, NULL), `product_ref` (`VARCHAR(120)`, NULL), `product_url` (`VARCHAR(1000)`, NULL; yalnız `https:` `trendyol.com` / `*.trendyol.com`), `answer_text` (`TEXT`, NULL), `asked_at` (`TIMESTAMPTZ`), `answered_at` (`TIMESTAMPTZ`, NULL), `created_at`, `updated_at`.
+- KVKK veri minimizasyonu: müşteri kimliği (`customerId`) ve kullanıcı adı (`userName`) kolonu yoktur, saklanmaz.
+- Tekil indeks: `(tenant_id, channel_account_id, external_id)` (idempotent upsert; kaynak pazaryeridir). Liste indeksi: `(tenant_id, company_id, status, asked_at DESC)`.
+- Bileşik yabancı anahtarlar: `tenants(id)`, `companies(tenant_id, id)`, `channel_accounts(tenant_id, company_id, id)` (`ON DELETE RESTRICT`).
+- `tm_app`: yalnız `SELECT, INSERT, UPDATE` (`DELETE` kapalı). Geri dönüş: `down.sql` (tabloda satır varsa durur).

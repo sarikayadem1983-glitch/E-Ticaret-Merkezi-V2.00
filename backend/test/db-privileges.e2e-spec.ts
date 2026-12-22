@@ -147,6 +147,7 @@ describe('Database privileges (e2e)', () => {
       'channel_accounts',
       'channel_categories',
       'channel_category_attributes',
+      'channel_questions',
     ];
 
     it('app role has SELECT, INSERT, UPDATE and nothing else', async () => {

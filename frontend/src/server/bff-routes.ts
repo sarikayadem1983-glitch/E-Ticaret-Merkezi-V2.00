@@ -157,6 +157,13 @@ const ROUTES: readonly BffRoute[] = [
   // INT-TY-03a/b: read-only order and return (claim) pulls; local stock follows.
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/orders-pull$`), body: true },
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/claims-pull$`) },
+  // Trendyol customer questions: read-only pull (days 1-30) and scoped listing (no write/answers).
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/questions-pull$`), body: true },
+  {
+    method: 'GET',
+    path: /^channel-questions$/,
+    query: ['status', 'page', 'per_page', 'company_id'],
+  },
   // INT-TY-03c-2: Trendyol claims waiting for the seller (live read) and approve/reject (live write).
   { method: 'GET', path: new RegExp(`^${ACCOUNT}/trendyol/claims/waiting$`), query: ['days'] },
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/claims/[A-Za-z0-9-]{1,40}/approve$`), body: true },

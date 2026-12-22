@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  answerQuestion,
   fetchBuybox,
-  fetchQuestions,
-  pendingCount,
+  fetchStoreHealth,
   toggleBuyboxGuard,
 } from "./storefront";
 
@@ -14,9 +12,9 @@ describe("storefront mock", () => {
     const after = (await fetchBuybox()).find((r) => r.sku === "SKU-2290")!;
     expect(after.guard).toBe(!before.guard);
   });
-  it("answering lowers pending count", async () => {
-    const n = pendingCount(await fetchQuestions());
-    await answerQuestion(1);
-    expect(pendingCount(await fetchQuestions())).toBe(n - 1);
+  it("returns store health summary", async () => {
+    const health = await fetchStoreHealth();
+    expect(health.score).toBeGreaterThan(0);
+    expect(health.slaRate).toBeGreaterThan(0);
   });
 });

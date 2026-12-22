@@ -195,6 +195,28 @@ export class TrendyolAdapter implements ChannelAdapter {
   }
 
   /**
+   * Customer questions in [start, end], least recently modified first. The docs do
+   * not say whether the range applies to the creation or the modification date
+   * (read-only, getQuestions/filter;
+   * Trendyol allows at most 2 weeks per query and page size <= 50). Answering
+   * questions is a live write and is not implemented here.
+   */
+  async listQuestions(
+    credentials: Readonly<Record<string, string>>,
+    start: Date,
+    end: Date,
+    page: number,
+    size: number,
+  ): Promise<TrendyolQuestionPage> {
+    const body = await this.getJson(
+      credentials,
+      (id) =>
+        `/integration/qna/sellers/${id}/questions/filter?startDate=${start.getTime()}&endDate=${end.getTime()}&page=${page}&size=${Math.min(size, QUESTION_PAGE_MAX)}&orderByField=LastModifiedDate&orderByDirection=ASC`,
+    );
+    return parseQuestionPage(body);
+  }
+
+  /**
    * SHP-02: the common (Trendyol-contracted cargo) label of a package, read-only
    * (getCommonLabel). The label must already exist on Trendyol: creating one
    * (createCommonLabel) is a live write and is not done here.
@@ -936,9 +958,10 @@ export interface TrendyolProductPage {
 }
 
 const str = (v: unknown, max: number): string | null =>
-  typeof v === 'string' && v.trim() !== ''
+  typeof v === 'string' && v.replaceAll('\0', '').trim() !== ''
     ? // Code points, not UTF-16 units: a cut surrogate pair fails in Postgres.
-      Array.from(v.trim()).slice(0, max).join('')
+      // Postgres text cannot hold NUL either: one such value would fail the whole page.
+      Array.from(v.replaceAll('\0', '').trim()).slice(0, max).join('')
     : null;
 
 const num = (v: unknown): number | null =>
@@ -1447,5 +1470,146 @@ export function parseCustomer(
             }
           : null,
     },
+  };
+}
+
+export const CHANNEL_QUESTION_STATUSES = [
+  'WAITING',
+  'ANSWERED',
+  'REPORTED',
+  'REJECTED',
+  'UNANSWERED',
+] as const;
+
+export type ChannelQuestionStatus = (typeof CHANNEL_QUESTION_STATUSES)[number];
+
+/** Trendyol Q&A filter maximum page size. */
+export const QUESTION_PAGE_MAX = 50;
+
+const QUESTION_STATUS: Readonly<Record<string, ChannelQuestionStatus>> = {
+  WAITING_FOR_ANSWER: 'WAITING',
+  ANSWERED: 'ANSWERED',
+  REPORTED: 'REPORTED',
+  REJECTED: 'REJECTED',
+  UNANSWERED: 'UNANSWERED',
+};
+
+/**
+ * Customer question read from Trendyol (KVKK: customerId and userName are
+ * dropped at parse time and never stored or logged).
+ */
+export interface TrendyolQuestion {
+  externalId: string;
+  status: ChannelQuestionStatus;
+  questionText: string;
+  productName: string | null;
+  productRef: string | null;
+  productUrl: string | null;
+  answerText: string | null;
+  askedAt: Date;
+  answeredAt: Date | null;
+}
+
+export interface TrendyolQuestionPage {
+  items: TrendyolQuestion[];
+  totalPages: number;
+  /** Questions skipped because a required field was missing, malformed, or had an unknown status. */
+  invalid: number;
+}
+
+/** Keeps only https URLs on trendyol.com or *.trendyol.com within the 1000-char column limit. */
+function parseTrendyolQuestionUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > 1000 ||
+    !/^https:\/\/[^\s\\\p{Cc}]+$/u.test(trimmed)
+  ) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username !== '' || parsed.password !== '') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'trendyol.com' && !host.endsWith('.trendyol.com')) return null;
+    if (host.startsWith('.')) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+const epochMs = (v: unknown): Date | null => {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+/**
+ * Exported for tests. Malformed items and unknown statuses are counted in
+ * `invalid` and dropped; customerId and userName are never read or returned.
+ */
+export function parseQuestionPage(body: unknown): TrendyolQuestionPage {
+  const b = body as {
+    content?: unknown;
+    totalPages?: unknown;
+    totalElements?: unknown;
+  } | null;
+  if (
+    b === null ||
+    (b &&
+      typeof b === 'object' &&
+      (b.content === undefined || b.content === null) &&
+      (Number(b.totalElements) === 0 || Number(b.totalPages) === 0))
+  ) {
+    return { items: [], totalPages: 0, invalid: 0 };
+  }
+  if (!b || !Array.isArray(b.content)) {
+    log.warn(
+      `Trendyol questions: unexpected page shape [${shape(body)}] content=${shape(b?.content)} totalElements=${typeof b?.totalElements}`,
+    );
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  const items: TrendyolQuestion[] = [];
+  let invalid = 0;
+  for (const raw of b.content as (Record<string, unknown> | null)[]) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      invalid += 1;
+      continue;
+    }
+    const externalId = idStr(raw.id);
+    const rawStatus =
+      typeof raw.status === 'string' ? raw.status.trim().toUpperCase() : '';
+    const status = Object.hasOwn(QUESTION_STATUS, rawStatus)
+      ? QUESTION_STATUS[rawStatus]
+      : undefined;
+    const questionText = str(raw.text, 5000);
+    const askedAt = epochMs(raw.creationDate);
+    if (!externalId || !status || !questionText || !askedAt) {
+      invalid += 1;
+      continue;
+    }
+    const ans = obj(raw.answer);
+    const answerText = ans ? str(ans.text, 5000) : null;
+    const answeredAt = answerText ? epochMs(ans?.creationDate) : null;
+    items.push({
+      externalId,
+      status,
+      questionText,
+      productName: str(raw.productName, 500),
+      productRef: str(raw.productMainId, 120),
+      productUrl: parseTrendyolQuestionUrl(raw.webUrl),
+      answerText,
+      askedAt,
+      answeredAt,
+    });
+  }
+  const tp = Number(b.totalPages);
+  return {
+    items,
+    totalPages: Number.isInteger(tp) && tp >= 0 ? Math.min(tp, 10_000) : 0,
+    invalid,
   };
 }

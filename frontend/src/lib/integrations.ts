@@ -93,6 +93,7 @@ const SYNC_KIND_LABELS: Record<string, string> = {
   'trendyol.stock-price.push': "Trendyol'a stok ve fiyat gönderme",
   'trendyol.orders.pull': "Trendyol'dan sipariş çekme",
   'trendyol.claims.pull': "Trendyol'dan iade (claim) okuma",
+  'trendyol.questions.pull': "Trendyol'dan müşteri soruları çekme",
   'trendyol.content.push': "Trendyol'a ürün adı/açıklama gönderimi",
 };
 

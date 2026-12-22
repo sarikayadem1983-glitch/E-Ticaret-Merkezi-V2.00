@@ -97,6 +97,7 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'channel_external_refs',
         'sync_jobs',
         'import_jobs',
+        'channel_questions',
         'channel_accounts',
         'product_channel_attribute_values',
         'attribute_channel_mappings',
