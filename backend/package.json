@@ -73,6 +73,7 @@
     "vitest": "^4.1.2"
   },
   "overrides": {
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }
