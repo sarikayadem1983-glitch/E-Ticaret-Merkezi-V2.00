@@ -257,19 +257,23 @@ export class ChannelQuestionsService {
           : {}),
     };
 
-    const [rows, total, waiting] = await this.prisma.$transaction([
-      this.prisma.channelQuestion.findMany({
-        where,
-        select: QUESTION_FIELDS,
-        orderBy: [{ askedAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * perPage,
-        take: perPage,
-      }),
-      this.prisma.channelQuestion.count({ where }),
-      this.prisma.channelQuestion.count({
-        where: { ...baseWhere, ...WAITING_WHERE },
-      }),
-    ]);
+    // One snapshot: a pull that commits in between must not mix old rows with new counts.
+    const [rows, total, waiting] = await this.prisma.$transaction(
+      [
+        this.prisma.channelQuestion.findMany({
+          where,
+          select: QUESTION_FIELDS,
+          orderBy: [{ askedAt: 'desc' }, { id: 'asc' }],
+          skip: (page - 1) * perPage,
+          take: perPage,
+        }),
+        this.prisma.channelQuestion.count({ where }),
+        this.prisma.channelQuestion.count({
+          where: { ...baseWhere, ...WAITING_WHERE },
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
 
     return {
       data: rows.map(view),

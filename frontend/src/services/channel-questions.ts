@@ -76,7 +76,7 @@ export const fetchChannelQuestions = (query: ChannelQuestionsQuery = {}) =>
 export const fetchWaitingQuestionCount = () =>
   fetchChannelQuestions({ page: 1, perPage: 1 }).then((r) => r.meta.waiting);
 
-/** Trendyol müşteri sorularını arka planda çeker (salt okuma; 1–30 gün, varsayılan 14). */
+/** Trendyol müşteri sorularını arka planda çeker (salt okuma; 1–60 gün, varsayılan 30). */
 export const pullTrendyolQuestions = (
   companyId: string,
   accountId: string,
