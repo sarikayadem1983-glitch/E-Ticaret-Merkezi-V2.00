@@ -346,7 +346,19 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
       .set(bearer(tokenA))
       .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
       .expect(409);
+    // ...not even after the account goes live.
     await sql("UPDATE e_invoice_accounts SET mode = 'live' WHERE id = $1", [accountId]);
+    await http()
+      .post(`/api/v1/e-invoices/${id}/resolve`)
+      .set(bearer(tokenA))
+      .send({ result: 'sent', providerInvoiceNo: 'ARS2026000000009' })
+      .expect(409);
+    await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'not_sent' }).expect(200);
+
+    // A live attempt can, with the invoice number from the portal.
+    fake.failNext = new ProviderError('timeout', 503);
+    const live = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(live.body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
     await http().post(`/api/v1/e-invoices/${id}/resolve`).set(bearer(tokenA)).send({ result: 'sent' }).expect(422);
 
     const resolved = await http()
@@ -491,11 +503,50 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
         });
       }
 
-      // Unknown attempt without a quota month, confirmed as issued: counted in the month it was sent.
+      // Changed even earlier, while the buyer is read (after the credit-note gate): also refused.
+      await setMode('test');
+      const early = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      const customers = app.get(CustomersService);
+      const getCustomer = customers.get.bind(customers);
+      const sendsBefore = fake.issued.length;
+      const customerSpy = vi.spyOn(customers, 'get').mockImplementationOnce(async (...args) => {
+        await setMode('live');
+        return getCustomer(...args);
+      });
+      const refused = await issue(early).expect(409);
+      customerSpy.mockRestore();
+      expect(refused.body.error.code).toBe('EINVOICE_ACCOUNT_MODE_CHANGED');
+      expect(fake.issued.length).toBe(sendsBefore);
+
+      // A test attempt with an unknown outcome never becomes a live invoice, even if the account goes live.
+      const resolveSent = (invoiceId: string) =>
+        http()
+          .post(`/api/v1/e-invoices/${invoiceId}/resolve`)
+          .set(bearer(tokenA))
+          .send({ result: 'sent', providerInvoiceNo: 'ABC2026000000002' });
+      await setMode('test');
+      const testTry = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      fake.failNext = new ProviderError('timeout', 503);
+      expect((await issue(testTry)).body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
+      await setMode('live');
+      const beforeResolve = await usage(now);
+      await resolveSent(testTry).expect(409);
+      expect(await usage(now)).toEqual(beforeResolve);
+
+      // A live attempt stays confirmable after the account went back to test.
+      const liveTry = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      fake.failNext = new ProviderError('timeout', 503);
+      expect((await issue(liveTry)).body.error.code).toBe('EINVOICE_OUTCOME_UNKNOWN');
+      await setMode('test');
+      await resolveSent(liveTry).expect(200);
+      expect(await usage(now)).toEqual({ consumed: beforeResolve.consumed + 1, used: beforeResolve.used + 1 });
+
+      // Unknown attempt without a quota month, confirmed as issued: counted in the month it was sent
+      // (Istanbul time: already March).
       await setMode('live');
       const late = (await draft(await newOrder()).expect(201)).body.data.id as string;
       await sql(
-        "UPDATE e_invoices SET issue_state = 'unknown', issue_attempts = 1, issue_started_at = '2026-03-10T10:00:00Z', quota_period = NULL WHERE id = $1",
+        "UPDATE e_invoices SET issue_state = 'unknown', issue_attempts = 1, issue_started_at = '2026-02-28T21:30:00Z', quota_period = NULL WHERE id = $1",
         [late],
       );
       const resolve = () =>
@@ -507,6 +558,13 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
       expect(await usage('2026-03')).toEqual({ consumed: 1, used: 1 });
       await resolve().expect(409);
       expect(await usage('2026-03')).toEqual({ consumed: 1, used: 1 });
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query('SELECT quota_period FROM e_invoices WHERE id = $1', [late]);
+        expect(rows[0].quota_period).toBe('2026-03');
+      } finally {
+        await pool.end();
+      }
     } finally {
       vi.restoreAllMocks();
       await setMode('test');

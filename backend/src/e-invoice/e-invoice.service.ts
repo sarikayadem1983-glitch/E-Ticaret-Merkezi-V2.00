@@ -747,8 +747,9 @@ export class EInvoiceService {
   async issue(user: AuthUser, id: string) {
     await this.assertManager(user);
     const row = await this.recoverIfStuck(await this.load(id));
+    // One read decides the credit-note gate and the quota; a later mode change is refused before sending.
+    const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
     if (row.invoiceType === 'IADE' && !liveFlag('EINVOICE_LIVE_CREDIT_NOTE')) {
-      const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
       if (account?.mode === 'live') {
         // No reference to the original invoice in the payload yet, and the accounting rule is unconfirmed.
         throw invalid(
@@ -799,7 +800,6 @@ export class EInvoiceService {
     }
     const startedAt = new Date();
     // FKC-05: a live attempt holds one unit of the month's quota from here on; test sends hold none.
-    const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
     const period = account?.mode === 'live' ? quotaPeriod(startedAt) : null;
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
@@ -815,6 +815,8 @@ export class EInvoiceService {
           issueStartedAt: startedAt,
           issueError: null,
           quotaPeriod: period,
+          // Mode of this attempt: an unknown outcome is judged by it, not by the account's later mode.
+          issueMode: period ? 'live' : 'test',
         },
       });
       if (count !== 1) {
@@ -835,8 +837,8 @@ export class EInvoiceService {
       await this.finish(id, failIssue(sending, { message: 'Entegratör hesabı kullanılamıyor', phase: 'prepare' }), period);
       throw err;
     }
-    // The quota was decided from an earlier read. If the account mode changed in between, a live
-    // invoice could go out uncounted, so nothing is sent and any held unit is returned.
+    // The quota and the credit-note gate were decided from an earlier read. If the account mode changed
+    // in between, a live invoice could go out unchecked, so nothing is sent and any held unit is returned.
     if ((creds.mode === 'live') !== (period !== null)) {
       const message = 'Entegratör hesabının modu gönderim sırasında değişti; fatura gönderilmedi, yeniden deneyin';
       await this.finish(id, failIssue(sending, { message, phase: 'prepare' }), period);
@@ -1019,8 +1021,10 @@ export class EInvoiceService {
     const row = await this.recoverIfStuck(await this.load(id));
     if (dto.result === 'sent') {
       // Only a live attempt can be a legal invoice; the number proves the portal check.
+      // The attempt's own mode decides; the account's mode only for old rows that did not record it.
       const account = await this.prisma.eInvoiceAccount.findFirst({ where: { id: row.accountId }, select: { mode: true } });
-      if (account?.mode !== 'live') {
+      const attemptMode = row.quotaPeriod ? 'live' : (row.issueMode ?? account?.mode);
+      if (attemptMode !== 'live') {
         throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Test modundaki gönderim kesilmiş fatura sayılamaz' });
       }
       if (!dto.providerInvoiceNo?.trim()) {
@@ -1038,7 +1042,8 @@ export class EInvoiceService {
     const uncounted = r.markSent && !row.quotaPeriod ? quotaPeriod(row.issueStartedAt ?? new Date()) : null;
     const saved = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
-        where: { id, issueState: 'unknown' },
+        // Same attempt that was read: a resend in between must not be settled with this answer.
+        where: { id, issueState: 'unknown', issueAttempts: row.issueAttempts },
         data: {
           issueState: r.issue.state,
           issueError: r.issue.error ?? null,
