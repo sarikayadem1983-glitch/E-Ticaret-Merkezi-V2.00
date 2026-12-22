@@ -35,29 +35,40 @@ export async function resetRateLimits() {
   }
 }
 
+interface OwnerClient {
+  connect(): Promise<void>;
+  query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+  end(): Promise<void>;
+}
+
 /**
- * SUB-04: test stores get the unlimited plan, so flows that create several
- * companies or invite users are not bound by the default plan. Uses the
- * backend's `pg` and MIGRATION_DATABASE_URL (schema owner). Test environment only.
+ * Runs SQL as the schema owner, with the backend's `pg` and MIGRATION_DATABASE_URL.
+ * For data no screen can create (e.g. marketplace readings). Test environment only.
  */
-export async function setUnlimitedPlan(slug: string) {
+export async function withOwnerDb<T>(run: (client: OwnerClient) => Promise<T>): Promise<T> {
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) throw new Error('MIGRATION_DATABASE_URL gerekli (SUB-04 test paketi)');
   // The frontend has no pg dependency; the backend's is reused (both are installed in CI).
   const { Client } = createRequire(join(__dirname, '..', '..', 'backend', 'package.json'))('pg') as {
-    Client: new (o: { connectionString: string }) => {
-      connect(): Promise<void>;
-      query(sql: string, params: unknown[]): Promise<unknown>;
-      end(): Promise<void>;
-    };
+    Client: new (o: { connectionString: string }) => OwnerClient;
   };
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
-    await client.query("UPDATE tenants SET plan = 'business' WHERE slug = $1", [slug]);
+    return await run(client);
   } finally {
     await client.end();
   }
+}
+
+/**
+ * SUB-04: test stores get the unlimited plan, so flows that create several
+ * companies or invite users are not bound by the default plan.
+ */
+export async function setUnlimitedPlan(slug: string) {
+  await withOwnerDb((c) =>
+    c.query("UPDATE tenants SET plan = 'business' WHERE slug = $1", [slug]),
+  );
 }
 
 export async function register(page: Page, account: Account) {

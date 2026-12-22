@@ -34,7 +34,7 @@ function GlobalSearch() {
   return (
     <form
       role="search"
-      className="relative hidden w-full max-w-sm md:block"
+      className="relative hidden w-full max-w-sm min-w-0 md:block"
       onSubmit={(e) => {
         e.preventDefault();
         const q = text.trim();
@@ -84,12 +84,12 @@ export function Topbar() {
       {!faturakes && <GlobalSearch />}
       <TenantSelector />
       <CompanySelector />
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         {!faturakes && (
           <>
             <Link
               href="/system"
-              className="hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-700 xl:inline-flex"
             >
               <Activity className="size-3.5" aria-hidden />
               Sistem durumu
@@ -97,7 +97,7 @@ export function Topbar() {
             <AlertBell unread={badge} />
             <Link
               href="/ai-upload"
-              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-orange)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--accent-orange-hover)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:ring-offset-2 focus-visible:outline-none sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-orange)] px-3.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-[var(--accent-orange-hover)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:ring-offset-2 focus-visible:outline-none sm:inline-flex"
             >
               <Plus className="size-4" aria-hidden />
               AI Ürün Yükle
