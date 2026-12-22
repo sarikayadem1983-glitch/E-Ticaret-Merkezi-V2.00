@@ -84,6 +84,9 @@ function setup() {
     audit as never,
     memberships as never,
     access as never,
+    // Two-factor and rate limits are not used by these tests.
+    {} as never,
+    {} as never,
   );
   return {
     service,
