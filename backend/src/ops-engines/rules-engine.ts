@@ -28,6 +28,8 @@ export interface EngineRule {
   category: 'ORDER' | 'SHIPPING' | 'CATALOG' | 'FINANCE';
   isActive: boolean;
   priority: number;
+  /** When set, the rule only applies to entities of this company. */
+  companyId?: string | null;
   conditions: Condition[];
   actions: Action[];
 }
@@ -80,14 +82,21 @@ export interface RuleHit {
   actions: Action[];
 }
 
-/** Active rules of the category, by priority (low number first), then name. */
+/** Active rules of the category (and company, when scoped), by priority (low number first), then name. */
 export function evaluate(
   rules: EngineRule[],
   facts: Facts,
   category?: EngineRule['category'],
+  companyId?: string,
 ): RuleHit[] {
   return rules
-    .filter((r) => r.isActive && (!category || r.category === category))
+    .filter(
+      (r) =>
+        r.isActive &&
+        (!category || r.category === category) &&
+        (!r.companyId ||
+          (companyId !== undefined && r.companyId === companyId)),
+    )
     .sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name))
     .filter((r) => ruleMatches(r, facts))
     .map((r) => ({ ruleId: r.id, ruleName: r.name, actions: r.actions }));
@@ -147,12 +156,12 @@ export interface DryRunLine {
 /** Dry run over many entities: what would happen, nothing is written. */
 export function simulate(
   rules: EngineRule[],
-  entities: { id: string; label: string; facts: Facts }[],
+  entities: { id: string; label: string; companyId?: string; facts: Facts }[],
   category?: EngineRule['category'],
 ): DryRunLine[] {
   const out: DryRunLine[] = [];
   for (const e of entities) {
-    for (const hit of evaluate(rules, e.facts, category)) {
+    for (const hit of evaluate(rules, e.facts, category, e.companyId)) {
       for (const a of hit.actions)
         out.push({
           entityId: e.id,

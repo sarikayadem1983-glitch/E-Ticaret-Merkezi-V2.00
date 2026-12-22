@@ -1,8 +1,10 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
@@ -23,12 +25,16 @@ interface ExceptionRow {
   slaDeadline: string | null;
   netProfit: string | null;
   profitMargin: string | null;
-  exceptionType: ExceptionType;
+  exceptionType: string;
   exceptionNote: string | null;
 }
 
 export type ExceptionType =
-  'SLA_CRITICAL' | 'LOSS_ORDER' | 'MISSING_ADDRESS' | 'STOCK_CONFLICT';
+  | 'SLA_CRITICAL'
+  | 'LOSS_ORDER'
+  | 'MISSING_ADDRESS'
+  | 'STOCK_CONFLICT'
+  | 'RULE_FLAG';
 
 export const EXCEPTION_LABEL: Record<
   ExceptionType,
@@ -41,7 +47,24 @@ export const EXCEPTION_LABEL: Record<
   },
   MISSING_ADDRESS: { text: 'Eksik adres', tone: 'bg-amber-50 text-amber-700' },
   LOSS_ORDER: { text: 'Zararına sipariş', tone: 'bg-red-50 text-red-700' },
+  RULE_FLAG: { text: 'Kural uyarısı', tone: 'bg-indigo-50 text-indigo-700' },
 };
+
+const UNKNOWN_EXCEPTION = {
+  text: 'Uyarı',
+  tone: 'bg-slate-100 text-slate-700',
+};
+
+/** Safe lookup for exception badges so an unknown backend type never crashes the queue. */
+export function exceptionBadge(type: string): { text: string; tone: string } {
+  if (Object.hasOwn(EXCEPTION_LABEL, type)) {
+    return EXCEPTION_LABEL[type as ExceptionType];
+  }
+  return {
+    text: type || UNKNOWN_EXCEPTION.text,
+    tone: UNKNOWN_EXCEPTION.tone,
+  };
+}
 
 /** Whole minutes left (negative when late), as "2 sa 10 dk" or "35 dk gecikti". */
 export function timeLeft(deadline: string | null, now: number): string {
@@ -74,6 +97,7 @@ const BUCKETS: { key: keyof Radar; label: string; tone: string }[] = [
 
 /** PH2: SLA radar (ship-by deadlines) and the exception queue of unshipped orders. */
 export function SlaExceptions() {
+  const qc = useQueryClient();
   const radar = useQuery({
     queryKey: ['dashboard', 'sla-radar'],
     queryFn: () => bff<{ data: Radar }>('dashboard/sla-radar'),
@@ -87,6 +111,18 @@ export function SlaExceptions() {
         'orders/exceptions?page=1&per_page=8',
       ),
     refetchInterval: 60_000,
+  });
+  const clearFlag = useMutation({
+    mutationFn: (orderId: string) =>
+      bff<{ data: { id: string; cleared: boolean } }>(
+        `orders/${orderId}/clear-rule-flag`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      toast.success('Kural uyarısı kaldırıldı');
+      void qc.invalidateQueries({ queryKey: ['orders', 'exceptions'] });
+    },
+    onError: (err) => toast.error(errorMessage(err)),
   });
   const now = exceptions.dataUpdatedAt || 0;
 
@@ -166,12 +202,17 @@ export function SlaExceptions() {
         ) : (
           <ul className="divide-y">
             {exceptions.data?.data.map((e) => {
-              const label = EXCEPTION_LABEL[e.exceptionType];
+              const label = exceptionBadge(e.exceptionType);
+              const clearing =
+                clearFlag.isPending && clearFlag.variables === e.id;
               return (
-                <li key={e.id}>
+                <li
+                  key={e.id}
+                  className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
+                >
                   <Link
                     href={`/orders/${e.id}`}
-                    className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
+                    className="flex min-w-0 flex-1 items-center gap-3"
                   >
                     <MarketplaceBadge channel={e.channel} />
                     <span className="min-w-0 flex-1">
@@ -191,11 +232,23 @@ export function SlaExceptions() {
                       </span>
                     )}
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${label.tone}`}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${label.tone}`}
                     >
                       {label.text}
                     </span>
                   </Link>
+                  {e.exceptionType === 'RULE_FLAG' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 px-2 text-xs"
+                      disabled={clearing}
+                      onClick={() => clearFlag.mutate(e.id)}
+                    >
+                      {clearing ? 'Kaldırılıyor…' : 'İşareti kaldır'}
+                    </Button>
+                  )}
                 </li>
               );
             })}

@@ -918,8 +918,12 @@ export class OrdersService {
     'repack',
   ];
 
-  private async scopedCompanyFilter(user: AuthUser, companyId?: string) {
-    const scope = await this.access.companyScope(user, READ);
+  private async scopedCompanyFilter(
+    user: AuthUser,
+    companyId?: string,
+    permission: string = READ,
+  ) {
+    const scope = await this.access.companyScope(user, permission);
     if (scope === null) return companyId ? { companyId } : {};
     return {
       companyId: {
@@ -1097,7 +1101,10 @@ export class OrdersService {
         await this.assertPermission(user, companyId, WRITE);
         writable.set(companyId, true);
       } catch (error) {
-        if (error instanceof NotFoundException || error instanceof ForbiddenException) {
+        if (
+          error instanceof NotFoundException ||
+          error instanceof ForbiddenException
+        ) {
           writable.set(companyId, false);
         } else throw error;
       }
@@ -1116,7 +1123,10 @@ export class OrdersService {
         data: { packStatus: 'IN_QUEUE' },
       });
     }
-    return { queued: queueable.length, skipped: unique.length - queueable.length };
+    return {
+      queued: queueable.length,
+      skipped: unique.length - queueable.length,
+    };
   }
 
   /** PH2: moves the pack status of an order; `tx` joins the caller's transaction. */
@@ -1132,12 +1142,28 @@ export class OrdersService {
     });
   }
 
-  /** PH2: the latest orders as rule-engine facts (read only, member's companies). */
-  async recentForRules(user: AuthUser, take: number) {
+  /**
+   * PH2: the latest orders as rule-engine facts (scoped to companies where the member holds
+   * `permission`, default `orders:read`).
+   */
+  async recentForRules(
+    user: AuthUser,
+    take: number,
+    permission: string = READ,
+    opts: { unshippedOnly?: boolean } = {},
+  ) {
     const rows = await this.prisma.order.findMany({
-      where: await this.scopedCompanyFilter(user),
+      where: {
+        ...(await this.scopedCompanyFilter(user, undefined, permission)),
+        ...(opts.unshippedOnly
+          ? { status: { in: OrdersService.UNSHIPPED } }
+          : {}),
+      },
       select: {
         id: true,
+        companyId: true,
+        status: true,
+        exceptionType: true,
         channel: true,
         externalOrderNo: true,
         total: true,
@@ -1152,6 +1178,9 @@ export class OrdersService {
     const TWO_HOURS = 2 * 3_600_000;
     return rows.map((r) => ({
       id: r.id,
+      companyId: r.companyId,
+      exceptionType: r.exceptionType as ExceptionType | null,
+      unshipped: OrdersService.UNSHIPPED.includes(r.status),
       label: r.externalOrderNo ?? r.id.slice(0, 8),
       facts: {
         channel: r.channel,
@@ -1170,6 +1199,84 @@ export class OrdersService {
           : null,
       },
     }));
+  }
+
+  /**
+   * Rule engine: atomically flags an unshipped order that has no exception yet.
+   * Conditional updateMany ensures a concurrent exception or shipment is never overwritten.
+   */
+  async flagByRule(
+    orderId: string,
+    note: string,
+    tx?: PrismaTx,
+  ): Promise<boolean> {
+    const client = (tx ?? this.prisma) as PrismaTx;
+    const { count } = await client.order.updateMany({
+      where: {
+        id: orderId,
+        exceptionType: null,
+        status: { in: OrdersService.UNSHIPPED },
+      },
+      data: {
+        exceptionType: 'RULE_FLAG',
+        exceptionNote: note.slice(0, 500),
+      },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Rule engine: clears a RULE_FLAG exception on an order. Requires `orders:write` on the
+   * order's company; missing orders or orders carrying any other exception type return 404.
+   */
+  async clearRuleFlag(user: AuthUser, orderId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId },
+        select: {
+          id: true,
+          companyId: true,
+          exceptionType: true,
+          exceptionNote: true,
+        },
+      });
+      if (!order) throw notFound();
+      await this.assertPermission(user, order.companyId, WRITE);
+      if (order.exceptionType !== 'RULE_FLAG') {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak kural uyarısı bulunamadı',
+        });
+      }
+      const { count } = await tx.order.updateMany({
+        where: { id: order.id, exceptionType: 'RULE_FLAG' },
+        data: { exceptionType: null, exceptionNote: null },
+      });
+      if (count !== 1) {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak kural uyarısı bulunamadı',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: ENTITY,
+          entityId: order.id,
+          before: {
+            exceptionType: order.exceptionType,
+            exceptionNote: order.exceptionNote,
+          },
+          after: {
+            exceptionType: null,
+            exceptionNote: null,
+          },
+        },
+        tx,
+      );
+    });
+    return { data: { id: orderId, cleared: true } };
   }
 
   /**
@@ -1223,15 +1330,19 @@ export class OrdersService {
       data.now ?? new Date(),
     );
     // A manually flagged STOCK_CONFLICT or MISSING_ADDRESS stays until its own flow clears it.
+    // A RULE_FLAG stays when economics detects no more urgent exception, and yields to SLA/loss.
     const keep =
       order.exceptionType === 'STOCK_CONFLICT' ||
-      order.exceptionType === 'MISSING_ADDRESS';
+      order.exceptionType === 'MISSING_ADDRESS' ||
+      (order.exceptionType === 'RULE_FLAG' && !found);
     await this.prisma.order.update({
       where: { id: orderId },
       data: {
         netProfit: data.netProfit,
         profitMargin: data.profitMargin,
-        ...(keep
+        // Nothing before and nothing found: leave the column alone, so a flag that another
+        // request set after the read above is not wiped.
+        ...(keep || (!found && order.exceptionType === null)
           ? {}
           : {
               exceptionType: found?.type ?? null,

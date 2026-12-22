@@ -38,6 +38,13 @@ export class RuleEngineController {
     return this.rules.simulate(user);
   }
 
+  @Post('apply')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  apply(@CurrentUser() user: AuthUser) {
+    return this.rules.apply(user);
+  }
+
   @Post()
   @RequirePermissions(WRITE)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateRuleEngineRuleDto) {

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTION_PRESETS,
   CONDITION_PRESETS,
+  applyResultMessage,
   describeAction,
   describeCondition,
+  isSupportedAction,
 } from './rules';
 
 describe('rule text', () => {
@@ -28,6 +30,29 @@ describe('rule text', () => {
       'Fiyatı %10 artır',
     );
     expect(describeAction({ type: 'UNKNOWN' })).toBe('UNKNOWN');
+  });
+
+  it('marks only FLAG_EXCEPTION as supported for manual apply', () => {
+    expect(isSupportedAction({ type: 'FLAG_EXCEPTION' })).toBe(true);
+    expect(isSupportedAction({ type: 'HOLD_INVOICE' })).toBe(false);
+    expect(isSupportedAction({ type: 'SET_CARRIER' })).toBe(false);
+    expect(isSupportedAction({ type: 'RAISE_PRICE_PERCENT' })).toBe(false);
+    expect(isSupportedAction({ type: 'ADD_TITLE_SUFFIX' })).toBe(false);
+  });
+
+  it('formats apply result counts for the notification', () => {
+    expect(
+      applyResultMessage({
+        rules: 2,
+        orders: 15,
+        flagged: 3,
+        alreadyFlagged: 1,
+        skippedByLog: 4,
+        unsupportedActions: 2,
+      }),
+    ).toBe(
+      '2 kural, 15 sipariş: 3 işaretlendi, 1 zaten işaretli, 4 atlandı, 2 desteklenmeyen aksiyon.',
+    );
   });
 
   it('dialog presets only produce shapes the backend accepts', () => {

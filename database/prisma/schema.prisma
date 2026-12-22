@@ -911,7 +911,7 @@ model Order {
   /// Null until OrderEconomicsService has calculated the order.
   netProfit            Decimal? @map("net_profit") @db.Decimal(12, 2)
   profitMargin         Decimal? @map("profit_margin") @db.Decimal(8, 2)
-  /// SLA_CRITICAL | LOSS_ORDER | MISSING_ADDRESS | STOCK_CONFLICT (SQL CHECK)
+  /// SLA_CRITICAL | LOSS_ORDER | MISSING_ADDRESS | STOCK_CONFLICT | RULE_FLAG (SQL CHECK)
   exceptionType        String?  @map("exception_type") @db.VarChar(20)
   exceptionNote        String?  @map("exception_note")
   /// PENDING | IN_QUEUE | PACKING | PACKED (SQL CHECK)

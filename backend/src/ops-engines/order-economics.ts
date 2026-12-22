@@ -9,7 +9,11 @@ type Decimal = Prisma.Decimal;
 type DecimalValue = string | number | Decimal;
 
 export type ExceptionType =
-  'SLA_CRITICAL' | 'LOSS_ORDER' | 'MISSING_ADDRESS' | 'STOCK_CONFLICT';
+  | 'SLA_CRITICAL'
+  | 'LOSS_ORDER'
+  | 'MISSING_ADDRESS'
+  | 'STOCK_CONFLICT'
+  | 'RULE_FLAG';
 
 export interface EconomicsInput {
   /** Amount the customer paid (VAT included). */
@@ -136,6 +140,7 @@ const EXCEPTION_RANK: Record<ExceptionType, number> = {
   STOCK_CONFLICT: 1,
   MISSING_ADDRESS: 2,
   LOSS_ORDER: 3,
+  RULE_FLAG: 4,
 };
 
 /** Exception queue order: type urgency, then the earliest deadline, then the biggest loss. */

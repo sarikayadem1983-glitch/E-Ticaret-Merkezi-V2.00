@@ -131,8 +131,14 @@ describe('slaRadar and sortExceptions', () => {
     );
     expect(r).toEqual({ under1h: 2, under4h: 3, under8h: 4, overdue: 1 });
   });
-  it('orders by urgency, deadline, then loss', () => {
+  it('orders by urgency (RULE_FLAG last), deadline, then loss', () => {
     const rows = sortExceptions([
+      {
+        id: 'rf-late',
+        exceptionType: 'RULE_FLAG' as const,
+        slaDeadline: at(5),
+        netProfit: '-500',
+      },
       {
         id: 'a',
         exceptionType: 'LOSS_ORDER' as const,
@@ -146,6 +152,18 @@ describe('slaRadar and sortExceptions', () => {
         netProfit: '-50',
       },
       {
+        id: 'addr',
+        exceptionType: 'MISSING_ADDRESS' as const,
+        slaDeadline: null,
+        netProfit: '10',
+      },
+      {
+        id: 'stock',
+        exceptionType: 'STOCK_CONFLICT' as const,
+        slaDeadline: null,
+        netProfit: '10',
+      },
+      {
         id: 'c',
         exceptionType: 'SLA_CRITICAL' as const,
         slaDeadline: at(40),
@@ -157,8 +175,23 @@ describe('slaRadar and sortExceptions', () => {
         slaDeadline: at(10),
         netProfit: '1',
       },
+      {
+        id: 'rf-early',
+        exceptionType: 'RULE_FLAG' as const,
+        slaDeadline: at(2),
+        netProfit: '10',
+      },
     ]);
-    expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b', 'a']);
+    expect(rows.map((r) => r.id)).toEqual([
+      'd',
+      'c',
+      'stock',
+      'addr',
+      'b',
+      'a',
+      'rf-early',
+      'rf-late',
+    ]);
   });
 });
 
@@ -270,6 +303,48 @@ describe('rules engine', () => {
     ]);
     expect(lines.every((l) => l.entityId === 'o1')).toBe(true);
   });
+  it('scopes rules with companyId to matching company entities only', () => {
+    const rules = [
+      rule({
+        id: 'c1-only',
+        name: 'Firma 1',
+        priority: 1,
+        companyId: 'c1',
+        actions: [{ type: 'FLAG_EXCEPTION', note: 'Yalnız C1' }],
+      }),
+      rule({
+        id: 'all',
+        name: 'Genel',
+        priority: 2,
+        companyId: null,
+        actions: [{ type: 'FLAG_EXCEPTION', note: 'Genel' }],
+      }),
+    ];
+    expect(
+      evaluate(rules, { profit_margin: 3 }, undefined, 'c1').map(
+        (h) => h.ruleId,
+      ),
+    ).toEqual(['c1-only', 'all']);
+    expect(
+      evaluate(rules, { profit_margin: 3 }, undefined, 'c2').map(
+        (h) => h.ruleId,
+      ),
+    ).toEqual(['all']);
+    expect(evaluate(rules, { profit_margin: 3 }).map((h) => h.ruleId)).toEqual([
+      'all',
+    ]);
+
+    const lines = simulate(rules, [
+      { id: 'o1', label: 'O1', companyId: 'c1', facts: { profit_margin: 3 } },
+      { id: 'o2', label: 'O2', companyId: 'c2', facts: { profit_margin: 3 } },
+    ]);
+    expect(lines.map((l) => `${l.entityId}:${l.ruleId}`)).toEqual([
+      'o1:c1-only',
+      'o1:all',
+      'o2:all',
+    ]);
+  });
+
   it('validates rule payloads', () => {
     expect(
       validateRuleShape(

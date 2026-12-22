@@ -799,6 +799,28 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 
 `GET /api/v1/reports/restock?lead_days=7&cover_days=30&company_id=` — `inventory:read`, firma kapsamı uygulanır. LLM kullanılmaz: günlük satış = son 28 günün net satış hareketleri (satış − iptal − iade) ortalaması; önerilen adet = hız × (tedarik + hedef gün) − satılabilir − açık satın alma siparişlerinde bekleyen. Yalnız adet gereken varyantlar döner, en az günü kalan önce. `meta.backtest`: aynı yöntemin son 14 gündeki hatası (`mae`, `wape`; satış yoksa `null`). Mevsimsellik ve kampanya etkisi hesaba katılmaz.
 
+## Kural motoru: elle uygulama ve istisna işareti kaldırma
+
+Otomatik veya zamanlanmış çalıştırma yoktur. Yalnız etkin (`isActive = true`) ve silinmemiş kuralların `FLAG_EXCEPTION` aksiyonu yerel siparişe uygulanır; `HOLD_INVOICE`, `SET_CARRIER`, `RAISE_PRICE_PERCENT` ve `ADD_TITLE_SUFFIX` uygulanmaz ve `unsupportedActions` sayacına yazılır. Sipariş durumu (`status`), stok, fiyat, tutar, e-fatura, kargo veya pazaryeri değişmez.
+
+### POST /api/v1/rules/apply
+
+Açıklama: Etkin ve silinmemiş kuralları son 100 gönderilmemiş siparişe (üyenin `orders:write` kapsamındaki firmalar) elle uygular (`RuleEngineController`, `@Controller('rules')`, `POST /api/v1/rules/simulate` ile aynı önek). `companyId` dolu kural yalnız o firmanın siparişine uygulanır (aynı süzgeç `POST /api/v1/rules/simulate` için de geçerlidir). Bir siparişte en öncelikli (en küçük `priority`) eşleşen kuralın notu yazılır (en çok 500 karakter; not yoksa kural adı). Mevcut istisnalar ezilmez; aynı `(ruleId, orderId)` çifti için daha önce gerçek (`isDryRun = false`) `rule_engine_logs` satırı varsa tekrar işaretlenmez (kullanıcının kaldırdığı işaret geri gelmez). İşaret (`exceptionType = 'RULE_FLAG'`), `rule_engine_logs` satırı ve `audit_logs` (`module: "rule-engine"`, `action: "UPDATE"`, `entityType: "Order"`) tek işlemde yazılır.
+Yetki: Bearer token + tenant düzeyinde `orders:write` (firma düzeyi üyeler `403 FORBIDDEN`).
+İstek: Gövde yok.
+Yanıt: `200` `{ "data": { "rules": 1, "orders": 12, "flagged": 2, "alreadyFlagged": 1, "skippedByLog": 3, "unsupportedActions": 1 } }`
+Hatalar: `401`, `403 FORBIDDEN`
+BFF: `POST /api/bff/rules/apply`
+
+### POST /api/v1/orders/:id/clear-rule-flag
+
+Açıklama: Sipariş üzerindeki yalnız `RULE_FLAG` istisna işaretini ve notunu temizler (`exceptionType = null`, `exceptionNote = null`) ve aynı işlemde `audit_logs` (`module: "orders"`, `action: "UPDATE"`, `entityType: "Order"`) kaydı yazar. Diğer istisna türleri (`SLA_CRITICAL`, `LOSS_ORDER`, `MISSING_ADDRESS`, `STOCK_CONFLICT`) temizlenmez (`404`).
+Yetki: Bearer token + siparişin firmasında `orders:write` (firmada rol yok veya başka tenant `404`, yazma izni yok `403`).
+İstek: Gövde yok.
+Yanıt: `200` `{ "data": { "id": "<uuid>", "cleared": true } }`
+Hatalar: `401`, `403`, `404 NOT_FOUND` (sipariş yok, erişim yok veya `exceptionType !== 'RULE_FLAG'`)
+BFF: `POST /api/bff/orders/:id/clear-rule-flag`
+
 ## Fatura muhasebe dökümü (EFT-05)
 
 `GET /api/v1/companies/:companyId/e-invoices/export?month=YYYY-MM` — e-fatura yönetim yetkisi. Gönderim tarihi (İstanbul) o ayda olan `sent` ve `cancelled` faturalar XLSX olarak: tarih, tür, senaryo, ETTN, belge no, sipariş kimliği, durum, mod, para birimi, matrah, KDV, toplam, iskonto. Alıcı kişisel verisi yoktur. 10.000 satır üstü 422 `REPORT_TOO_LARGE`. Logo/Mikro/Paraşüt'e özel içe aktarma biçimi yoktur.

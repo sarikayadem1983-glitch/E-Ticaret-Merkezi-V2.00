@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Play, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
@@ -19,11 +19,14 @@ import {
   ACTION_PRESETS,
   CONDITION_PRESETS,
   RULES_KEY,
+  applyResultMessage,
+  applyRules,
   createRule,
   deleteRule,
   describeAction,
   describeCondition,
   fetchRules,
+  isSupportedAction,
   simulateRules,
   toggleRule,
 } from '@/services/rules';
@@ -32,6 +35,7 @@ export default function RulesPage() {
   const qc = useQueryClient();
   const query = useQuery({ queryKey: RULES_KEY, queryFn: fetchRules });
   const [open, setOpen] = useState(false);
+  const [applyOpen, setApplyOpen] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [conditionKey, setConditionKey] = useState('loss');
@@ -89,6 +93,25 @@ export default function RulesPage() {
     },
     onError,
   });
+  const apply = useMutation({
+    mutationFn: applyRules,
+    onSuccess: (r) => {
+      setApplyOpen(false);
+      toast.success(applyResultMessage(r));
+      setLog([
+        `$ ${r.rules} aktif kural, son ${r.orders} gönderilmemiş siparişe uygulandı`,
+        `> İşaretlenen: ${r.flagged}`,
+        `> Zaten işaretli: ${r.alreadyFlagged}`,
+        `> Önceki günlükle atlanan: ${r.skippedByLog}`,
+        `> Desteklenmeyen aksiyon: ${r.unsupportedActions}`,
+      ]);
+      void qc.invalidateQueries({ queryKey: ['orders', 'exceptions'] });
+    },
+    onError: (e) => {
+      setApplyOpen(false);
+      onError(e);
+    },
+  });
 
   const rules = query.data ?? [];
 
@@ -96,7 +119,7 @@ export default function RulesPage() {
     <div>
       <PageHeader
         title="Otomasyon Kuralları"
-        description="Kodsuz EĞER → O ZAMAN kuralları. Kurallar kaydedilir ve denenir; siparişleri henüz kendiliğinden değiştirmez."
+        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız istisna işareti koyar, otomatik çalışmaz."
         actions={
           <>
             <Button
@@ -106,6 +129,14 @@ export default function RulesPage() {
             >
               <Play className="size-4" aria-hidden />
               {simulate.isPending ? 'Deneniyor…' : 'Kuralları Simüle Et'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setApplyOpen(true)}
+              disabled={apply.isPending}
+            >
+              <CheckCircle2 className="size-4" aria-hidden />
+              {apply.isPending ? 'Uygulanıyor…' : 'Şimdi uygula'}
             </Button>
             <Button onClick={() => setOpen(true)}>
               <Plus className="size-4" aria-hidden /> Yeni Kural Ekle
@@ -189,6 +220,11 @@ export default function RulesPage() {
                       O ZAMAN
                     </span>
                     {describeAction(a)}
+                    {!isSupportedAction(a) && (
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                        henüz uygulanmaz
+                      </span>
+                    )}
                   </p>
                 ))}
               </div>
@@ -249,6 +285,7 @@ export default function RulesPage() {
                 {Object.entries(ACTION_PRESETS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label}
+                    {!isSupportedAction(v.action) ? ' (henüz uygulanmaz)' : ''}
                   </option>
                 ))}
               </select>
@@ -263,6 +300,35 @@ export default function RulesPage() {
               disabled={name.trim().length < 3 || add.isPending}
             >
               {add.isPending ? 'Ekleniyor…' : 'Kuralı Ekle'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={applyOpen}
+        onOpenChange={(next) => {
+          if (!apply.isPending) setApplyOpen(next);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kuralları şimdi uygula</DialogTitle>
+            <DialogDescription>
+              Etkin kurallar son 100 gönderilmemiş siparişe bakar ve yalnız
+              istisna işareti koyar. Fatura, kargo ve fiyat değişmez.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setApplyOpen(false)}
+              disabled={apply.isPending}
+            >
+              Vazgeç
+            </Button>
+            <Button onClick={() => apply.mutate()} disabled={apply.isPending}>
+              {apply.isPending ? 'Uygulanıyor…' : 'Şimdi uygula'}
             </Button>
           </DialogFooter>
         </DialogContent>

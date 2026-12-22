@@ -247,6 +247,7 @@ const ROUTES: readonly BffRoute[] = [
   // PH2: SLA radar, exception queue, stored order economics, ATP report and the rule engine.
   { method: 'GET', path: /^dashboard\/sla-radar$/, query: ['company_id'] },
   { method: 'GET', path: /^orders\/exceptions$/, query: ['page', 'per_page', 'company_id'] },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/clear-rule-flag$`) },
   { method: 'POST', path: /^orders\/bulk\/send-to-pack$/, body: true },
   { method: 'POST', path: new RegExp(`^profit/orders/${UUID}/economics$`) },
   { method: 'POST', path: /^profit\/economics\/backfill$/ },
@@ -265,6 +266,7 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^rules$/ },
   { method: 'POST', path: /^rules$/, body: true },
   { method: 'POST', path: /^rules\/simulate$/ },
+  { method: 'POST', path: /^rules\/apply$/ },
   { method: 'PATCH', path: new RegExp(`^rules/${UUID}/toggle$`) },
   { method: 'DELETE', path: new RegExp(`^rules/${UUID}$`) },
   // Dashboard KPIs (DSH-02).
