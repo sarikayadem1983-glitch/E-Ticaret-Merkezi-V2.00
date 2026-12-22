@@ -12,6 +12,10 @@ import {
   CHANNEL_QUESTIONS_KEY,
   pullTrendyolQuestions,
 } from '@/services/channel-questions';
+import {
+  CHANNEL_BUYBOX_KEY,
+  pullTrendyolBuybox,
+} from '@/services/channel-buybox';
 import type { AccessValue } from '@/lib/access';
 import type {
   ChannelAccount,
@@ -417,6 +421,19 @@ export function usePullTrendyolQuestions(companyId: string, accountId: string) {
       Promise.all([
         qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
         qc.invalidateQueries({ queryKey: CHANNEL_QUESTIONS_KEY }),
+      ]),
+  });
+}
+
+/** Read-only Trendyol Buybox pull for linked variants (no price writes). */
+export function usePullTrendyolBuybox(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => pullTrendyolBuybox(companyId, accountId),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+        qc.invalidateQueries({ queryKey: CHANNEL_BUYBOX_KEY }),
       ]),
   });
 }

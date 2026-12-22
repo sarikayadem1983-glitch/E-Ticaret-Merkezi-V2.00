@@ -1,171 +1,335 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Info, Store } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { MarketplaceBadge } from "@/components/marketplace-badge";
 import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError, errorMessage } from "@/lib/api";
+import { formatAmount } from "@/lib/money";
+import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 import {
-  BUYBOX_KEY,
-  fetchBuybox,
-  fetchStoreHealth,
-  toggleBuyboxGuard,
-  type BuyboxStatus,
-} from "@/services/storefront";
+  BUYBOX_STATUS_LABEL,
+  CHANNEL_BUYBOX_KEY,
+  fetchChannelBuybox,
+  priceDiff,
+  totalPages,
+  type ChannelBuyboxStatus,
+} from "@/services/channel-buybox";
 
-const tl = (n: number) =>
-  new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(n);
-const pct = (n: number) =>
-  `%${n.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+const PER_PAGE = 20;
 
-const STATUS: Record<BuyboxStatus, string> = {
-  Kazanan: "bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]",
-  Kaybedildi: "bg-[var(--danger-red-soft)] text-[var(--danger-red)]",
-  Riskli: "bg-amber-50 text-amber-700",
+type BuyboxFilter = "ALL" | ChannelBuyboxStatus;
+
+const STATUS_BADGE: Record<ChannelBuyboxStatus, string> = {
+  WON: "bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]",
+  LOST: "bg-[var(--danger-red-soft)] text-[var(--danger-red)]",
+  UNKNOWN: "bg-slate-100 text-slate-700",
 };
 
+const FILTER_TABS: readonly [BuyboxFilter, string][] = [
+  ["ALL", "Tümü"],
+  ["LOST", "Kaybedilen"],
+  ["UNKNOWN", "Bilinmiyor"],
+  ["WON", "Kazanan"],
+];
+
 export default function BuyboxPage() {
-  const qc = useQueryClient();
-  const health = useQuery({
-    queryKey: ["storefront", "health"],
-    queryFn: fetchStoreHealth,
+  const [filter, setFilter] = useState<BuyboxFilter>("ALL");
+  const [page, setPage] = useState(1);
+
+  const buybox = useQuery({
+    queryKey: [...CHANNEL_BUYBOX_KEY, filter, page, PER_PAGE],
+    queryFn: () =>
+      fetchChannelBuybox({
+        status: filter === "ALL" ? undefined : filter,
+        page,
+        perPage: PER_PAGE,
+      }),
+    placeholderData: keepPreviousData,
   });
-  const rows = useQuery({ queryKey: BUYBOX_KEY, queryFn: fetchBuybox });
-  const toggle = useMutation({
-    mutationFn: toggleBuyboxGuard,
-    onSuccess: () => qc.invalidateQueries({ queryKey: BUYBOX_KEY }),
-  });
-  const h = health.data;
+
+  const rows = buybox.data?.data ?? [];
+  const meta = buybox.data?.meta;
+  const total = meta?.total ?? 0;
+  const pages = totalPages(total, meta?.per_page ?? PER_PAGE);
+  // A pull can shrink the list while a later page is open.
+  if (meta && !buybox.isPlaceholderData && page > pages) setPage(pages);
+
+  const selectFilter = (next: BuyboxFilter) => {
+    setFilter(next);
+    setPage(1);
+  };
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="AI Mağaza Sağlığı & Buybox Koruması"
-        description="Taban fiyat (Min-Max) korumasıyla zararına düşmeden otomatik Buybox kazanımı."
+        title="Buybox Takibi"
+        description="Pazaryerinden okunan Buybox sırası ve fiyat karşılaştırması."
       />
-      <p className="rounded-lg bg-[var(--ai-indigo-soft)] px-3 py-2 text-xs text-[var(--ai-indigo-text)]">
-        Örnek veri: Buybox ve mağaza sağlığı verisi Faz 2&apos;de pazaryeri
-        API&apos;lerine bağlanacak.
-      </p>
-      {h && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <div className="saas-card border-l-[3px] border-l-[var(--ai-indigo)] p-4">
-            <div className="text-xs font-semibold text-[var(--ai-indigo-text)]">
-              AI Mağaza Sağlık Skoru
-            </div>
-            <div className="mt-1 text-[26px] font-bold tabular-nums text-slate-900">
-              {h.score}{" "}
-              <span className="text-[13px] font-normal text-slate-400">
-                / 100
-              </span>
-            </div>
-            <div className="mt-1 text-xs font-medium text-[var(--finance-green-text)]">
-              Sektör ortalamasının %{h.benchmarkDelta} üstünde
-            </div>
+
+      <Alert>
+        <Info className="size-4" aria-hidden />
+        <AlertDescription>Fiyat otomatik değiştirilmez.</AlertDescription>
+      </Alert>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="saas-card p-4">
+          <div className="text-xs font-medium text-slate-500">Kazanan</div>
+          <div className="mt-1 text-[24px] font-bold text-[var(--finance-green-dark)] tabular-nums">
+            {meta ? meta.won : "—"}
           </div>
-          <div className="saas-card p-4">
-            <div className="text-xs text-slate-500">SEO &amp; Görsel Puanı</div>
-            <div className="mt-1 text-[22px] font-bold tabular-nums text-slate-900">
-              {pct(h.seoImage)}
-            </div>
-            <div className="mt-1 text-xs text-slate-400">
-              Beyaz zemin &amp; başlık uyumu
-            </div>
+          <div className="mt-1 text-xs text-slate-400">1. sıradaki ürünler</div>
+        </div>
+        <div className="saas-card p-4">
+          <div className="text-xs font-medium text-slate-500">Kaybedilen</div>
+          <div className="mt-1 text-[24px] font-bold text-[var(--danger-red)] tabular-nums">
+            {meta ? meta.lost : "—"}
           </div>
-          <div className="saas-card p-4">
-            <div className="text-xs text-slate-500">Kargo Hızı (SLA)</div>
-            <div className="mt-1 text-[22px] font-bold tabular-nums text-[var(--finance-green-dark)]">
-              {pct(h.slaRate)}
-            </div>
-            <div className="mt-1 text-xs text-slate-400">
-              Ort. kargolama: {h.avgShipHours} saat
-            </div>
+          <div className="mt-1 text-xs text-slate-400">2. sıra ve gerisi</div>
+        </div>
+        <div className="saas-card p-4">
+          <div className="text-xs font-medium text-slate-500">Bilinmiyor</div>
+          <div className="mt-1 text-[24px] font-bold text-slate-700 tabular-nums">
+            {meta ? meta.unknown : "—"}
           </div>
-          <div className="saas-card p-4">
-            <div className="text-xs text-slate-500">Genel İade Oranı</div>
-            <div className="mt-1 text-[22px] font-bold tabular-nums text-slate-900">
-              {pct(h.returnRate)}
-            </div>
-            <div className="mt-1 text-xs text-[var(--finance-green-text)]">
-              Hedef &lt; %5,0 altında
-            </div>
+          <div className="mt-1 text-xs text-slate-400">
+            Sıra bilgisi dönmeyenler
           </div>
         </div>
-      )}
-      <div className="saas-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th className="text-left">Ürün &amp; SKU</th>
-                <th className="text-center">Durum</th>
-                <th className="text-center">Bizim Fiyat</th>
-                <th className="text-center">Rakip Fiyatı</th>
-                <th className="text-center">Taban / Tavan (Min-Max)</th>
-                <th className="text-center">Oto. Buybox Koruması</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(rows.data ?? []).map((b) => (
-                <tr key={b.sku}>
-                  <td>
-                    <div className="font-bold text-slate-900">{b.name}</div>
-                    <div className="font-mono text-xs text-slate-400">
-                      {b.sku}
-                    </div>
-                  </td>
-                  <td className="text-center">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-xs font-bold",
-                        STATUS[b.status],
-                      )}
-                    >
-                      {b.status}
-                    </span>
-                  </td>
-                  <td className="text-center font-bold tabular-nums text-slate-900">
-                    {tl(b.our)}
-                  </td>
-                  <td className="text-center font-semibold tabular-nums text-slate-600">
-                    {tl(b.comp)}
-                  </td>
-                  <td className="text-center text-xs tabular-nums text-slate-500">
-                    {tl(b.min)} – {tl(b.max)}
-                  </td>
-                  <td className="text-center">
-                    <button
-                      type="button"
-                      aria-pressed={b.guard}
-                      onClick={() =>
-                        toggle.mutate(b.sku, {
-                          onSuccess: () =>
-                            toast.success(
-                              b.guard
-                                ? "Buybox koruması kapatıldı"
-                                : "Buybox koruması açıldı",
-                            ),
-                        })
-                      }
-                      className={cn(
-                        "rounded-lg px-3 py-1 text-xs font-semibold",
-                        b.guard
-                          ? "bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]"
-                          : "bg-slate-100 text-slate-500",
-                      )}
-                    >
-                      {b.guard ? "Aktif ✓" : "Pasif"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="saas-card p-4">
+          <div className="text-xs font-medium text-slate-500">Son kontrol</div>
+          <div className="mt-1 text-[16px] font-bold text-slate-900 tabular-nums">
+            {meta?.lastCheckedAt ? formatDateTime(meta.lastCheckedAt) : "—"}
+          </div>
+          <div className="mt-1 text-xs text-slate-400">
+            {meta?.lastCheckedAt
+              ? "En son Buybox okuması"
+              : "Henüz kontrol yapılmadı"}
+          </div>
         </div>
       </div>
+
+      <section className="saas-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
+          <h2 className="text-[15px] font-bold text-slate-900">
+            Buybox Listesi
+          </h2>
+          <div
+            role="tablist"
+            aria-label="Buybox durumu süzgeci"
+            className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1"
+          >
+            {FILTER_TABS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={filter === value}
+                onClick={() => selectFilter(value)}
+                className={cn(
+                  "rounded-md px-3 py-1 text-xs font-semibold transition-colors",
+                  filter === value
+                    ? "bg-white text-brand-navy shadow-xs"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {buybox.isError ? (
+          <div className="p-5">
+            <Alert variant="destructive">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {buybox.error instanceof ApiError &&
+                  buybox.error.status === 403
+                    ? "Buybox verilerini görüntüleme yetkiniz yok."
+                    : errorMessage(buybox.error)}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void buybox.refetch()}
+                >
+                  Yeniden dene
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : buybox.isLoading ? (
+          <div className="space-y-3 p-5" aria-label="Buybox verileri yükleniyor">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-lg" />
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="px-4 py-12 text-center">
+            <Store
+              className="mx-auto size-9 text-muted-foreground"
+              aria-hidden
+            />
+            <p className="mt-3 font-medium text-brand-navy">
+              {filter === "ALL"
+                ? "Henüz Buybox verisi yok"
+                : "Bu durumda Buybox kaydı yok"}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Buybox verisi{" "}
+              <Link
+                href="/integrations"
+                className="font-medium text-[var(--accent-orange-hover)] underline underline-offset-2"
+              >
+                Entegrasyonlar
+              </Link>{" "}
+              sayfasındaki Trendyol hesabınızdan çekilir.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th className="text-left">Ürün &amp; SKU</th>
+                  <th className="text-center">Durum</th>
+                  <th className="text-right">Bizim Fiyat</th>
+                  <th className="text-right">Buybox Fiyatı</th>
+                  <th className="text-right">Fark</th>
+                  <th className="text-right">Son Kontrol</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const diff = priceDiff(row.ourPrice, row.buyboxPrice);
+                  return (
+                    <tr key={row.id}>
+                      <td>
+                        <div className="flex items-start gap-2.5">
+                          <MarketplaceBadge
+                            channel={row.channel}
+                            className="mt-0.5"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">
+                              {row.productName || "—"}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-400">
+                              <span>{row.sku || "—"}</span>
+                              <span>·</span>
+                              <span>{row.barcode}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                        <div className="inline-flex flex-col items-center gap-1">
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-0.5 text-xs font-bold",
+                              STATUS_BADGE[row.status],
+                            )}
+                          >
+                            {BUYBOX_STATUS_LABEL[row.status]}
+                            {row.order !== null ? ` (#${row.order})` : ""}
+                          </span>
+                          {row.hasMultipleSeller === true && (
+                            <span className="text-[11px] text-slate-400">
+                              Çoklu satıcı
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="text-right font-bold text-slate-900 tabular-nums">
+                        {row.ourPrice ? formatAmount(row.ourPrice) : "—"}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        <div className="font-semibold text-slate-700">
+                          {row.buyboxPrice
+                            ? formatAmount(row.buyboxPrice)
+                            : "—"}
+                        </div>
+                        {(row.secondPrice || row.thirdPrice) && (
+                          <div className="text-[11px] text-slate-400">
+                            {row.secondPrice
+                              ? `2.: ${formatAmount(row.secondPrice)}`
+                              : ""}
+                            {row.secondPrice && row.thirdPrice ? " · " : ""}
+                            {row.thirdPrice
+                              ? `3.: ${formatAmount(row.thirdPrice)}`
+                              : ""}
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-right font-semibold tabular-nums">
+                        {diff ? (
+                          <span
+                            className={cn(
+                              diff.kurus > 0
+                                ? "text-[var(--danger-red)]"
+                                : diff.kurus < 0
+                                  ? "text-[var(--finance-green-text)]"
+                                  : "text-slate-500",
+                            )}
+                          >
+                            {diff.sign}
+                            {formatAmount(diff.amount)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="text-right text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(row.checkedAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {total > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-default)] px-5 py-3 text-sm">
+            <span className="text-muted-foreground tabular-nums">
+              {total} ürün · Sayfa {page}/{pages}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="size-9"
+                disabled={page <= 1 || buybox.isFetching}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Önceki sayfa"
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="size-9"
+                disabled={page >= pages || buybox.isFetching}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                aria-label="Sonraki sayfa"
+              >
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

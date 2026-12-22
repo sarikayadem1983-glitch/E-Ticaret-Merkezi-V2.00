@@ -41,6 +41,12 @@ export interface ClaimResult {
   needsImport: boolean;
 }
 
+export interface LinkedExternalRef {
+  id: string;
+  externalId: string;
+  localId: string;
+}
+
 const HASH = /^[0-9a-f]{64}$/;
 
 /**
@@ -187,5 +193,28 @@ export class ExternalRefsRepository {
         )
         .map((r) => [r.externalId, r.localId]),
     );
+  }
+
+  /** Paginated linked refs of an account (`localId` set), ordered by `id` asc. */
+  async linkedPage(
+    channelAccountId: string,
+    entityType: ExternalEntityType,
+    afterId: string | null,
+    limit: number,
+  ): Promise<LinkedExternalRef[]> {
+    const take = Math.min(Math.max(Math.trunc(limit), 0), 1000);
+    if (take === 0) return [];
+    const rows = await this.prisma.channelExternalRef.findMany({
+      where: {
+        channelAccountId,
+        entityType,
+        localId: { not: null },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      select: { id: true, externalId: true, localId: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.filter((r): r is LinkedExternalRef => r.localId !== null);
   }
 }

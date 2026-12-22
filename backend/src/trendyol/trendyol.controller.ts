@@ -52,6 +52,7 @@ import {
   QUESTION_MAX_DAYS,
   TRENDYOL_QUESTIONS_PULL,
 } from './trendyol-questions.sync.js';
+import { TRENDYOL_BUYBOX_PULL } from './trendyol-buybox.sync.js';
 
 import { ChannelMappingService } from '../catalog/channel-mapping.service.js';
 import {
@@ -511,6 +512,33 @@ export class TrendyolController {
       kind: TRENDYOL_QUESTIONS_PULL,
       payload: { ...payload },
       idempotencyKey: `${pullKey().replace('products-pull', 'questions-pull')}:${payload.days}`,
+    });
+    return { data: job };
+  }
+
+  /**
+   * Reads Trendyol Buybox status for linked variants (read-only towards Trendyol).
+   * Needs products:write as well.
+   */
+  @Post('buybox-pull')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async buyboxPull(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+  ) {
+    await this.access.assertCompanyPermission(
+      user,
+      companyId,
+      'products:write',
+    );
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_BUYBOX_PULL,
+      payload: {},
+      idempotencyKey: pullKey().replace('products-pull', 'buybox-pull'),
     });
     return { data: job };
   }

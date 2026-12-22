@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import {
   useImportTrendyolProducts,
+  usePullTrendyolBuybox,
   usePullTrendyolOrders,
   usePullTrendyolProducts,
   usePullTrendyolQuestions,
@@ -72,6 +73,7 @@ export function SyncLog({
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
   const questions = usePullTrendyolQuestions(companyId, accountId);
+  const buybox = usePullTrendyolBuybox(companyId, accountId);
   const [orderDays, setOrderDays] = useState('14');
 
   return (
@@ -244,6 +246,28 @@ export function SyncLog({
             }
           >
             Soruları çek
+          </Button>
+        )}
+        {channel === 'trendyol' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={buybox.isPending}
+            title="Bağlı ürünlerin Trendyol Buybox durumu salt okuma ile çekilir. Fiyat değiştirilmez."
+            onClick={() =>
+              buybox.mutate(undefined, {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'Buybox okuma işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {"Buybox'ı oku"}
           </Button>
         )}
         <Select value={status} onValueChange={(v) => setStatus(v as SyncStatus | 'all')}>

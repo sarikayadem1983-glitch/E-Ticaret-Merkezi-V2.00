@@ -306,3 +306,12 @@ Migration `20261222110000_channel_questions`. Yalnız ekleme; mevcut tablolara d
 - Tekil indeks: `(tenant_id, channel_account_id, external_id)` (idempotent upsert; kaynak pazaryeridir). Liste indeksi: `(tenant_id, company_id, status, asked_at DESC)`.
 - Bileşik yabancı anahtarlar: `tenants(id)`, `companies(tenant_id, id)`, `channel_accounts(tenant_id, company_id, id)` (`ON DELETE RESTRICT`).
 - `tm_app`: yalnız `SELECT, INSERT, UPDATE` (`DELETE` kapalı). Geri dönüş: `down.sql` (tabloda satır varsa durur).
+
+## Pazaryeri Buybox durumu (`channel_buybox`)
+
+Migration `20261222140000_channel_buybox`. Yalnız ekleme; mevcut tablolara dokunmaz.
+
+- `channel_buybox`: `id`, `tenant_id`, `company_id`, `channel_account_id`, `channel` (`VARCHAR(50)`), `variant_id` (`UUID`), `barcode` (`VARCHAR(100)`), `buybox_order` (`INTEGER` NULL, CHECK NULL veya `> 0`), `buybox_price`, `second_price`, `third_price` (`DECIMAL(12,2)` NULL, CHECK NULL veya `> 0`), `has_multiple_seller` (`BOOLEAN` NULL), `checked_at` (`TIMESTAMPTZ`), `created_at`, `updated_at` (`DEFAULT CURRENT_TIMESTAMP`).
+- Tekil indeks: `(tenant_id, channel_account_id, variant_id)` (idempotent upsert). Liste indeksi: `(tenant_id, company_id, buybox_order)`.
+- Bileşik yabancı anahtarlar: `tenants(id)`, `companies(tenant_id, id)`, `channel_accounts(tenant_id, company_id, id)`, `product_variants(tenant_id, company_id, id)` (`ON DELETE RESTRICT`).
+- `tm_app`: yalnız `SELECT, INSERT, UPDATE` (`DELETE` kapalı). Geri dönüş: `down.sql` (tabloda satır varsa durur).

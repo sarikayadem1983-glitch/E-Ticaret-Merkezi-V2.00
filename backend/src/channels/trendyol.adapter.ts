@@ -217,6 +217,33 @@ export class TrendyolAdapter implements ChannelAdapter {
   }
 
   /**
+   * Buybox status for 1–10 barcodes (POST, read-only towards Trendyol).
+   * Price updates are never performed here.
+   */
+  async listBuybox(
+    credentials: Readonly<Record<string, string>>,
+    barcodes: readonly string[],
+  ): Promise<TrendyolBuyboxResult> {
+    if (
+      barcodes.length === 0 ||
+      barcodes.length > BUYBOX_BATCH_MAX ||
+      barcodes.some(
+        (b) => typeof b !== 'string' || b.trim() === '' || b.length > 100,
+      ) ||
+      new Set(barcodes).size !== barcodes.length
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    const body = await this.request(
+      credentials,
+      (id) => `/integration/product/sellers/${id}/products/buybox-information`,
+      'POST',
+      { barcodes: [...barcodes] },
+    );
+    return parseBuyboxInfo(body, barcodes);
+  }
+
+  /**
    * SHP-02: the common (Trendyol-contracted cargo) label of a package, read-only
    * (getCommonLabel). The label must already exist on Trendyol: creating one
    * (createCommonLabel) is a live write and is not done here.
@@ -1612,4 +1639,98 @@ export function parseQuestionPage(body: unknown): TrendyolQuestionPage {
     totalPages: Number.isInteger(tp) && tp >= 0 ? Math.min(tp, 10_000) : 0,
     invalid,
   };
+}
+
+/** Trendyol buybox-information accepts at most 10 barcodes per request. */
+export const BUYBOX_BATCH_MAX = 10;
+
+export interface TrendyolBuyboxItem {
+  barcode: string;
+  buyboxOrder: number | null;
+  buyboxPrice: string | null;
+  secondPrice: string | null;
+  thirdPrice: string | null;
+  hasMultipleSeller: boolean | null;
+}
+
+export interface TrendyolBuyboxResult {
+  items: TrendyolBuyboxItem[];
+  /** Records dropped because malformed, unrequested, or duplicated. */
+  invalid: number;
+}
+
+const PG_INT_MAX = 2_147_483_647;
+
+const positiveInt = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= PG_INT_MAX
+    ? v
+    : null;
+
+/** Positive number → "123.45" (> 0, ≤ NUMERIC(12,2)); anything else null. */
+export function positivePriceString(v: unknown): string | null {
+  if (
+    typeof v !== 'number' ||
+    !Number.isFinite(v) ||
+    v <= 0 ||
+    v > 9_999_999_999.99
+  ) {
+    return null;
+  }
+  const rounded = Math.round(v * 100) / 100;
+  if (rounded <= 0 || rounded > 9_999_999_999.99) return null;
+  return rounded.toFixed(2);
+}
+
+/**
+ * Exported for tests. Parses `{ buyboxInfo: [...] }` against `requestedBarcodes`.
+ * Unrequested, malformed, or duplicate barcode records are counted in `invalid`
+ * and dropped; missing or out-of-range fields are stored as `null`.
+ */
+export function parseBuyboxInfo(
+  body: unknown,
+  requestedBarcodes: readonly string[],
+): TrendyolBuyboxResult {
+  if (body === null) return { items: [], invalid: 0 };
+  const b = body as { buyboxInfo?: unknown } | null;
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    log.warn(`Trendyol buybox: unexpected body shape [${shape(body)}]`);
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  if (b.buyboxInfo === null) return { items: [], invalid: 0 };
+  if (!Array.isArray(b.buyboxInfo)) {
+    log.warn(
+      `Trendyol buybox: unexpected buyboxInfo shape [${shape(b.buyboxInfo)}]`,
+    );
+    throw new SyncError('CHANNEL_BAD_RESPONSE', 'transient');
+  }
+  const requested = new Set(requestedBarcodes);
+  const seen = new Set<string>();
+  const items: TrendyolBuyboxItem[] = [];
+  let invalid = 0;
+
+  for (const raw of b.buyboxInfo as (Record<string, unknown> | null)[]) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      invalid += 1;
+      continue;
+    }
+    const barcode = str(raw.barcode, 100);
+    if (!barcode || !requested.has(barcode) || seen.has(barcode)) {
+      invalid += 1;
+      continue;
+    }
+    seen.add(barcode);
+    items.push({
+      barcode,
+      buyboxOrder: positiveInt(raw.buyboxOrder),
+      buyboxPrice: positivePriceString(raw.buyboxPrice),
+      secondPrice: positivePriceString(raw.secondBuyboxPrice),
+      thirdPrice: positivePriceString(raw.thirdBuyboxPrice),
+      hasMultipleSeller:
+        typeof raw.hasMultipleSeller === 'boolean'
+          ? raw.hasMultipleSeller
+          : null,
+    });
+  }
+
+  return { items, invalid };
 }
