@@ -581,17 +581,17 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|
 | Modül | 20 |
 | EPIC | 34 (FKC-E1 2026-12-07) |
-| Görev | 146 (141 + USR-19b + FKC-01…04; kanonik görev satırları tekilleştirilerek sayıldı) |
-| DONE-MERGED | 63 |
+| Görev | 150 (kanonik görev satırları tekilleştirilerek sayıldı) |
+| DONE-MERGED | 131 |
 | DONE-PR | 0 |
-| DONE-NOT-DEPLOYED | 1 (INF-12) |
-| IN-PROGRESS | 2 (USR-T13, USR-T15) |
-| BLOCKED | 1 (USR-18) |
-| PLANNED | 81 |
-| Sürüm A | 59 görev (52 tamamlandı + 7 kalan), kalan tahmini efor 25 iş günü |
-| Sürüm B | 66 görev (9 tamamlandı + 57 kalan), kalan tahmini efor 189 iş günü |
-| Sürüm C | 21 görev (0 tamamlandı + 21 kalan), kalan tahmini efor 87 iş günü |
-| Mod: CRITICAL / STANDARD / FAST | 57 / 82 / 7 |
-| Kaynak: Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 6 / 105 / 1 |
+| DONE-NOT-DEPLOYED | 0 |
+| IN-PROGRESS | 10 (OPS-03, INF-14, INT-HB-03, INT-AMZ-01, INT-AMZ-03, INT-N11-03, AIE-02, SUB-02, OPS-06, OPS-07) |
+| BLOCKED | 0 |
+| PLANNED | 9 (Pazarama, ÇiçekSepeti, Temu; 2026-12-17 kullanıcı kararıyla ertelendi) |
+| Sürüm A | 60 görev (59 tamamlandı + 1 kalan), kalan görevlerin toplam tahmini 3 iş günü |
+| Sürüm B | 69 görev (61 tamamlandı + 8 kalan), kalan görevlerin toplam tahmini 36 iş günü |
+| Sürüm C | 21 görev (11 tamamlandı + 10 kalan), kalan görevlerin toplam tahmini 46 iş günü |
+| Mod: CRITICAL / STANDARD / FAST | 66 / 76 / 8 |
+| Kaynak (2026-11-22 sayımı, 146 görev): Onaylı plan / Onaylı plan MVP dilimi / PR #6 düzeltmesi / Kullanıcı kararı / Öneri / Sonradan eklenen (USR-19b) | 27 / 6 / 1 / 6 / 105 / 1 |
 
-2026-11-22 sayımı yalnızca kanonik modül tablolarını kullanır; sürüm özetlerinde yinelenen satırlar tekrar sayılmaz. Eforlar kalan görevlerin tahmin toplamıdır; paralel çalışma ve dış beklemeler dahil takvim süresi değildir. Sürüm tarihleri bu değişiklikte yeniden hesaplanmadı.
+2026-12-22 sayımı (kaynak satırı hariç) yalnızca kanonik modül tablolarını kullanır; süren görevlerin tahmini, biten dilimler düşülmeden tam sayılır; sürüm özetlerinde yinelenen satırlar tekrar sayılmaz. Eforlar kalan görevlerin tahmin toplamıdır; paralel çalışma ve dış beklemeler dahil takvim süresi değildir. Sürüm tarihleri bu değişiklikte yeniden hesaplanmadı.
