@@ -3,10 +3,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { vi } from 'vitest';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import { CustomersService } from './../src/customers/customers.service.js';
 import { PRISMA, type TenantPrismaClient } from './../src/database/prisma.service.js';
-import { E_INVOICE_PROVIDERS, quotaPeriod } from './../src/e-invoice/e-invoice.service.js';
+import { E_INVOICE_PROVIDERS, EInvoiceService, quotaPeriod } from './../src/e-invoice/e-invoice.service.js';
 import { ProviderError } from './../src/e-invoice/providers/e-invoice-provider.js';
 import { FakeEInvoiceProvider } from './../src/e-invoice/providers/fake.provider.js';
 import { TenantContext } from './../src/tenancy/tenant-context.js';
@@ -440,6 +441,75 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     } finally {
       await sql("UPDATE e_invoice_accounts SET mode = 'test' WHERE id = $1", [accountId]);
       await sql('UPDATE tenants SET faturakes_plan = NULL WHERE id = $1', [tenantA]);
+    }
+  });
+
+  it('R-36: a mode change during issue sends nothing and keeps the quota right; a late "sent" is counted', async () => {
+    const usage = async (period: string) => {
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query(
+          'SELECT consumed, used FROM e_invoice_usage WHERE tenant_id = $1 AND period = $2',
+          [tenantA, period],
+        );
+        return (rows[0] ?? { consumed: 0, used: 0 }) as { consumed: number; used: number };
+      } finally {
+        await pool.end();
+      }
+    };
+    const issue = (id: string) => http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    const setMode = (mode: string) =>
+      sql('UPDATE e_invoice_accounts SET mode = $2 WHERE id = $1', [accountId, mode]);
+    // Private on purpose; the test only needs a hook at the moment the credentials are read.
+    const service = app.get(EInvoiceService) as unknown as {
+      credentialsFor(accountId: string): Promise<unknown>;
+    };
+    const original = service.credentialsFor.bind(service);
+    const now = quotaPeriod(new Date());
+    try {
+      for (const [from, to] of [
+        ['test', 'live'],
+        ['live', 'test'],
+      ]) {
+        await setMode(from);
+        const id = (await draft(await newOrder()).expect(201)).body.data.id as string;
+        const before = await usage(now);
+        const sends = fake.issued.length;
+        // The quota is already decided when the credentials are read.
+        const spy = vi.spyOn(service, 'credentialsFor').mockImplementationOnce(async (a: string) => {
+          await setMode(to);
+          return original(a);
+        });
+        const res = await issue(id).expect(409);
+        spy.mockRestore();
+        expect(res.body.error.code).toBe('EINVOICE_ACCOUNT_MODE_CHANGED');
+        expect(fake.issued.length).toBe(sends);
+        expect(await usage(now)).toEqual(before);
+        expect((await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA))).body.data).toMatchObject({
+          status: 'draft',
+          issueState: 'failed',
+        });
+      }
+
+      // Unknown attempt without a quota month, confirmed as issued: counted in the month it was sent.
+      await setMode('live');
+      const late = (await draft(await newOrder()).expect(201)).body.data.id as string;
+      await sql(
+        "UPDATE e_invoices SET issue_state = 'unknown', issue_attempts = 1, issue_started_at = '2026-03-10T10:00:00Z', quota_period = NULL WHERE id = $1",
+        [late],
+      );
+      const resolve = () =>
+        http()
+          .post(`/api/v1/e-invoices/${late}/resolve`)
+          .set(bearer(tokenA))
+          .send({ result: 'sent', providerInvoiceNo: 'ABC2026000000001' });
+      await resolve().expect(200);
+      expect(await usage('2026-03')).toEqual({ consumed: 1, used: 1 });
+      await resolve().expect(409);
+      expect(await usage('2026-03')).toEqual({ consumed: 1, used: 1 });
+    } finally {
+      vi.restoreAllMocks();
+      await setMode('test');
     }
   });
 

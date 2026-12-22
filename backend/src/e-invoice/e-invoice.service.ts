@@ -835,6 +835,13 @@ export class EInvoiceService {
       await this.finish(id, failIssue(sending, { message: 'Entegratör hesabı kullanılamıyor', phase: 'prepare' }), period);
       throw err;
     }
+    // The quota was decided from an earlier read. If the account mode changed in between, a live
+    // invoice could go out uncounted, so nothing is sent and any held unit is returned.
+    if ((creds.mode === 'live') !== (period !== null)) {
+      const message = 'Entegratör hesabının modu gönderim sırasında değişti; fatura gönderilmedi, yeniden deneyin';
+      await this.finish(id, failIssue(sending, { message, phase: 'prepare' }), period);
+      throw new ConflictException({ code: 'EINVOICE_ACCOUNT_MODE_CHANGED', message });
+    }
 
     try {
       const result = await provider.issue(creds, {
@@ -954,6 +961,18 @@ export class EInvoiceService {
     }
   }
 
+  /** Counts an invoice that is already issued; the plan limit cannot refuse it any more. */
+  private async countIssued(tx: PrismaTx, period: string) {
+    await tx.eInvoiceUsage.createMany({
+      data: [{ tenantId: TenantContext.requireTenantId(), period }],
+      skipDuplicates: true,
+    });
+    await tx.eInvoiceUsage.updateMany({
+      where: { period },
+      data: { consumed: { increment: 1 }, used: { increment: 1 } },
+    });
+  }
+
   /** The invoice stops holding quota when its unit was returned. */
   private static releasesQuota(state: IssueState): boolean {
     return state === 'test' || state === 'failed';
@@ -1015,6 +1034,8 @@ export class EInvoiceService {
       if (err instanceof IssuanceRuleError) throw new ConflictException({ code: 'EINVOICE_STATE', message: err.message });
       throw err;
     }
+    // A legal invoice always counts. An attempt that held no unit is counted now, in the month it was sent.
+    const uncounted = r.markSent && !row.quotaPeriod ? quotaPeriod(row.issueStartedAt ?? new Date()) : null;
     const saved = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.eInvoice.updateMany({
         where: { id, issueState: 'unknown' },
@@ -1022,6 +1043,7 @@ export class EInvoiceService {
           issueState: r.issue.state,
           issueError: r.issue.error ?? null,
           ...(row.quotaPeriod && EInvoiceService.releasesQuota(r.issue.state) ? { quotaPeriod: null } : {}),
+          ...(uncounted ? { quotaPeriod: uncounted } : {}),
           ...(r.markSent
             ? { status: 'sent', sentAt: new Date(), issueMode: 'live', providerInvoiceId: r.providerInvoiceNo || row.providerInvoiceId }
             : {}),
@@ -1029,6 +1051,7 @@ export class EInvoiceService {
       });
       if (count !== 1) throw new ConflictException({ code: 'EINVOICE_STATE', message: 'Fatura durumu değişmiş' });
       if (row.quotaPeriod) await this.settleQuota(tx, row.quotaPeriod, r.issue.state);
+      else if (uncounted) await this.countIssued(tx, uncounted);
       await this.audit.record(
         {
           action: 'UPDATE',
