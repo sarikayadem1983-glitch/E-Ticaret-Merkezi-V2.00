@@ -1,7 +1,13 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import Link from 'next/link';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { Button } from '@/components/ui/button';
@@ -95,9 +101,12 @@ const BUCKETS: { key: keyof Radar; label: string; tone: string }[] = [
   },
 ];
 
+const PER_PAGE = 8;
+
 /** PH2: SLA radar (ship-by deadlines) and the exception queue of unshipped orders. */
 export function SlaExceptions() {
   const qc = useQueryClient();
+  const [page, setPage] = useState(1);
   const radar = useQuery({
     queryKey: ['dashboard', 'sla-radar'],
     queryFn: () => bff<{ data: Radar }>('dashboard/sla-radar'),
@@ -105,11 +114,12 @@ export function SlaExceptions() {
     refetchInterval: 60_000,
   });
   const exceptions = useQuery({
-    queryKey: ['orders', 'exceptions'],
+    queryKey: ['orders', 'exceptions', page],
     queryFn: () =>
       bff<{ data: ExceptionRow[]; meta: { total: number } }>(
-        'orders/exceptions?page=1&per_page=8',
+        `orders/exceptions?page=${page}&per_page=${PER_PAGE}`,
       ),
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
   const clearFlag = useMutation({
@@ -125,6 +135,13 @@ export function SlaExceptions() {
     onError: (err) => toast.error(errorMessage(err)),
   });
   const now = exceptions.dataUpdatedAt || 0;
+  const pages = Math.max(
+    1,
+    Math.ceil((exceptions.data?.meta.total ?? 0) / PER_PAGE),
+  );
+  // Clearing the last row of the last page leaves that page empty.
+  if (exceptions.data && !exceptions.isPlaceholderData && page > pages)
+    setPage(pages);
 
   // 403 (no orders:read) or an empty tenant: nothing useful to show, so stay out of the way.
   if (radar.isError && exceptions.isError) return null;
@@ -253,6 +270,33 @@ export function SlaExceptions() {
               );
             })}
           </ul>
+        )}
+        {pages > 1 && (
+          <div className="flex items-center justify-between border-t px-5 py-3 text-xs text-muted-foreground">
+            <span className="num">
+              Sayfa {page}/{pages}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || exceptions.isPlaceholderData}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Önceki
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= pages || exceptions.isPlaceholderData}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+              >
+                Sonraki
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </section>

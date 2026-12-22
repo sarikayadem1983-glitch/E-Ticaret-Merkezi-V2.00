@@ -1219,7 +1219,8 @@ export class OrdersService {
       },
       data: {
         exceptionType: 'RULE_FLAG',
-        exceptionNote: note.slice(0, 500),
+        // By code point: a split emoji is not valid text for PostgreSQL.
+        exceptionNote: Array.from(note).slice(0, 500).join(''),
       },
     });
     return count === 1;

@@ -395,7 +395,11 @@ describe('RuleEngineService', () => {
         'Yüksek öncelik',
         expect.anything(),
       );
-      expect(log.create).toHaveBeenCalledTimes(1);
+      // Both matching rules are logged, so neither flags again after a clear.
+      expect(log.create.mock.calls.map((c) => c[0].data.ruleId)).toEqual([
+        'r-high',
+        'r-low',
+      ]);
       expect(log.create.mock.calls[0][0].data).toMatchObject({
         tenantId: TENANT,
         ruleId: 'r-high',
@@ -512,6 +516,55 @@ describe('RuleEngineService', () => {
       expect(
         (log.create.mock.calls[1][0].data.actionTaken as string).length,
       ).toBe(200);
+    });
+
+    const oneRule = (note: string) => ({
+      rules: [
+        {
+          id: 'r1',
+          companyId: null,
+          name: 'Kural',
+          category: 'FINANCE',
+          isActive: true,
+          priority: 1,
+          conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+          actionsJson: [{ type: 'FLAG_EXCEPTION', note }],
+        },
+      ],
+      orders: [
+        {
+          id: 'o1',
+          companyId: 'c1',
+          exceptionType: null,
+          unshipped: true,
+          label: 'O-1',
+          facts: { order_total: 10 },
+        },
+      ],
+    });
+
+    it('never cuts an emoji in half', async () => {
+      const { svc, orders, log } = build(oneRule('😀'.repeat(600)));
+      await run(() => svc.apply(user));
+      expect(orders.flagByRule).toHaveBeenCalledWith(
+        'o1',
+        '😀'.repeat(500),
+        expect.anything(),
+      );
+      const taken = log.create.mock.calls[0][0].data.actionTaken as string;
+      expect(Array.from(taken)).toHaveLength(200);
+      expect(taken.endsWith('😀')).toBe(true);
+    });
+
+    it('rolls back when a parallel apply logged the rule after the first read', async () => {
+      const { svc, log, audit } = build(oneRule('Uyarı'));
+      log.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 'log-1' }]);
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toMatchObject({ flagged: 0, skippedByLog: 1 });
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it('skips previously logged pairs, existing exceptions, shipped orders, and concurrent races', async () => {

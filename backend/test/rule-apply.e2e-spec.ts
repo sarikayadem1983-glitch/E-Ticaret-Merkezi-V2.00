@@ -561,8 +561,8 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
         .expect(200);
       expect(res.body.data).toMatchObject({
         flagged: 0,
-        skippedByLog: 1,
-        alreadyFlagged: 1,
+        skippedByLog: 0,
+        alreadyFlagged: 2,
       });
 
       const pool = ownerPool();
@@ -650,6 +650,54 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
         skippedByLog: 1,
       });
       expect((await readOrder(targetOrderA1)).exception_type).toBeNull();
+    });
+
+    it('flags once under parallel applies, and no matching rule restores a cleared flag', async () => {
+      await http()
+        .post('/api/v1/rules')
+        .set(bearer(tokenA))
+        .send({
+          name: 'İkinci Marj Uyarısı',
+          category: 'FINANCE',
+          companyId: companyA1,
+          isActive: true,
+          priority: 2,
+          conditions: [{ field: 'profit_margin', operator: '<', value: 20 }],
+          actions: [{ type: 'FLAG_EXCEPTION', note: 'İkinci uyarı' }],
+        })
+        .expect(201);
+      const orderId = await createOrder(tokenA, companyA1, variantA1, '100.00');
+      await setOrderCols(orderId, {
+        profitMargin: '4.00',
+        netProfit: '10.00',
+        exceptionType: null,
+        exceptionNote: null,
+      });
+      const applyRules = () =>
+        http().post('/api/v1/rules/apply').set(bearer(tokenA)).expect(200);
+
+      await Promise.all([applyRules(), applyRules(), applyRules()]);
+      expect(await readOrder(orderId)).toMatchObject({
+        exception_type: 'RULE_FLAG',
+        exception_note: 'Düşük marj uyarısı',
+      });
+      const pool = ownerPool();
+      try {
+        const { rows } = await pool.query<{ n: number; d: number }>(
+          'SELECT count(*)::int AS n, count(DISTINCT rule_id)::int AS d FROM rule_engine_logs WHERE entity_id = $1',
+          [orderId],
+        );
+        expect(rows[0]).toEqual({ n: 2, d: 2 });
+      } finally {
+        await pool.end();
+      }
+
+      await http()
+        .post(`/api/v1/orders/${orderId}/clear-rule-flag`)
+        .set(bearer(tokenA))
+        .expect(200);
+      await applyRules();
+      expect((await readOrder(orderId)).exception_type).toBeNull();
     });
   });
 });

@@ -105,12 +105,14 @@ export default function RulesPage() {
         `> Önceki günlükle atlanan: ${r.skippedByLog}`,
         `> Desteklenmeyen aksiyon: ${r.unsupportedActions}`,
       ]);
-      void qc.invalidateQueries({ queryKey: ['orders', 'exceptions'] });
     },
     onError: (e) => {
       setApplyOpen(false);
       onError(e);
     },
+    // Orders are flagged one by one, so a failed call may still have flagged some.
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: ['orders', 'exceptions'] }),
   });
 
   const rules = query.data ?? [];

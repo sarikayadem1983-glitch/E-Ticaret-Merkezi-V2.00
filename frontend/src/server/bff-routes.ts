@@ -266,7 +266,7 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^rules$/ },
   { method: 'POST', path: /^rules$/, body: true },
   { method: 'POST', path: /^rules\/simulate$/ },
-  { method: 'POST', path: /^rules\/apply$/ },
+  { method: 'POST', path: /^rules\/apply$/, slow: true },
   { method: 'PATCH', path: new RegExp(`^rules/${UUID}/toggle$`) },
   { method: 'DELETE', path: new RegExp(`^rules/${UUID}$`) },
   // Dashboard KPIs (DSH-02).
