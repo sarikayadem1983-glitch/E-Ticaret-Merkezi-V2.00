@@ -4,14 +4,29 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { QA_KEY, fetchQuestions, pendingCount } from "@/services/storefront";
+import { useSession } from "@/hooks/queries";
+import {
+  WAITING_QUESTIONS_KEY,
+  fetchWaitingQuestionCount,
+} from "@/services/channel-questions";
 
 /** Zil: "Kritik Operasyon Alarmları" açılır paneli. */
 export function AlertBell({ unread }: { unread: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const qa = useQuery({ queryKey: QA_KEY, queryFn: fetchQuestions });
-  const pending = pendingCount(qa.data ?? []);
+  const session = useSession();
+  const perms = session.data?.user.permissions ?? [];
+  const canReadQuestions =
+    !!session.data?.user &&
+    (perms.includes("*") || perms.includes("orders:read"));
+  const qa = useQuery({
+    queryKey: WAITING_QUESTIONS_KEY,
+    queryFn: fetchWaitingQuestionCount,
+    enabled: canReadQuestions,
+    retry: false,
+    refetchInterval: 60_000,
+  });
+  const pending = qa.isError ? 0 : Math.max(0, qa.data ?? 0);
 
   useEffect(() => {
     if (!open) return;
@@ -77,10 +92,10 @@ export function AlertBell({ unread }: { unread: string | null }) {
               className="block rounded-lg bg-[var(--warn-amber-soft)] p-2 text-xs hover:opacity-90"
             >
               <div className="font-bold text-[var(--warn-amber-text)]">
-                {pending} Yeni Müşteri Sorusu
+                {pending} Bekleyen Müşteri Sorusu
               </div>
               <div className="text-slate-600">
-                AI önerisi tek tıkla yanıtlamaya hazır.
+                Yanıt bekleyen müşteri sorularını görüntüleyin.
               </div>
             </Link>
           )}

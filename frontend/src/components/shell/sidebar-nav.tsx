@@ -33,7 +33,10 @@ import { useState } from "react";
 import { useProductScope } from "@/components/product-scope-provider";
 import { usePlan, useSession } from "@/hooks/queries";
 import { useQuery } from "@tanstack/react-query";
-import { QA_KEY, fetchQuestions, pendingCount } from "@/services/storefront";
+import {
+  WAITING_QUESTIONS_KEY,
+  fetchWaitingQuestionCount,
+} from "@/services/channel-questions";
 import { useUnreadCount } from "@/hooks/notifications";
 import { NAV_GROUPS, type NavChild, type NavEntry } from "@/lib/nav-groups";
 import { unreadLabel } from "@/lib/notifications";
@@ -135,8 +138,15 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const manage = !!user?.canManageUsers;
   const unread = useUnreadCount(!!user && !faturakes);
   const unreadText = unreadLabel(unread.data ?? 0);
-  const qa = useQuery({ queryKey: QA_KEY, queryFn: fetchQuestions });
-  const pendingQuestions = pendingCount(qa.data ?? []);
+  const canReadQuestions = !!user && !faturakes && can("orders:read");
+  const qa = useQuery({
+    queryKey: WAITING_QUESTIONS_KEY,
+    queryFn: fetchWaitingQuestionCount,
+    enabled: canReadQuestions,
+    retry: false,
+    refetchInterval: 60_000,
+  });
+  const pendingQuestions = qa.isError ? 0 : Math.max(0, qa.data ?? 0);
   const { sidebarCollapsed, toggleSidebar } = useUi();
   // The mobile drawer is always full width.
   const collapsed = sidebarCollapsed && !onNavigate;

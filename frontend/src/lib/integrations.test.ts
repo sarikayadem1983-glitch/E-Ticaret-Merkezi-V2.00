@@ -60,6 +60,9 @@ describe('order and claim pull labels (INT-TY-03)', () => {
   it('names the kinds and summarises their counters', () => {
     expect(syncKindLabel('trendyol.orders.pull')).toBe("Trendyol'dan sipariş çekme");
     expect(syncKindLabel('trendyol.claims.pull')).toContain('iade');
+    expect(syncKindLabel('trendyol.questions.pull')).toBe(
+      "Trendyol'dan müşteri soruları çekme",
+    );
     expect(statsSummary({ processed: 2, returnsRestocked: 1, returnsPending: 1 })).toBe(
       '2 işlendi · 1 iade stoğa döndü · 1 iade onay bekliyor',
     );

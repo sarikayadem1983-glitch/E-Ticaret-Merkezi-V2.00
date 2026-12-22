@@ -46,6 +46,12 @@ import {
   parseClaimsPayload,
   TRENDYOL_CLAIMS_PULL,
 } from './trendyol-claims.sync.js';
+import {
+  parseQuestionsPayload,
+  QUESTION_DEFAULT_DAYS,
+  QUESTION_MAX_DAYS,
+  TRENDYOL_QUESTIONS_PULL,
+} from './trendyol-questions.sync.js';
 
 import { ChannelMappingService } from '../catalog/channel-mapping.service.js';
 import {
@@ -463,6 +469,48 @@ export class TrendyolController {
       kind: TRENDYOL_CLAIMS_PULL,
       payload: { ...payload },
       idempotencyKey: `${pullKey().replace('products-pull', 'claims-pull')}:${payload.days}`,
+    });
+    return { data: job };
+  }
+
+  /**
+   * Reads Trendyol customer questions of the last `days` (1–60, default 30),
+   * read-only towards Trendyol. Needs orders:write as well.
+   */
+  @Post('questions-pull')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(MANAGE)
+  async questionsPull(
+    @CurrentUser() user: AuthUser,
+    @Param('companyId', uuid) companyId: string,
+    @Param('accountId', uuid) accountId: string,
+    @Body() body?: { days?: unknown },
+  ) {
+    let payload;
+    try {
+      payload = parseQuestionsPayload({
+        days: body?.days ?? QUESTION_DEFAULT_DAYS,
+      });
+    } catch (e) {
+      if (!(e instanceof SyncError)) throw e;
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz istek',
+        errors: [
+          {
+            field: 'days',
+            message: `1–${QUESTION_MAX_DAYS} arası tam sayı`,
+          },
+        ],
+      });
+    }
+    await this.access.assertCompanyPermission(user, companyId, 'orders:write');
+    const job = await this.sync.start(user, {
+      companyId,
+      channelAccountId: accountId,
+      kind: TRENDYOL_QUESTIONS_PULL,
+      payload: { ...payload },
+      idempotencyKey: `${pullKey().replace('products-pull', 'questions-pull')}:${payload.days}`,
     });
     return { data: job };
   }

@@ -51,6 +51,7 @@ model Tenant {
   variantAttrs              VariantAttributeValue[]
   variantPrices             VariantPrice[]
   channelAccounts           ChannelAccount[]
+  channelQuestions          ChannelQuestion[]
   channelCategories         ChannelCategory[]
   channelCategoryAttributes ChannelCategoryAttribute[]
   categoryChannelMappings   CategoryChannelMapping[]
@@ -222,6 +223,7 @@ model Company {
   userRoles       UserCompanyRole[]
   products        Product[]
   channelAccounts ChannelAccount[]
+  channelQuestions ChannelQuestion[]
   eInvoiceAccounts EInvoiceAccount[]
   eInvoices       EInvoice[]
   syncJobs        SyncJob[]
@@ -656,6 +658,7 @@ model ChannelAccount {
   company             Company              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
   syncJobs            SyncJob[]
   channelExternalRefs ChannelExternalRef[]
+  channelQuestions    ChannelQuestion[]
   orders              Order[]
   customers           Customer[]
   settlementItems     SettlementItem[]
@@ -2150,4 +2153,35 @@ model LedgerEntry {
 
   @@index([tenantId, entryDate(sort: Desc)], map: "ledger_entries_tenant_date_idx")
   @@map("ledger_entries")
+}
+
+/// Marketplace customer questions synced read-only from channels.
+/// KVKK: customer identifiers and usernames are never stored.
+/// SQL-only: CHECK channel_questions_status_valid (WAITING | ANSWERED | REPORTED | REJECTED | UNANSWERED).
+model ChannelQuestion {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  channelAccountId String    @map("channel_account_id") @db.Uuid
+  channel          String    @db.VarChar(50)
+  externalId       String    @map("external_id") @db.VarChar(40)
+  /// WAITING | ANSWERED | REPORTED | REJECTED | UNANSWERED (SQL CHECK)
+  status           String    @db.VarChar(20)
+  questionText     String    @map("question_text")
+  productName      String?   @map("product_name") @db.VarChar(500)
+  productRef       String?   @map("product_ref") @db.VarChar(120)
+  productUrl       String?   @map("product_url") @db.VarChar(1000)
+  answerText       String?   @map("answer_text")
+  askedAt          DateTime  @map("asked_at") @db.Timestamptz
+  answeredAt       DateTime? @map("answered_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company        Company        @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  channelAccount ChannelAccount @relation(fields: [tenantId, companyId, channelAccountId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, channelAccountId, externalId])
+  @@index([tenantId, companyId, status, askedAt(sort: Desc)])
+  @@map("channel_questions")
 }

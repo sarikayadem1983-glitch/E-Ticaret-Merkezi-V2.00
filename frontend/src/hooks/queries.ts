@@ -8,6 +8,10 @@ import {
 } from '@tanstack/react-query';
 import { bff, request } from '@/lib/api';
 import { hardNavigate } from '@/lib/navigation';
+import {
+  CHANNEL_QUESTIONS_KEY,
+  pullTrendyolQuestions,
+} from '@/services/channel-questions';
 import type { AccessValue } from '@/lib/access';
 import type {
   ChannelAccount,
@@ -401,6 +405,19 @@ export function usePullTrendyolOrders(
           : { method: 'POST' },
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
+/** Read-only Trendyol customer questions pull (1–60 days, default 30). */
+export function usePullTrendyolQuestions(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (days?: number) => pullTrendyolQuestions(companyId, accountId, days),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+        qc.invalidateQueries({ queryKey: CHANNEL_QUESTIONS_KEY }),
+      ]),
   });
 }
 
