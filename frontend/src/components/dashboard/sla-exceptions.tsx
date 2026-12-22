@@ -135,10 +135,10 @@ export function SlaExceptions() {
     onError: (err) => toast.error(errorMessage(err)),
   });
   const now = exceptions.dataUpdatedAt || 0;
-  const pages = Math.max(
-    1,
-    Math.ceil((exceptions.data?.meta.total ?? 0) / PER_PAGE),
-  );
+  // Without data (a page failed to load) keep the current page, so the user can go back.
+  const pages = exceptions.data
+    ? Math.max(1, Math.ceil(exceptions.data.meta.total / PER_PAGE))
+    : page;
   // Clearing the last row of the last page leaves that page empty.
   if (exceptions.data && !exceptions.isPlaceholderData && page > pages)
     setPage(pages);

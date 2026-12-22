@@ -310,7 +310,7 @@ export class RuleEngineService {
    * Never mutates order status, stock, prices, totals, invoices, carriers, or marketplaces.
    * Non-FLAG_EXCEPTION actions are counted in `unsupportedActions` and not executed.
    * Every matching rule is logged with the flag, so none of them flags the order again after a
-   * user clears it. The other counters count orders, each at most once.
+   * user clears it; a rule that did not match or was inactive then still can. The other counters count orders, each at most once.
    */
   async apply(user: AuthUser) {
     await this.assertWriter(user);
