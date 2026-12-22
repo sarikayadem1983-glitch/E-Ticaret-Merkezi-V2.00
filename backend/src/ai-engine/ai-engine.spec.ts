@@ -244,6 +244,57 @@ describe('AIE-01 & AIU-02 AiEngineService + RuleAiProvider', () => {
     expect(result.warnings.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('R-38: a small color patch on a white picture needs review unless the text names it', async () => {
+    const service = new AiEngineService(
+      new RuleAiProvider(),
+      makeMockQuota().service,
+    );
+    const color = async (patch: number, fill: string, productName: string) => {
+      const imageBytes = await sharp({
+        create: { width: 800, height: 800, channels: 3, background: '#ffffff' },
+      })
+        .composite([
+          {
+            input: {
+              create: {
+                width: patch,
+                height: patch,
+                channels: 3,
+                background: fill,
+              },
+            },
+          },
+        ])
+        .png()
+        .toBuffer();
+      const result = await TenantContext.run(TENANT_A, () =>
+        service.extractImageAttributes({
+          tenantId: TENANT_A,
+          imageBytes,
+          contentType: 'image/png',
+          width: 800,
+          height: 800,
+          byteSize: imageBytes.byteLength,
+          productName,
+        }),
+      );
+      return result.color;
+    };
+    // Logo and shadow on a white product.
+    expect((await color(140, '#d01818', 'Kupa')).lowConfidence).toBe(true);
+    expect((await color(140, '#a0a0a0', 'Kupa')).lowConfidence).toBe(true);
+    // The text names the color.
+    expect(await color(140, '#d01818', 'Kırmızı Anahtarlık')).toMatchObject({
+      value: 'Kırmızı',
+      lowConfidence: false,
+    });
+    // A product that fills the picture is trusted as before.
+    expect(await color(420, '#d01818', 'Kupa')).toMatchObject({
+      value: 'Kırmızı',
+      lowConfidence: false,
+    });
+  });
+
   it('rejects cross-tenant image extraction before touching quota or provider', async () => {
     const quota = makeMockQuota();
     const service = new AiEngineService(new RuleAiProvider(), quota.service);
