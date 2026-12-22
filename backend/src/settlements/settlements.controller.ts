@@ -14,6 +14,7 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../auth/decorators.js';
+import { BulkLimit } from '../rate-limit/bulk-limit.guard.js';
 import {
   ImportSettlementsDto,
   ListSettlementsQuery,
@@ -40,6 +41,7 @@ export class SettlementsController {
   }
 
   @Post('import')
+  @BulkLimit('import')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('orders:write')
   importItems(

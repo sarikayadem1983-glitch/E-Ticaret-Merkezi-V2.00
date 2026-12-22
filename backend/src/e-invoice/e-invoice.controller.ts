@@ -1,4 +1,5 @@
 import { RequireModule } from '../auth/decorators.js';
+import { BulkLimit } from '../rate-limit/bulk-limit.guard.js';
 import type { Response } from 'express';
 import {
   Body,
@@ -127,6 +128,7 @@ export class EInvoicesController {
 
   /** FKC-04: dry-run preview of desktop FaturaKes backup migration (no writes, no credentials). */
   @Post('companies/:companyId/e-invoices/desktop-migration/preview')
+  @BulkLimit('import')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(MANAGE)
   previewDesktopMigration(
@@ -139,6 +141,7 @@ export class EInvoicesController {
 
   /** FKC-04: customer-confirmed atomic import from desktop FaturaKes backup. */
   @Post('companies/:companyId/e-invoices/desktop-migration/import')
+  @BulkLimit('import')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(MANAGE)
   importDesktopMigration(
@@ -161,6 +164,7 @@ export class EInvoicesController {
 
   /** EFT-05: one month's sent and cancelled invoices for the accountant (XLSX). */
   @Get('companies/:companyId/e-invoices/export')
+  @BulkLimit('export')
   @RequirePermissions(MANAGE)
   async export(
     @CurrentUser() user: AuthUser,

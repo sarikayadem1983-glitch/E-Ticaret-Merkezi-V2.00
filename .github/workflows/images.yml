@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: images-${{ github.ref }}
@@ -46,7 +45,40 @@ jobs:
           jq -e '.services.caddy.networks.storage.aliases | length == 1' "$d/c.json"
           docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 
+  # Pull requests only build: this job's token cannot write packages.
   build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: backend, file: deploy/backend.Dockerfile, target: runtime }
+          - { name: migrate, file: deploy/backend.Dockerfile, target: migrate }
+          - { name: frontend, file: deploy/frontend.Dockerfile, target: runtime }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Image name
+        id: img
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: STORAGE_ENDPOINT=https://files.pazarvision.com.tr
+          push: false
+          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  publish:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -60,7 +92,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - name: Log in to GHCR
-        if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -75,7 +106,7 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           build-args: STORAGE_ENDPOINT=https://files.pazarvision.com.tr
-          push: ${{ github.event_name == 'push' }}
+          push: true
           tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}

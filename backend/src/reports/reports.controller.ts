@@ -18,6 +18,7 @@ import {
   RequirePermissions,
 } from '../auth/decorators.js';
 import { IsIn, IsOptional } from 'class-validator';
+import { BulkLimit } from '../rate-limit/bulk-limit.guard.js';
 import { buildPdfBuffer, buildXlsxBuffer } from './report-export.engine.js';
 import {
   CreateReportScheduleDto,
@@ -80,6 +81,7 @@ export class ReportsController {
   }
 
   @Get('sales/export')
+  @BulkLimit('export')
   @RequirePermissions(READ)
   async exportSales(
     @CurrentUser() user: AuthUser,
@@ -138,6 +140,7 @@ export class ReportsController {
   }
 
   @Get('stock/export')
+  @BulkLimit('export')
   @RequirePermissions(STOCK_READ)
   async exportStock(
     @CurrentUser() user: AuthUser,
