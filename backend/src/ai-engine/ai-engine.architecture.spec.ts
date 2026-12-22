@@ -38,6 +38,14 @@ function tableViolations(
       !!type.getProperty('aiUsageLedger') && !!type.getProperty('product')
     );
   };
+  /** `x: true` in a select: a relation also accepts nested arguments, a column only a boolean. */
+  const isRelation = (value: ts.Expression) => {
+    const type = checker.getContextualType(value);
+    const parts = type?.isUnion() ? type.types : type ? [type] : [];
+    return parts.some((t) => (t.flags & ts.TypeFlags.Object) !== 0);
+  };
+  const isUntyped = (type: ts.Type | undefined) =>
+    !!type && (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
   const found: string[] = [];
   const check = (member: string) => {
     if (!allowed.includes(member)) found.push(member);
@@ -55,6 +63,20 @@ function tableViolations(
         check((el.propertyName ?? el.name).getText());
       }
     }
+    // A client that loses its type can no longer be followed.
+    if (
+      (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) &&
+      isClient(n.expression) &&
+      !isClient(n)
+    ) {
+      found.push('client cast');
+    } else if (
+      (ts.isIdentifier(n) || ts.isPropertyAccessExpression(n)) &&
+      isClient(n) &&
+      isUntyped(checker.getContextualType(n))
+    ) {
+      found.push('client as any');
+    }
     // A relation include or nested select reads another table through ours.
     if (
       (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) &&
@@ -69,7 +91,8 @@ function tableViolations(
       n.initializer.properties.some(
         (p) =>
           ts.isPropertyAssignment(p) &&
-          ts.isObjectLiteralExpression(p.initializer),
+          (ts.isObjectLiteralExpression(p.initializer) ||
+            isRelation(p.initializer)),
       )
     ) {
       found.push('nested select');
@@ -164,16 +187,33 @@ const FOREIGN = [
   'export const f = () => client.$queryRawUnsafe("x");',
   'export const f = () => client.aiUsageLedger.findMany({ include: { tenant: true } });',
   'export const f = () => client.aiUsageLedger.findMany({ select: { tenant: { select: { name: true } } } });',
+  'export const f = () => client.aiUsageLedger.findMany({ select: { tenant: true } });',
+  'export const f = () => (client as any).product.findMany();',
+  'export const f = () => (client as unknown as { product: { x(): void } }).product.x();',
+  'export const f = () => { const c: any = client; return c.product; };',
+  'const g = (c: any) => c.product; export const f = () => g(client);',
 ];
-const fixturePath = (i: number) =>
-  join(SRC_ROOT, 'ai-engine', `__fixture${i}__.ts`).replaceAll('\\', '/');
+/** Own-table code the checks must not flag. */
+const OWN = [
+  'export const f = () => client.aiUsageLedger.findMany({ select: { id: true, tenantId: true } });',
+  'export const f = () => client.$transaction((tx) => tx.aiUsageLedger.count());',
+];
+const fixturePath = (i: number, kind = 'fixture') =>
+  join(SRC_ROOT, 'ai-engine', `__${kind}${i}__.ts`).replaceAll('\\', '/');
 
 describe('AIE-01 architectural isolation', () => {
   let checked: ts.Program;
   beforeAll(() => {
     checked = program(
       [...read('ai-engine'), ...read('ai-upload')].map((f) => f.path),
-      new Map(FOREIGN.map((code, i) => [fixturePath(i), FIXTURE_HEAD + code])),
+      new Map([
+        ...FOREIGN.map(
+          (code, i) => [fixturePath(i), FIXTURE_HEAD + code] as const,
+        ),
+        ...OWN.map(
+          (code, i) => [fixturePath(i, 'own'), FIXTURE_HEAD + code] as const,
+        ),
+      ]),
     );
   }, 180_000);
 
@@ -186,6 +226,19 @@ describe('AIE-01 architectural isolation', () => {
           '$transaction',
         ]),
       ).not.toEqual([]);
+    },
+    60_000,
+  );
+
+  it.each(OWN.map((code, i) => [i, code]))(
+    'accepts own-table access in fixture %i: %s',
+    (i) => {
+      expect(
+        tableViolations(checked, fixturePath(i, 'own'), [
+          'aiUsageLedger',
+          '$transaction',
+        ]),
+      ).toEqual([]);
     },
     60_000,
   );
