@@ -295,12 +295,6 @@ describe('Trendyol buybox pull (e2e)', () => {
       ourPrice: '200.00',
     });
 
-    // Per-minute idempotency: repeated call returns same job when duplicate.
-    const dup = await post(`${base}/buybox-pull`).expect(202);
-    if (dup.body.data.duplicate) {
-      expect(dup.body.data.syncJobId).toBe(startRes.body.data.syncJobId);
-    }
-
     // Second run omits barcode -01 (previously LOST) and updates barcode -03:
     // barcode -01 must keep its previous stored row unchanged.
     const beforeFirstRow = first.data[0];
@@ -344,8 +338,63 @@ describe('Trendyol buybox pull (e2e)', () => {
     expect(JSON.stringify(jobs.body)).not.toContain(apiSecret);
   });
 
-  it('refuses a member without products:write (403)', async () => {
-    const email = `tybb-ro-${run}@test.local`;
+  it('starts one job per account and minute', async () => {
+    // Two calls can straddle a minute boundary once, never twice in a row.
+    let same = false;
+    for (let i = 0; i < 2 && !same; i += 1) {
+      const a = await post(`${base}/buybox-pull`).expect(202);
+      const b = await post(`${base}/buybox-pull`).expect(202);
+      same =
+        b.body.data.duplicate === true &&
+        b.body.data.syncJobId === a.body.data.syncJobId;
+    }
+    expect(same).toBe(true);
+  });
+
+  it('linkedPage returns only linked refs of the asked account and type', async () => {
+    const other = (
+      await post(`companies/${companyId}/channel-accounts`, {
+        channel: 'trendyol',
+        name: `TY 2 ${run}`,
+        credentials: { supplierId: '987653', apiKey, apiSecret },
+      }).expect(201)
+    ).body.data.id as string;
+    const refs = app.get(ExternalRefsRepository);
+    await TenantContext.run(tenantId, async () => {
+      const claim = (
+        channelAccountId: string,
+        entityType: 'variant' | 'product',
+        externalId: string,
+      ) =>
+        refs.claim({
+          channelAccountId,
+          entityType,
+          externalId,
+          externalUpdatedAt: null,
+          payloadHash: createHash('sha256').update(externalId).digest('hex'),
+          syncJobId: randomUUID(),
+        });
+      const mine = await claim(other, 'variant', `OTHER-V-${run}`);
+      await refs.linkLocal(other, mine.refId, randomUUID());
+      const product = await claim(other, 'product', `OTHER-P-${run}`);
+      await refs.linkLocal(other, product.refId, randomUUID());
+      await claim(other, 'variant', `OTHER-UNLINKED-${run}`);
+
+      const page = await refs.linkedPage(other, 'variant', null, 50);
+      expect(page.map((r) => r.externalId)).toEqual([`OTHER-V-${run}`]);
+      const first = await refs.linkedPage(accountId, 'variant', null, 50);
+      expect(first.map((r) => r.externalId).sort()).toEqual(
+        [...barcodes].sort(),
+      );
+    });
+  });
+
+  it.each([
+    ['products:write', ['channels:manage', 'products:read']],
+    ['channels:manage', ['products:read', 'products:write']],
+  ])('refuses a member without %s (403)', async (missing, permissions) => {
+    const suffix = `${missing.replace(':', '-')}-${run}`;
+    const email = `tybb-${suffix}@test.local`;
     const userId = await seedMember({
       email,
       name: 'Salt Okunur Kanal',
@@ -357,9 +406,9 @@ describe('Trendyol buybox pull (e2e)', () => {
       const role = await prisma.role.create({
         data: {
           tenantId,
-          name: `tybb-channels-${run}`,
+          name: `tybb-${suffix}`,
           scope: 'company',
-          permissions: ['channels:manage', 'products:read'],
+          permissions,
         },
       });
       await prisma.userCompanyRole.create({

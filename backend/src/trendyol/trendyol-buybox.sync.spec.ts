@@ -5,6 +5,7 @@ import {
   TrendyolAdapter,
 } from '../channels/trendyol.adapter.js';
 import type { LinkedExternalRef } from '../sync/external-refs.repository.js';
+import { SyncError } from '../sync/sync-errors.js';
 import { emptyStats, type SyncContext } from '../sync/sync.types.js';
 import {
   MAX_BUYBOX_VARIANTS,
@@ -249,6 +250,7 @@ describe('TrendyolBuyboxSync', () => {
       liveCallsAllowed?: boolean;
       refs?: LinkedExternalRef[];
       listBuybox?: ReturnType<typeof vi.fn>;
+      ownBarcodes?: Map<string, string | null>;
     } = {},
   ) => {
     const allRefs = opts.refs ?? makeRefs(3);
@@ -308,6 +310,9 @@ describe('TrendyolBuyboxSync', () => {
       { registerKind } as never,
       { linkedPage } as never,
       { upsertMany } as never,
+      {
+        barcodes: () => Promise.resolve(opts.ownBarcodes ?? new Map()),
+      } as never,
       { listBuybox } as never,
     );
     return {
@@ -478,5 +483,85 @@ describe('TrendyolBuyboxSync', () => {
       MAX_BUYBOX_VARIANTS / BUYBOX_BATCH_MAX,
     );
     expect(stats.processed).toBe(MAX_BUYBOX_VARIANTS);
+  });
+
+  // The duplicate refs sit on different pages (200 per page) and in both orders.
+  it.each([
+    ['last', 250],
+    ['first', 0],
+  ])(
+    'reads one barcode per variant and prefers its own barcode (own ref %s)',
+    async (_name, ownIndex) => {
+      const refs = makeRefs(251);
+      const shared = refs[0].localId;
+      refs[250] = { ...refs[250], localId: shared };
+      const own = refs[ownIndex].externalId;
+      const other = refs[ownIndex === 0 ? 250 : 0].externalId;
+      const { svc, ctx, stats, listBuybox, upsertMany } = setup({
+        refs,
+        ownBarcodes: new Map([[shared, own]]),
+      });
+
+      await svc.run(ctx);
+
+      const asked = listBuybox.mock.calls.flatMap((c) => c[1] as string[]);
+      expect(asked).toHaveLength(250);
+      expect(asked).toContain(own);
+      expect(asked).not.toContain(other);
+      const written = upsertMany.mock.calls
+        .flatMap((c) => c[1] as { variantId: string; barcode: string }[])
+        .filter((i) => i.variantId === shared);
+      expect(written.map((i) => i.barcode)).toEqual([own]);
+      expect(stats).toMatchObject({ processed: 250, skipped: 1 });
+    },
+  );
+
+  const answer = (barcodes: string[]) => ({
+    items: barcodes.map((barcode) => ({
+      barcode,
+      buyboxOrder: 1,
+      buyboxPrice: '100.00',
+      secondPrice: null,
+      thirdPrice: null,
+      hasMultipleSeller: false,
+    })),
+    invalid: 0,
+  });
+
+  it('reads the other batches after a rejected one, then fails the job', async () => {
+    const listBuybox = vi
+      .fn()
+      .mockRejectedValueOnce(new SyncError('CHANNEL_REJECTED_400', 'permanent'))
+      .mockImplementation((_c: unknown, b: string[]) =>
+        Promise.resolve(answer(b)),
+      );
+    const { svc, ctx, stats } = setup({ refs: makeRefs(25), listBuybox });
+    await expect(svc.run(ctx)).rejects.toMatchObject({
+      code: 'CHANNEL_REJECTED_400',
+    });
+    expect(listBuybox).toHaveBeenCalledTimes(3);
+    expect(stats).toMatchObject({ processed: 15, skipped: 10 });
+  });
+
+  it('gives up after 5 rejected batches in a row', async () => {
+    const listBuybox = vi
+      .fn()
+      .mockRejectedValue(new SyncError('CHANNEL_REJECTED_404', 'permanent'));
+    const { svc, ctx } = setup({ refs: makeRefs(100), listBuybox });
+    await expect(svc.run(ctx)).rejects.toMatchObject({
+      code: 'CHANNEL_REJECTED_404',
+    });
+    expect(listBuybox).toHaveBeenCalledTimes(5);
+  });
+
+  it('stops at once on any other error', async () => {
+    const listBuybox = vi
+      .fn()
+      .mockRejectedValue(new SyncError('CHANNEL_UNAVAILABLE', 'transient'));
+    const { svc, ctx } = setup({ refs: makeRefs(25), listBuybox });
+    await expect(svc.run(ctx)).rejects.toMatchObject({
+      code: 'CHANNEL_UNAVAILABLE',
+    });
+    expect(listBuybox).toHaveBeenCalledTimes(1);
   });
 });

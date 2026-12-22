@@ -1,4 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { ProductsService } from '../catalog/products.service.js';
 import { ChannelBuyboxService } from '../channel-buybox/channel-buybox.service.js';
 import {
   BUYBOX_BATCH_MAX,
@@ -22,6 +23,11 @@ export const TRENDYOL_BUYBOX_PULL = 'trendyol.buybox.pull';
 export const MAX_BUYBOX_VARIANTS = 5000;
 
 const REF_PAGE_SIZE = 200;
+/** Consecutive rejected batches after which the run gives up (the request itself is wrong). */
+const MAX_REJECTED_IN_A_ROW = 5;
+
+const isRejected = (e: unknown): e is SyncError =>
+  e instanceof SyncError && e.code.startsWith('CHANNEL_REJECTED_');
 
 export const parseBuyboxPayload = parsePullPayload;
 
@@ -36,6 +42,7 @@ export class TrendyolBuyboxSync implements OnModuleInit {
     private readonly sync: SyncService,
     private readonly refs: ExternalRefsRepository,
     private readonly buybox: ChannelBuyboxService,
+    private readonly products: ProductsService,
     @Inject(TRENDYOL_ADAPTER) private readonly adapter: TrendyolAdapter,
   ) {}
 
@@ -58,48 +65,63 @@ export class TrendyolBuyboxSync implements OnModuleInit {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
 
-    let afterId: string | null = null;
-    let seenCount = 0;
+    const all = await this.collectRefs(ctx);
+    const refs = all.slice(0, MAX_BUYBOX_VARIANTS);
 
-    for (;;) {
-      const remaining = MAX_BUYBOX_VARIANTS - seenCount;
-      if (remaining <= 0) {
-        const extra = await this.refs.linkedPage(
-          ctx.channelAccountId,
-          'variant',
-          afterId,
-          1,
-        );
-        if (extra.length > 0) {
-          throw new SyncError('CHANNEL_PAGE_LIMIT', 'permanent');
-        }
-        break;
+    // A rejected batch must not hide the others: read on, then fail the job with that error.
+    let rejected: SyncError | null = null;
+    let rejectedInARow = 0;
+    for (let i = 0; i < refs.length; i += BUYBOX_BATCH_MAX) {
+      const batch = refs.slice(i, i + BUYBOX_BATCH_MAX);
+      try {
+        await this.processBatch(batch, ctx, now);
+        rejectedInARow = 0;
+      } catch (e) {
+        if (!isRejected(e)) throw e;
+        rejected ??= e;
+        ctx.stats.skipped += batch.length;
+        rejectedInARow += 1;
+        if (rejectedInARow >= MAX_REJECTED_IN_A_ROW) break;
       }
+    }
+    if (rejected) throw rejected;
+    if (all.length > refs.length) {
+      throw new SyncError('CHANNEL_PAGE_LIMIT', 'permanent');
+    }
+  }
 
-      const take = Math.min(REF_PAGE_SIZE, remaining);
+  /**
+   * One ref per local variant. Several marketplace barcodes can be linked to the same variant
+   * (matched by SKU), but `channel_buybox` holds one row per variant: the variant's own barcode
+   * wins, otherwise the first ref. The others are counted as skipped.
+   */
+  private async collectRefs(ctx: SyncContext): Promise<LinkedExternalRef[]> {
+    const byVariant = new Map<string, LinkedExternalRef>();
+    let afterId: string | null = null;
+    for (;;) {
       const page = await this.refs.linkedPage(
         ctx.channelAccountId,
         'variant',
         afterId,
-        take,
+        REF_PAGE_SIZE,
       );
       if (page.length === 0) break;
-
-      const overflow = page.length > remaining;
-      const toProcess = overflow ? page.slice(0, remaining) : page;
-
-      for (let i = 0; i < toProcess.length; i += BUYBOX_BATCH_MAX) {
-        const batch = toProcess.slice(i, i + BUYBOX_BATCH_MAX);
-        await this.processBatch(batch, ctx, now);
+      const own = await this.products.barcodes([
+        ...new Set(page.map((r) => r.localId)),
+      ]);
+      for (const ref of page) {
+        if (!byVariant.has(ref.localId)) {
+          byVariant.set(ref.localId, ref);
+          continue;
+        }
+        ctx.stats.skipped += 1;
+        if (own.get(ref.localId) === ref.externalId) {
+          byVariant.set(ref.localId, ref);
+        }
       }
-
-      seenCount += toProcess.length;
-      afterId = toProcess[toProcess.length - 1].id;
-
-      if (overflow) {
-        throw new SyncError('CHANNEL_PAGE_LIMIT', 'permanent');
-      }
+      afterId = page[page.length - 1].id;
     }
+    return [...byVariant.values()];
   }
 
   private async processBatch(
