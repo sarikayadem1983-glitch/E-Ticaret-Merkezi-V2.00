@@ -15,6 +15,7 @@ describe('matchBffRoute', () => {
     ['POST', `notifications/${ID}/read`, ''],
     ['GET', 'dashboard/sla-radar', 'company_id=x'],
     ['GET', 'orders/exceptions', 'page=1&per_page=20&company_id=x'],
+    ['POST', `orders/${ID}/clear-rule-flag`, ''],
     ['POST', `profit/orders/${ID}/economics`, ''],
     ['GET', 'pickpack/queue', 'limit=30&company_id=x'],
     ['POST', 'pickpack/scan', ''],
@@ -22,6 +23,7 @@ describe('matchBffRoute', () => {
     ['GET', 'rules', ''],
     ['POST', 'rules', ''],
     ['POST', 'rules/simulate', ''],
+    ['POST', 'rules/apply', ''],
     ['PATCH', `rules/${ID}/toggle`, ''],
     ['DELETE', `rules/${ID}`, ''],
     ['GET', 'automations/rules', 'company_id=x'],
@@ -578,6 +580,37 @@ describe('matchBffRoute', () => {
       body: false,
     });
     expect(match('GET', 'ai-upload/usage', 'tenant_id=x')).toEqual({ ok: false, status: 400 });
+  });
+
+  it('allows rule apply and order clear-rule-flag without bodies or query params', () => {
+    expect(match('POST', 'rules/apply')).toMatchObject({
+      ok: true,
+      path: 'rules/apply',
+      body: false,
+    });
+    expect(match('GET', 'rules/apply')).toEqual({ ok: false, status: 404 });
+    expect(match('POST', 'rules/apply', 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+
+    expect(match('POST', `orders/${ID}/clear-rule-flag`)).toMatchObject({
+      ok: true,
+      path: `orders/${ID}/clear-rule-flag`,
+      body: false,
+    });
+    expect(match('GET', `orders/${ID}/clear-rule-flag`)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(match('POST', 'orders/not-a-uuid/clear-rule-flag')).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(match('POST', `orders/${ID}/clear-rule-flag`, 'x=1')).toEqual({
+      ok: false,
+      status: 400,
+    });
   });
 
   it('allows USR-20 2FA management routes and refuses public login/2fa through BFF proxy', () => {

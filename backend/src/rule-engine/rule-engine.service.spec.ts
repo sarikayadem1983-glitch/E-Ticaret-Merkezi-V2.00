@@ -11,6 +11,8 @@ function build(
     rules?: unknown[];
     systemCount?: number;
     orders?: unknown[];
+    logs?: { ruleId: string; entityId: string }[];
+    flagResult?: boolean;
   } = {},
 ) {
   const rule = {
@@ -21,18 +23,23 @@ function build(
     create: vi.fn(),
     update: vi.fn(),
   };
+  const log = {
+    findMany: vi.fn().mockResolvedValue(opts.logs ?? []),
+    create: vi.fn().mockResolvedValue({ id: 'l1' }),
+  };
+  const tx = { ruleEngineRule: rule, ruleEngineLog: log };
   const prisma = {
     ruleEngineRule: rule,
-    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) =>
-      fn({ ruleEngineRule: rule }),
-    ),
+    ruleEngineLog: log,
+    $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const access = {
     hasTenantPermission: vi.fn().mockResolvedValue(opts.writer ?? true),
   };
-  const audit = { record: vi.fn() };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const orders = {
     recentForRules: vi.fn().mockResolvedValue(opts.orders ?? []),
+    flagByRule: vi.fn().mockResolvedValue(opts.flagResult ?? true),
   };
   const svc = new RuleEngineService(
     prisma as never,
@@ -40,7 +47,7 @@ function build(
     audit as never,
     orders as never,
   );
-  return { svc, rule, audit, access, orders };
+  return { svc, rule, log, audit, access, orders, tx };
 }
 
 const run = <T>(fn: () => Promise<T>) => TenantContext.run(TENANT, fn);
@@ -204,5 +211,431 @@ describe('RuleEngineService', () => {
     expect(rule.create).not.toHaveBeenCalled();
     expect(rule.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('simulate enforces companyId filter on company-scoped rules', async () => {
+    const { svc } = build({
+      rules: [
+        {
+          id: 'r-c1',
+          companyId: 'c1',
+          name: 'C1 Kuralı',
+          category: 'FINANCE',
+          isActive: true,
+          priority: 1,
+          conditionsJson: [
+            { field: 'profit_margin', operator: '<', value: 10 },
+          ],
+          actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'C1 marj' }],
+        },
+        {
+          id: 'r-all',
+          companyId: null,
+          name: 'Genel Kural',
+          category: 'FINANCE',
+          isActive: true,
+          priority: 2,
+          conditionsJson: [
+            { field: 'profit_margin', operator: '<', value: 10 },
+          ],
+          actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'Genel marj' }],
+        },
+      ],
+      orders: [
+        {
+          id: 'o1',
+          companyId: 'c1',
+          exceptionType: null,
+          unshipped: true,
+          label: 'O-1',
+          facts: { profit_margin: 3 },
+        },
+        {
+          id: 'o2',
+          companyId: 'c2',
+          exceptionType: null,
+          unshipped: true,
+          label: 'O-2',
+          facts: { profit_margin: 3 },
+        },
+      ],
+    });
+    const r = await run(() => svc.simulate(user));
+    expect(r.data.lines.map((l) => `${l.entityId}:${l.ruleId}`)).toEqual([
+      'o1:r-c1',
+      'o1:r-all',
+      'o2:r-all',
+    ]);
+  });
+
+  describe('apply', () => {
+    it('refuses callers without tenant-level orders:write', async () => {
+      const { svc, orders, log } = build({ writer: false });
+      await expect(run(() => svc.apply(user))).rejects.toMatchObject({
+        response: { code: 'FORBIDDEN' },
+      });
+      expect(orders.recentForRules).not.toHaveBeenCalled();
+      expect(orders.flagByRule).not.toHaveBeenCalled();
+      expect(log.create).not.toHaveBeenCalled();
+    });
+
+    it('applies company-scoped rules only to orders of that company', async () => {
+      const { svc, orders, log, audit } = build({
+        rules: [
+          {
+            id: 'r-c1',
+            companyId: 'c1',
+            name: 'Yalnız C1',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [
+              { field: 'profit_margin', operator: '<', value: 10 },
+            ],
+            actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'C1 uyarısı' }],
+          },
+        ],
+        orders: [
+          {
+            id: 'o1',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-1',
+            facts: { profit_margin: 2 },
+          },
+          {
+            id: 'o2',
+            companyId: 'c2',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-2',
+            facts: { profit_margin: 2 },
+          },
+        ],
+      });
+
+      const res = await run(() => svc.apply(user));
+      expect(orders.recentForRules).toHaveBeenCalledWith(
+        user,
+        100,
+        'orders:write',
+        { unshippedOnly: true },
+      );
+      expect(res.data).toEqual({
+        rules: 1,
+        orders: 2,
+        flagged: 1,
+        alreadyFlagged: 0,
+        skippedByLog: 0,
+        unsupportedActions: 0,
+      });
+      expect(orders.flagByRule).toHaveBeenCalledTimes(1);
+      expect(orders.flagByRule).toHaveBeenCalledWith(
+        'o1',
+        'C1 uyarısı',
+        expect.anything(),
+      );
+      expect(log.create).toHaveBeenCalledTimes(1);
+      expect(audit.record).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes the highest-priority (lowest priority number) rule note once per order', async () => {
+      const { svc, orders, log } = build({
+        rules: [
+          {
+            id: 'r-low',
+            companyId: null,
+            name: 'İkinci Öncelik',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 10,
+            conditionsJson: [
+              { field: 'profit_margin', operator: '<', value: 10 },
+            ],
+            actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'Düşük öncelik' }],
+          },
+          {
+            id: 'r-high',
+            companyId: null,
+            name: 'Birinci Öncelik',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [
+              { field: 'profit_margin', operator: '<', value: 10 },
+            ],
+            actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'Yüksek öncelik' }],
+          },
+        ],
+        orders: [
+          {
+            id: 'o1',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-1',
+            facts: { profit_margin: 1 },
+          },
+        ],
+      });
+
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toEqual({
+        rules: 2,
+        orders: 1,
+        flagged: 1,
+        alreadyFlagged: 0,
+        skippedByLog: 0,
+        unsupportedActions: 0,
+      });
+      expect(orders.flagByRule).toHaveBeenCalledTimes(1);
+      expect(orders.flagByRule).toHaveBeenCalledWith(
+        'o1',
+        'Yüksek öncelik',
+        expect.anything(),
+      );
+      // Both matching rules are logged, so neither flags again after a clear.
+      expect(log.create.mock.calls.map((c) => c[0].data.ruleId)).toEqual([
+        'r-high',
+        'r-low',
+      ]);
+      expect(log.create.mock.calls[0][0].data).toMatchObject({
+        tenantId: TENANT,
+        ruleId: 'r-high',
+        entityType: 'ORDER',
+        entityId: 'o1',
+        isDryRun: false,
+      });
+    });
+
+    it('counts every unsupported action without executing them', async () => {
+      const { svc, orders, log, audit } = build({
+        rules: [
+          {
+            id: 'r-unsup',
+            companyId: null,
+            name: 'Desteklenmeyenler',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+            actionsJson: [
+              { type: 'HOLD_INVOICE' },
+              { type: 'SET_CARRIER', carrier: 'Yurtiçi Kargo' },
+              { type: 'RAISE_PRICE_PERCENT', value: 10 },
+              { type: 'ADD_TITLE_SUFFIX', value: 'Son' },
+            ],
+          },
+        ],
+        orders: [
+          {
+            id: 'o1',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-1',
+            facts: { order_total: 100 },
+          },
+        ],
+      });
+
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toEqual({
+        rules: 1,
+        orders: 1,
+        flagged: 0,
+        alreadyFlagged: 0,
+        skippedByLog: 0,
+        unsupportedActions: 4,
+      });
+      expect(orders.flagByRule).not.toHaveBeenCalled();
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('falls back to rule name when note is absent and truncates long notes to column limits', async () => {
+      const longNote = 'N'.repeat(600);
+      const { svc, orders, log } = build({
+        rules: [
+          {
+            id: 'r-nonote',
+            companyId: 'c1',
+            name: 'Yedek Kural Adı',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+            actionsJson: [{ type: 'FLAG_EXCEPTION' }],
+          },
+          {
+            id: 'r-long',
+            companyId: 'c2',
+            name: 'Uzun Not',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+            actionsJson: [{ type: 'FLAG_EXCEPTION', note: longNote }],
+          },
+        ],
+        orders: [
+          {
+            id: 'o1',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-1',
+            facts: { order_total: 50 },
+          },
+          {
+            id: 'o2',
+            companyId: 'c2',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-2',
+            facts: { order_total: 50 },
+          },
+        ],
+      });
+
+      const res = await run(() => svc.apply(user));
+      expect(res.data.flagged).toBe(2);
+      expect(orders.flagByRule).toHaveBeenNthCalledWith(
+        1,
+        'o1',
+        'Yedek Kural Adı',
+        expect.anything(),
+      );
+      expect(orders.flagByRule).toHaveBeenNthCalledWith(
+        2,
+        'o2',
+        'N'.repeat(500),
+        expect.anything(),
+      );
+      expect(
+        (log.create.mock.calls[1][0].data.actionTaken as string).length,
+      ).toBe(200);
+    });
+
+    const oneRule = (note: string) => ({
+      rules: [
+        {
+          id: 'r1',
+          companyId: null,
+          name: 'Kural',
+          category: 'FINANCE',
+          isActive: true,
+          priority: 1,
+          conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+          actionsJson: [{ type: 'FLAG_EXCEPTION', note }],
+        },
+      ],
+      orders: [
+        {
+          id: 'o1',
+          companyId: 'c1',
+          exceptionType: null,
+          unshipped: true,
+          label: 'O-1',
+          facts: { order_total: 10 },
+        },
+      ],
+    });
+
+    it('never cuts an emoji in half', async () => {
+      const { svc, orders, log } = build(oneRule('😀'.repeat(600)));
+      await run(() => svc.apply(user));
+      expect(orders.flagByRule).toHaveBeenCalledWith(
+        'o1',
+        '😀'.repeat(500),
+        expect.anything(),
+      );
+      const taken = log.create.mock.calls[0][0].data.actionTaken as string;
+      expect(Array.from(taken)).toHaveLength(200);
+      expect(taken.endsWith('😀')).toBe(true);
+    });
+
+    it('rolls back when a parallel apply logged the rule after the first read', async () => {
+      const { svc, log, audit } = build(oneRule('Uyarı'));
+      log.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 'log-1' }]);
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toMatchObject({ flagged: 0, skippedByLog: 1 });
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('skips previously logged pairs, existing exceptions, shipped orders, and concurrent races', async () => {
+      const { svc, orders, log, audit } = build({
+        rules: [
+          {
+            id: 'r1',
+            companyId: null,
+            name: 'Kural',
+            category: 'FINANCE',
+            isActive: true,
+            priority: 1,
+            conditionsJson: [{ field: 'order_total', operator: '>', value: 0 }],
+            actionsJson: [{ type: 'FLAG_EXCEPTION', note: 'Uyarı' }],
+          },
+        ],
+        orders: [
+          {
+            id: 'o-logged',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-LOG',
+            facts: { order_total: 10 },
+          },
+          {
+            id: 'o-existing',
+            companyId: 'c1',
+            exceptionType: 'LOSS_ORDER',
+            unshipped: true,
+            label: 'O-EX',
+            facts: { order_total: 10 },
+          },
+          {
+            id: 'o-shipped',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: false,
+            label: 'O-SH',
+            facts: { order_total: 10 },
+          },
+          {
+            id: 'o-race',
+            companyId: 'c1',
+            exceptionType: null,
+            unshipped: true,
+            label: 'O-RC',
+            facts: { order_total: 10 },
+          },
+        ],
+        logs: [{ ruleId: 'r1', entityId: 'o-logged' }],
+        flagResult: false,
+      });
+
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toEqual({
+        rules: 1,
+        orders: 3,
+        flagged: 0,
+        alreadyFlagged: 2,
+        skippedByLog: 1,
+        unsupportedActions: 0,
+      });
+      expect(orders.flagByRule).toHaveBeenCalledTimes(1);
+      expect(orders.flagByRule).toHaveBeenCalledWith(
+        'o-race',
+        'Uyarı',
+        expect.anything(),
+      );
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
   });
 });

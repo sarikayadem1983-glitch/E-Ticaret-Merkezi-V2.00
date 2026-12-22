@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXCEPTION_LABEL, timeLeft } from './sla-exceptions';
+import { EXCEPTION_LABEL, exceptionBadge, timeLeft } from './sla-exceptions';
 
 const NOW = new Date('2026-12-20T12:00:00Z').getTime();
 const at = (m: number) => new Date(NOW + m * 60_000).toISOString();
@@ -21,8 +21,26 @@ describe('EXCEPTION_LABEL', () => {
     expect(Object.keys(EXCEPTION_LABEL).sort()).toEqual([
       'LOSS_ORDER',
       'MISSING_ADDRESS',
+      'RULE_FLAG',
       'SLA_CRITICAL',
       'STOCK_CONFLICT',
     ]);
+    expect(EXCEPTION_LABEL.RULE_FLAG.text).toBe('Kural uyarısı');
+  });
+
+  it('handles unknown or prototype exception keys safely without crashing', () => {
+    expect(exceptionBadge('RULE_FLAG')).toEqual(EXCEPTION_LABEL.RULE_FLAG);
+    expect(exceptionBadge('FUTURE_TYPE')).toEqual({
+      text: 'FUTURE_TYPE',
+      tone: 'bg-slate-100 text-slate-700',
+    });
+    expect(exceptionBadge('constructor')).toEqual({
+      text: 'constructor',
+      tone: 'bg-slate-100 text-slate-700',
+    });
+    expect(exceptionBadge('')).toEqual({
+      text: 'Uyarı',
+      tone: 'bg-slate-100 text-slate-700',
+    });
   });
 });

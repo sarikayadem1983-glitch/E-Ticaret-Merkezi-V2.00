@@ -112,4 +112,12 @@ export class OrdersController {
   ) {
     return this.orders.changeStatus(user, id, dto);
   }
+
+  /** Rule engine: clears a RULE_FLAG exception on the order (other types return 404). */
+  @Post(':id/clear-rule-flag')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  clearRuleFlag(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    return this.orders.clearRuleFlag(user, id);
+  }
 }

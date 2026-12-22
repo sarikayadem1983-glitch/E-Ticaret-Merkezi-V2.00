@@ -14,6 +14,7 @@ import {
 import type { Prisma } from '../generated/prisma/client.js';
 import { OrdersService } from '../orders/orders.service.js';
 import {
+  evaluate,
   simulate,
   validateRuleShape,
   type Action,
@@ -30,6 +31,23 @@ export const WRITE = 'orders:write';
 
 const MODULE = 'rule-engine';
 const ENTITY = 'RuleEngineRule';
+const EXCEPTION_NOTE_MAX = 500;
+const ACTION_TAKEN_MAX = 200;
+
+/** Cuts by code point: a split emoji is not valid text for PostgreSQL. */
+const cut = (text: string, max: number) =>
+  Array.from(text).slice(0, max).join('');
+
+/** Rolls back one order's flag when a parallel apply already handled these rules. */
+class AlreadyHandled extends Error {}
+
+function flagNote(action: Action, ruleName: string): string {
+  const raw =
+    typeof action.note === 'string' && action.note.trim().length > 0
+      ? action.note.trim()
+      : ruleName;
+  return cut(raw, EXCEPTION_NOTE_MAX);
+}
 
 /** Same four rules the PH2-01 migration seeds for existing tenants (seeded OFF). */
 export const STARTER_RULES = [
@@ -253,6 +271,7 @@ export class RuleEngineService {
     const [rows, orders] = await Promise.all([
       this.prisma.ruleEngineRule.findMany({
         where: { deletedAt: null, isActive: true },
+        orderBy: [{ priority: 'asc' }, { name: 'asc' }],
         take: 200,
       }),
       this.orders.recentForRules(user, 20),
@@ -263,6 +282,7 @@ export class RuleEngineService {
       category: r.category as EngineRule['category'],
       isActive: r.isActive,
       priority: r.priority,
+      companyId: r.companyId,
       conditions: r.conditionsJson as unknown as Condition[],
       actions: r.actionsJson as unknown as Action[],
     }));
@@ -271,6 +291,7 @@ export class RuleEngineService {
       orders.map((o) => ({
         id: o.id,
         label: o.label,
+        companyId: o.companyId,
         facts: o.facts as Facts,
       })),
     );
@@ -282,5 +303,157 @@ export class RuleEngineService {
         note: 'Siparişlerde desi ve ATP verisi yok; bu alanları kullanan kurallar siparişte eşleşmez.',
       },
     };
+  }
+
+  /**
+   * Manually applies active rules' FLAG_EXCEPTION actions to the latest 100 unshipped orders.
+   * Never mutates order status, stock, prices, totals, invoices, carriers, or marketplaces.
+   * Non-FLAG_EXCEPTION actions are counted in `unsupportedActions` and not executed.
+   * Every matching rule is logged with the flag, so none of them flags the order again after a
+   * user clears it; a rule that did not match or was inactive then still can. The other counters count orders, each at most once.
+   */
+  async apply(user: AuthUser) {
+    await this.assertWriter(user);
+    await this.ensureStarterRules();
+    const tenantId = TenantContext.requireTenantId();
+    const [rows, recent] = await Promise.all([
+      this.prisma.ruleEngineRule.findMany({
+        where: { deletedAt: null, isActive: true },
+        orderBy: [{ priority: 'asc' }, { name: 'asc' }],
+        take: 200,
+      }),
+      this.orders.recentForRules(user, 100, WRITE, { unshippedOnly: true }),
+    ]);
+    const rules: EngineRule[] = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category as EngineRule['category'],
+      isActive: r.isActive,
+      priority: r.priority,
+      companyId: r.companyId,
+      conditions: r.conditionsJson as unknown as Condition[],
+      actions: r.actionsJson as unknown as Action[],
+    }));
+    const orders = recent.filter((o) => o.unshipped);
+
+    const existingLogs =
+      orders.length > 0 && rules.length > 0
+        ? await this.prisma.ruleEngineLog.findMany({
+            where: {
+              entityType: 'ORDER',
+              isDryRun: false,
+              ruleId: { in: rules.map((r) => r.id) },
+              entityId: { in: orders.map((o) => o.id) },
+            },
+            select: { ruleId: true, entityId: true },
+          })
+        : [];
+    const loggedPairs = new Set(
+      existingLogs.map((l) => `${l.ruleId}:${l.entityId}`),
+    );
+
+    let flagged = 0;
+    let alreadyFlagged = 0;
+    let skippedByLog = 0;
+    let unsupportedActions = 0;
+
+    for (const o of orders) {
+      const hits = evaluate(rules, o.facts as Facts, undefined, o.companyId);
+      for (const hit of hits) {
+        unsupportedActions += hit.actions.filter(
+          (a) => a.type !== 'FLAG_EXCEPTION',
+        ).length;
+      }
+      const flags = hits.flatMap((hit) => {
+        const action = hit.actions.find((a) => a.type === 'FLAG_EXCEPTION');
+        return action ? [{ ...hit, note: flagNote(action, hit.ruleName) }] : [];
+      });
+      if (flags.length === 0) continue;
+      if (o.exceptionType !== null) {
+        alreadyFlagged += 1;
+        continue;
+      }
+      const fresh = flags.filter(
+        (f) => !loggedPairs.has(`${f.ruleId}:${o.id}`),
+      );
+      if (fresh.length === 0) {
+        skippedByLog += 1;
+        continue;
+      }
+      const result = await this.flagOrder(tenantId, o.id, fresh);
+      if (result === 'flagged') flagged += 1;
+      else if (result === 'handled') skippedByLog += 1;
+      else alreadyFlagged += 1;
+    }
+
+    return {
+      data: {
+        rules: rules.length,
+        orders: orders.length,
+        flagged,
+        alreadyFlagged,
+        skippedByLog,
+        unsupportedActions,
+      },
+    };
+  }
+
+  /** Flag, rule logs and audit record of one order, in one transaction. */
+  private async flagOrder(
+    tenantId: string,
+    orderId: string,
+    flags: { ruleId: string; ruleName: string; note: string }[],
+  ): Promise<'flagged' | 'handled' | 'changed'> {
+    const [first] = flags;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (!(await this.orders.flagByRule(orderId, first.note, tx)))
+          return 'changed';
+        // The update above holds the row lock, so a parallel apply's logs are visible here.
+        const handled = await tx.ruleEngineLog.findMany({
+          where: {
+            entityType: 'ORDER',
+            isDryRun: false,
+            entityId: orderId,
+            ruleId: { in: flags.map((f) => f.ruleId) },
+          },
+          select: { id: true },
+          take: 1,
+        });
+        if (handled.length > 0) throw new AlreadyHandled();
+        for (const f of flags) {
+          await tx.ruleEngineLog.create({
+            data: {
+              tenantId,
+              ruleId: f.ruleId,
+              entityType: 'ORDER',
+              entityId: orderId,
+              actionTaken: cut(`FLAG_EXCEPTION: ${f.note}`, ACTION_TAKEN_MAX),
+              isDryRun: false,
+            },
+          });
+        }
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: 'Order',
+            entityId: orderId,
+            before: { exceptionType: null, exceptionNote: null },
+            after: {
+              exceptionType: 'RULE_FLAG',
+              exceptionNote: first.note,
+              ruleId: first.ruleId,
+              ruleName: first.ruleName,
+            },
+          },
+          tx,
+        );
+        return 'flagged';
+      });
+    } catch (e) {
+      if (e instanceof AlreadyHandled) return 'handled';
+      throw e;
+    }
   }
 }

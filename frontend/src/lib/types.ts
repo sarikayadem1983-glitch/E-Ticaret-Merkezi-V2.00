@@ -190,7 +190,13 @@ export interface Order {
   /** PH2: stored net profit and margin (percent); null until calculated. */
   netProfit: string | null;
   profitMargin: string | null;
-  exceptionType: 'SLA_CRITICAL' | 'LOSS_ORDER' | 'MISSING_ADDRESS' | 'STOCK_CONFLICT' | null;
+  exceptionType:
+    | 'SLA_CRITICAL'
+    | 'LOSS_ORDER'
+    | 'MISSING_ADDRESS'
+    | 'STOCK_CONFLICT'
+    | 'RULE_FLAG'
+    | null;
   slaDeadline: string | null;
   createdAt: string;
   updatedAt: string;

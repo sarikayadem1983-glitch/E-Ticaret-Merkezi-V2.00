@@ -315,3 +315,11 @@ Migration `20261222140000_channel_buybox`. Yalnız ekleme; mevcut tablolara doku
 - Tekil indeks: `(tenant_id, channel_account_id, variant_id)` (idempotent upsert). Liste indeksi: `(tenant_id, company_id, buybox_order)`.
 - Bileşik yabancı anahtarlar: `tenants(id)`, `companies(tenant_id, id)`, `channel_accounts(tenant_id, company_id, id)`, `product_variants(tenant_id, company_id, id)` (`ON DELETE RESTRICT`).
 - `tm_app`: yalnız `SELECT, INSERT, UPDATE` (`DELETE` kapalı). Geri dönüş: `down.sql` (tabloda satır varsa durur).
+
+## Kural motoru istisna işareti (`RULE_FLAG`)
+
+Migration `20261222170000_rule_flag_exception`. Yalnız `orders_exception_type_known` CHECK kısıtını genişletir; başka şema veya veri değişikliği yoktur.
+
+- `orders.exception_type`: mevcut dört değer (`SLA_CRITICAL`, `LOSS_ORDER`, `MISSING_ADDRESS`, `STOCK_CONFLICT`) yanına `RULE_FLAG` eklendi (`orders_exception_note_length` CHECK en çok 500 karakter olarak korunur).
+- `rule_engine_logs`: append-only (`tm_app` yalnız `SELECT, INSERT`). Gerçek uygulamalar (`is_dry_run = false`) aynı `(rule_id, entity_id)` çiftinin tekrar işaretlenmesini engeller.
+- Geri dönüş: `down.sql` (`orders` tablosunda `exception_type = 'RULE_FLAG'` satırı varsa `RAISE EXCEPTION` ile durur; yoksa eski dört değerli CHECK'i geri koyar). Prova: `verify.sql`, `rehearsal-seed.sql`.
