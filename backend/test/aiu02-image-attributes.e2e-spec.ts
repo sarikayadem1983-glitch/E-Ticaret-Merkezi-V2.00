@@ -416,4 +416,35 @@ describe('AIU-02 & AIE-01 Image attribute extraction, low-confidence flagging & 
     const refused = await apply().expect(422);
     expect(refused.body.error.code).toBe('DESCRIPTION_TOO_LONG');
   });
+
+  it('R-38: limits image analyses per user; other users keep working', async () => {
+    const extract = (company: string, productId: string, token?: string) =>
+      http()
+        .post(`/api/v1/companies/${company}/ai-upload/image-attributes/extract`)
+        .set(token ? auth(token) : auth())
+        .send({ productId });
+    // Earlier tests used part of the window, so only the upper bound is exact.
+    let allowed = 0;
+    let status = 0;
+    while (allowed <= 30) {
+      status = (await extract(companyId, noImageProductId)).status;
+      if (status === 429) break;
+      expect(status).toBe(404);
+      allowed += 1;
+    }
+    expect(status).toBe(429);
+    expect(allowed).toBeGreaterThan(0);
+    expect(allowed).toBeLessThanOrEqual(30);
+    const first = async (path: string) =>
+      (await http().get(path).set(auth(tokenB)).expect(200)).body.data[0]
+        .id as string;
+    const other = await extract(
+      await first('/api/v1/companies'),
+      await first('/api/v1/products'),
+      tokenB,
+    );
+    // Reached the image lookup (no image), so the limiter let this user through.
+    expect(other.status).toBe(404);
+    expect(other.body.error.message).toBe('Ürün görseli bulunamadı');
+  });
 });
