@@ -40,6 +40,8 @@ describe('UsersService read profile', () => {
         {} as AuditService,
         {} as never,
         {} as never,
+        {} as never,
+        {} as never,
       );
       expect(await users.list()).toEqual([
         {

@@ -12,7 +12,7 @@
 - Dal adları: `feature/<konu>`, `fix/<konu>`, `docs/<konu>`, `chore/<konu>`.
 - Commit mesajları Conventional Commits biçiminde: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
 - Birleştirme Pull Request ile yapılır.
-- CI (`.github/workflows/ci.yml`) her PR'da ve `main`'e push'ta çalışır: backend (lint, build, unit, e2e; servis konteynerinde PostgreSQL 16 + Redis 7, `setup-roles.sql` + `prisma migrate deploy`), frontend (lint, `next typegen` + typecheck, unit, build) ve integration (gerçek MinIO'ya karşı depolama/görsel e2e; production build üzerinde yerel TLS ile Playwright, `frontend/e2e/run-prod.sh`; HTTPS koruması açık, test öncesi doğrulanır; kapsam dışı: backend production modu, gerçek sertifika zinciri, TLS'li SMTP). Yalnızca iş akışının kendi konteynerleri için geçici değerler kullanılır; depo sırrı (secret) kullanılmaz. Kırmızı CI ile merge yapılmaz.
+- CI (`.github/workflows/ci.yml`) her PR'da ve `main`'e push'ta çalışır: backend (lint, testler dahil typecheck, build, unit, e2e; servis konteynerinde PostgreSQL 16 + Redis 7, `setup-roles.sql` + `prisma migrate deploy`), frontend (lint, `next typegen` + typecheck, unit, build) ve integration (gerçek MinIO'ya karşı depolama/görsel e2e; production build üzerinde yerel TLS ile Playwright, `frontend/e2e/run-prod.sh`; HTTPS koruması açık, test öncesi doğrulanır; kapsam dışı: backend production modu, gerçek sertifika zinciri, TLS'li SMTP). Yalnızca iş akışının kendi konteynerleri için geçici değerler kullanılır; depo sırrı (secret) kullanılmaz. Kırmızı CI ile merge yapılmaz.
 
 ## Kod
 

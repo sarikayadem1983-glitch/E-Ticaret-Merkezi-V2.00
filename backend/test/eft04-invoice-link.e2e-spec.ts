@@ -57,7 +57,7 @@ describe('EFT-04 marketplace invoice link delivery (e2e)', () => {
           { provide: E_INVOICE_PROVIDERS, useValue: new Map([['trendyol-efaturam', new FakeEInvoiceProvider()]]) },
           {
             provide: INVOICE_LINK_SENDERS,
-            useValue: new Map([
+            useValue: new Map<string, TrendyolInvoiceLinkSender | HepsiburadaInvoiceLinkSender>([
               ['trendyol', new TrendyolInvoiceLinkSender({ allowLive: true, fetchImpl: mockFetch })],
               ['hepsiburada', new HepsiburadaInvoiceLinkSender({ allowLive: true, fetchImpl: mockFetch })],
             ]),
