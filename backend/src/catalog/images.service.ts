@@ -20,6 +20,7 @@ import { ProductsService } from './products.service.js';
 
 const UPLOADS_PER_USER = { limit: 60, windowMs: 60_000 };
 const DERIVATIVES_PER_USER = { limit: 60, windowMs: 60_000 };
+const ANALYSES_PER_USER = { limit: 30, windowMs: 60_000 };
 
 const sha256Hex = (input: Buffer) =>
   createHash('sha256').update(input).digest('hex');
@@ -201,10 +202,15 @@ export class ImagesService {
 
   /**
    * For ai-upload (AIU-02): the bytes of one image of a product the member may
-   * change. The storage key never leaves this module.
+   * change. The storage key never leaves this module. Limited per user, because
+   * the bytes are read before ai-engine checks the monthly quota (R-38).
    */
   async readForAnalysis(user: AuthUser, productId: string, imageId?: string) {
     this.storage.assertEnabled();
+    await this.limiter.hit(
+      `image-analysis:${user.tid}:${user.sub}`,
+      ANALYSES_PER_USER,
+    );
     const row = await catalogWrite(this.repository.prisma, async (tx) => {
       await this.products.accessible(user, productId, true, tx);
       if (imageId) return this.find(productId, imageId, tx);
