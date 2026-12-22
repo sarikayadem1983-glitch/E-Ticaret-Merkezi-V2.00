@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
@@ -19,6 +20,9 @@ import { ProductsService } from './products.service.js';
 
 const UPLOADS_PER_USER = { limit: 60, windowMs: 60_000 };
 const DERIVATIVES_PER_USER = { limit: 60, windowMs: 60_000 };
+
+const sha256Hex = (input: Buffer) =>
+  createHash('sha256').update(input).digest('hex');
 
 /** `…/<uuid>.<ext>` → `…/trendyol/<uuid>.jpg` (IMG-02). */
 const derivativeKey = (key: string) =>
@@ -73,6 +77,19 @@ export class ImagesService {
     });
     if (!row) throw notFound('Görsel bulunamadı');
     return row;
+  }
+
+  private findByHash(
+    productId: string,
+    variantId: string | null,
+    contentSha256: string,
+    tx: PrismaTx,
+  ): Promise<Row | null> {
+    return tx.productImage.findFirst({
+      where: { productId, variantId, deletedAt: null, contentSha256 },
+      select: FIELDS,
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   /** API shape: a short-lived signed URL instead of the storage key. */
@@ -217,12 +234,16 @@ export class ImagesService {
   private async assertRoom(productId: string, tx: PrismaTx): Promise<Row[]> {
     const rows = await this.rows(productId, tx);
     if (rows.length >= MAX_IMAGES_PER_PRODUCT) {
-      throw conflict(
-        'IMAGE_LIMIT',
-        `Bir ürüne en çok ${MAX_IMAGES_PER_PRODUCT} görsel eklenebilir`,
-      );
+      throw this.imageLimit();
     }
     return rows;
+  }
+
+  private imageLimit() {
+    return conflict(
+      'IMAGE_LIMIT',
+      `Bir ürüne en çok ${MAX_IMAGES_PER_PRODUCT} görsel eklenebilir`,
+    );
   }
 
   private record(
@@ -245,7 +266,7 @@ export class ImagesService {
     );
   }
 
-  /** Everything that can refuse an upload without its bytes. */
+  /** Everything that can refuse an upload without its bytes. The image limit needs them: see `upload`. */
   async assertUploadable(
     user: AuthUser,
     productId: string,
@@ -259,7 +280,6 @@ export class ImagesService {
     await catalogWrite(this.repository.prisma, async (tx) => {
       await this.products.accessible(user, productId, true, tx);
       await this.assertVariant(productId, variantId, tx);
-      await this.assertRoom(productId, tx);
     });
   }
 
@@ -270,6 +290,16 @@ export class ImagesService {
     input: Buffer,
   ) {
     const tenantId = TenantContext.requireTenantId();
+    const contentSha256 = sha256Hex(input);
+    // A full product refuses a new file before any decoding, but still answers a repeated one.
+    // Count first: the row that filled the product is then visible to the hash lookup.
+    const db = this.repository.prisma;
+    if (
+      (await this.rows(productId, db)).length >= MAX_IMAGES_PER_PRODUCT &&
+      !(await this.findByHash(productId, variantId ?? null, contentSha256, db))
+    ) {
+      throw this.imageLimit();
+    }
     const image = await processImage(input);
     const storageKey = await this.storage.put(
       tenantId,
@@ -278,8 +308,9 @@ export class ImagesService {
       image.contentType,
       image.extension,
     );
+    let result: { row: Row; reused: boolean };
     try {
-      const row = await catalogWrite(this.repository.prisma, async (tx) => {
+      result = await catalogWrite(this.repository.prisma, async (tx) => {
         // Again: permissions, variant and count may have changed during the upload.
         const product = await this.products.accessible(
           user,
@@ -288,6 +319,13 @@ export class ImagesService {
           tx,
         );
         await this.assertVariant(productId, variantId, tx);
+        const duplicate = await this.findByHash(
+          productId,
+          variantId ?? null,
+          contentSha256,
+          tx,
+        );
+        if (duplicate) return { row: duplicate, reused: true };
         const existing = await this.assertRoom(productId, tx);
         const created = await tx.productImage.create({
           data: {
@@ -300,6 +338,7 @@ export class ImagesService {
             width: image.width,
             height: image.height,
             byteSize: image.body.byteLength,
+            contentSha256,
             position: (existing.at(-1)?.position ?? -1) + 1,
           },
           select: FIELDS,
@@ -311,13 +350,14 @@ export class ImagesService {
           audited(created),
           tx,
         );
-        return created;
+        return { row: created, reused: false };
       });
-      return { data: await this.shape(row) };
     } catch (error) {
       await this.discard(tenantId, storageKey);
       throw error;
     }
+    if (result.reused) await this.discard(tenantId, storageKey);
+    return { data: await this.shape(result.row) };
   }
 
   /** Channel import: does the product already have a live image? No user check. */
@@ -333,17 +373,19 @@ export class ImagesService {
    * Channel import (Trendyol product import): stores one downloaded image on a
    * product of `companyId` (tenant from the request context). No user check:
    * the sync job's starter had channels:manage and products:write. Same
-   * re-encoding, storage prefix, limit and audit as `upload`.
+   * re-encoding, storage prefix, limit and audit as `upload`. Returns false
+   * when the product already had the same file, so nothing was added.
    */
   async addFromChannel(
     companyId: string,
     productId: string,
     input: Buffer,
     actorUserId: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.storage.assertEnabled();
     const tenantId = TenantContext.requireTenantId();
     const image = await processImage(input);
+    const contentSha256 = sha256Hex(input);
     const storageKey = await this.storage.put(
       tenantId,
       ['products', productId],
@@ -351,13 +393,21 @@ export class ImagesService {
       image.contentType,
       image.extension,
     );
+    let reused: boolean;
     try {
-      await catalogWrite(this.repository.prisma, async (tx) => {
+      reused = await catalogWrite(this.repository.prisma, async (tx) => {
         const product = await tx.product.findFirst({
           where: { id: productId, companyId, deletedAt: null },
           select: { id: true, companyId: true },
         });
         if (!product) throw notFound('Ürün bulunamadı');
+        const duplicate = await this.findByHash(
+          productId,
+          null,
+          contentSha256,
+          tx,
+        );
+        if (duplicate) return true;
         const existing = await this.assertRoom(productId, tx);
         const created = await tx.productImage.create({
           data: {
@@ -370,6 +420,7 @@ export class ImagesService {
             width: image.width,
             height: image.height,
             byteSize: image.body.byteLength,
+            contentSha256,
             position: (existing.at(-1)?.position ?? -1) + 1,
           },
           select: FIELDS,
@@ -385,11 +436,14 @@ export class ImagesService {
           },
           tx,
         );
+        return false;
       });
     } catch (error) {
       await this.discard(tenantId, storageKey);
       throw error;
     }
+    if (reused) await this.discard(tenantId, storageKey);
+    return !reused;
   }
 
   /** The new order must name every current image exactly once (stale lists are refused). */

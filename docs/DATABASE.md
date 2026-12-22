@@ -165,6 +165,7 @@
 
 ### catalog — ürün görselleri (IMG-01; migration `20261122170000_product_images`, dev'e uygulanmadı)
 - `product_images` — id, tenant_id, company_id, product_id, variant_id?, storage_key (tekil), content_type (jpeg/png/webp CHECK), width, height, byte_size, position, created_at, updated_at, deleted_at. FK `(tenant_id, company_id, product_id)` → `products`, `(tenant_id, company_id, product_id, variant_id)` → `product_variants` (yeni tekil indeks; varyant aynı ürünün olmalı).
+- `content_sha256` CHAR(64)? (migration `20261222200000_product_image_hash`, R-28): yüklenen baytların, yeniden kodlamadan önceki SHA-256 özeti (CHECK küçük harf hex). Aynı ürün ve varyantta aynı dosyanın tekrarını yakalar; tekil indeks yoktur, yazmalar SERIALIZABLE'dır. Eski satırlarda NULL. Geri dönüş: önce kod geri alınır, sonra `down.sql`.
 - CHECK `product_images_key_tenant`: `storage_key` satırın kendi `tenants/<tenant_id>/` önekinde olmalı.
 - `tm_app`: SELECT/INSERT/UPDATE (silme soft delete). Geri dönüş: `down.sql` (satır varken durur). Prova: `verify.sql`, `rehearsal-seed.sql`.
 

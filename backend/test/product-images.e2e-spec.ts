@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { MAX_IMAGE_BYTES } from './../src/catalog/image-processing.js';
+import { ImagesService } from './../src/catalog/images.service.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import { loadStorageConfig } from './../src/storage/storage.config.js';
 import {
@@ -18,6 +19,7 @@ import {
   STORAGE_CONFIG,
   STORAGE_SIGNER,
 } from './../src/storage/storage.service.js';
+import { TenantContext } from './../src/tenancy/tenant-context.js';
 import {
   createTestApp,
   ownerPool,
@@ -114,6 +116,19 @@ describe('Product images API (e2e, IMG-01)', () => {
         })
         .expect(201)
     ).body.data as { id: string; variants: { id: string }[] };
+
+  /** A valid image whose bytes differ for every `n`. */
+  const solid = (n: number) =>
+    sharp({
+      create: {
+        width: 150,
+        height: 120,
+        channels: 3,
+        background: { r: n, g: 90, b: 120 },
+      },
+    })
+      .png()
+      .toBuffer();
 
   beforeAll(async () => {
     png = await sharp({
@@ -411,10 +426,80 @@ describe('Product images API (e2e, IMG-01)', () => {
     await http().post(derivative).set(bearer(a)).expect(404);
   });
 
+  it('R-28: the same file again returns the existing image, also in parallel', async () => {
+    const p = await newProduct('IMG5');
+    const q = await newProduct('IMG6');
+    const live = async (id: string) =>
+      (await http().get(url(id)).set(bearer(a)).expect(200)).body
+        .data as Image[];
+    const objectsBefore = objects.size;
+    const first = (await upload(a, png, p.id).expect(201)).body.data as Image;
+    const again = (await upload(a, png, p.id).expect(201)).body.data as Image;
+    expect(again.id).toBe(first.id);
+    expect(again).not.toHaveProperty('contentSha256');
+    expect(await live(p.id)).toHaveLength(1);
+    // The object stored for the repeated upload is removed, the first one stays.
+    expect(objects.size).toBe(objectsBefore + 1);
+
+    // Another variant, product or file is not a repeat.
+    const query = `?variant_id=${p.variants[0].id}`;
+    const bound = (await upload(a, png, p.id, query).expect(201)).body
+      .data as Image;
+    expect(bound.id).not.toBe(first.id);
+    expect((await upload(a, png, q.id).expect(201)).body.data.id).not.toBe(
+      first.id,
+    );
+    await upload(a, await solid(1), p.id).expect(201);
+    expect(await live(p.id)).toHaveLength(3);
+
+    // A deleted image does not block uploading the file again.
+    await http().delete(`${url(p.id)}/${first.id}`).set(bearer(a)).expect(204);
+    const fresh = (await upload(a, png, p.id).expect(201)).body.data as Image;
+    expect(fresh.id).not.toBe(first.id);
+
+    // Two requests at once: one row, one object.
+    const file = await solid(2);
+    const count = objects.size;
+    const both = await Promise.all([
+      upload(a, file, q.id),
+      upload(a, file, q.id),
+    ]);
+    expect(both.map((r) => r.status)).toEqual([201, 201]);
+    expect(both[0].body.data.id).toBe(both[1].body.data.id);
+    expect(await live(q.id)).toHaveLength(2);
+    expect(objects.size).toBe(count + 1);
+  }, 30_000);
+
+  it('R-28: a channel import adds the same file once and says so', async () => {
+    const p = (await newProduct('IMG7')).id;
+    const tenantId = (await http().get('/api/v1/auth/me').set(bearer(a))).body
+      .data.tenantId as string;
+    const count = objects.size;
+    const add = () =>
+      TenantContext.run(tenantId, () =>
+        app.get(ImagesService).addFromChannel(company, p, png, null),
+      );
+    expect(await add()).toBe(true);
+    expect(await add()).toBe(false);
+    expect(objects.size).toBe(count + 1);
+    const { data } = (await http().get(url(p)).set(bearer(a)).expect(200)).body;
+    expect(data).toHaveLength(1);
+  });
+
   it('stops at 20 images', async () => {
     const p = (await newProduct('IMG3')).id;
-    for (let i = 0; i < 20; i++) await upload(a, png, p).expect(201);
-    const res = await upload(a, png, p).expect(409);
+    // Different files: the same file again would only return the first image (R-28).
+    for (let i = 0; i < 20; i++) {
+      await upload(a, await solid(i), p).expect(201);
+    }
+    const count = objects.size;
+    const res = await upload(a, await solid(20), p).expect(409);
     expect(res.body.error.code).toBe('IMAGE_LIMIT');
+    // The answer to the 20th upload was lost: sending it again returns that image, not the limit.
+    const images = (await http().get(url(p)).set(bearer(a)).expect(200)).body
+      .data as Image[];
+    const again = await upload(a, await solid(19), p).expect(201);
+    expect(again.body.data.id).toBe(images[19].id);
+    expect(objects.size).toBe(count);
   }, 60_000);
 });

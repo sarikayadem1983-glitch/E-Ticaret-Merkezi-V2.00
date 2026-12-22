@@ -1147,6 +1147,8 @@ model ProductImage {
   width       Int
   height      Int
   byteSize    Int       @map("byte_size")
+  /// SHA-256 (hex) of the uploaded bytes, before re-encoding; null = uploaded before this column existed.
+  contentSha256 String? @map("content_sha256") @db.Char(64)
   /// Display order within the product, from 0.
   position    Int
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz

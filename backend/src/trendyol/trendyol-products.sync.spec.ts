@@ -316,7 +316,7 @@ describe('TrendyolProductsSync.run', () => {
     };
     const images = {
       hasImages: vi.fn(() => Promise.resolve(false)),
-      addFromChannel: vi.fn(() => Promise.resolve()),
+      addFromChannel: vi.fn(() => Promise.resolve(true)),
     };
     const downloader = {
       download: vi.fn((url: string) =>
@@ -423,6 +423,27 @@ describe('TrendyolProductsSync.run', () => {
     expect(ctx.stats.imagesAdded).toBe(1);
     expect(ctx.stats.imagesFailed).toBe(1);
     expect(ctx.stats.updated).toBe(2);
+  });
+
+  it('import does not count a file the product already has as added', async () => {
+    const { svc, ctx, images } = setup([
+      [
+        {
+          ...item('999', 'S9'),
+          images: [
+            'https://cdn.dsmcdn.com/a.jpg',
+            'https://cdn.dsmcdn.com/b.jpg',
+          ],
+        },
+      ],
+    ]);
+    images.addFromChannel
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    await svc.run(ctx, '11111111-1111-4111-8111-111111111111');
+    expect(images.addFromChannel).toHaveBeenCalledTimes(2);
+    expect(ctx.stats.imagesAdded).toBe(1);
+    expect(ctx.stats.imagesFailed ?? 0).toBe(0);
   });
 
   it('import does not add images to a product that already has some', async () => {

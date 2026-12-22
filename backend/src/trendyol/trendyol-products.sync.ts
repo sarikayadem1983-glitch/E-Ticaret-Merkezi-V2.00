@@ -310,13 +310,13 @@ export class TrendyolProductsSync implements OnModuleInit {
     for (const url of urls) {
       try {
         const bytes = await this.downloader.download(url);
-        await this.images.addFromChannel(
+        const added = await this.images.addFromChannel(
           ctx.companyId,
           productId,
           bytes,
           actorUserId,
         );
-        ctx.stats.imagesAdded = (ctx.stats.imagesAdded ?? 0) + 1;
+        if (added) ctx.stats.imagesAdded = (ctx.stats.imagesAdded ?? 0) + 1;
       } catch {
         ctx.stats.imagesFailed = (ctx.stats.imagesFailed ?? 0) + 1;
       }
