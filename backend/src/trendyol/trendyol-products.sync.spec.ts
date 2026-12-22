@@ -316,7 +316,7 @@ describe('TrendyolProductsSync.run', () => {
     };
     const images = {
       hasImages: vi.fn(() => Promise.resolve(false)),
-      addFromChannel: vi.fn(() => Promise.resolve()),
+      addFromChannel: vi.fn(() => Promise.resolve(true)),
     };
     const downloader = {
       download: vi.fn((url: string) =>

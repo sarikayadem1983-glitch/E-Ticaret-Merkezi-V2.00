@@ -262,7 +262,7 @@ export class ImagesService {
     );
   }
 
-  /** Everything that can refuse an upload without its bytes. */
+  /** Everything that can refuse an upload without its bytes. The image limit needs them: see `upload`. */
   async assertUploadable(
     user: AuthUser,
     productId: string,
@@ -276,7 +276,6 @@ export class ImagesService {
     await catalogWrite(this.repository.prisma, async (tx) => {
       await this.products.accessible(user, productId, true, tx);
       await this.assertVariant(productId, variantId, tx);
-      await this.assertRoom(productId, tx);
     });
   }
 
@@ -287,8 +286,15 @@ export class ImagesService {
     input: Buffer,
   ) {
     const tenantId = TenantContext.requireTenantId();
-    const image = await processImage(input);
     const contentSha256 = sha256Hex(input);
+    // A full product refuses a new file before any decoding, but still answers a repeated one.
+    const db = this.repository.prisma;
+    if (
+      !(await this.findByHash(productId, variantId ?? null, contentSha256, db))
+    ) {
+      await this.assertRoom(productId, db);
+    }
+    const image = await processImage(input);
     const storageKey = await this.storage.put(
       tenantId,
       ['products', productId],
@@ -361,14 +367,15 @@ export class ImagesService {
    * Channel import (Trendyol product import): stores one downloaded image on a
    * product of `companyId` (tenant from the request context). No user check:
    * the sync job's starter had channels:manage and products:write. Same
-   * re-encoding, storage prefix, limit and audit as `upload`.
+   * re-encoding, storage prefix, limit and audit as `upload`. Returns false
+   * when the product already had the same file, so nothing was added.
    */
   async addFromChannel(
     companyId: string,
     productId: string,
     input: Buffer,
     actorUserId: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.storage.assertEnabled();
     const tenantId = TenantContext.requireTenantId();
     const image = await processImage(input);
@@ -430,6 +437,7 @@ export class ImagesService {
       throw error;
     }
     if (reused) await this.discard(tenantId, storageKey);
+    return !reused;
   }
 
   /** The new order must name every current image exactly once (stale lists are refused). */

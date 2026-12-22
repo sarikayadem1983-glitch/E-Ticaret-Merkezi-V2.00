@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { MAX_IMAGE_BYTES } from './../src/catalog/image-processing.js';
+import { ImagesService } from './../src/catalog/images.service.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
 import { loadStorageConfig } from './../src/storage/storage.config.js';
 import {
@@ -18,6 +19,7 @@ import {
   STORAGE_CONFIG,
   STORAGE_SIGNER,
 } from './../src/storage/storage.service.js';
+import { TenantContext } from './../src/tenancy/tenant-context.js';
 import {
   createTestApp,
   ownerPool,
@@ -468,13 +470,36 @@ describe('Product images API (e2e, IMG-01)', () => {
     expect(objects.size).toBe(count + 1);
   }, 30_000);
 
+  it('R-28: a channel import adds the same file once and says so', async () => {
+    const p = (await newProduct('IMG7')).id;
+    const tenantId = (await http().get('/api/v1/auth/me').set(bearer(a))).body
+      .data.tenantId as string;
+    const count = objects.size;
+    const add = () =>
+      TenantContext.run(tenantId, () =>
+        app.get(ImagesService).addFromChannel(company, p, png, null),
+      );
+    expect(await add()).toBe(true);
+    expect(await add()).toBe(false);
+    expect(objects.size).toBe(count + 1);
+    const { data } = (await http().get(url(p)).set(bearer(a)).expect(200)).body;
+    expect(data).toHaveLength(1);
+  });
+
   it('stops at 20 images', async () => {
     const p = (await newProduct('IMG3')).id;
     // Different files: the same file again would only return the first image (R-28).
     for (let i = 0; i < 20; i++) {
       await upload(a, await solid(i), p).expect(201);
     }
+    const count = objects.size;
     const res = await upload(a, await solid(20), p).expect(409);
     expect(res.body.error.code).toBe('IMAGE_LIMIT');
+    // The answer to the 20th upload was lost: sending it again returns that image, not the limit.
+    const images = (await http().get(url(p)).set(bearer(a)).expect(200)).body
+      .data as Image[];
+    const again = await upload(a, await solid(19), p).expect(201);
+    expect(again.body.data.id).toBe(images[19].id);
+    expect(objects.size).toBe(count);
   }, 60_000);
 });
