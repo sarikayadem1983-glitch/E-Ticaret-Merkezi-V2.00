@@ -983,7 +983,7 @@ function OrdersView() {
                         className="rounded text-left hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
                       >
                         {o.netProfit === null ? (
-                          <span className="text-muted-foreground" title="Henüz hesaplanmadı; dökümü açmak için tıkla">
+                          <span className="text-muted-foreground" title="Hesaplanmadı veya alış maliyeti eksik; dökümü açmak için tıkla">
                             —
                           </span>
                         ) : (

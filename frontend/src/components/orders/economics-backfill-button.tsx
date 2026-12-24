@@ -10,6 +10,7 @@ export interface BackfillResult {
   processed: number;
   updated: number;
   skipped: number;
+  missingCost: number;
   failed: number;
   remaining: number;
 }
@@ -19,8 +20,12 @@ export function backfillMessage(r: BackfillResult): string {
   if (r.processed === 0) return 'Net kârı hesaplanmamış sipariş yok.';
   const parts = [`${r.updated} siparişin net kârı hesaplandı`];
   if (r.skipped > 0) parts.push(`${r.skipped} sipariş kâra girmez`);
+  if (r.missingCost > 0) {
+    parts.push(`${r.missingCost} siparişte alış maliyeti eksik (maliyeti girip tekrar dene)`);
+  }
   if (r.failed > 0) parts.push(`${r.failed} sipariş hesaplanamadı`);
-  if (r.remaining > 0) parts.push(`${r.remaining} sipariş kaldı, tekrar bas`);
+  const left = r.remaining - r.missingCost;
+  if (left > 0) parts.push(`${left} sipariş kaldı, tekrar bas`);
   return `${parts.join(', ')}.`;
 }
 

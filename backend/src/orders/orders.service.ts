@@ -1381,8 +1381,9 @@ export class OrdersService {
   }
 
   /**
-   * Orders of the member's companies whose net profit was never calculated (cancelled and
-   * unsupplied orders never enter profit). Newest first; `remaining` counts all of them.
+   * Orders of the member's companies whose net profit is still null (cancelled and unsupplied
+   * orders never enter profit). Ordered by least recently updated: each attempt updates the row,
+   * so orders with missing costs move to the back and do not block others. `remaining` counts all.
    */
   async idsMissingEconomics(
     user: AuthUser,
@@ -1397,7 +1398,7 @@ export class OrdersService {
       this.prisma.order.findMany({
         where,
         select: { id: true },
-        orderBy: [{ orderedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
         take: Math.min(Math.max(limit, 1), 100),
       }),
       this.prisma.order.count({ where }),
@@ -1411,7 +1412,7 @@ export class OrdersService {
    */
   async setEconomics(
     orderId: string,
-    data: { netProfit: string; profitMargin: string | null; now?: Date },
+    data: { netProfit: string | null; profitMargin: string | null; now?: Date },
   ): Promise<{ exceptionType: ExceptionType | null }> {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId },
