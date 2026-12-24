@@ -51,6 +51,13 @@ const RESERVABLE = new Set<OrderStatus>([
   'unpacked',
   'repack',
 ]);
+/** Statuses that cannot transition to shipped, so linking variants never triggers stock movements. */
+const LATE_LINKABLE: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
+  'delivered',
+  'returned',
+  'cancelled',
+  'unsupplied',
+]);
 
 const notFound = () =>
   new NotFoundException({ code: 'NOT_FOUND', message: 'Sipariş bulunamadı' });
@@ -756,6 +763,8 @@ export class OrdersService {
    * failed import or a refused status change leaves the ref untouched and the next run
    * retries it. Lines are matched to variants by `variantIdsByBarcode` (the channel's
    * variant refs). Status changes go through `transition` (stock follows the status).
+   * Unmatched lines of already imported closed orders (`LATE_LINKABLE`) are linked by
+   * external line id once their variant exists, without touching stock.
    *
    * Stock: an order first seen BEFORE shipping is reserved in the default warehouse
    * afterwards, in its own transaction (a shortage or failure only leaves it unreserved). An order
@@ -774,60 +783,151 @@ export class OrdersService {
       link: (refId: string, localId: string, tx: PrismaTx) => Promise<void>;
       variantIdsByBarcode: Map<string, string>;
       syncJobId: string;
+      onLinesLinked?: (count: number) => void;
     },
   ): Promise<ChannelApplyResult> {
     let reserveId: string | null = null;
-    let result: ChannelApplyResult;
+    let outcome: { result: ChannelApplyResult; linkedCount: number };
     try {
-      result = await this.prisma.$transaction(async (tx) => {
-        const claim = await deps.claim(tx);
-        if (claim.needsImport) {
-          const id = await this.createChannelOrder(tx, pkg, deps);
-          await deps.link(claim.refId, id, tx);
-          if (RESERVABLE.has(pkg.status)) reserveId = id;
-          return 'created';
-        }
-        if (claim.decision !== 'updated' || claim.localId === null) {
-          return 'unchanged';
-        }
-        const order = await tx.order.findFirst({
-          where: { id: claim.localId },
-          select: { id: true, status: true, companyId: true },
-        });
-        if (!order) return 'unchanged';
-        // A package that lost its cargo data keeps the last known tracking.
-        if (pkg.cargo) {
-          await tx.order.update({
-            where: { id: order.id },
-            data: cargoData(pkg),
-          });
-        }
-        if (order.status === pkg.status) return 'updated';
-        if (!canTransition(order.status as OrderStatus, pkg.status)) {
-          throw new ChannelTransitionRefused('invalid');
-        }
-        try {
-          await this.transition(tx, order, pkg.status, {
-            source: 'channel',
-            syncJobId: deps.syncJobId,
-          });
-        } catch (error) {
-          if (error instanceof ConflictException) {
-            throw new ChannelTransitionRefused('conflict');
+      outcome = await this.prisma.$transaction(
+        async (
+          tx,
+        ): Promise<{ result: ChannelApplyResult; linkedCount: number }> => {
+          const claim = await deps.claim(tx);
+          if (claim.needsImport) {
+            const id = await this.createChannelOrder(tx, pkg, deps);
+            await deps.link(claim.refId, id, tx);
+            if (RESERVABLE.has(pkg.status)) reserveId = id;
+            return { result: 'created', linkedCount: 0 };
           }
-          throw error;
-        }
-        return 'status_changed';
-      });
+          if (claim.localId === null) {
+            return { result: 'unchanged', linkedCount: 0 };
+          }
+          if (claim.decision !== 'updated') {
+            if (
+              this.linkableLines(pkg, deps.variantIdsByBarcode).length === 0
+            ) {
+              return { result: 'unchanged', linkedCount: 0 };
+            }
+            const order = await tx.order.findFirst({
+              where: { id: claim.localId },
+              select: { id: true, status: true, companyId: true },
+            });
+            if (!order || !LATE_LINKABLE.has(order.status as OrderStatus)) {
+              return { result: 'unchanged', linkedCount: 0 };
+            }
+            const linkedCount = await this.linkLateLines(
+              tx,
+              order,
+              pkg,
+              deps.variantIdsByBarcode,
+            );
+            return { result: 'unchanged', linkedCount };
+          }
+          const order = await tx.order.findFirst({
+            where: { id: claim.localId },
+            select: { id: true, status: true, companyId: true },
+          });
+          if (!order) return { result: 'unchanged', linkedCount: 0 };
+          // A package that lost its cargo data keeps the last known tracking.
+          if (pkg.cargo) {
+            await tx.order.update({
+              where: { id: order.id },
+              data: cargoData(pkg),
+            });
+          }
+          let result: ChannelApplyResult = 'updated';
+          let finalStatus = order.status as OrderStatus;
+          if (order.status !== pkg.status) {
+            if (!canTransition(order.status as OrderStatus, pkg.status)) {
+              throw new ChannelTransitionRefused('invalid');
+            }
+            try {
+              await this.transition(tx, order, pkg.status, {
+                source: 'channel',
+                syncJobId: deps.syncJobId,
+              });
+            } catch (error) {
+              if (error instanceof ConflictException) {
+                throw new ChannelTransitionRefused('conflict');
+              }
+              throw error;
+            }
+            result = 'status_changed';
+            finalStatus = pkg.status;
+          }
+          const linkedCount = LATE_LINKABLE.has(finalStatus)
+            ? await this.linkLateLines(tx, order, pkg, deps.variantIdsByBarcode)
+            : 0;
+          return { result, linkedCount };
+        },
+      );
     } catch (error) {
       if (error instanceof ChannelTransitionRefused) return 'status_refused';
       throw error;
     }
+    if (outcome.linkedCount > 0) deps.onLinesLinked?.(outcome.linkedCount);
     if (reserveId) {
       const ok = await this.reserveForChannel(reserveId);
       if (!ok) return 'created_unreserved';
     }
-    return result;
+    return outcome.result;
+  }
+
+  private linkableLines(
+    pkg: ChannelPackage,
+    variantIdsByBarcode: Map<string, string>,
+  ): { externalLineId: string; variantId: string }[] {
+    const out: { externalLineId: string; variantId: string }[] = [];
+    for (const line of pkg.lines) {
+      if (
+        !line.externalLineId ||
+        !line.externalLineId.trim() ||
+        !line.barcode
+      ) {
+        continue;
+      }
+      const variantId = variantIdsByBarcode.get(line.barcode);
+      if (variantId) {
+        out.push({ externalLineId: line.externalLineId, variantId });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Links previously unmatched order lines to variants created later.
+   * Called only for `LATE_LINKABLE` statuses so linking never touches stock.
+   */
+  private async linkLateLines(
+    tx: PrismaTx,
+    order: { id: string; companyId: string },
+    pkg: ChannelPackage,
+    variantIdsByBarcode: Map<string, string>,
+  ): Promise<number> {
+    const candidates = this.linkableLines(pkg, variantIdsByBarcode);
+    if (candidates.length === 0) return 0;
+    let total = 0;
+    for (const { externalLineId, variantId } of candidates) {
+      const { count } = await tx.orderItem.updateMany({
+        where: { orderId: order.id, externalLineId, variantId: null },
+        data: { variantId },
+      });
+      total += count;
+    }
+    if (total > 0) {
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: ENTITY,
+          entityId: order.id,
+          after: { linkedLines: total },
+        },
+        tx,
+      );
+    }
+    return total;
   }
 
   /**

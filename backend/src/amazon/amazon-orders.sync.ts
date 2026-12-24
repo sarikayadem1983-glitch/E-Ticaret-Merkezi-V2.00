@@ -178,6 +178,9 @@ export class AmazonOrdersSync implements OnModuleInit {
         link: (refId, localId, tx) => ctx.linkLocal(refId, localId, tx),
         variantIdsByBarcode: variantIds,
         syncJobId: ctx.syncJobId,
+        onLinesLinked: (n) => {
+          ctx.stats.linesLinked = (ctx.stats.linesLinked ?? 0) + n;
+        },
       },
     );
     const s = ctx.stats;

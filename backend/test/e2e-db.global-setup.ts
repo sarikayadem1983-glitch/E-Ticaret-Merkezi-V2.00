@@ -23,6 +23,8 @@ export function databaseName(url: string): string {
 
 export default async function setup(): Promise<void> {
   config({ path: '../.env', quiet: true });
+  // A dev .env may allow live marketplace calls; tests must opt in themselves (stubbed adapters).
+  process.env.SYNC_LIVE_CALLS = 'false';
   const app = process.env.DATABASE_URL;
   const migrator = process.env.MIGRATION_DATABASE_URL;
   if (!app || !migrator) throw new Error('e2e: DATABASE_URL / MIGRATION_DATABASE_URL yok');

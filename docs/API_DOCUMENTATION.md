@@ -606,7 +606,7 @@ Yazmalar: kullanıcı başına 20/dk, aynı iade dakikada 1 (hesap limiti aşıl
 
 Gövde `{ days? }` (`orders-pull` 1–14, varsayılan 3). Yetki: entegrasyon yönetimi + firmada `orders:write` ve `inventory:write`. 202 `{ data: { syncJobId, duplicate } }`; aynı dakika + `days` için tekrar aynı işi döner. Trendyol'a **yazmaz** (`SYNC_LIVE_CALLS` kapalıyken iş `SYNC_LIVE_CALLS_DISABLED` ile biter).
 
-- `orders-pull`: paketler sipariş olarak alınır, durum ORD-02 tablosuyla ilerler (stok ayrılır/düşülür/serbest kalır), kargo bilgisi işlenir.
+- `orders-pull`: paketler sipariş olarak alınır, durum ORD-02 tablosuyla ilerler (stok ayrılır/düşülür/serbest kalır), kargo bilgisi işlenir. Kapanmış siparişlerin bağsız satırları, ürün sonradan bağlandıysa Trendyol satır kimliğiyle bağlanır; stok hareketi olmaz, sayaç `linesLinked` ile bildirilir ve yalnız çekme penceresindeki (en çok 14 gün) siparişler kapsanır.
 - `claims-pull`: `days` 1–60 (varsayılan 30); Trendyol iadeleri **açılış tarihine** göre filtrelediği için 14 günlük dilimlerle geriye bakılır. Yalnız `Accepted` claim item'lar, her biri satırın 1 adedi olarak **bir kez** stoğa döner (`return` hareketi, satırın kargolandığı depo). Sayaçlar: `returnsRestocked`, `returnsNotStocked`, `returnsPending`, `returnsOrderMissing`, `returnsRejected`. Claim onay/ret (`approveClaimLineItems`, `createClaimIssue`) yapılmaz (INT-TY-03c, canlı yazma).
 
 ### Stok (INV-02)

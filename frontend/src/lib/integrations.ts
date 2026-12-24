@@ -128,6 +128,7 @@ export function statsSummary(stats: Record<string, number>): string {
     ['statusRefused', 'durum reddedildi'],
     ['unreserved', 'stok ayrılamadı'],
     ['linesUnmatched', 'eşleşmeyen satır'],
+    ['linesLinked', 'sonradan bağlanan satır'],
     ['returnsRestocked', 'iade stoğa döndü'],
     ['returnsNotStocked', 'iade (stok tutulmuyor)'],
     ['returnsPending', 'iade onay bekliyor'],

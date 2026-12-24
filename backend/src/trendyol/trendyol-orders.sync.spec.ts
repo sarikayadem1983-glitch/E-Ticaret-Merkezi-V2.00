@@ -208,6 +208,19 @@ describe('TrendyolOrdersSync', () => {
     await b.svc.run(b.ctx, 1);
     expect(b.ctx.stats).toMatchObject({ unreserved: 1, linesUnmatched: 0 });
   });
+
+  it('counts lines linked after the import', async () => {
+    const { svc, ctx, orders } = setup('unchanged');
+    orders.applyChannelPackage.mockImplementationOnce(((
+      _pkg: unknown,
+      deps: { onLinesLinked?: (n: number) => void },
+    ) => {
+      deps.onLinesLinked?.(2);
+      return Promise.resolve('unchanged');
+    }) as never);
+    await svc.run(ctx, 1);
+    expect(ctx.stats.linesLinked).toBe(2);
+  });
 });
 
 describe('cargo (SHP-02)', () => {
