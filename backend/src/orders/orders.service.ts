@@ -1034,24 +1034,32 @@ export class OrdersService {
 
   /** PH2-03: unshipped orders by time left to their ship-by deadline (1h, 4h, 8h, overdue). */
   async slaRadar(user: AuthUser, companyId?: string) {
-    const rows = await this.prisma.order.findMany({
-      where: {
-        ...(await this.scopedCompanyFilter(user, companyId)),
-        status: { in: OrdersService.UNSHIPPED },
-        slaDeadline: { not: null },
-      },
-      select: { slaDeadline: true, status: true },
-      take: 10_000,
-    });
+    const baseWhere: Prisma.OrderWhereInput = {
+      ...(await this.scopedCompanyFilter(user, companyId)),
+      status: { in: OrdersService.UNSHIPPED },
+    };
+    const [rows, noDeadline] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { ...baseWhere, slaDeadline: { not: null } },
+        select: { slaDeadline: true, status: true },
+        take: 10_000,
+      }),
+      this.prisma.order.count({
+        where: { ...baseWhere, slaDeadline: null },
+      }),
+    ]);
     return {
-      data: slaRadar(
-        rows.map((r) => ({
-          slaDeadline: r.slaDeadline,
-          shipped: false,
-          cancelled: false,
-        })),
-        new Date(),
-      ),
+      data: {
+        ...slaRadar(
+          rows.map((r) => ({
+            slaDeadline: r.slaDeadline,
+            shipped: false,
+            cancelled: false,
+          })),
+          new Date(),
+        ),
+        noDeadline,
+      },
     };
   }
 

@@ -20,6 +20,7 @@ interface Radar {
   under4h: number;
   under8h: number;
   overdue: number;
+  noDeadline: number;
 }
 
 interface ExceptionRow {
@@ -82,7 +83,11 @@ export function timeLeft(deadline: string | null, now: number): string {
   return mins < 0 ? `${text} gecikti` : text;
 }
 
-const BUCKETS: { key: keyof Radar; label: string; tone: string }[] = [
+const BUCKETS: {
+  key: Exclude<keyof Radar, 'noDeadline'>;
+  label: string;
+  tone: string;
+}[] = [
   { key: 'overdue', label: 'Geciken', tone: 'border-l-red-600 text-red-700' },
   {
     key: 'under1h',
@@ -160,22 +165,30 @@ export function SlaExceptions() {
             Kargoya verilmesi gereken siparişler (kümülatif)
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3 p-5">
-          {BUCKETS.map((b) => (
-            <div
-              key={b.key}
-              className={`rounded-lg border border-l-4 p-3 ${b.tone}`}
-            >
-              {radar.isLoading ? (
-                <Skeleton className="h-7 w-10" />
-              ) : (
-                <p className="num font-display text-2xl font-bold">
-                  {radar.data ? radar.data[b.key] : '—'}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">{b.label}</p>
-            </div>
-          ))}
+        <div className="p-5">
+          <div className="grid grid-cols-2 gap-3">
+            {BUCKETS.map((b) => (
+              <div
+                key={b.key}
+                className={`rounded-lg border border-l-4 p-3 ${b.tone}`}
+              >
+                {radar.isLoading ? (
+                  <Skeleton className="h-7 w-10" />
+                ) : (
+                  <p className="num font-display text-2xl font-bold">
+                    {radar.data ? radar.data[b.key] : '—'}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">{b.label}</p>
+              </div>
+            ))}
+          </div>
+          {radar.data && radar.data.noDeadline > 0 && (
+            <p className="mt-4 rounded-lg bg-[var(--warn-amber-soft)] px-3 py-2 text-xs text-[var(--warn-amber-text)]">
+              {radar.data.noDeadline} siparişin kargo son tarihi bilinmiyor; bu
+              sayılara dahil değil.
+            </p>
+          )}
         </div>
         {radar.isError && (
           <p role="alert" className="px-5 pb-4 text-xs text-red-600">

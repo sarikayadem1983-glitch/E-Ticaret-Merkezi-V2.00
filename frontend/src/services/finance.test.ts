@@ -11,6 +11,7 @@ const row = (o: Partial<ProfitChannelRow>): ProfitChannelRow => ({
   returnCost: '0',
   otherCost: '0',
   netProfit: '0',
+  missingCostItems: 0,
   ...o,
 });
 
@@ -42,5 +43,15 @@ describe('buildPnl', () => {
       buildPnl([row({ currency: 'USD', netRevenue: '99' })]).lines[0].value,
     ).toBe(0);
     expect(buildPnl([]).net).toBe(0);
+  });
+  it('counts TRY order lines without a purchase cost, so the page can warn', () => {
+    expect(
+      buildPnl([
+        row({ missingCostItems: 30 }),
+        row({ missingCostItems: 5 }),
+        row({ currency: 'USD', missingCostItems: 9 }),
+      ]).missingCostItems,
+    ).toBe(35);
+    expect(buildPnl([]).missingCostItems).toBe(0);
   });
 });
