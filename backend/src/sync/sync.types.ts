@@ -52,6 +52,8 @@ export interface SyncStats {
   unreserved?: number;
   /** INT-TY-03: lines of new orders not matched to a local variant. */
   linesUnmatched?: number;
+  /** Lines of already imported closed orders linked to a variant that was created later. */
+  linesLinked?: number;
   /** INT-TY-03b: accepted claim items put back into stock (+1 return movement each). */
   returnsRestocked?: number;
   /** INT-TY-03b: accepted claim items recorded without a movement (line never consumed stock). */

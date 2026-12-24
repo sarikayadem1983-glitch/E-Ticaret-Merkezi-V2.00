@@ -88,6 +88,7 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     ],
   });
 
+  let linked = 0;
   const apply = (p: ChannelPackage) =>
     asT(async () =>
       orders.applyChannelPackage(p, {
@@ -111,6 +112,9 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
           p.lines.flatMap((l) => (l.barcode ? [l.barcode] : [])),
         ),
         syncJobId,
+        onLinesLinked: (n) => {
+          linked += n;
+        },
       }),
     );
 
@@ -271,6 +275,49 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     const [o] = await byNo('P4');
     expect((await detail(o.id)).items[0].variantId).toBeNull();
     expect(await level()).toMatchObject({ onHand: 8, reserved: 0 });
+  });
+
+  it('links lines of a closed order once their product exists, without touching stock', async () => {
+    const late = `LATE-${run}`;
+    const itemOf = async (packageId: string) =>
+      (await detail((await byNo(packageId))[0].id)).items[0];
+    const before = await level();
+
+    // Both orders arrive before their product.
+    expect(await apply(pkg('P5', 'created', late))).toBe('created');
+    expect(await apply(pkg('P6', 'delivered', late))).toBe('created');
+
+    await asT(async () => {
+      const ref = await refs.claim({
+        channelAccountId: accountId,
+        entityType: 'variant',
+        externalId: late,
+        externalUpdatedAt: null,
+        payloadHash: sha('late'),
+        syncJobId,
+      });
+      await refs.linkLocal(accountId, ref.refId, variantId);
+    });
+    linked = 0;
+
+    // Delivered and otherwise unchanged: linked once.
+    expect(await apply(pkg('P6', 'delivered', late))).toBe('unchanged');
+    expect((await itemOf('P6')).variantId).toBe(variantId);
+    expect(linked).toBe(1);
+    await apply(pkg('P6', 'delivered', late));
+    expect(linked).toBe(1);
+
+    // An order that can still ship stays unlinked: shipping it would take local stock.
+    expect(await apply(pkg('P5', 'created', late))).toBe('unchanged');
+    expect(await apply(pkg('P5', 'shipped', late))).toBe('status_changed');
+    expect((await itemOf('P5')).variantId).toBeNull();
+    expect(linked).toBe(1);
+
+    // Linked in the same run that delivers it.
+    expect(await apply(pkg('P5', 'delivered', late))).toBe('status_changed');
+    expect((await itemOf('P5')).variantId).toBe(variantId);
+    expect(linked).toBe(2);
+    expect(await level()).toEqual(before);
   });
 
   it('channel status write (INT-TY-03c) checks body, package and live flag', async () => {
