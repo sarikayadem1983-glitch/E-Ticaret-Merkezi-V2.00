@@ -168,7 +168,7 @@ Her adımda CI yeşil olmadan ve CRITICAL adımlarda bağımsız inceleme bulgul
 - FaturaKes Cloud fiyatı ve plan limitleri (aylık fatura adedi, kullanıcı sayısı).
 - Masaüstü müşterilerine geçiş teklifi ve masaüstü desteğinin bitiş tarihi.
 - İlk entegratör dışındaki entegratörler (sözleşme gerekir).
-- DNS ve prod açılış tarihi (Natro teklifi bekleniyor).
+- DNS ve prod açılış tarihi (sunucu teklifi bekleniyor).
 
 ## 6. FKC-01 uygulaması (2026-12-07)
 

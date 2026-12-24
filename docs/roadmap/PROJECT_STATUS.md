@@ -1,17 +1,17 @@
 # Proje Durumu
 
-Son güncelleme: 2026-12-20 (sipariş/ürün yeniden tasarım, ürün toplu işlemler) · Kaynak görev durumları TASK_REGISTER.md.
+Son güncelleme: 2026-12-24 (özet ve modül sayıları TASK_REGISTER.md'den yeniden sayıldı) · Kaynak görev durumları TASK_REGISTER.md.
 
 ## 1. Özet
 
 | Ölçü | Değer |
 |---|---|
-| Toplam EPIC / görev | 33 / 143 (INF-21 2026-12-09 eklendi; 133 + 6 kullanıcı yönetimi MVP dilimi + 2 kullanıcı kararı 2026-10-30: OPS-08, USR-21 + USR-19b, 2026-11-14) |
-| Tamamlanan | 106 / 143 tekil görev ID'si (%74,1) — `DONE-MERGED` (2026-12-17: +IMG-03/#306, +CMP-03/#303, +CMP-02/#300, +AIE-03/#301; 2026-12-14: +INT-TY-01, +OPS-04; 2026-12-12: +USR-20, +INF-17, +RPT-04, +AIU-03, +INF-15/#209, +INF-16/#210, +SUB-02 UI/#207, +Launch Plan/#208; 2026-12-11: +EFT-03, +FKC-04, +EFT-04, +SUB-03, +CMP-01, +AIU-01, +STL-01, +STL-02, +STL-03, +RPT-03, +SHP-03; A 57, B 40, C 3) |
+| Toplam EPIC / görev | 33 / 150 (TASK_REGISTER.md'deki tekil görev ID'si, 2026-12-24) |
+| Tamamlanan | 131 / 150 tekil görev ID'si (%87,3) — `DONE-MERGED` (A 59, B 61, C 11); 10 sürüyor, 9 `PLANNED` (tamamı kullanıcı kararıyla ertelendi) |
 | BLOCKED | 0 |
-| Sürüm A (Trendyol-only MVP) ilerleme | 58 / 59 görev dev'de. Kalan 1: OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-01 dev'de; ilk canlı ürün oluşturma prod alan adını bekliyor. INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 63 / 21 görev. B: 23 DONE-MERGED, 1 IN-PROGRESS (SUB-02 kısmi), 39 PLANNED; C: 21 PLANNED |
-| Açık PR | Yok (2026-12-13 akşamı: #226–#240 merge edildi ve dev\'e alındı. #222–#224 2026-12-13 kullanıcı onayıyla merge edildi, deploy edilmedi). Önceki kayıtlar: 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
+| Sürüm A (Trendyol-only MVP) ilerleme | 59 / 60 görev dev'de. Kalan 1: OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-01 dev'de; ilk canlı ürün oluşturma prod alan adını bekliyor. INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
+| Sürüm B / C | 69 / 21 görev. B: 61 DONE-MERGED, 8 IN-PROGRESS (INF-14, INT-HB-03, INT-AMZ-01, INT-AMZ-03, INT-N11-03, SUB-02, OPS-06, OPS-07); C: 11 DONE-MERGED, 1 IN-PROGRESS (AIE-02), 9 PLANNED |
+| Açık PR | Yok (2026-12-24). Önceki: yok (2026-12-13 akşamı: #226–#240 merge edildi ve dev\'e alındı. #222–#224 2026-12-13 kullanıcı onayıyla merge edildi, deploy edilmedi). Önceki kayıtlar: 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `37f70ea` (2026-12-22; #392 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -23,27 +23,27 @@ Son güncelleme: 2026-12-20 (sipariş/ürün yeniden tasarım, ürün toplu işl
 
 | Modül | Tamamlanan / Toplam | % | Not |
 |---|---|---|---|
-| M01 — SaaS altyapısı ve güvenlik (INF) | 20 / 21 | 95 | INF-15 (#209), INF-16 (#210), INF-17 (2026-12-12) dev'de; kalan: INF-14 (Redis HA) |
-| M02 — Kullanıcılar, firmalar, roller (USR) | 29 / 30 | 97 | USR-18 (2026-12-06) ve USR-20 2FA (2026-12-12) dev'de; kalan 1 PLANNED |
-| M03 — Dashboard (DSH) | 2 / 3 | 67 | DSH-03 DONE-PR (#222) |
+| M01 — SaaS altyapısı ve güvenlik (INF) | 20 / 21 | 95 | Kalan: INF-14 (Redis HA; prod sunucusunu bekliyor) |
+| M02 — Kullanıcılar, firmalar, roller (USR) | 30 / 30 | 100 | Tamamı dev'de |
+| M03 — Dashboard (DSH) | 3 / 3 | 100 | Tamamı dev'de |
 | M04 — Ürün kataloğu (CAT) | 6 / 6 | 100 | Tamamı dev'de |
-| M05 — AI destekli ürün yükleme (AIU) | 2 / 3 | 67 | AIU-01, AIU-03 dev'de; AIE-01 ve AIU-02 dev'de; AIU-02 arayüzü ürün sayfasında |
-| M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 3 / 4 | 75 | Kalanlar PLANNED |
-| M07 — Ürün görsel yönetimi (IMG) | 1 / 3 | 33 | IMG-02 DONE-NOT-DEPLOYED (#219); IMG-03 PLANNED |
-| M08 — Pazaryeri API entegrasyonları (INT) | 6 / 25 | 24 | INT-TY-01 DONE-MERGED (canlı oluşturma denenmedi) |
-| M09 — Siparişler (ORD) | 3 / 4 | 75 | Kalanlar PLANNED |
+| M05 — AI destekli ürün yükleme (AIU) | 3 / 3 | 100 | Tamamı dev'de |
+| M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 4 / 4 | 100 | Tamamı dev'de |
+| M07 — Ürün görsel yönetimi (IMG) | 3 / 3 | 100 | Tamamı dev'de |
+| M08 — Pazaryeri API entegrasyonları (INT) | 12 / 25 | 48 | Trendyol tamam (canlı ürün oluşturma denenmedi). Sürüyor: INT-HB-03, INT-AMZ-01, INT-AMZ-03, INT-N11-03. Pazarama, ÇiçekSepeti, Temu ertelendi |
+| M09 — Siparişler (ORD) | 4 / 4 | 100 | Tamamı dev'de |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
-| M11 — Kargo, iptal ve iade (SHP) | 3 / 3 | 100 | Tamamı dev'de (SHP-01, SHP-02, SHP-03 — 2026-12-11) |
-| M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 0 / 5 | 0 | Motor #161 merge; EFT-02 DONE-NOT-DEPLOYED (#164 `94850e8`), EFT-01 DONE-MERGED (2026-12-16, canlı giriş denemesi; satır sayıları güncel değil) |
-| M13 — Müşteriler ve tedarikçiler (CRM) | 2 / 3 | 67 | CRM-01, CRM-02 dev'de |
+| M11 — Kargo, iptal ve iade (SHP) | 4 / 4 | 100 | Tamamı dev'de |
+| M12 — e-Fatura / e-Arşiv ve muhasebe (EFT) | 11 / 11 | 100 | EFT ve FKC görevlerinin tamamı dev'de |
+| M13 — Müşteriler ve tedarikçiler (CRM) | 3 / 3 | 100 | Tamamı dev'de |
 | M14 — Kampanya ve reklam (CMP) | 3 / 3 | 100 | CMP-03 dev'de (#303, 2026-12-17; yalnızca API, arayüz yok); CMP-02 dev'de (#300, 2026-12-17); CMP-01 dev'de + `/campaigns` UI & gerçek oturum BFF doğrulaması tamam (2026-12-12); kalanlar PLANNED |
 | M15 — Kârlılık ve gider hesaplama (PRF) | 3 / 3 | 100 | PRF-01 (#189/#190), PRF-02 (#191), PRF-03 (#192) dev'de (`073ca70`) |
 | M16 — Hakediş ve mutabakat (STL) | 3 / 3 | 100 | Tamamı dev'de (STL-01, STL-02, STL-03 — 2026-12-11) |
 | M17 — Raporlama (RPT) | 4 / 4 | 100 | Tamamı dev'de (RPT-01..04 — 2026-12-12) |
-| M18 — AI asistan ve otomasyonlar (AIE) | 0 / 4 | 0 | Sayı güncel değil; AIE-03 dev'de (#301, 2026-12-17), durumlar için TASK_REGISTER.md |
+| M18 — AI asistan ve otomasyonlar (AIE) | 3 / 4 | 75 | AIE-02 IN-PROGRESS (salt-okunur dilimler ve sohbet arayüzü dev'de) |
 | M19 — Abonelik ve ödeme (SUB) | 3 / 4 | 75 | SUB-01, SUB-03, SUB-04 dev'de; SUB-02 IN-PROGRESS (iyzico adaptörü + `/plan` BFF/UI + eşzamanlı idempotency E2E tamam; `.env` sandbox anahtarları ve canlı doğrulama bekleniyor) |
-| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 3 / 8 | 38 | OPS-05 dev'de; OPS-03 IN PROGRESS, kalanlar PLANNED |
-| **Toplam** | **101 / 143** | **70,6** | TASK_REGISTER kanonik tablolarından (2026-12-12) |
+| M20 — Sistem yönetimi, izleme ve güvenlik (OPS) | 5 / 8 | 63 | Kalan: OPS-03, OPS-06, OPS-07 (prod sunucusunu bekliyor) |
+| **Toplam** | **131 / 150** | **87,3** | TASK_REGISTER kanonik tablolarından (2026-12-24) |
 
 ## 2. Merge edilen, deploy edilmemiş PR'lar
 
@@ -326,7 +326,7 @@ Tamamlananlar (FKC-04, PRF-01, PRF-02, INT-TY-03a/b, SHP-02, IMP-02, RPT-02, CRM
 | 5 | FaturaKes prod | Prod Caddy bloğu, DNS, TLS, `FATURAKES_ORIGIN` ayarı | Kullanıcı kararı; prod deploy ayrı onay. Caddy Host başlığını değiştirmeden iletmeli |
 | 6 | INT-TY-03c | Kanala durum gönderme, `createCommonLabel`: canlı Trendyol yazması | Her adım kullanıcı onayıyla; BLK-01 stage/IP erişimi |
 | 7 | INT-TY-01b-2 | Yeni ürün oluşturma (kod dev'de; ilk canlı deneme tek ürünle, kullanıcı onayıyla) | Prod alan adı + `PUBLIC_IMAGE_BASE_URL` / `LISTING_IMAGE_SECRET` |
-| 8 | OPS-03 / 4b | Prod altyapı: WAL/PITR, uzak şifreli kopya, zamanlayıcı; Natro teklifi, sunucu, DNS, kurumsal posta + SenderTR (`PROD_KURULUM_PLANI.md` §15) | Satın alma, DNS, gönderim, altyapı kararı kullanıcıda |
+| 8 | OPS-03 / 4b | Prod altyapı: WAL/PITR, uzak şifreli kopya, zamanlayıcı; sunucu teklifi (öneri Ownhost, `PROD_KURULUM_PLANI.md` §8.1), sunucu, DNS, kurumsal posta + SenderTR (`PROD_KURULUM_PLANI.md` §15) | Satın alma, DNS, gönderim, altyapı kararı kullanıcıda |
 | 9 | OPS-05 | Boş alanlar dolduruldu, başvuru adresi `info@pazarvision.com.tr` (2026-12-15). Hukuki onay 2026-12-18 verildi, `PRIVACY_NOTICE_DRAFT=false`. Kalan: posta kutusu ve sunucunun Türkiye barındırması teyidi (metin bunu iddia ediyor) | Hukuki inceleme, prod kurulumu |
 | 10 | USR-18 | `_mig_snapshot_*` temizliği: **yapıldı 2026-12-18** (5 tablo dev DB'den silindi, kullanıcı onayıyla). Silinmeden önce `tm-backups/usr18-snapshots-20261218/snapshots.dump` alındı (`password_md5` içerir; KVKK gereği elle silinmeli). `down.sql` artık çalışmaz | Dump dosyasının silinmesi |
 | 11 | Temizlik | Dev DB'deki `fkc06-*@smoke.local` test tenant'ları | Silme için ayrı kullanıcı onayı |
@@ -421,6 +421,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-24 | **Soru ve Buybox çekmenin ilk canlı denemesi (yalnız okuma, kullanıcı onayıyla) ve prod sağlayıcı düzeltmesi:** iki gerçek mağazada soru çekme çalıştı (27 + 9 soru). Buybox'ın boş kalma nedeni yerel ürüne bağlı varyant olmamasıydı; bir mağazanın 213 Trendyol kaydı dev'e taslak ürün olarak aktarıldı (202 ürün, 206 bağlı varyant, 7 bağsız; 1254 görsel, 12 görsel inemedi). Sonra Buybox 206 varyantın 91'i için veri döndürdü, 59'unda çok satıcılı ve 1. sıra dışı; 115'i için Trendyol kayıt döndürmedi (neden doğrulanmadı). Aktarım, Buybox ve soru işleri gerçek kuyruktan geçti. Ekranlar tarayıcıda denenmedi. Trendyol'a yazma yok. Sunucu önerisi Ownhost oldu (`PROD_KURULUM_PLANI.md` §8.1). | [PR #394](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/394) | Doküman değişikliği; yeni test yok, CI 3/3 | Kod değişmedi, dev `37f70ea`; dev DB yedeği `tm-dev-backups/ticaret_merkezi-20261224-194158.dump` |
 | 2026-12-22 | **Toplu işlem sınırı ve PR imaj yetkisi (`SECURITY.md` açık maddeleri):** dışa aktarma kullanıcı başına 20/dk, içe aktarma 30/dk. PR imaj derlemesi paket yazma yetkisi almaz; yayın işi `main`'de başarılı. | [PR #392](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/392) | ilgili e2e 48/48 (`fkc04` paralel koşuda zaman aşımı, tek başına 3/3), birim 113/113, CI yeşil | Merge `37f70ea`, dev `37f70ea` |
 | 2026-12-22 | **Bağımlılık güvenlik güncellemesi:** `mysql2` 3.27.0, `vite` 8.4.5, `parse5` 8.1.1. `exceljs` zinciri kabul edilmiş risk olarak kalır. | [PR #391](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/391) | frontend birim 474/474, CI 7/7 | Merge `383ee7b`, dev `37f70ea` |
 | 2026-12-22 | **Backend typecheck CI'de:** testlerdeki üç eski tip hatası düzeltildi. | [PR #390](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/390) | etkilenen birim 31/31, EFT-04 e2e 1/1, CI 7/7 | Merge `47bc688`, dev `37f70ea` |
