@@ -59,7 +59,7 @@ export default function FinancePage() {
     enabled: !!companyId,
   });
 
-  const { lines, net } = buildPnl(pnl.data?.data ?? []);
+  const { lines, net, missingCostItems } = buildPnl(pnl.data?.data ?? []);
   const rows = (recon.data?.data.rows ?? []).slice(0, 50);
   const summary = recon.data?.data.summary;
 
@@ -96,26 +96,35 @@ export default function FinancePage() {
               {errorMessage(pnl.error)}
             </p>
           ) : (
-            <dl className="space-y-2 text-sm">
-              {lines.map(({ label, value }) => (
-                <div key={label} className="flex justify-between">
-                  <dt className="text-[var(--text-body)]">{label}</dt>
+            <>
+              <dl className="space-y-2 text-sm">
+                {lines.map(({ label, value }) => (
+                  <div key={label} className="flex justify-between">
+                    <dt className="text-[var(--text-body)]">{label}</dt>
+                    <dd
+                      className={`tabular-nums ${value < 0 ? 'text-[var(--danger-red-dark)]' : ''}`}
+                    >
+                      {tl(value)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
+                  <dt>Net kâr</dt>
                   <dd
-                    className={`tabular-nums ${value < 0 ? 'text-[var(--danger-red-dark)]' : ''}`}
+                    className={`tabular-nums ${net >= 0 ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red-dark)]'}`}
                   >
-                    {tl(value)}
+                    {tl(net)}
                   </dd>
                 </div>
-              ))}
-              <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
-                <dt>Net kâr</dt>
-                <dd
-                  className={`tabular-nums ${net >= 0 ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red-dark)]'}`}
-                >
-                  {tl(net)}
-                </dd>
-              </div>
-            </dl>
+              </dl>
+              {missingCostItems > 0 && (
+                <p className="mt-4 rounded-lg bg-[var(--warn-amber-soft)] px-3 py-2 text-xs text-[var(--warn-amber-text)]">
+                  {missingCostItems} sipariş kaleminde alış maliyeti girilmemiş;
+                  ürün maliyeti eksik hesaplandı, gerçek kâr daha düşük
+                  olabilir.
+                </p>
+              )}
+            </>
           )}
         </section>
         <section

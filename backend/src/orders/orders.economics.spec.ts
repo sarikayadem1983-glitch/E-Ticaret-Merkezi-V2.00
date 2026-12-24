@@ -31,10 +31,22 @@ describe('OrdersService PH2-03', () => {
     ]);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    const svc = build({ order: { findMany } }, ['c1']);
+    const count = vi.fn().mockResolvedValue(2);
+    const svc = build({ order: { findMany, count } }, ['c1']);
     const r = await svc.slaRadar(user);
     vi.useRealTimers();
-    expect(r.data).toEqual({ under1h: 2, under4h: 3, under8h: 3, overdue: 1 });
+    expect(r.data).toEqual({
+      under1h: 2,
+      under4h: 3,
+      under8h: 3,
+      overdue: 1,
+      noDeadline: 2,
+    });
+    // Orders whose deadline is unknown are counted apart, with the same scope and statuses.
+    const unknown = count.mock.calls[0][0].where;
+    expect(unknown.companyId).toEqual({ in: ['c1'] });
+    expect(unknown.status.in).not.toContain('shipped');
+    expect(unknown.slaDeadline).toBeNull();
     const where = findMany.mock.calls[0][0].where;
     expect(where.companyId).toEqual({ in: ['c1'] });
     expect(where.status.in).not.toContain('shipped');

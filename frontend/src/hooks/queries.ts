@@ -299,6 +299,7 @@ export function useChannelAccounts(companyId: string) {
     queryKey: integrationKeys.accounts(companyId),
     queryFn: () => bff<{ data: ChannelAccount[] }>(`companies/${companyId}/channel-accounts`),
     select: (r) => r.data,
+    enabled: !!companyId,
   });
 }
 

@@ -10,6 +10,7 @@ export interface ProfitChannelRow {
   returnCost: string;
   otherCost: string;
   netProfit: string;
+  missingCostItems: number;
 }
 
 export interface PnlLine {
@@ -26,6 +27,7 @@ export const toNumber = (v: string) => {
 export function buildPnl(rows: ProfitChannelRow[]): {
   lines: PnlLine[];
   net: number;
+  missingCostItems: number;
 } {
   const tl = rows.filter((r) => r.currency === 'TRY');
   const sum = (pick: (r: ProfitChannelRow) => string) =>
@@ -38,7 +40,11 @@ export function buildPnl(rows: ProfitChannelRow[]): {
     { label: 'İade maliyeti', value: -sum((r) => r.returnCost) },
     { label: 'Diğer giderler', value: -sum((r) => r.otherCost) },
   ];
-  return { lines, net: sum((r) => r.netProfit) };
+  const missingCostItems = tl.reduce(
+    (s, r) => s + (r.missingCostItems ?? 0),
+    0,
+  );
+  return { lines, net: sum((r) => r.netProfit), missingCostItems };
 }
 
 export interface ReconSummary {

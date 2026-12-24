@@ -680,6 +680,10 @@ Tek bir izin istemez; her KPI kendi iznine bakar, görülemiyorsa `null` döner 
 - `integrationErrors` (`channels:manage`): son 7 günde başarısız senkron işleri.
 Hepsi üyenin firma rollerine göre süzülür.
 
+#### GET /api/v1/dashboard/sla-radar?company_id
+
+Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri kargo son tarihine kalan süreye göre kümülatif sayar. Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, kargolanmamış ve son tarihi bilinmeyen (`slaDeadline = null`) sipariş sayısıdır.
+
 ### Dışa aktarma (IMP-04)
 
 `GET /api/v1/exports/products?company_id` (`products:read`) ve `GET /api/v1/exports/stock?company_id` (`inventory:read`) → `{ data: { filename, rows, csv } }`. Yalnızca üyenin okuyabildiği firmalar (firma rolleri veritabanından).
