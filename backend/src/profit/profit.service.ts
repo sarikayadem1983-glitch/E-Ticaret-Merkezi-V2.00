@@ -803,29 +803,35 @@ export class ProfitService {
   /**
    * PH2-03: True Landed Cost of one order stored on the order (net profit, margin) together with
    * the exception it implies. The numbers come from the same engine as the profit reports, so the
-   * list column and the report never disagree.
+   * list column and the report never disagree. Non-negative results with missing purchase costs
+   * stay null; losses are still stored because missing costs only deepen a loss.
    */
   async recalculateEconomics(user: AuthUser, orderId: string) {
     const { data } = await this.calculateOrderProfitById(user, orderId);
     if (data.excluded) return { data: { excluded: true as const } };
+    const unknown =
+      data.missingCostItems > 0 && Number(data.netProfit) >= 0;
+    const netProfit = unknown ? null : data.netProfit;
+    const profitMargin = unknown ? null : data.marginPct;
     const stored = await this.orders.setEconomics(orderId, {
-      netProfit: data.netProfit,
-      profitMargin: data.marginPct,
+      netProfit,
+      profitMargin,
     });
     return {
       data: {
         excluded: false as const,
-        netProfit: data.netProfit,
-        profitMargin: data.marginPct,
+        netProfit,
+        profitMargin,
+        missingCostItems: data.missingCostItems,
         exceptionType: stored.exceptionType,
       },
     };
   }
 
   /**
-   * Calculates net profit for the newest orders that never had it. One order at a time through the
-   * same path as the single-order button, so access checks and numbers are identical; an order the
-   * member may not calculate counts as failed instead of stopping the batch.
+   * Calculates net profit for the least recently updated orders that still have none. One order at
+   * a time through the same path as the single-order button, so access checks and numbers are
+   * identical; an order the member may not calculate counts as failed instead of stopping the batch.
    */
   async backfillEconomics(user: AuthUser, limit = 50) {
     const { ids, remaining } = await this.orders.idsMissingEconomics(
@@ -834,11 +840,13 @@ export class ProfitService {
     );
     let updated = 0;
     let skipped = 0;
+    let missingCost = 0;
     let failed = 0;
     for (const id of ids) {
       try {
         const { data } = await this.recalculateEconomics(user, id);
         if (data.excluded) skipped++;
+        else if (data.netProfit === null) missingCost++;
         else updated++;
       } catch {
         failed++;
@@ -849,6 +857,7 @@ export class ProfitService {
         processed: ids.length,
         updated,
         skipped,
+        missingCost,
         failed,
         remaining: Math.max(remaining - updated, 0),
       },

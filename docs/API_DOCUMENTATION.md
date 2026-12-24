@@ -736,6 +736,8 @@ Yetki: `products:write` (alış maliyeti gizliliği) ve sipariş/rapor uçların
 
 - `GET /api/v1/profit/products/:variantId?channel=&as_of?&sale_price?` → `{ data: { variantId, sku, productName, companyId, channel, currency, salePrice, priceSource, purchaseCost, missingCost, desi, profileSource, commissionEstimated, costBasis, result } }`.
 - `GET /api/v1/profit/orders/:orderId` → `{ data: { orderId, companyId, channel, status, currency, orderedAt, excluded, units, returnedUnits, grossRevenue, returnedRevenue, orderDiscount, netRevenue, productCost, commissionCost, shippingCost, returnCost, otherCost, totalCost, netProfit, marginPct, missingCostItems, items } }`.
+- `POST /api/v1/profit/orders/:orderId/economics` → `{ data: { excluded: true } }` veya `{ data: { excluded: false, netProfit, profitMargin, missingCostItems, exceptionType } }`. Siparişin net kârını, marjını ve istisna türünü kaydeder; `missingCostItems > 0` ve net kâr negatif değilse `netProfit` ile `profitMargin` `null` kalır (negatif sonuçlar kaydedilir).
+- `POST /api/v1/profit/economics/backfill` → `{ data: { processed, updated, skipped, missingCost, failed, remaining } }`. Net kârı `null` olan en eski güncellenmiş en çok 50 siparişi hesaplar; alış maliyeti eksik ve negatif olmayan siparişlerde `netProfit` ile `profitMargin` `null` kalır ve `missingCost` sayacında bildirilir.
 - `GET /api/v1/profit/report?from=&to=&group_by=day|channel|product&company_id?&channel?` → `{ data: [row], meta: { from, to, groupBy, excludedStatuses, commissionEstimated, costBasis, totals } }`. Tarihler İstanbul takvim günüdür (`YYYY-AA-GG`, en çok 366 gün, en çok 20 000 sipariş). Para birimleri asla toplanmaz.
 
 ### e-Fatura iptali ve iade faturası (EFT-03)

@@ -180,7 +180,7 @@ export class ProfitController {
     return this.profit.recalculateEconomics(user, orderId);
   }
 
-  /** Net profit for the newest 50 orders that never had it (orders:read + products:write). */
+  /** Net profit for up to 50 least recently updated orders without it (orders:read + products:write). */
   @Post('economics/backfill')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('orders:read', 'products:write')

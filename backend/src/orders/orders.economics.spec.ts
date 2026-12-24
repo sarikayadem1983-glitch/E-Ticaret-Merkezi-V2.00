@@ -94,6 +94,42 @@ describe('OrdersService PH2-03', () => {
     });
   });
 
+  it('setEconomics stores an unknown profit as null and clears a stale loss flag', async () => {
+    const update = vi.fn();
+    const svc = build({
+      order: {
+        findFirst: vi.fn().mockResolvedValue({
+          status: 'created',
+          slaDeadline: null,
+          exceptionType: 'LOSS_ORDER',
+        }),
+        update,
+      },
+    });
+    const r = await svc.setEconomics('o1', {
+      netProfit: null,
+      profitMargin: null,
+      now: NOW,
+    });
+    expect(r.exceptionType).toBeNull();
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      netProfit: null,
+      profitMargin: null,
+      exceptionType: null,
+    });
+  });
+
+  it('idsMissingEconomics takes the least recently touched orders first, so orders without a cost do not block the rest', async () => {
+    const findMany = vi.fn().mockResolvedValue([{ id: 'o1' }]);
+    const count = vi.fn().mockResolvedValue(1);
+    const svc = build({ order: { findMany, count } });
+    await svc.idsMissingEconomics(user, 50);
+    expect(findMany.mock.calls[0][0].orderBy).toEqual([
+      { updatedAt: 'asc' },
+      { id: 'asc' },
+    ]);
+  });
+
   it('setEconomics clears a stale exception but keeps a manual one', async () => {
     const update = vi.fn();
     const stale = build({
