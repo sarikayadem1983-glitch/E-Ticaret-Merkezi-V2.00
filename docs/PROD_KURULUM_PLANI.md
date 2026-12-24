@@ -118,13 +118,32 @@ Prod ortam değişkenleri: `APP_ORIGIN`, `FRONTEND_URL`, `CORS_ORIGINS` = `https
 
 ## 8. Sağlayıcı karşılaştırması (A onaylandı 2026-12-06)
 
+### 8.1 Güncel karşılaştırma (2026-12-24; sağlayıcıların kendi sayfaları)
+
+**Düzeltme:** §8.2'deki kısa liste geçersiz. Natro "VDS Pro" paketleri Hollanda'da, Turhost VDS paketleri Amsterdam'da
+barındırılıyor; ikisi de A kararına (veri Türkiye'de) uymaz. Natro'nun Türkiye lokasyonlu ürünü XCloud'dur.
+
+16 GB RAM'li, Türkiye'de barındırılabilen paketler (fiyatlar sayfa beyanı, teklifle doğrulanacak):
+
+| Sağlayıcı | Paket | Aylık | Konum | SLA | Not |
+|---|---|---|---|---|---|
+| Ownhost (`ownhost.net/istanbul-vps`) | VPS PLUS 8: 8 çekirdek / 16 GB / 200 GB SSD | 34,99 USD (~1.801 TL); KDV belirtilmemiş | İstanbul, Tier III (Kuzey Veri Merkezi) | Liste fiyatında kesinti tazminatı yok; %99,9–99,99 ayrı imzalı ek | Yedek ve DDoS sayfada belirtilmemiş |
+| sunucu.com.tr (`/bulut-sunucu`) | Bulut Sunucu #3: 8 vCPU / 16 GB / 240 GB NVMe | 2.239 TL + KDV | Türkiye ve Fransa (siparişte Türkiye seçilmeli) | Sayfada belirtilmemiş | Günlük imaj yedeği ve Anti-DDoS isteğe bağlı |
+| Natro XCloud (`/sunucu-kiralama/vps-tr-sunucu`) | XCloud 6: 6 vCPU / 16 GB / 400 GB SSD | 2.574,84 TL (indirimli); KDV ve yenileme fiyatı belirtilmemiş | Türkiye (şehir belirtilmemiş) | Belirtilmemiş | Yedek ücretli ek |
+
+**Öneri (kullanıcı kararı bekliyor):** `app-1` Ownhost VPS PLUS 8, `backup-1` sunucu.com.tr (farklı sağlayıcı).
+Satın almadan önce yazılı KVKK veri işleyen sözleşmesi ve "veri ve yedekler yurt dışına çıkmaz" teyidi şarttır;
+verilmezse sıradaki aday sunucu.com.tr. Turkcell Bulut'un liste fiyatı yok; bu turda yeniden bakılmadı.
+
+### 8.2 İlk araştırma (2026-12-06; kısa listesi geçersiz, bkz. §8.1)
+
 Kaynak: sağlayıcı sayfaları ve 2026 tarihli karşılaştırma siteleri (2026-12-06'da arandı). Fiyatlar kampanyalı/kur
 bazlı ve birbiriyle tutarsız olabilir; **hepsi teklifle doğrulanacak**. Hedef paket: 4 vCPU, 8 GB RAM, ≥160 GB NVMe.
 
 | Sağlayıcı | Hedefe en yakın paket (bulunan) | Aylık fiyat (doğrulanmadı) | Veri merkezi | SLA | Destek | Not |
 |---|---|---|---|---|---|---|
-| Natro | VDS Pro 4 vCPU / 8 GB / 300 GB NVMe (DDR5) | ~1.525–2.290 TL (~37–45 USD), kampanyalı | Türkiye (konum teklifte sorulacak) | Bulunamadı | 7/24 (teyit) | En iyi fiyat/donanım; kampanya sonrası fiyat sorulmalı |
-| Turhost | VDS TR 4: 4 vCPU / 8 GB / 200 GB SSD | ~72,79 USD | İstanbul (Radore/TGN, üçüncü taraf bilgisi) | %99,99 (üçüncü taraf iddiası) | 7/24 (teyit) | Pahalı; SSD/NVMe teyit |
+| Natro | VDS Pro 4 vCPU / 8 GB / 300 GB NVMe (DDR5) | ~1.525–2.290 TL (~37–45 USD), kampanyalı | **Hollanda** (2026-12-24 düzeltmesi) | Bulunamadı | 7/24 (teyit) | En iyi fiyat/donanım; kampanya sonrası fiyat sorulmalı |
+| Turhost | VDS TR 4: 4 vCPU / 8 GB / 200 GB SSD | ~72,79 USD | **Amsterdam** (2026-12-24 düzeltmesi) | %99,99 (üçüncü taraf iddiası) | 7/24 (teyit) | Pahalı; SSD/NVMe teyit |
 | Radore | Cloud Server (üst paket) | 8,5–72 USD aralığı (tarihsiz sayfa) | İstanbul (kendi veri merkezi) | %99,99 (üçüncü taraf) | 7/24 NOC | Köklü veri merkezi işletmecisi; güncel fiyat yok |
 | Ownhost | İstanbul VPS (VMware) | Bulunamadı | Kuzey Veri Merkezi, İstanbul, Tier III | %99,95 hedef; %99,9–99,99 SLA ücretli ek | 7/24 telefon, bilet, e-posta (İstanbul) | Yazılı SLA belgesi var (`ownhost.net/sla`) |
 | sunucu.com.tr | Bulut Sunucu #2: 4 vCPU / 8 GB / 120 GB NVMe | ~1.831 TL KDV dahil | İstanbul | Bulunamadı | Bulunamadı | Disk hedefin altında |
@@ -210,7 +229,9 @@ Plan:
 
 Uygulama ayrı CRITICAL PR'larda yapılır (bağımsız inceleme); bu bölüm hazırlıktır, kod değişikliği içermez.
 
-## 12. Natro teklif talebi (gönderime hazır; gönderilmedi)
+## 12. Teklif talebi metni (ilk olarak Natro için yazıldı)
+
+> **2026-12-24:** İlk muhatap Ownhost'tur (§8.1). Natro'ya sorulursa Türkiye lokasyonlu XCloud istenmeli; VDS Pro Hollanda'dadır.
 
 > **Konu:** Türkiye lokasyonlu VDS/VPS teklif talebi — 4 vCPU / 16 GB RAM / ≥200 GB NVMe
 >
