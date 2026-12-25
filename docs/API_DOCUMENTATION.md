@@ -682,7 +682,7 @@ Hepsi üyenin firma rollerine göre süzülür.
 
 #### GET /api/v1/dashboard/sla-radar?company_id
 
-Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri kargo son tarihine kalan süreye göre kümülatif sayar. Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, kargolanmamış ve son tarihi bilinmeyen (`slaDeadline = null`) sipariş sayısıdır. Elle ve pazaryerinden gelen yeni siparişlerde `slaDeadline`, sipariş zamanı + 24 saat olarak yazılır.
+Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri kargo son tarihine kalan süreye göre kümülatif sayar. Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, kargolanmamış ve son tarihi bilinmeyen (`slaDeadline = null`) sipariş sayısıdır. Elle ve pazaryerinden gelen yeni siparişlerde `slaDeadline`, sipariş zamanı + 24 saat olarak yazılır; pazar günü (İstanbul) sayılmaz.
 
 ### Dışa aktarma (IMP-04)
 

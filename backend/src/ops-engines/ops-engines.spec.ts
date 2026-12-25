@@ -77,6 +77,42 @@ describe('shipByDeadline', () => {
     expect(shipByDeadline(ordered)).toEqual(new Date('2027-01-01T22:30:00Z'));
     expect(ordered).toEqual(new Date('2026-12-31T22:30:00Z'));
   });
+
+  // 2026-12-26 is a Saturday; Istanbul is UTC+3.
+  it.each([
+    [
+      'Friday 23:30 ends on Saturday',
+      '2026-12-25T20:30:00Z',
+      '2026-12-26T20:30:00Z',
+    ],
+    [
+      'Saturday 00:00 ends before Sunday starts',
+      '2026-12-25T21:00:00Z',
+      '2026-12-26T21:00:00Z',
+    ],
+    [
+      'Saturday 14:00 ends on Monday 14:00',
+      '2026-12-26T11:00:00Z',
+      '2026-12-28T11:00:00Z',
+    ],
+    [
+      'Sunday 01:00 (still Saturday in UTC) counts from Monday',
+      '2026-12-26T22:00:00Z',
+      '2026-12-28T21:00:00Z',
+    ],
+    [
+      'Sunday 10:00 counts from Monday 00:00',
+      '2026-12-27T07:00:00Z',
+      '2026-12-28T21:00:00Z',
+    ],
+    [
+      'Monday 00:30 (still Sunday in UTC) is a normal day',
+      '2026-12-27T21:30:00Z',
+      '2026-12-28T21:30:00Z',
+    ],
+  ])('does not count Sunday: %s', (_name, ordered, deadline) => {
+    expect(shipByDeadline(new Date(ordered))).toEqual(new Date(deadline));
+  });
 });
 
 describe('detectException', () => {

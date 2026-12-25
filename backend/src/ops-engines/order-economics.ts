@@ -83,10 +83,33 @@ export interface DetectedException {
 }
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const ISTANBUL_OFFSET = 3 * HOUR;
 
-/** Ship-by deadline: 24 hours after the order timestamp, no weekend/holiday exception. */
+/** Ship-by deadline: 24 hours after order time, skipping Sunday (Istanbul, UTC+3). */
 export function shipByDeadline(orderedAt: Date): Date {
-  return new Date(orderedAt.getTime() + 24 * HOUR);
+  const ist = new Date(orderedAt.getTime() + ISTANBUL_OFFSET);
+  if (ist.getUTCDay() === 0) {
+    const tuesdayStart = Date.UTC(
+      ist.getUTCFullYear(),
+      ist.getUTCMonth(),
+      ist.getUTCDate() + 2,
+    );
+    return new Date(tuesdayStart - ISTANBUL_OFFSET);
+  }
+  const deadline = orderedAt.getTime() + DAY;
+  const endIst = new Date(deadline + ISTANBUL_OFFSET);
+  if (endIst.getUTCDay() === 0) {
+    const sundayStart = Date.UTC(
+      endIst.getUTCFullYear(),
+      endIst.getUTCMonth(),
+      endIst.getUTCDate(),
+    );
+    if (endIst.getTime() > sundayStart) {
+      return new Date(deadline + DAY);
+    }
+  }
+  return new Date(deadline);
 }
 
 /** First match wins, ordered by urgency: SLA, missing address, loss. */
