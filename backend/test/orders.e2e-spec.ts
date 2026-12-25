@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { isValidVkn } from './../src/companies/tax-number.js';
+import { shipByDeadline } from './../src/ops-engines/order-economics.js';
 import {
   createTestApp,
   ownerPool,
@@ -132,8 +133,8 @@ describe('Orders API (e2e, ORD-02)', () => {
       shippingTotal: '29.99',
       total: '319.78',
     });
-    expect(Date.parse(o.slaDeadline) - Date.parse(o.orderedAt)).toBe(
-      24 * 3_600_000,
+    expect(o.slaDeadline).toBe(
+      shipByDeadline(new Date(o.orderedAt)).toISOString(),
     );
     expect(o.items).toHaveLength(2);
     expect(

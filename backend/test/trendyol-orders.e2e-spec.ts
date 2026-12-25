@@ -248,7 +248,7 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     const d = await detail(found[0].id);
     expect(d.items[0]).toMatchObject({ variantId, lineTotal: '180.00' });
     expect(d.statusHistory[0]).toMatchObject({ source: 'channel' });
-    // Ship-by rule: 24 hours after the order date.
+    // Ship-by rule: 24 hours after the order date (a Friday).
     expect(d.slaDeadline).toBe('2026-11-28T10:00:00.000Z');
   });
 
