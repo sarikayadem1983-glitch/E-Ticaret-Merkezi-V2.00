@@ -3,6 +3,7 @@ import {
   calculateEconomics,
   detectException,
   estimatedReturnCost,
+  shipByDeadline,
   slaRadar,
   sortExceptions,
 } from './order-economics.js';
@@ -67,6 +68,14 @@ describe('calculateEconomics', () => {
 
   it('estimates the return share from the shipping cost', () => {
     expect(estimatedReturnCost('25.50', '3.5')).toBe('0.89');
+  });
+});
+
+describe('shipByDeadline', () => {
+  it('is exactly 24 hours after the order and leaves the input untouched', () => {
+    const ordered = new Date('2026-12-31T22:30:00Z');
+    expect(shipByDeadline(ordered)).toEqual(new Date('2027-01-01T22:30:00Z'));
+    expect(ordered).toEqual(new Date('2026-12-31T22:30:00Z'));
   });
 });
 
