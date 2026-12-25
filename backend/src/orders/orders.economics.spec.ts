@@ -80,8 +80,66 @@ describe('OrdersService PH2-03', () => {
     expect(r.data.map((x) => x.id)).toEqual(['sla']);
     expect(r.meta).toEqual({ page: 1, per_page: 1, total: 2 });
     expect(r.data[0].total).toBe('100.00');
-    expect(findMany.mock.calls[0][0].where.exceptionType).toEqual({
-      not: null,
+    expect(findMany.mock.calls[0][0].where.OR[0]).toEqual({
+      exceptionType: { not: null },
+    });
+  });
+
+  it('listExceptions judges the deadline at read time, not from the stored flag', async () => {
+    const row = (
+      id: string,
+      status: string,
+      type: string | null,
+      sla: Date | null,
+      net: string | null = null,
+    ) => ({
+      id,
+      status,
+      total: { toFixed: () => '100.00' },
+      orderedAt: NOW,
+      slaDeadline: sla,
+      netProfit: net === null ? null : { toFixed: () => net },
+      profitMargin: null,
+      exceptionType: type,
+      exceptionNote: type ? 'stored' : null,
+    });
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([
+        row('overdue', 'created', null, min(-5)),
+        row('soon', 'picking', null, min(30)),
+        row('loss-now-late', 'created', 'LOSS_ORDER', min(-1), '-2.00'),
+        row('shipped-stale', 'shipped', 'SLA_CRITICAL', min(-60)),
+        row('shipped-loss', 'shipped', 'SLA_CRITICAL', min(-60), '-3.00'),
+        row('extended', 'created', 'SLA_CRITICAL', min(300)),
+        row('stock', 'created', 'STOCK_CONFLICT', min(-5)),
+        row('rule', 'created', 'RULE_FLAG', min(300)),
+      ]);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const svc = build({ order: { findMany } }, ['c1']);
+    const r = await svc
+      .listExceptions(user, { page: 1, per_page: 20 })
+      .finally(() => vi.useRealTimers());
+    expect(r.data.map((x) => [x.id, x.exceptionType, x.exceptionNote])).toEqual(
+      [
+        ['overdue', 'SLA_CRITICAL', 'Kargo süresi geçti'],
+        ['loss-now-late', 'SLA_CRITICAL', 'Kargo süresi geçti'],
+        ['soon', 'SLA_CRITICAL', 'Kargo süresine 1 saatten az kaldı'],
+        ['stock', 'STOCK_CONFLICT', 'stored'],
+        ['shipped-loss', 'LOSS_ORDER', 'Net kâr sıfırın altında'],
+        ['rule', 'RULE_FLAG', 'stored'],
+      ],
+    );
+    expect(r.meta.total).toBe(6);
+    const arg = findMany.mock.calls[0][0];
+    expect(arg.where.companyId).toEqual({ in: ['c1'] });
+    expect(arg.where.OR[1].slaDeadline).toEqual({ lt: min(60) });
+    expect(arg.where.OR[1].status.in).toContain('created');
+    expect(arg.where.OR[1].status.in).not.toContain('shipped');
+    // The 500-row cap must keep the most urgent orders.
+    expect(arg.orderBy[0]).toEqual({
+      slaDeadline: { sort: 'asc', nulls: 'last' },
     });
   });
 

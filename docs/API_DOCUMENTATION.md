@@ -684,6 +684,8 @@ Hepsi üyenin firma rollerine göre süzülür.
 
 Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri kargo son tarihine kalan süreye göre kümülatif sayar. Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, kargolanmamış ve son tarihi bilinmeyen (`slaDeadline = null`) sipariş sayısıdır. Elle ve pazaryerinden gelen yeni siparişlerde `slaDeadline`, sipariş zamanı + 24 saat olarak yazılır; pazar günü (İstanbul) sayılmaz.
 
+İstisna kuyruğu (`GET /api/v1/orders/exceptions`) da kargo son tarihini ve SLA durumunu okuma anında değerlendirir; süresi dolan kargolanmamış siparişler kuyruğa girer, kargolananların bayat `SLA_CRITICAL` işareti listelenmez.
+
 ### Dışa aktarma (IMP-04)
 
 `GET /api/v1/exports/products?company_id` (`products:read`) ve `GET /api/v1/exports/stock?company_id` (`inventory:read`) → `{ data: { filename, rows, csv } }`. Yalnızca üyenin okuyabildiği firmalar (firma rolleri veritabanından).
