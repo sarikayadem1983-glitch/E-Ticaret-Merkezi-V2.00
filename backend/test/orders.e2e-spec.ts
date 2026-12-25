@@ -132,6 +132,9 @@ describe('Orders API (e2e, ORD-02)', () => {
       shippingTotal: '29.99',
       total: '319.78',
     });
+    expect(Date.parse(o.slaDeadline) - Date.parse(o.orderedAt)).toBe(
+      24 * 3_600_000,
+    );
     expect(o.items).toHaveLength(2);
     expect(
       o.items.find((i: { variantId: string }) => i.variantId === variantA1),

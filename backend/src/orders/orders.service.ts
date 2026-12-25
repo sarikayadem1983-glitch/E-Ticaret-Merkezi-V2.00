@@ -32,6 +32,7 @@ import type {
 } from './orders.dto.js';
 import {
   detectException,
+  shipByDeadline,
   slaRadar,
   sortExceptions,
   type ExceptionType,
@@ -489,6 +490,7 @@ export class OrdersService {
             pii: manualPii(dto.customer),
           })
         : null;
+      const orderedAt = dto.orderedAt ? new Date(dto.orderedAt) : new Date();
       const order = await tx.order.create({
         data: {
           tenantId: TenantContext.requireTenantId(),
@@ -501,7 +503,8 @@ export class OrdersService {
           discountTotal,
           shippingTotal,
           total,
-          orderedAt: dto.orderedAt ? new Date(dto.orderedAt) : new Date(),
+          orderedAt,
+          slaDeadline: shipByDeadline(orderedAt),
           items: {
             // tenant_id, company_id and order_id come from the parent order (composite FK).
             create: lines,
@@ -1625,6 +1628,7 @@ export class OrdersService {
         shippingTotal: D('0'),
         total: D(pkg.total),
         orderedAt: pkg.orderedAt,
+        slaDeadline: shipByDeadline(pkg.orderedAt),
         ...cargoData(pkg),
         items: {
           create: pkg.lines.map((l) => ({

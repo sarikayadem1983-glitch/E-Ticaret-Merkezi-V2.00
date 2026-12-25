@@ -84,6 +84,11 @@ export interface DetectedException {
 
 const HOUR = 3_600_000;
 
+/** Ship-by deadline: 24 hours after the order timestamp, no weekend/holiday exception. */
+export function shipByDeadline(orderedAt: Date): Date {
+  return new Date(orderedAt.getTime() + 24 * HOUR);
+}
+
 /** First match wins, ordered by urgency: SLA, missing address, loss. */
 export function detectException(
   i: ExceptionInput,
