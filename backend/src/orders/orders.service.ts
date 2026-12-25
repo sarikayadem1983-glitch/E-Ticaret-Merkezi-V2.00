@@ -1071,10 +1071,18 @@ export class OrdersService {
     user: AuthUser,
     q: { company_id?: string; page: number; per_page: number },
   ) {
+    const now = new Date();
+    const slaCutoff = new Date(now.getTime() + 3_600_000);
     const rows = await this.prisma.order.findMany({
       where: {
         ...(await this.scopedCompanyFilter(user, q.company_id)),
-        exceptionType: { not: null },
+        OR: [
+          { exceptionType: { not: null } },
+          {
+            status: { in: OrdersService.UNSHIPPED },
+            slaDeadline: { lt: slaCutoff },
+          },
+        ],
         status: { notIn: ['cancelled', 'unsupplied', 'delivered', 'returned'] },
       },
       select: {
@@ -1092,17 +1100,37 @@ export class OrdersService {
         exceptionType: true,
         exceptionNote: true,
       },
-      orderBy: [{ orderedAt: 'desc' }],
+      orderBy: [
+        { slaDeadline: { sort: 'asc', nulls: 'last' } },
+        { orderedAt: 'desc' },
+      ],
       take: 500,
     });
     const sorted = sortExceptions(
-      rows.map((r) => ({
-        ...r,
-        exceptionType: r.exceptionType as ExceptionType,
-        netProfit: r.netProfit?.toFixed(2) ?? null,
-        profitMargin: r.profitMargin?.toFixed(2) ?? null,
-        total: r.total.toFixed(2),
-      })),
+      rows.flatMap((r) => {
+        const netProfit = r.netProfit?.toFixed(2) ?? null;
+        const resolved = this.resolveException(
+          {
+            status: r.status,
+            slaDeadline: r.slaDeadline,
+            netProfit,
+            exceptionType: r.exceptionType,
+            exceptionNote: r.exceptionNote,
+          },
+          now,
+        );
+        if (!resolved.type) return [];
+        return [
+          {
+            ...r,
+            exceptionType: resolved.type,
+            exceptionNote: resolved.note,
+            netProfit,
+            profitMargin: r.profitMargin?.toFixed(2) ?? null,
+            total: r.total.toFixed(2),
+          },
+        ];
+      }),
     );
     const start = (q.page - 1) * q.per_page;
     return {
@@ -1417,6 +1445,49 @@ export class OrdersService {
     return { ids: rows.map((r) => r.id), remaining };
   }
 
+  /** Resolves the active exception at `now`, keeping sticky manual flags. */
+  private resolveException(
+    order: {
+      status: string;
+      slaDeadline: Date | null;
+      netProfit: string | null;
+      exceptionType: string | null;
+      exceptionNote?: string | null;
+    },
+    now: Date,
+  ): { keep: boolean; type: ExceptionType | null; note: string | null } {
+    const found = detectException(
+      {
+        netProfit: order.netProfit,
+        slaDeadline: order.slaDeadline,
+        shipped: !OrdersService.UNSHIPPED.includes(order.status),
+        cancelled:
+          order.status === 'cancelled' || order.status === 'unsupplied',
+        // Address text is encrypted customer data; completeness is not judged here.
+        addressComplete: null,
+      },
+      now,
+    );
+    // A manually flagged STOCK_CONFLICT or MISSING_ADDRESS stays until its own flow clears it.
+    // A RULE_FLAG stays when economics detects no more urgent exception, and yields to SLA/loss.
+    const keep =
+      order.exceptionType === 'STOCK_CONFLICT' ||
+      order.exceptionType === 'MISSING_ADDRESS' ||
+      (order.exceptionType === 'RULE_FLAG' && !found);
+    if (keep) {
+      return {
+        keep: true,
+        type: order.exceptionType as ExceptionType,
+        note: order.exceptionNote ?? null,
+      };
+    }
+    return {
+      keep: false,
+      type: found?.type ?? null,
+      note: found?.note ?? null,
+    };
+  }
+
   /**
    * PH2-03: stores the calculated economics and the detected exception of one order. Called by
    * trusted services only (ProfitService); it never changes status, stock or the channel.
@@ -1430,24 +1501,15 @@ export class OrdersService {
       select: { status: true, slaDeadline: true, exceptionType: true },
     });
     if (!order) return { exceptionType: null };
-    const found = detectException(
+    const resolved = this.resolveException(
       {
-        netProfit: data.netProfit,
+        status: order.status,
         slaDeadline: order.slaDeadline,
-        shipped: !OrdersService.UNSHIPPED.includes(order.status),
-        cancelled:
-          order.status === 'cancelled' || order.status === 'unsupplied',
-        // Address text is encrypted customer data; completeness is not judged here.
-        addressComplete: null,
+        netProfit: data.netProfit,
+        exceptionType: order.exceptionType,
       },
       data.now ?? new Date(),
     );
-    // A manually flagged STOCK_CONFLICT or MISSING_ADDRESS stays until its own flow clears it.
-    // A RULE_FLAG stays when economics detects no more urgent exception, and yields to SLA/loss.
-    const keep =
-      order.exceptionType === 'STOCK_CONFLICT' ||
-      order.exceptionType === 'MISSING_ADDRESS' ||
-      (order.exceptionType === 'RULE_FLAG' && !found);
     await this.prisma.order.update({
       where: { id: orderId },
       data: {
@@ -1455,19 +1517,16 @@ export class OrdersService {
         profitMargin: data.profitMargin,
         // Nothing before and nothing found: leave the column alone, so a flag that another
         // request set after the read above is not wiped.
-        ...(keep || (!found && order.exceptionType === null)
+        ...(resolved.keep ||
+        (resolved.type === null && order.exceptionType === null)
           ? {}
           : {
-              exceptionType: found?.type ?? null,
-              exceptionNote: found?.note ?? null,
+              exceptionType: resolved.type,
+              exceptionNote: resolved.note,
             }),
       },
     });
-    return {
-      exceptionType: keep
-        ? (order.exceptionType as ExceptionType)
-        : (found?.type ?? null),
-    };
+    return { exceptionType: resolved.type };
   }
 
   /** PRF-02: read-only order + items + approved returns for profit calculation. */
