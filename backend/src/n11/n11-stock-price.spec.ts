@@ -153,7 +153,7 @@ function build(o: {
   skus: Map<string, { sku: string }>;
 }) {
   const inventory = {
-    availableTotals: vi.fn().mockResolvedValue(o.stock),
+    publishableTotals: vi.fn().mockResolvedValue(o.stock),
     openingFromChannel: vi.fn(),
   };
   const products = {

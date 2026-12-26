@@ -60,8 +60,9 @@ export function parsePushPayload(raw: unknown): PushPayload {
 /**
  * INT-N11-02. Pull reads price and stock of already linked listings (INT-HB-01)
  * into local data (price channel `hepsiburada`, opening stock once; nothing is
- * written to n11). Push WRITES local sellable stock and the local
- * `hepsiburada` price of the selected variants (max 50, user started).
+ * written to n11). Push WRITES local publishable stock (on hand − reserved −
+ * safety stock) and the local `hepsiburada` price of the selected variants
+ * (max 50, user started).
  * Push sends only variants linked to a n11 SKU and with a local price
  * and known local stock; others are skipped (stock is never sent as 0 by guess).
  * It runs once (no retry after a write); polling problems leave items pending.
@@ -157,7 +158,7 @@ export class N11StockPriceSync implements OnModuleInit {
   async push(ctx: SyncContext, variantIds: string[]): Promise<void> {
     this.guard(ctx);
     const stats = ctx.stats;
-    const available = await this.inventory.availableTotals(
+    const available = await this.inventory.publishableTotals(
       ctx.companyId,
       variantIds,
     );

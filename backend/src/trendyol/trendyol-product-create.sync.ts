@@ -98,7 +98,7 @@ export class TrendyolProductCreate implements OnModuleInit {
     stats.processed += productIds.length;
     stats.skipped += productIds.length - rows.length;
     const variantIds = rows.flatMap((r) => r.variants.map((v) => v.id));
-    const stock = await this.inventory.availableTotals(
+    const stock = await this.inventory.publishableTotals(
       ctx.companyId,
       variantIds,
     );
