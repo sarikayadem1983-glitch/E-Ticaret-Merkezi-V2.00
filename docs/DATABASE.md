@@ -332,3 +332,17 @@ Migration `20261226170000_order_invoice_hold`. Yalnız `orders` tablosuna iki nu
 - `orders.invoice_hold_at` (`TIMESTAMPTZ`, NULL) ve `orders.invoice_hold_note` (`VARCHAR(500)`, NULL): kural motorunun `HOLD_INVOICE` aksiyonu ile konulan yerel fatura durdurması. CHECK `orders_invoice_hold_valid`: iki kolon birlikte `NULL` ya da birlikte dolu olmalıdır.
 - `rule_engine_logs`: aksiyon bazlı tekrar koruması (`action_taken` öneki `'FLAG_EXCEPTION'` veya `'HOLD_INVOICE'`); kaldırılan durdurma aynı kuralla geri gelmez.
 - Geri dönüş: `down.sql` (`orders` tablosunda `invoice_hold_at IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa `orders_invoice_hold_valid` kısıtını ve iki kolonu kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.
+
+## Kural motoru katalog aksiyonları (`RAISE_PRICE_PERCENT`, `ADD_TITLE_SUFFIX`)
+
+Migration `20261226190000_rule_catalog_actions`. Yalnız ekleme; mevcut satırlara dokunmaz.
+
+- `automation_rules.source_rule_id` (`UUID`, NULL) ve `automation_rules.stock_basis` (`VARCHAR(10) NOT NULL DEFAULT 'sellable'`, CHECK `automation_rules_stock_basis_known` `IN ('sellable', 'atp')`): kural motorunun `RAISE_PRICE_PERCENT` aksiyonunu AIE-03 fiyat otomasyonu önerilerine bağlar.
+  - Bileşik FK `automation_rules_tenant_id_source_rule_id_fkey`: `(tenant_id, source_rule_id)` → `rule_engine_rules(tenant_id, id)` (`ON DELETE RESTRICT ON UPDATE CASCADE`).
+  - Kısmi tekil indeks `automation_rules_source_rule_key`: `(tenant_id, company_id, source_rule_id, channel) WHERE source_rule_id IS NOT NULL` (eşzamanlı oluşturmada yinelenen kuralı engeller; yalnızca SQL'de).
+- `products.title_suffix` (`VARCHAR(40)`, NULL) ve `products.title_suffix_rule_id` (`UUID`, NULL): kural motorunun `ADD_TITLE_SUFFIX` aksiyonunun koyduğu geri alınabilir başlık eki (`products.name` değiştirilmez).
+  - Bileşik FK `products_tenant_id_title_suffix_rule_id_fkey`: `(tenant_id, title_suffix_rule_id)` → `rule_engine_rules(tenant_id, id)` (`ON DELETE RESTRICT ON UPDATE CASCADE`).
+  - CHECK `products_title_suffix_valid`: iki kolon birlikte `NULL` ya da birlikte dolu olmalı; ek boş veya baş/son boşluklu olamaz.
+  - Kısmi indeks `products_title_suffix_rule_idx`: `(tenant_id, title_suffix_rule_id) WHERE title_suffix_rule_id IS NOT NULL`.
+- Yetkiler: mevcut tablo düzeyindeki `tm_app` (`SELECT, INSERT, UPDATE`; `DELETE` yok) izinleri yeni kolonları da kapsar (`verify.sql` ile doğrulanır).
+- Geri dönüş: `down.sql` (`automation_rules` içinde `source_rule_id IS NOT NULL` veya `products` içinde `title_suffix IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa indeksleri, kısıtları ve kolonları kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.

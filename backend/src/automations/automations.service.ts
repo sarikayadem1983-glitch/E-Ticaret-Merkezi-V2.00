@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -14,11 +15,13 @@ import {
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
 import type { PrismaTx } from '../database/prisma.types.js';
-import type {
-  AutomationRule,
-  AutomationSuggestion,
+import {
+  Prisma,
+  type AutomationRule,
+  type AutomationSuggestion,
 } from '../generated/prisma/client.js';
 import { InventoryService } from '../inventory/inventory.service.js';
+import { parseRaisePercent } from '../ops-engines/rules-engine.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import type {
   CreateRuleDto,
@@ -35,6 +38,17 @@ const RULE = 'AutomationRule';
 const SUGGESTION = 'AutomationSuggestion';
 /** Variants read per evaluation step. */
 const PAGE = 500;
+const RULE_ENGINE_CHANNEL = 'trendyol';
+
+const cut = (text: string, max: number) =>
+  Array.from(text).slice(0, max).join('');
+
+const isUniqueError = (error: unknown): boolean =>
+  (error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002') ||
+  (typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002');
 
 const notFound = (what: string) =>
   new NotFoundException({ code: 'NOT_FOUND', message: `${what} bulunamadı` });
@@ -174,18 +188,246 @@ export class AutomationsService {
     return { data: toRule(row) };
   }
 
+  /** Stock reader chosen by the rule's stockBasis: 'atp' (publishable) or 'sellable' (available). */
+  private stockTotals(
+    stockBasis: string,
+    companyId: string,
+    variantIds: string[],
+    db?: PrismaTx,
+  ) {
+    return stockBasis === 'atp'
+      ? this.inventory.publishableTotals(companyId, variantIds, db)
+      : this.inventory.availableTotals(companyId, variantIds, db);
+  }
+
+  /**
+   * Rule engine (RAISE_PRICE_PERCENT): creates or updates the linked Trendyol
+   * automation_rule (stockOperator='lte', stockBasis='atp') safely under
+   * concurrent calls, then evaluates it to open pending suggestions. Never
+   * writes a price directly.
+   */
+  async suggestFromRule(
+    user: AuthUser,
+    input: {
+      sourceRuleId: string;
+      companyId: string;
+      name: string;
+      threshold: number;
+      percent: string | number;
+    },
+  ) {
+    await this.assertPermission(user, input.companyId, 'Firma');
+    await this.assertActiveCompany(input.companyId);
+    const parsedPercent = parseRaisePercent(input.percent);
+    if (
+      parsedPercent === null ||
+      !Number.isInteger(input.threshold) ||
+      input.threshold < 0
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        message: 'Geçersiz fiyat kuralı parametreleri',
+      });
+    }
+    const untracked = () =>
+      conflict('STOCK_NOT_TRACKED', 'Firmanın deposu yok; stok izlenmiyor');
+    if (
+      (await this.inventory.publishableTotals(input.companyId, [])) === null
+    ) {
+      throw untracked();
+    }
+
+    const tenantId = TenantContext.requireTenantId();
+    const channel = RULE_ENGINE_CHANNEL;
+    const name = cut(input.name.trim(), 100) || 'Kural motoru';
+    const percent = money(parsedPercent);
+
+    const updateExisting = async (
+      existing: AutomationRule,
+    ): Promise<AutomationRule> => {
+      const unchanged =
+        existing.name === name &&
+        existing.stockOperator === 'lte' &&
+        existing.stockThreshold === input.threshold &&
+        existing.stockBasis === 'atp' &&
+        money(existing.percent) === percent &&
+        existing.isActive;
+      if (unchanged) return existing;
+      return this.prisma.$transaction(async (tx) => {
+        const before = await tx.automationRule.findFirstOrThrow({
+          where: { id: existing.id },
+        });
+        const updated = await tx.automationRule.update({
+          where: { id: existing.id },
+          data: {
+            name,
+            stockOperator: 'lte',
+            stockThreshold: input.threshold,
+            stockBasis: 'atp',
+            percent,
+            isActive: true,
+          },
+        });
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: RULE,
+            entityId: updated.id,
+            before: toRule(before),
+            after: toRule(updated),
+            actorUserId: user.sub,
+          },
+          tx,
+        );
+        return updated;
+      });
+    };
+
+    const existing = await this.prisma.automationRule.findFirst({
+      where: {
+        companyId: input.companyId,
+        sourceRuleId: input.sourceRuleId,
+        channel,
+      },
+    });
+    let linked: AutomationRule;
+    if (existing) {
+      linked = await updateExisting(existing);
+    } else {
+      try {
+        linked = await this.prisma.$transaction(async (tx) => {
+          const created = await tx.automationRule.create({
+            data: {
+              tenantId,
+              companyId: input.companyId,
+              sourceRuleId: input.sourceRuleId,
+              name,
+              channel,
+              stockOperator: 'lte',
+              stockThreshold: input.threshold,
+              stockBasis: 'atp',
+              percent,
+              isActive: true,
+              createdBy: user.sub,
+            },
+          });
+          await this.audit.record(
+            {
+              action: 'CREATE',
+              module: MODULE,
+              entityType: RULE,
+              entityId: created.id,
+              after: toRule(created),
+              actorUserId: user.sub,
+            },
+            tx,
+          );
+          return created;
+        });
+      } catch (error) {
+        if (!isUniqueError(error)) throw error;
+        const raced = await this.prisma.automationRule.findFirst({
+          where: {
+            companyId: input.companyId,
+            sourceRuleId: input.sourceRuleId,
+            channel,
+          },
+        });
+        if (!raced) throw error;
+        linked = await updateExisting(raced);
+      }
+    }
+
+    return this.evaluateRule(linked);
+  }
+
+  /**
+   * Rule engine: when a source rule is deactivated or deleted, deactivates its
+   * linked automation rules and marks their pending suggestions stale in the
+   * same serializable price transaction as approvals.
+   */
+  async deactivateBySourceRule(
+    sourceRuleId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    await this.products.priceTransaction(async (tx) => {
+      const rules = await tx.automationRule.findMany({
+        where: { sourceRuleId },
+        select: { id: true, isActive: true },
+      });
+      if (rules.length === 0) return;
+      const now = new Date();
+      for (const rule of rules) {
+        if (rule.isActive) {
+          const changed = await tx.automationRule.updateMany({
+            where: { id: rule.id, isActive: true },
+            data: { isActive: false },
+          });
+          if (changed.count > 0) {
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: RULE,
+                entityId: rule.id,
+                before: { isActive: true },
+                after: { isActive: false },
+                actorUserId,
+              },
+              tx,
+            );
+          }
+        }
+        const pending = await tx.automationSuggestion.findMany({
+          where: { ruleId: rule.id, status: 'pending' },
+          select: { id: true },
+        });
+        if (pending.length > 0) {
+          await tx.automationSuggestion.updateMany({
+            where: {
+              id: { in: pending.map((p) => p.id) },
+              status: 'pending',
+            },
+            data: { status: 'stale', decidedBy: actorUserId, decidedAt: now },
+          });
+          for (const p of pending) {
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: SUGGESTION,
+                entityId: p.id,
+                before: { status: 'pending' },
+                after: { status: 'stale' },
+                actorUserId,
+              },
+              tx,
+            );
+          }
+        }
+      }
+    });
+  }
+
   /**
    * Replaces the rule's pending suggestions with what the rule proposes now.
    * Changes no price or stock.
    */
   async evaluate(user: AuthUser, id: string) {
     const rule = await this.writableRule(user, id);
+    return { data: await this.evaluateRule(rule) };
+  }
+
+  private async evaluateRule(rule: AutomationRule) {
     const inactive = () => conflict('RULE_INACTIVE', 'Kural kapalı');
     if (!rule.isActive) throw inactive();
     await this.assertActiveCompany(rule.companyId);
     const untracked = () =>
       conflict('STOCK_NOT_TRACKED', 'Firmanın deposu yok; stok izlenmiyor');
-    if ((await this.inventory.availableTotals(rule.companyId, [])) === null) {
+    if (
+      (await this.stockTotals(rule.stockBasis, rule.companyId, [])) === null
+    ) {
       throw untracked();
     }
 
@@ -197,6 +439,7 @@ export class AutomationsService {
       unchanged: 0,
       guard: 0,
       currency: 0,
+      duplicate: 0,
     };
     const found: {
       tenantId: string;
@@ -220,7 +463,8 @@ export class AutomationsService {
       );
       if (page.length === 0) break;
       after = page[page.length - 1].variantId;
-      const stock = await this.inventory.availableTotals(
+      const stock = await this.stockTotals(
+        rule.stockBasis,
         rule.companyId,
         page.map((v) => v.variantId),
       );
@@ -259,6 +503,7 @@ export class AutomationsService {
       }
     }
 
+    let created = 0;
     await this.prisma.$transaction(async (tx) => {
       // The row lock puts concurrent evaluations of one rule in a queue.
       const locked = await tx.automationRule.update({
@@ -272,10 +517,27 @@ export class AutomationsService {
         data: { status: 'stale', decidedAt: new Date() },
       });
       if (found.length > 0) {
-        await tx.automationSuggestion.createMany({ data: found });
+        // Do not open a second pending suggestion for the same variant+channel while another rule has one.
+        const otherPending = await tx.automationSuggestion.findMany({
+          where: {
+            companyId: rule.companyId,
+            channel: rule.channel,
+            status: 'pending',
+            ruleId: { not: rule.id },
+            variantId: { in: found.map((f) => f.variantId) },
+          },
+          select: { variantId: true },
+        });
+        const taken = new Set(otherPending.map((p) => p.variantId));
+        const toCreate = found.filter((f) => !taken.has(f.variantId));
+        skipped.duplicate += found.length - toCreate.length;
+        if (toCreate.length > 0) {
+          await tx.automationSuggestion.createMany({ data: toCreate });
+          created = toCreate.length;
+        }
       }
     });
-    return { data: { created: found.length, skipped } };
+    return { created, skipped };
   }
 
   async listSuggestions(user: AuthUser, q: ListSuggestionsQuery) {
@@ -350,7 +612,8 @@ export class AutomationsService {
     if (!rule?.isActive) return false;
     const [company] = await this.companies.activeByIds([s.companyId], tx);
     if (!company) return false;
-    const stock = await this.inventory.availableTotals(
+    const stock = await this.stockTotals(
+      rule.stockBasis,
       s.companyId,
       [s.variantId],
       tx,

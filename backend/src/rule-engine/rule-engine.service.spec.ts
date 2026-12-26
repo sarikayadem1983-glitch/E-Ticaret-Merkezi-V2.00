@@ -15,6 +15,9 @@ function build(
     flagResult?: boolean;
     holdResult?: boolean;
     invoiceOut?: boolean;
+    /** Publishable stock per variant; null = the company has no warehouse. */
+    stock?: Record<string, number> | null;
+    catalogWriter?: boolean;
   } = {},
 ) {
   const rule = {
@@ -40,7 +43,11 @@ function build(
     $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const access = {
-    hasTenantPermission: vi.fn().mockResolvedValue(opts.writer ?? true),
+    hasTenantPermission: vi.fn(async (_sub: string, permission: string) =>
+      permission === 'products:write'
+        ? (opts.catalogWriter ?? true)
+        : (opts.writer ?? true),
+    ),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const orders = {
@@ -53,14 +60,37 @@ function build(
       .fn()
       .mockResolvedValue(opts.invoiceOut ?? false),
   };
+  const automations = {
+    suggestFromRule: vi.fn().mockResolvedValue({ created: 1, skipped: {} }),
+    deactivateBySourceRule: vi.fn().mockResolvedValue(undefined),
+  };
+  const products = {
+    productVariantsForRules: vi.fn().mockResolvedValue([
+      { id: 'p-low', variantIds: ['v1', 'v2'] },
+      { id: 'p-high', variantIds: ['v3'] },
+      { id: 'p-unknown', variantIds: ['v4'] },
+    ]),
+    syncTitleSuffix: vi.fn().mockResolvedValue({ added: 1, removed: 0 }),
+    clearTitleSuffixForRule: vi.fn().mockResolvedValue(0),
+  };
+  const inventory = {
+    publishableTotals: vi.fn(async () =>
+      opts.stock === null ? null : new Map(Object.entries(opts.stock ?? {})),
+    ),
+  };
+  const companies = { activeIds: vi.fn().mockResolvedValue(['c1']) };
   const svc = new RuleEngineService(
     prisma as never,
     access as never,
     audit as never,
     orders as never,
     invoices as never,
+    automations as never,
+    products as never,
+    inventory as never,
+    companies as never,
   );
-  return { svc, rule, log, audit, access, orders, tx };
+  return { svc, rule, log, audit, access, orders, tx, automations, products };
 }
 
 const run = <T>(fn: () => Promise<T>) => TenantContext.run(TENANT, fn);
@@ -342,6 +372,9 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 0,
+        priceSuggestions: 0,
+        titleSuffixAdded: 0,
+        titleSuffixRemoved: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);
@@ -402,6 +435,9 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 0,
+        priceSuggestions: 0,
+        titleSuffixAdded: 0,
+        titleSuffixRemoved: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);
@@ -463,6 +499,9 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 1,
+        priceSuggestions: 0,
+        titleSuffixAdded: 0,
+        titleSuffixRemoved: 0,
         unsupportedActions: 3,
       });
       expect(orders.flagByRule).not.toHaveBeenCalled();
@@ -725,6 +764,9 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 2,
         skippedByLog: 1,
         held: 0,
+        priceSuggestions: 0,
+        titleSuffixAdded: 0,
+        titleSuffixRemoved: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);
@@ -735,6 +777,108 @@ describe('RuleEngineService', () => {
       );
       expect(log.create).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    describe('catalog actions', () => {
+      const catalogRule = (over: object = {}) => ({
+        id: 'r-cat',
+        companyId: null,
+        name: 'Kritik stok',
+        category: 'CATALOG',
+        isActive: true,
+        priority: 1,
+        conditionsJson: [{ field: 'atp_stock', operator: '<', value: 5 }],
+        actionsJson: [
+          { type: 'RAISE_PRICE_PERCENT', value: 10 },
+          { type: 'ADD_TITLE_SUFFIX', value: ' Son Ürünler ' },
+        ],
+        ...over,
+      });
+      const stock = { v1: 1, v2: 3, v3: 5 };
+
+      it('suggests a price and marks only products known to be low', async () => {
+        const { svc, automations, products } = build({
+          rules: [catalogRule()],
+          stock,
+        });
+        const res = await run(() => svc.apply(user));
+        expect(res.data).toMatchObject({
+          priceSuggestions: 1,
+          titleSuffixAdded: 1,
+          unsupportedActions: 0,
+        });
+        // `< 5` is `<= 4`; the variant without a stock row is not read as zero.
+        expect(automations.suggestFromRule).toHaveBeenCalledWith(
+          user,
+          expect.objectContaining({
+            sourceRuleId: 'r-cat',
+            companyId: 'c1',
+            threshold: 4,
+            percent: '10',
+          }),
+        );
+        expect(products.syncTitleSuffix).toHaveBeenCalledWith(
+          expect.objectContaining({
+            suffix: 'Son Ürünler',
+            productIds: ['p-low'],
+            evaluatedProductIds: ['p-low', 'p-high'],
+          }),
+        );
+        expect(automations.deactivateBySourceRule).not.toHaveBeenCalled();
+      });
+
+      it('writes nothing, orders included, without products:write', async () => {
+        const { svc, orders, automations, products } = build({
+          rules: [catalogRule()],
+          stock,
+          catalogWriter: false,
+        });
+        await expect(run(() => svc.apply(user))).rejects.toMatchObject({
+          response: { code: 'FORBIDDEN' },
+        });
+        expect(orders.recentForRules).not.toHaveBeenCalled();
+        expect(automations.suggestFromRule).not.toHaveBeenCalled();
+        expect(products.syncTitleSuffix).not.toHaveBeenCalled();
+      });
+
+      it('skips a company without a warehouse and rules it cannot read', async () => {
+        const none = build({ rules: [catalogRule()], stock: null });
+        await run(() => none.svc.apply(user));
+        expect(none.automations.suggestFromRule).not.toHaveBeenCalled();
+        expect(none.products.syncTitleSuffix).not.toHaveBeenCalled();
+
+        const odd = build({
+          rules: [
+            catalogRule({
+              conditionsJson: [{ field: 'atp_stock', operator: '>', value: 5 }],
+            }),
+          ],
+          stock,
+        });
+        const res = await run(() => odd.svc.apply(user));
+        expect(res.data.unsupportedActions).toBe(2);
+        expect(odd.automations.suggestFromRule).not.toHaveBeenCalled();
+      });
+
+      it('cleans up again when the rule was switched off meanwhile', async () => {
+        const { svc, rule, automations, products } = build({
+          rules: [catalogRule()],
+          stock,
+        });
+        rule.findMany
+          .mockReset()
+          .mockResolvedValueOnce([catalogRule()])
+          .mockResolvedValueOnce([]);
+        await run(() => svc.apply(user));
+        expect(automations.deactivateBySourceRule).toHaveBeenCalledWith(
+          'r-cat',
+          'u1',
+        );
+        expect(products.clearTitleSuffixForRule).toHaveBeenCalledWith(
+          'r-cat',
+          'u1',
+        );
+      });
     });
   });
 });

@@ -105,6 +105,7 @@ export const PRODUCT_FIELDS = {
   categoryId: true,
   brandId: true,
   name: true,
+  titleSuffix: true,
   description: true,
   status: true,
   vatRate: true,

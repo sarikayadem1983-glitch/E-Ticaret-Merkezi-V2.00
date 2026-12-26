@@ -5,10 +5,12 @@ import { bff } from '@/lib/api';
 
 export interface AutomationRule {
   id: string;
+  sourceRuleId?: string | null;
   name: string;
   channel: string;
   stockOperator: 'lte' | 'gte';
   stockThreshold: number;
+  stockBasis?: 'sellable' | 'atp';
   percent: string;
   isActive: boolean;
 }
@@ -28,10 +30,15 @@ export interface AutomationSuggestion {
 
 export interface EvaluationResult {
   created: number;
-  skipped: Record<
-    'noListPrice' | 'noStock' | 'notMatched' | 'unchanged' | 'guard' | 'currency',
-    number
-  >;
+  skipped: {
+    noListPrice: number;
+    noStock: number;
+    notMatched: number;
+    unchanged: number;
+    guard: number;
+    currency: number;
+    duplicate?: number;
+  };
 }
 
 const KEY = ['automations'] as const;

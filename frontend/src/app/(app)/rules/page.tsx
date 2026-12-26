@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Play, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
@@ -37,6 +38,7 @@ export default function RulesPage() {
   const [open, setOpen] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
   const [log, setLog] = useState<string[]>([]);
+  const [lastPriceSuggestions, setLastPriceSuggestions] = useState(0);
   const [name, setName] = useState('');
   const [conditionKey, setConditionKey] = useState('loss');
   const [actionKey, setActionKey] = useState('flag');
@@ -49,6 +51,8 @@ export default function RulesPage() {
     onSuccess: (r) => {
       toast.success(`${r.name}: ${r.isActive ? 'açıldı' : 'kapatıldı'}`);
       void refresh();
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      void qc.invalidateQueries({ queryKey: ['automations'] });
     },
     onError,
   });
@@ -57,6 +61,8 @@ export default function RulesPage() {
     onSuccess: () => {
       toast.success('Kural silindi');
       void refresh();
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      void qc.invalidateQueries({ queryKey: ['automations'] });
     },
     onError,
   });
@@ -81,6 +87,7 @@ export default function RulesPage() {
   const simulate = useMutation({
     mutationFn: simulateRules,
     onSuccess: (r) => {
+      setLastPriceSuggestions(0);
       const lines = r.lines.map(
         (l) => `> ${l.entityLabel}  ←  ${l.ruleName}: ${l.action}`,
       );
@@ -97,11 +104,15 @@ export default function RulesPage() {
     mutationFn: applyRules,
     onSuccess: (r) => {
       setApplyOpen(false);
+      setLastPriceSuggestions(r.priceSuggestions);
       toast.success(applyResultMessage(r));
       setLog([
-        `$ ${r.rules} aktif kural, son ${r.orders} gönderilmemiş siparişe uygulandı`,
+        `$ ${r.rules} aktif kural, son ${r.orders} gönderilmemiş sipariş ve katalog üzerinde uygulandı`,
         `> İşaretlenen: ${r.flagged}`,
         `> Faturası durdurulan: ${r.held}`,
+        `> Fiyat önerisi: ${r.priceSuggestions}`,
+        `> Başlık eki eklenen: ${r.titleSuffixAdded}`,
+        `> Başlık eki kaldırılan: ${r.titleSuffixRemoved}`,
         `> Zaten işaretli: ${r.alreadyFlagged}`,
         `> Önceki günlükle atlanan: ${r.skippedByLog}`,
         `> Desteklenmeyen aksiyon: ${r.unsupportedActions}`,
@@ -111,8 +122,12 @@ export default function RulesPage() {
       setApplyOpen(false);
       onError(e);
     },
-    // Orders are updated one by one, so a failed call may still have flagged or held some.
-    onSettled: () => qc.invalidateQueries({ queryKey: ['orders'] }),
+    // Orders and catalog records are updated step by step, so refresh all affected queries.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      void qc.invalidateQueries({ queryKey: ['automations'] });
+    },
   });
 
   const rules = query.data ?? [];
@@ -121,7 +136,7 @@ export default function RulesPage() {
     <div>
       <PageHeader
         title="Otomasyon Kuralları"
-        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız istisna işareti koyar ve yerel fatura durdurması uygular, otomatik çalışmaz."
+        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız yerel kayıt yazar (istisna işareti, fatura durdurma, onay bekleyen fiyat önerisi ve geri alınabilir başlık eki). Fiyat ve ürün adı doğrudan değişmez, pazaryerine otomatik gönderim yapılmaz."
         actions={
           <>
             <Button
@@ -235,6 +250,21 @@ export default function RulesPage() {
         </ul>
       )}
 
+      {lastPriceSuggestions > 0 && (
+        <div
+          role="status"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          <span>
+            {lastPriceSuggestions} fiyat önerisi oluşturuldu. Fiyatlar yalnız
+            onayınızla güncellenir.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/automations">Otomasyonlar sayfasına git</Link>
+          </Button>
+        </div>
+      )}
+
       <section
         aria-label="Simülasyon günlüğü"
         className="mt-6 overflow-hidden rounded-xl bg-slate-900"
@@ -317,9 +347,12 @@ export default function RulesPage() {
           <DialogHeader>
             <DialogTitle>Kuralları şimdi uygula</DialogTitle>
             <DialogDescription>
-              Etkin kurallar son 100 gönderilmemiş siparişe bakar; yalnız
-              istisna işareti koyar ve yerel fatura durdurması uygular. Kesilmiş
-              fatura, kargo, stok ve fiyat değişmez.
+              Etkin kurallar son 100 gönderilmemiş siparişe ve satılabilir (ATP)
+              stoğa bakar; yalnız yerel kayıt yazar (istisna işareti, yerel
+              fatura durdurması, Otomasyonlar sayfasında onay bekleyen fiyat
+              önerisi ve geri alınabilir başlık eki). Kesilmiş fatura, kargo,
+              stok, fiyat ve ürün adı doğrudan değişmez; pazaryerine otomatik
+              çağrı yapılmaz.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

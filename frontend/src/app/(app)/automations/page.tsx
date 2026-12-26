@@ -29,11 +29,12 @@ const SKIPPED: Record<keyof EvaluationResult['skipped'], string> = {
   unchanged: 'fiyat zaten aynı',
   guard: 'sınır dışı fiyat',
   currency: 'TL olmayan fiyat',
+  duplicate: 'başka kuralın önerisi var',
 };
 
 function evaluationText({ created, skipped }: EvaluationResult): string {
   const parts = (Object.keys(SKIPPED) as (keyof EvaluationResult['skipped'])[])
-    .filter((key) => skipped[key] > 0)
+    .filter((key) => (skipped[key] ?? 0) > 0)
     .map((key) => `${skipped[key]} ${SKIPPED[key]}`);
   return `${created} öneri oluşturuldu.${parts.length ? ` Atlanan: ${parts.join(', ')}.` : ''}`;
 }
@@ -133,7 +134,9 @@ function RuleRow({ rule }: { rule: AutomationRule }) {
     <li className="flex flex-wrap items-center gap-2 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-medium">
-          {rule.name} {!rule.isActive && <Badge variant="outline">Kapalı</Badge>}
+          {rule.name}{' '}
+          {rule.sourceRuleId && <Badge variant="secondary">Kural motoru</Badge>}{' '}
+          {!rule.isActive && <Badge variant="outline">Kapalı</Badge>}
         </p>
         <p className="text-sm text-muted-foreground">{describeRule(rule)}</p>
         <p role="status" className="text-sm">

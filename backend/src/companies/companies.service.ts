@@ -64,6 +64,12 @@ export class CompaniesService {
     return this.repository.findActiveByIds(ids, db);
   }
 
+  /** Active company ids of the current tenant (for tenant-level rule evaluation). */
+  async activeIds(db?: PrismaTx): Promise<string[]> {
+    const rows = await this.repository.findActiveIds(db);
+    return rows.map((r) => r.id);
+  }
+
   /** Legal names of the current tenant's companies among `ids`, active or not. */
   async namesByIds(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
@@ -102,10 +108,8 @@ export class CompaniesService {
 
   async create(dto: CreateCompanyDto) {
     const company = await this.repository.prisma.$transaction(async (tx) => {
-      await this.limits.assertCanAdd(
-        tx,
-        'companies',
-        () => tx.company.count({ where: { isActive: true } }),
+      await this.limits.assertCanAdd(tx, 'companies', () =>
+        tx.company.count({ where: { isActive: true } }),
       );
       const created = await this.repository.create(tx, dto);
       await this.audit.record(
@@ -143,10 +147,8 @@ export class CompaniesService {
       const before = await this.repository.findById(id, {}, tx);
       if (!before) throw notFound();
       if (data.isActive === true && !before.isActive) {
-        await this.limits.assertCanAdd(
-          tx,
-          'companies',
-          () => tx.company.count({ where: { isActive: true } }),
+        await this.limits.assertCanAdd(tx, 'companies', () =>
+          tx.company.count({ where: { isActive: true } }),
         );
       }
       const after = await this.repository.update(tx, id, data);

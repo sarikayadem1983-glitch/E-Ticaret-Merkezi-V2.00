@@ -475,21 +475,26 @@ model Product {
   companyId   String        @map("company_id") @db.Uuid
   categoryId  String?       @map("category_id") @db.Uuid
   brandId     String?       @map("brand_id") @db.Uuid
-  name        String        @db.VarChar(250)
-  description String?
-  status      ProductStatus @default(draft)
+  name              String        @db.VarChar(250)
+  /// Rule engine: reversible title suffix appended on Trendyol content push; null = none.
+  /// SQL-only: CHECK products_title_suffix_valid (both null or both set; trimmed, non-empty).
+  titleSuffix       String?       @map("title_suffix") @db.VarChar(40)
+  titleSuffixRuleId String?       @map("title_suffix_rule_id") @db.Uuid
+  description       String?
+  status            ProductStatus @default(draft)
   /// Turkish VAT (KDV) rate in percent; null = not set. Prices are VAT-inclusive.
-  vatRate     Decimal?      @map("vat_rate") @db.Decimal(5, 2)
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt   DateTime?     @map("deleted_at") @db.Timestamptz
+  vatRate           Decimal?      @map("vat_rate") @db.Decimal(5, 2)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz
 
-  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company  Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  category Category?        @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
-  brand    Brand?           @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
-  variants ProductVariant[]
-  images   ProductImage[]
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company         Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  category        Category?       @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  brand           Brand?          @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
+  titleSuffixRule RuleEngineRule? @relation(fields: [tenantId, titleSuffixRuleId], references: [tenantId, id], onDelete: Restrict)
+  variants        ProductVariant[]
+  images          ProductImage[]
 
   channelValues ProductChannelAttributeValue[]
   aiSuggestions AiProductSuggestion[]
@@ -1963,17 +1968,21 @@ model AdSpend {
   @@map("ad_spends")
 }
 
-/// AIE-03: a user defined price rule. Parameters never change; a rule is only switched on or off.
-/// SQL-only: CHECKs on channel (not "list"), stock_operator, stock_threshold, percent.
+/// AIE-03: a user defined price rule, or one managed by the rule engine (sourceRuleId set).
+/// SQL-only: CHECKs on channel (not "list"), stock_operator, stock_threshold, percent, stock_basis;
+/// partial unique (tenant_id, company_id, source_rule_id, channel) WHERE source_rule_id IS NOT NULL.
 model AutomationRule {
   id              String    @id @default(uuid()) @db.Uuid
   tenantId        String    @map("tenant_id") @db.Uuid
   companyId       String    @map("company_id") @db.Uuid
+  sourceRuleId    String?   @map("source_rule_id") @db.Uuid
   name            String    @db.VarChar(100)
   channel         String    @db.VarChar(50)
   /// lte | gte
   stockOperator   String    @map("stock_operator") @db.VarChar(3)
   stockThreshold  Int       @map("stock_threshold")
+  /// sellable | atp (SQL CHECK)
+  stockBasis      String    @default("sellable") @map("stock_basis") @db.VarChar(10)
   percent         Decimal   @db.Decimal(5, 2)
   isActive        Boolean   @default(true) @map("is_active")
   createdBy       String    @map("created_by") @db.Uuid
@@ -1983,6 +1992,7 @@ model AutomationRule {
 
   tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   company     Company                @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  sourceRule  RuleEngineRule?        @relation(fields: [tenantId, sourceRuleId], references: [tenantId, id], onDelete: Restrict)
   suggestions AutomationSuggestion[]
 
   @@unique([tenantId, id])
@@ -2077,9 +2087,11 @@ model RuleEngineRule {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company Company?          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  logs    RuleEngineLog[]
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company             Company?         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  logs                RuleEngineLog[]
+  automationRules     AutomationRule[]
+  titleSuffixProducts Product[]
 
   @@unique([tenantId, id])
   @@map("rule_engine_rules")

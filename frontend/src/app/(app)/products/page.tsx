@@ -553,6 +553,19 @@ export default function ProductsPage() {
                           >
                             {p.name}
                           </Link>
+                          {p.titleSuffix && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span
+                                title='Ek Trendyol’a yalnız "içerik gönder" ile gider.'
+                                className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200"
+                              >
+                                Başlık eki: {p.titleSuffix}
+                              </span>
+                              <span className="text-[11px] text-muted-foreground">
+                                {'Ek Trendyol\'a yalnız "içerik gönder" ile gider.'}
+                              </span>
+                            </div>
+                          )}
                           <span className="font-mono text-xs text-muted-foreground">
                             {p.variants[0]?.sku ?? '—'}
                             {p.variants.length > 1 && ' …'}
@@ -626,6 +639,16 @@ export default function ProductsPage() {
                       <span className="font-medium">{p.name}</span>
                       <ProductStatusBadge status={p.status} />
                     </div>
+                    {p.titleSuffix && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200">
+                          Başlık eki: {p.titleSuffix}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {'Ek Trendyol\'a yalnız "içerik gönder" ile gider.'}
+                        </span>
+                      </div>
+                    )}
                     <p className="mt-1 text-sm text-muted-foreground">
                       {p.variants.length} varyant · {listPrice(p)}
                     </p>

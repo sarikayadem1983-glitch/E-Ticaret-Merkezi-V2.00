@@ -98,6 +98,14 @@ export class CompaniesRepository {
     });
   }
 
+  findActiveIds(db: PrismaTx = this.prisma) {
+    return db.company.findMany({
+      where: { isActive: true },
+      select: { id: true },
+      orderBy: [{ legalName: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   create(
     tx: PrismaTx,
     data: Omit<Prisma.CompanyUncheckedCreateInput, 'tenantId'>,
