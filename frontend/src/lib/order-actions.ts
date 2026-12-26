@@ -73,4 +73,6 @@ export async function invoicePdfUrl(o: Order): Promise<string> {
 
 /** Orders an invoice can be issued for (no dead calls to the integrator). */
 export const canIssueInvoice = (o: Order): boolean =>
-  o.currency === 'TRY' && !['cancelled', 'unsupplied', 'invoiced', 'returned'].includes(o.status);
+  o.currency === 'TRY' &&
+  !o.invoiceHoldAt &&
+  !['cancelled', 'unsupplied', 'invoiced', 'returned'].includes(o.status);

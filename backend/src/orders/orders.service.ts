@@ -86,6 +86,8 @@ const ORDER_FIELDS = {
   profitMargin: true,
   exceptionType: true,
   slaDeadline: true,
+  invoiceHoldAt: true,
+  invoiceHoldNote: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OrderSelect;
@@ -1303,6 +1305,7 @@ export class OrdersService {
         companyId: true,
         status: true,
         exceptionType: true,
+        invoiceHoldAt: true,
         channel: true,
         externalOrderNo: true,
         total: true,
@@ -1319,6 +1322,8 @@ export class OrdersService {
       id: r.id,
       companyId: r.companyId,
       exceptionType: r.exceptionType as ExceptionType | null,
+      invoiceHoldAt: r.invoiceHoldAt,
+      invoiced: r.status === 'invoiced',
       unshipped: OrdersService.UNSHIPPED.includes(r.status),
       label: r.externalOrderNo ?? r.id.slice(0, 8),
       facts: {
@@ -1417,6 +1422,97 @@ export class OrdersService {
       );
     });
     return { data: { id: orderId, cleared: true } };
+  }
+
+  /**
+   * Rule engine: atomically places a local invoice hold on an unshipped, uninvoiced order
+   * that is not already held. Conditional updateMany avoids overwriting an existing hold.
+   */
+  async holdInvoiceByRule(
+    orderId: string,
+    note: string,
+    tx?: PrismaTx,
+  ): Promise<boolean> {
+    const client = (tx ?? this.prisma) as PrismaTx;
+    const { count } = await client.order.updateMany({
+      where: {
+        id: orderId,
+        invoiceHoldAt: null,
+        status: {
+          in: OrdersService.UNSHIPPED.filter((s) => s !== 'invoiced'),
+        },
+      },
+      data: {
+        invoiceHoldAt: new Date(),
+        // By code point: a split emoji is not valid text for PostgreSQL.
+        invoiceHoldNote: Array.from(note).slice(0, 500).join(''),
+      },
+    });
+    return count === 1;
+  }
+
+  /** Rule engine: whether the order currently carries a local invoice hold. */
+  async isInvoiceHeld(orderId: string, tx?: PrismaTx): Promise<boolean> {
+    const client = (tx ?? this.prisma) as PrismaTx;
+    const row = await client.order.findFirst({
+      where: { id: orderId },
+      select: { invoiceHoldAt: true },
+    });
+    return row?.invoiceHoldAt != null;
+  }
+
+  /**
+   * Rule engine: releases a local invoice hold on an order. Requires `orders:write` on the
+   * order's company; missing orders or orders without an active hold return 404.
+   */
+  async releaseInvoiceHold(user: AuthUser, orderId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId },
+        select: {
+          id: true,
+          companyId: true,
+          invoiceHoldAt: true,
+          invoiceHoldNote: true,
+        },
+      });
+      if (!order) throw notFound();
+      await this.assertPermission(user, order.companyId, WRITE);
+      if (order.invoiceHoldAt === null) {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak fatura durdurması bulunamadı',
+        });
+      }
+      const { count } = await tx.order.updateMany({
+        where: { id: order.id, invoiceHoldAt: { not: null } },
+        data: { invoiceHoldAt: null, invoiceHoldNote: null },
+      });
+      if (count !== 1) {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak fatura durdurması bulunamadı',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: ENTITY,
+          entityId: order.id,
+          before: {
+            invoiceHoldAt: order.invoiceHoldAt,
+            invoiceHoldNote: order.invoiceHoldNote,
+          },
+          after: {
+            invoiceHoldAt: null,
+            invoiceHoldNote: null,
+          },
+        },
+        tx,
+      );
+    });
+    return { data: { id: orderId, released: true } };
   }
 
   /**

@@ -802,6 +802,16 @@ export class EInvoiceService {
     // FKC-05: a live attempt holds one unit of the month's quota from here on; test sends hold none.
     const period = account?.mode === 'live' ? quotaPeriod(startedAt) : null;
     await this.prisma.$transaction(async (tx) => {
+      if (
+        row.invoiceType !== 'IADE' &&
+        (await this.orders.isInvoiceHeld(row.orderId, tx))
+      ) {
+        throw new ConflictException({
+          code: 'ORDER_INVOICE_HELD',
+          message:
+            'Bu siparişin faturası kural tarafından durduruldu; önce durdurmayı kaldırın',
+        });
+      }
       const { count } = await tx.eInvoice.updateMany({
         where: {
           id,

@@ -213,6 +213,8 @@ describe('OrdersService rule flag & economics behavior', () => {
           id: 'o1',
           companyId: 'c1',
           exceptionType: null,
+          invoiceHoldAt: null,
+          invoiced: false,
           unshipped: true,
           label: 'ORD-1',
           facts: {
@@ -227,6 +229,8 @@ describe('OrdersService rule flag & economics behavior', () => {
           id: 'o2',
           companyId: 'c1',
           exceptionType: 'LOSS_ORDER',
+          invoiceHoldAt: null,
+          invoiced: false,
           unshipped: false,
           label: 'ORD-2',
           facts: {

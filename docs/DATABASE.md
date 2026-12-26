@@ -174,7 +174,7 @@
 - `addresses` — id, customer_id, type, address fields
 
 ### orders (ORD-01; migration `20261114120000_orders_schema`, dev'e uygulandı 2026-11-14)
-- `orders` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle girilen sipariş), external_order_no (100, NULL), status (30), currency `CHAR(3)`, subtotal, discount_total (satıcı indirimi), channel_discount_total (pazaryeri indirimi, ör. Trendyol `totalTyDiscount`), shipping_total, total (`NUMERIC(12,2)`), ordered_at, cargo_provider (100, NULL), tracking_no (100, NULL), tracking_url (500, NULL), created_at, updated_at
+- `orders` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle girilen sipariş), external_order_no (100, NULL), status (30), currency `CHAR(3)`, subtotal, discount_total (satıcı indirimi), channel_discount_total (pazaryeri indirimi, ör. Trendyol `totalTyDiscount`), shipping_total, total (`NUMERIC(12,2)`), ordered_at, cargo_provider (100, NULL), tracking_no (100, NULL), tracking_url (500, NULL), invoice_hold_at (`TIMESTAMPTZ`, NULL), invoice_hold_note (`VARCHAR(500)`, NULL), created_at, updated_at
   - Silme yok: `deleted_at` yok, `tm_app` için DELETE yok. İptal/iade bir durumdur.
   - Pazaryeri sipariş no tenant + kanal içinde tekil: kısmi tekil `(tenant_id, channel, external_order_no) WHERE external_order_no IS NOT NULL`. Aynı sipariş iki kez içeri alınamaz (ek koruma: `channel_external_refs`).
   - FK `(tenant_id, company_id, channel, channel_account_id)` → `channel_accounts(tenant_id, company_id, channel, id)`: hesap siparişin firmasına ve kanalına ait olmak zorunda (bunun için `channel_accounts` üzerinde 4 kolonlu tekil indeks eklendi). Hesap varsa `external_order_no` zorunlu.
@@ -324,3 +324,11 @@ Migration `20261222170000_rule_flag_exception`. Yalnız `orders_exception_type_k
 - `orders.exception_type`: mevcut dört değer (`SLA_CRITICAL`, `LOSS_ORDER`, `MISSING_ADDRESS`, `STOCK_CONFLICT`) yanına `RULE_FLAG` eklendi (`orders_exception_note_length` CHECK en çok 500 karakter olarak korunur).
 - `rule_engine_logs`: append-only (`tm_app` yalnız `SELECT, INSERT`). Gerçek uygulamalar (`is_dry_run = false`) aynı `(rule_id, entity_id)` çiftinin tekrar işaretlenmesini engeller.
 - Geri dönüş: `down.sql` (`orders` tablosunda `exception_type = 'RULE_FLAG'` satırı varsa `RAISE EXCEPTION` ile durur; yoksa eski dört değerli CHECK'i geri koyar). Prova: `verify.sql`, `rehearsal-seed.sql`.
+
+## Kural motoru yerel fatura durdurma (`HOLD_INVOICE`)
+
+Migration `20261226170000_order_invoice_hold`. Yalnız `orders` tablosuna iki nullable kolon ve bir CHECK kısıtı ekler; başka şema veya veri değişikliği yoktur.
+
+- `orders.invoice_hold_at` (`TIMESTAMPTZ`, NULL) ve `orders.invoice_hold_note` (`VARCHAR(500)`, NULL): kural motorunun `HOLD_INVOICE` aksiyonu ile konulan yerel fatura durdurması. CHECK `orders_invoice_hold_valid`: iki kolon birlikte `NULL` ya da birlikte dolu olmalıdır.
+- `rule_engine_logs`: aksiyon bazlı tekrar koruması (`action_taken` öneki `'FLAG_EXCEPTION'` veya `'HOLD_INVOICE'`); kaldırılan durdurma aynı kuralla geri gelmez.
+- Geri dönüş: `down.sql` (`orders` tablosunda `invoice_hold_at IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa `orders_invoice_hold_valid` kısıtını ve iki kolonu kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.

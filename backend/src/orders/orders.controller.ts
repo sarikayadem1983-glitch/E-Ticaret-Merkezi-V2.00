@@ -120,4 +120,15 @@ export class OrdersController {
   clearRuleFlag(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
     return this.orders.clearRuleFlag(user, id);
   }
+
+  /** Rule engine: releases a local invoice hold on the order (unheld orders return 404). */
+  @Post(':id/release-invoice-hold')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  releaseInvoiceHold(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.orders.releaseInvoiceHold(user, id);
+  }
 }

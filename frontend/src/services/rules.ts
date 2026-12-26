@@ -45,6 +45,7 @@ export interface ApplyResult {
   flagged: number;
   alreadyFlagged: number;
   skippedByLog: number;
+  held: number;
   unsupportedActions: number;
 }
 
@@ -127,10 +128,10 @@ export const describeCondition = (c: Condition) =>
   `${FIELD_TEXT[c.field] ?? c.field} ${OP_TEXT[c.operator]} ${String(c.value)}`;
 
 export const isSupportedAction = (a: Pick<Action, 'type'>): boolean =>
-  a.type === 'FLAG_EXCEPTION';
+  a.type === 'FLAG_EXCEPTION' || a.type === 'HOLD_INVOICE';
 
 export function applyResultMessage(r: ApplyResult): string {
-  return `${r.rules} kural, ${r.orders} sipariş: ${r.flagged} işaretlendi, ${r.alreadyFlagged} zaten işaretli, ${r.skippedByLog} atlandı, ${r.unsupportedActions} desteklenmeyen aksiyon.`;
+  return `${r.rules} kural, ${r.orders} sipariş: ${r.flagged} işaretlendi, ${r.held} fatura durduruldu, ${r.alreadyFlagged} zaten işaretli, ${r.skippedByLog} atlandı, ${r.unsupportedActions} desteklenmeyen aksiyon.`;
 }
 
 export function describeAction(a: Action): string {

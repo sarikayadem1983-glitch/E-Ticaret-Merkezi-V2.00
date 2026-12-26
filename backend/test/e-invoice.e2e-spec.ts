@@ -272,6 +272,23 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     expect((await http().get(`/api/v1/orders/${orderId}/invoice-link`).set(bearer(tokenB))).status).toBe(409);
   });
 
+  it('invoice hold: a held order sends nothing and keeps its draft; it can be issued after the release', async () => {
+    const orderId = await newOrder();
+    const id = (await draft(orderId).expect(201)).body.data.id as string;
+    await sql("UPDATE orders SET invoice_hold_at = now(), invoice_hold_note = 'Zararına satış' WHERE id = $1", [orderId]);
+    const before = fake.issued.length;
+    const refused = await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA));
+    expect(refused.status).toBe(409);
+    expect(refused.body.code ?? refused.body.error?.code).toBe('ORDER_INVOICE_HELD');
+    expect(fake.issued.length).toBe(before);
+    const row = (await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA)).expect(200)).body.data;
+    expect(row).toMatchObject({ status: 'draft', issueState: null });
+
+    await http().post(`/api/v1/orders/${orderId}/release-invoice-hold`).set(bearer(tokenA)).expect(200);
+    await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(200);
+    expect(fake.issued.length).toBe(before + 1);
+  });
+
   it('concurrent issue: exactly one request sends; result written once', async () => {
     const orderId = await newOrder();
     const id = (await draft(orderId).expect(201)).body.data.id as string;

@@ -516,7 +516,7 @@ Yetki: `orders:read` (Owner, Admin, Operasyon, Muhasebe, Görüntüleyici), `ord
 
 Sorgu: `page`, `per_page` (≤ 100), `company_id`, `status`, `channel`, `search` (pazaryeri sipariş no, başından eşleşir). Yanıt `{ data: [order], meta: { page, per_page, total } }`; en yeni sipariş önce; kalemler listede dönmez.
 
-`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, cargoProvider, trackingNo, trackingUrl, createdAt, updatedAt }`. Kargo alanları (SHP-02) pazaryeri atayana kadar `null`; `trackingUrl` yalnızca `https://`.
+`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, cargoProvider, trackingNo, trackingUrl, invoiceHoldAt, invoiceHoldNote, createdAt, updatedAt }`. Kargo alanları (SHP-02) pazaryeri atayana kadar `null`; `trackingUrl` yalnızca `https://`. `invoiceHoldAt` / `invoiceHoldNote` kural motoru tarafından yerel fatura durdurması konulduğunda dolar (birlikte `null` veya birlikte dolu).
 
 #### GET /api/v1/orders/:id
 
@@ -811,16 +811,16 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 
 Trendyol, Hepsiburada, n11 ve Amazon stok gönderimlerinde ve Trendyol yeni ürün oluşturmada miktar = eldeki − ayrılmış − güvenlik stoğu (`product_variants.safety_stock`, varsayılan 2), en az 0. Eldeki miktarı güvenlik stoğu kadar veya daha az olan ürün pazaryerine 0 gider. Stok satırı olmayan varyant gönderilmez. Gönderim yine kullanıcı başlatınca çalışır; otomatik gönderim yoktur. Depo ekranı ve otomasyon kuralları satılabilir stoğu (eldeki − ayrılmış) kullanmaya devam eder.
 
-## Kural motoru: elle uygulama ve istisna işareti kaldırma
+## Kural motoru: elle uygulama, istisna işareti ve fatura durdurma
 
-Otomatik veya zamanlanmış çalıştırma yoktur. Yalnız etkin (`isActive = true`) ve silinmemiş kuralların `FLAG_EXCEPTION` aksiyonu yerel siparişe uygulanır; `HOLD_INVOICE`, `SET_CARRIER`, `RAISE_PRICE_PERCENT` ve `ADD_TITLE_SUFFIX` uygulanmaz ve `unsupportedActions` sayacına yazılır. Sipariş durumu (`status`), stok, fiyat, tutar, e-fatura, kargo veya pazaryeri değişmez.
+Otomatik veya zamanlanmış çalıştırma yoktur. Yalnız etkin (`isActive = true`) ve silinmemiş kuralların `FLAG_EXCEPTION` ve `HOLD_INVOICE` aksiyonları yerel siparişe uygulanır; `SET_CARRIER`, `RAISE_PRICE_PERCENT` ve `ADD_TITLE_SUFFIX` uygulanmaz ve `unsupportedActions` sayacına yazılır. `HOLD_INVOICE` yalnızca yerel fatura durdurması (`invoiceHoldAt`, `invoiceHoldNote`) koyar; sipariş durumu (`status`), stok, fiyat, tutar, kesilmiş faturalar, kargo veya pazaryeri değişmez.
 
 ### POST /api/v1/rules/apply
 
-Açıklama: Etkin ve silinmemiş kuralları son 100 gönderilmemiş siparişe (üyenin `orders:write` kapsamındaki firmalar) elle uygular (`RuleEngineController`, `@Controller('rules')`, `POST /api/v1/rules/simulate` ile aynı önek). `companyId` dolu kural yalnız o firmanın siparişine uygulanır (aynı süzgeç `POST /api/v1/rules/simulate` için de geçerlidir). Bir siparişte en öncelikli (en küçük `priority`) eşleşen kuralın notu yazılır (en çok 500 karakter; not yoksa kural adı). Mevcut istisnalar ezilmez; aynı `(ruleId, orderId)` çifti için daha önce gerçek (`isDryRun = false`) `rule_engine_logs` satırı varsa tekrar işaretlenmez (kullanıcının kaldırdığı işaret geri gelmez; işaret konurken eşleşen bütün kurallar günlüğe yazılır, o sırada eşleşmeyen, kapalı olan veya sonradan eklenen bir kural siparişi yeniden işaretleyebilir). `flagged`, `alreadyFlagged` (istisnası olan veya bu sırada değişen/kargolanan) ve `skippedByLog` sipariş sayar; `unsupportedActions` aksiyon sayar. İşaret (`exceptionType = 'RULE_FLAG'`), `rule_engine_logs` satırı ve `audit_logs` (`module: "rule-engine"`, `action: "UPDATE"`, `entityType: "Order"`) tek işlemde yazılır.
+Açıklama: Etkin ve silinmemiş kuralları son 100 gönderilmemiş siparişe (üyenin `orders:write` kapsamındaki firmalar) elle uygular (`RuleEngineController`, `@Controller('rules')`, `POST /api/v1/rules/simulate` ile aynı önek). `companyId` dolu kural yalnız o firmanın siparişine uygulanır (aynı süzgeç `POST /api/v1/rules/simulate` için de geçerlidir). `FLAG_EXCEPTION` ve `HOLD_INVOICE` birbirinden bağımsız çalışır: siparişte başka istisna veya `FLAG_EXCEPTION` günlüğü olsa bile `HOLD_INVOICE` uygulanır. `FLAG_EXCEPTION` için en öncelikli (en küçük `priority`) eşleşen kuralın notu yazılır (en çok 500 karakter; not yoksa kural adı); mevcut istisnalar ezilmez. `HOLD_INVOICE` yalnız gönderilmemiş, durumu `invoiced` olmayan ve henüz durdurulmamış siparişlere uygulanır; not en öncelikli eşleşen kuralın adıdır (en çok 500 karakter). Tekrar koruması aksiyon bazlıdır: `FLAG_EXCEPTION` yalnız `action_taken` değeri `'FLAG_EXCEPTION'` ile başlayan gerçek (`isDryRun = false`) `rule_engine_logs` kayıtlarına, `HOLD_INVOICE` yalnız `'HOLD_INVOICE'` ile başlayanlara bakar; kullanıcının kaldırdığı işaret veya fatura durdurması aynı kuralla geri gelmez (o sırada eşleşmeyen, kapalı olan veya sonradan eklenen bir kural yine uygulayabilir). `flagged`, `alreadyFlagged`, `skippedByLog` (istisna işareti için) ve `held` (faturası durdurulanlar için) sipariş sayar; `unsupportedActions` aksiyon sayar. Her sipariş için işaret veya durdurma, eşleşen kuralların `rule_engine_logs` kayıtları ve `audit_logs` (`module: "rule-engine"`, `action: "UPDATE"`, `entityType: "Order"`) tek işlemde yazılır.
 Yetki: Bearer token + tenant düzeyinde `orders:write` (firma düzeyi üyeler `403 FORBIDDEN`).
 İstek: Gövde yok.
-Yanıt: `200` `{ "data": { "rules": 1, "orders": 12, "flagged": 2, "alreadyFlagged": 1, "skippedByLog": 3, "unsupportedActions": 1 } }`
+Yanıt: `200` `{ "data": { "rules": 1, "orders": 12, "flagged": 2, "alreadyFlagged": 1, "skippedByLog": 3, "held": 1, "unsupportedActions": 1 } }`
 Hatalar: `401`, `403 FORBIDDEN`
 BFF: `POST /api/bff/rules/apply`
 
@@ -832,6 +832,19 @@ Yetki: Bearer token + siparişin firmasında `orders:write` (firmada rol yok vey
 Yanıt: `200` `{ "data": { "id": "<uuid>", "cleared": true } }`
 Hatalar: `401`, `403`, `404 NOT_FOUND` (sipariş yok, erişim yok veya `exceptionType !== 'RULE_FLAG'`)
 BFF: `POST /api/bff/orders/:id/clear-rule-flag`
+
+### POST /api/v1/orders/:id/release-invoice-hold
+
+Açıklama: Sipariş üzerindeki yerel fatura durdurmasını kaldırır (`invoiceHoldAt = null`, `invoiceHoldNote = null`) ve aynı işlemde `audit_logs` (`module: "orders"`, `action: "UPDATE"`, `entityType: "Order"`, önce/sonra) kaydı yazar. Kaldırılan durdurma aynı kural tarafından tekrar uygulanmaz.
+Yetki: Bearer token + siparişin firmasında `orders:write` (firmada rol yok veya başka tenant `404`, yazma izni yok `403`).
+İstek: Gövde yok.
+Yanıt: `200` `{ "data": { "id": "<uuid>", "released": true } }`
+Hatalar: `401`, `403`, `404 NOT_FOUND` (sipariş yok, erişim yok veya aktif fatura durdurması yok)
+BFF: `POST /api/bff/orders/:id/release-invoice-hold`
+
+### Fatura kesmede durdurma engeli (`ORDER_INVOICE_HELD`)
+
+`POST /api/v1/e-invoices/:id/issue` çağrısında `invoiceType !== 'IADE'` olan bir fatura için siparişin yerel fatura durdurması aktifse, fatura `sending` durumuna alınmadan önce işlem içinde `409 Conflict` `{ "code": "ORDER_INVOICE_HELD", "message": "Bu siparişin faturası kural tarafından durduruldu; önce durdurmayı kaldırın" }` döner. Entegratöre istek gitmez, aylık kota ayrılmaz, fatura `draft` kalır. İade faturaları (`invoiceType = 'IADE'`) bu engelden etkilenmez.
 
 ## Fatura muhasebe dökümü (EFT-05)
 

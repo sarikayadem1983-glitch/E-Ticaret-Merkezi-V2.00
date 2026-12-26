@@ -198,6 +198,9 @@ export interface Order {
     | 'RULE_FLAG'
     | null;
   slaDeadline: string | null;
+  /** Rule engine: local invoice hold; blocks issuing a sales invoice until released. */
+  invoiceHoldAt: string | null;
+  invoiceHoldNote: string | null;
   createdAt: string;
   updatedAt: string;
 }
