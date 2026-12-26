@@ -114,6 +114,8 @@ export async function purgeTenants(slugs: string[]): Promise<void> {
         'variant_prices',
         'product_variants',
         'products',
+        'rule_engine_logs',
+        'rule_engine_rules',
         'attribute_values',
         'attributes',
         'categories',

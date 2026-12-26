@@ -321,6 +321,18 @@ describe('AIE-03 rule based price automations (e2e)', () => {
     expect(await channelPrice(it_)).toBeNull();
   });
 
+  it('leaves a variant to the first active rule, not to a switched-off one', async () => {
+    const it_ = await item(2);
+    const first = await rule({ stockThreshold: 2 });
+    const second = await rule({ stockThreshold: 2, percent: '20' });
+    await evaluate(first);
+    expect((await evaluate(second)).skipped.duplicate).toBeGreaterThanOrEqual(1);
+    await off(first);
+    await evaluate(second);
+    expect((await suggestionFor(second, it_.variantId)).proposedAmount).toBe('120.00');
+    await off(second);
+  });
+
   it('keeps one pending suggestion per variant when evaluations race', async () => {
     const it_ = await item(4);
     const ruleId = await rule({ stockThreshold: 4 });

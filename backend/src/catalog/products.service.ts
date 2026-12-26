@@ -732,8 +732,9 @@ export class ProductsService {
   }
 
   /**
-   * INT-TY-01b: name, description and active variant ids of the given active
-   * products of a company (for a content push to a marketplace). No user check.
+   * INT-TY-01b: name, reversible titleSuffix, description and active variant ids
+   * of the given active products of a company (for a content push to a marketplace).
+   * No user check.
    */
   async contentFor(
     companyId: string,
@@ -742,6 +743,7 @@ export class ProductsService {
     {
       id: string;
       name: string;
+      titleSuffix: string | null;
       description: string | null;
       variantIds: string[];
     }[]
@@ -752,6 +754,7 @@ export class ProductsService {
       select: {
         id: true,
         name: true,
+        titleSuffix: true,
         description: true,
         variants: {
           where: { deletedAt: null },
@@ -763,9 +766,217 @@ export class ProductsService {
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
+      titleSuffix: r.titleSuffix,
       description: r.description,
       variantIds: r.variants.map((v) => v.id),
     }));
+  }
+
+  /**
+   * Rule engine (ADD_TITLE_SUFFIX): sellable (non-deleted, non-archived) products
+   * of one company with their active variant ids. No user check.
+   */
+  async productVariantsForRules(
+    companyId: string,
+  ): Promise<{ id: string; variantIds: string[] }[]> {
+    const rows = await this.repository.prisma.product.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        status: { not: 'archived' },
+      },
+      select: {
+        id: true,
+        variants: {
+          where: { deletedAt: null },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      variantIds: r.variants.map((v) => v.id),
+    }));
+  }
+
+  /**
+   * Rule engine (ADD_TITLE_SUFFIX): adds `suffix` to evaluated matching products
+   * whose title_suffix is currently NULL (never overwrites another rule's suffix),
+   * and removes the suffix from evaluated non-matching products only when it was
+   * placed by the same `ruleId`. Never modifies `products.name`. Products absent
+   * from `evaluatedProductIds` (e.g. no stocked variant) are left untouched.
+   * Conditional updates and before/after audit rows run in one transaction.
+   */
+  async syncTitleSuffix(input: {
+    ruleId: string;
+    companyId: string;
+    suffix: string;
+    productIds: string[];
+    evaluatedProductIds: string[];
+    actorUserId: string;
+  }): Promise<{ added: number; removed: number }> {
+    const suffix = input.suffix.trim();
+    const len = Array.from(suffix).length;
+    if (len < 1 || len > 40) return { added: 0, removed: 0 };
+
+    const matching = new Set(input.productIds);
+    const evaluated = [...new Set(input.evaluatedProductIds)];
+    const toAddIds = [...matching];
+    const toRemoveIds = evaluated.filter((id) => !matching.has(id));
+    if (toAddIds.length === 0 && toRemoveIds.length === 0) {
+      return { added: 0, removed: 0 };
+    }
+
+    return catalogWrite(this.repository.prisma, async (tx) => {
+      let added = 0;
+      let removed = 0;
+
+      if (toAddIds.length > 0) {
+        const candidates = await tx.product.findMany({
+          where: {
+            id: { in: toAddIds },
+            companyId: input.companyId,
+            deletedAt: null,
+            titleSuffix: null,
+            titleSuffixRuleId: null,
+          },
+          select: { id: true },
+        });
+        for (const row of candidates) {
+          const res = await tx.product.updateMany({
+            where: {
+              id: row.id,
+              companyId: input.companyId,
+              deletedAt: null,
+              titleSuffix: null,
+              titleSuffixRuleId: null,
+            },
+            data: {
+              titleSuffix: suffix,
+              titleSuffixRuleId: input.ruleId,
+            },
+          });
+          if (res.count === 1) {
+            added += 1;
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: PRODUCT,
+                entityId: row.id,
+                before: { titleSuffix: null, titleSuffixRuleId: null },
+                after: { titleSuffix: suffix, titleSuffixRuleId: input.ruleId },
+                actorUserId: input.actorUserId,
+              },
+              tx,
+            );
+          }
+        }
+      }
+
+      if (toRemoveIds.length > 0) {
+        const candidates = await tx.product.findMany({
+          where: {
+            id: { in: toRemoveIds },
+            companyId: input.companyId,
+            deletedAt: null,
+            titleSuffixRuleId: input.ruleId,
+            titleSuffix: { not: null },
+          },
+          select: { id: true, titleSuffix: true },
+        });
+        for (const row of candidates) {
+          const res = await tx.product.updateMany({
+            where: {
+              id: row.id,
+              companyId: input.companyId,
+              deletedAt: null,
+              titleSuffixRuleId: input.ruleId,
+            },
+            data: {
+              titleSuffix: null,
+              titleSuffixRuleId: null,
+            },
+          });
+          if (res.count === 1) {
+            removed += 1;
+            await this.audit.record(
+              {
+                action: 'UPDATE',
+                module: MODULE,
+                entityType: PRODUCT,
+                entityId: row.id,
+                before: {
+                  titleSuffix: row.titleSuffix,
+                  titleSuffixRuleId: input.ruleId,
+                },
+                after: { titleSuffix: null, titleSuffixRuleId: null },
+                actorUserId: input.actorUserId,
+              },
+              tx,
+            );
+          }
+        }
+      }
+
+      return { added, removed };
+    });
+  }
+
+  /** Rule engine: rules that currently have a title suffix on some product. */
+  async titleSuffixRuleIds(): Promise<string[]> {
+    const rows = await this.repository.prisma.product.findMany({
+      where: { titleSuffixRuleId: { not: null } },
+      select: { titleSuffixRuleId: true },
+      distinct: ['titleSuffixRuleId'],
+    });
+    return rows.flatMap((r) =>
+      r.titleSuffixRuleId ? [r.titleSuffixRuleId] : [],
+    );
+  }
+
+  /**
+   * Rule engine: removes all title suffixes placed by `ruleId` when the rule is
+   * deactivated or soft-deleted. Conditional updates and audit rows run in one transaction.
+   */
+  async clearTitleSuffixForRule(
+    ruleId: string,
+    actorUserId: string,
+  ): Promise<number> {
+    return catalogWrite(this.repository.prisma, async (tx) => {
+      const rows = await tx.product.findMany({
+        where: { titleSuffixRuleId: ruleId },
+        select: { id: true, titleSuffix: true },
+      });
+      let removed = 0;
+      for (const row of rows) {
+        const res = await tx.product.updateMany({
+          where: { id: row.id, titleSuffixRuleId: ruleId },
+          data: { titleSuffix: null, titleSuffixRuleId: null },
+        });
+        if (res.count === 1) {
+          removed += 1;
+          await this.audit.record(
+            {
+              action: 'UPDATE',
+              module: MODULE,
+              entityType: PRODUCT,
+              entityId: row.id,
+              before: {
+                titleSuffix: row.titleSuffix,
+                titleSuffixRuleId: ruleId,
+              },
+              after: { titleSuffix: null, titleSuffixRuleId: null },
+              actorUserId,
+            },
+            tx,
+          );
+        }
+      }
+      return removed;
+    });
   }
 
   /**

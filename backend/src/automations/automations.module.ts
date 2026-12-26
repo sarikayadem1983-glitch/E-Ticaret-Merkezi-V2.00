@@ -11,5 +11,6 @@ import { AutomationsService } from './automations.service.js';
   imports: [AccessModule, CatalogModule, CompaniesModule, InventoryModule],
   controllers: [AutomationsController],
   providers: [AutomationsService],
+  exports: [AutomationsService],
 })
 export class AutomationsModule {}

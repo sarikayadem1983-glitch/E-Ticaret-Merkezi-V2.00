@@ -90,6 +90,8 @@ export interface Product {
   categoryId: string | null;
   brandId: string | null;
   name: string;
+  /** Rule engine: reversible title suffix sent to Trendyol only via content push. */
+  titleSuffix?: string | null;
   description: string | null;
   status: ProductStatus;
   vatRate: string | null;

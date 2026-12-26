@@ -68,7 +68,23 @@ export default function ProductPage() {
       </Link>
       <PageHeader
         title={p.name}
-        description={<ProductStatusBadge status={p.status} />}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <ProductStatusBadge status={p.status} />
+            {p.titleSuffix && (
+              <>
+                <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                  Başlık eki: {p.titleSuffix}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {Array.from(`${p.name} ${p.titleSuffix}`).length > 100
+                    ? 'Ad ve ek 100 karakteri aşıyor; Trendyol’a eksiz gider.'
+                    : 'Ek Trendyol’a yalnız "içerik gönder" ile gider.'}
+                </span>
+              </>
+            )}
+          </span>
+        }
         actions={
           !readOnly && (
             <div className="flex flex-wrap gap-2">

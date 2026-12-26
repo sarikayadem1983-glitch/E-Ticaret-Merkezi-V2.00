@@ -7,15 +7,22 @@ import {
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
+import { AutomationsService } from '../automations/automations.service.js';
+import { ProductsService } from '../catalog/products.service.js';
+import { CompaniesService } from '../companies/companies.service.js';
 import {
   InjectPrisma,
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
 import { EInvoiceService } from '../e-invoice/e-invoice.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import {
+  catalogStockLimit,
   evaluate,
+  parseRaisePercent,
+  parseTitleSuffix,
   simulate,
   validateRuleShape,
   type Action,
@@ -29,14 +36,20 @@ import type { CreateRuleEngineRuleDto } from './rule-engine.dto.js';
 export const READ = 'orders:read';
 /** Rules change how orders are held and routed, so only a tenant-level order writer edits them. */
 export const WRITE = 'orders:write';
+const CATALOG_WRITE = 'products:write';
+const STOCK_PAGE = 500;
 
 const MODULE = 'rule-engine';
 const ENTITY = 'RuleEngineRule';
 const EXCEPTION_NOTE_MAX = 500;
 const ACTION_TAKEN_MAX = 200;
-const SUPPORTED_ACTIONS = new Set<Action['type']>([
+const ORDER_SUPPORTED_ACTIONS = new Set<Action['type']>([
   'FLAG_EXCEPTION',
   'HOLD_INVOICE',
+]);
+const CATALOG_ACTIONS = new Set<Action['type']>([
+  'RAISE_PRICE_PERCENT',
+  'ADD_TITLE_SUFFIX',
 ]);
 
 /** Cuts by code point: a split emoji is not valid text for PostgreSQL. */
@@ -136,6 +149,10 @@ export class RuleEngineService {
     private readonly audit: AuditService,
     private readonly orders: OrdersService,
     private readonly invoices: EInvoiceService,
+    private readonly automations: AutomationsService,
+    private readonly products: ProductsService,
+    private readonly inventory: InventoryService,
+    private readonly companies: CompaniesService,
   ) {}
 
   private async assertWriter(user: AuthUser) {
@@ -238,6 +255,10 @@ export class RuleEngineService {
       );
       return updated;
     });
+    if (!row.isActive) {
+      await this.automations.deactivateBySourceRule(id, user.sub);
+      await this.products.clearTitleSuffixForRule(id, user.sub);
+    }
     return { data: view(row) };
   }
 
@@ -269,6 +290,8 @@ export class RuleEngineService {
         tx,
       );
     });
+    await this.automations.deactivateBySourceRule(id, user.sub);
+    await this.products.clearTitleSuffixForRule(id, user.sub);
   }
 
   /** Dry run over the member's latest 20 orders. Reads only: no rule, order or log is written. */
@@ -312,27 +335,28 @@ export class RuleEngineService {
   }
 
   /**
-   * Manually applies active rules' FLAG_EXCEPTION and HOLD_INVOICE actions to the latest 100 unshipped orders.
-   * Never mutates order status, stock, prices, totals, issued invoices, carriers, or marketplaces;
-   * HOLD_INVOICE only sets a local hold that blocks future sales-invoice issuance until released.
-   * FLAG_EXCEPTION and HOLD_INVOICE run independently and deduplicate per action via rule_engine_logs:
-   * a cleared flag or released hold is never re-applied by the same rule, while a new or previously
-   * inactive/unmatched rule still can. Unsupported actions (SET_CARRIER, RAISE_PRICE_PERCENT,
-   * ADD_TITLE_SUFFIX) are counted in `unsupportedActions` and not executed. The other counters count
-   * orders, each at most once (`flagged`, `alreadyFlagged`, `skippedByLog` for flags; `held` for holds).
+   * Manually applies active rules to the latest 100 unshipped orders (FLAG_EXCEPTION,
+   * HOLD_INVOICE) and to catalog stock (RAISE_PRICE_PERCENT as pending automation
+   * suggestions, ADD_TITLE_SUFFIX as reversible products.title_suffix).
+   * Never mutates order status, stock, prices, product names, totals, issued invoices,
+   * carriers, or marketplaces; HOLD_INVOICE only sets a local hold that blocks future
+   * sales-invoice issuance until released.
+   * FLAG_EXCEPTION and HOLD_INVOICE run independently and deduplicate per action via
+   * rule_engine_logs. Catalog actions run only for single-condition `atp_stock < / <= N`
+   * (int >= 1) rules with valid values; other catalog rule shapes or invalid params are
+   * counted once per rule in `unsupportedActions` (not per order). SET_CARRIER remains
+   * unsupported and is counted per order hit. Requires tenant `products:write` before any
+   * write when an active catalog action will run.
    */
   async apply(user: AuthUser) {
     await this.assertWriter(user);
     await this.ensureStarterRules();
     const tenantId = TenantContext.requireTenantId();
-    const [rows, recent] = await Promise.all([
-      this.prisma.ruleEngineRule.findMany({
-        where: { deletedAt: null, isActive: true },
-        orderBy: [{ priority: 'asc' }, { name: 'asc' }],
-        take: 200,
-      }),
-      this.orders.recentForRules(user, 100, WRITE, { unshippedOnly: true }),
-    ]);
+    const rows = await this.prisma.ruleEngineRule.findMany({
+      where: { deletedAt: null, isActive: true },
+      orderBy: [{ priority: 'asc' }, { name: 'asc' }],
+      take: 200,
+    });
     const rules: EngineRule[] = rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -343,6 +367,79 @@ export class RuleEngineService {
       conditions: r.conditionsJson as unknown as Condition[],
       actions: r.actionsJson as unknown as Action[],
     }));
+
+    type CatalogPlan =
+      | {
+          kind: 'price';
+          rule: EngineRule;
+          threshold: number;
+          percent: string;
+        }
+      | {
+          kind: 'suffix';
+          rule: EngineRule;
+          threshold: number;
+          suffix: string;
+        };
+
+    const catalogPlans: CatalogPlan[] = [];
+    let unsupportedActions = 0;
+
+    for (const rule of rules) {
+      const catalogActions = rule.actions.filter((a) =>
+        CATALOG_ACTIONS.has(a.type),
+      );
+      if (catalogActions.length === 0) continue;
+      const limit = catalogStockLimit(rule);
+      if (limit === null) {
+        unsupportedActions += catalogActions.length;
+        continue;
+      }
+      for (const action of catalogActions) {
+        if (action.type === 'RAISE_PRICE_PERCENT') {
+          const percent = parseRaisePercent(action.value);
+          if (percent === null) {
+            unsupportedActions += 1;
+            continue;
+          }
+          catalogPlans.push({
+            kind: 'price',
+            rule,
+            threshold: limit,
+            percent,
+          });
+        } else if (action.type === 'ADD_TITLE_SUFFIX') {
+          const suffix = parseTitleSuffix(action.value);
+          if (suffix === null) {
+            unsupportedActions += 1;
+            continue;
+          }
+          catalogPlans.push({
+            kind: 'suffix',
+            rule,
+            threshold: limit,
+            suffix,
+          });
+        }
+      }
+    }
+
+    // Check products:write before anything is written (orders or catalog).
+    if (catalogPlans.length > 0) {
+      if (!(await this.access.hasTenantPermission(user.sub, CATALOG_WRITE))) {
+        throw new ForbiddenException({
+          code: 'FORBIDDEN',
+          message: 'Katalog kurallarını uygulamak için ürün yazma yetkiniz yok',
+        });
+      }
+    }
+
+    // Leftovers of rules whose own cleanup failed when they were switched off or deleted.
+    await this.cleanInactiveSources(user);
+
+    const recent = await this.orders.recentForRules(user, 100, WRITE, {
+      unshippedOnly: true,
+    });
     const orders = recent.filter((o) => o.unshipped);
 
     const existingLogs =
@@ -372,13 +469,14 @@ export class RuleEngineService {
     let alreadyFlagged = 0;
     let skippedByLog = 0;
     let held = 0;
-    let unsupportedActions = 0;
 
     for (const o of orders) {
       const hits = evaluate(rules, o.facts as Facts, undefined, o.companyId);
       for (const hit of hits) {
         unsupportedActions += hit.actions.filter(
-          (a) => !SUPPORTED_ACTIONS.has(a.type),
+          (a) =>
+            !ORDER_SUPPORTED_ACTIONS.has(a.type) &&
+            !CATALOG_ACTIONS.has(a.type),
         ).length;
       }
 
@@ -421,6 +519,92 @@ export class RuleEngineService {
       }
     }
 
+    let priceSuggestions = 0;
+    let titleSuffixAdded = 0;
+    let titleSuffixRemoved = 0;
+
+    if (catalogPlans.length > 0) {
+      const activeCompanyIds = await this.companies.activeIds();
+      const activeCompanySet = new Set(activeCompanyIds);
+      const warehouseCache = new Map<string, boolean>();
+      const hasWarehouse = async (companyId: string): Promise<boolean> => {
+        const cached = warehouseCache.get(companyId);
+        if (cached !== undefined) return cached;
+        const tracked =
+          (await this.inventory.publishableTotals(companyId, [])) !== null;
+        warehouseCache.set(companyId, tracked);
+        return tracked;
+      };
+
+      try {
+        for (const plan of catalogPlans) {
+          const targetCompanies = plan.rule.companyId
+            ? activeCompanySet.has(plan.rule.companyId)
+              ? [plan.rule.companyId]
+              : []
+            : activeCompanyIds;
+
+          if (plan.kind === 'price') {
+            for (const companyId of targetCompanies) {
+              if (!(await hasWarehouse(companyId))) continue;
+              const res = await this.automations.suggestFromRule(user, {
+                sourceRuleId: plan.rule.id,
+                companyId,
+                name: plan.rule.name,
+                threshold: plan.threshold,
+                percent: plan.percent,
+              });
+              priceSuggestions += res.created;
+            }
+          } else {
+            for (const companyId of targetCompanies) {
+              if (!(await hasWarehouse(companyId))) continue;
+              const companyProducts =
+                await this.products.productVariantsForRules(companyId);
+              if (companyProducts.length === 0) continue;
+              const allVariantIds = companyProducts.flatMap(
+                (p) => p.variantIds,
+              );
+              const stock = await this.companyPublishableTotals(
+                companyId,
+                allVariantIds,
+              );
+              if (stock === null) continue;
+              const evaluatedProductIds: string[] = [];
+              const productIds: string[] = [];
+              for (const p of companyProducts) {
+                // A variant without a stock row is unknown, not 0: such a product may lose
+                // the suffix once its known stock is high enough, but never gains it.
+                const withStock = p.variantIds.filter((vid) => stock.has(vid));
+                if (withStock.length === 0) continue;
+                const totalAtp = withStock.reduce(
+                  (sum, vid) => sum + (stock.get(vid) ?? 0),
+                  0,
+                );
+                const low = totalAtp <= plan.threshold;
+                if (low && withStock.length < p.variantIds.length) continue;
+                evaluatedProductIds.push(p.id);
+                if (low) productIds.push(p.id);
+              }
+              const res = await this.products.syncTitleSuffix({
+                ruleId: plan.rule.id,
+                companyId,
+                suffix: plan.suffix,
+                productIds,
+                evaluatedProductIds,
+                actorUserId: user.sub,
+              });
+              titleSuffixAdded += res.added;
+              titleSuffixRemoved += res.removed;
+            }
+          }
+        }
+      } finally {
+        // A rule switched off while this ran was cleaned up before these writes; also after an error.
+        await this.cleanInactiveSources(user);
+      }
+    }
+
     return {
       data: {
         rules: rules.length,
@@ -429,9 +613,54 @@ export class RuleEngineService {
         alreadyFlagged,
         skippedByLog,
         held,
+        priceSuggestions,
+        titleSuffixAdded,
+        titleSuffixRemoved,
         unsupportedActions,
       },
     };
+  }
+
+  /** Switches off linked automations and removes title suffixes of rules that are no longer active. */
+  private async cleanInactiveSources(user: AuthUser) {
+    const [automations, products] = await Promise.all([
+      this.automations.liveSourceRuleIds(),
+      this.products.titleSuffixRuleIds(),
+    ]);
+    const ids = [...new Set([...automations, ...products])];
+    if (ids.length === 0) return;
+    const active = new Set(
+      (
+        await this.prisma.ruleEngineRule.findMany({
+          where: { id: { in: ids }, deletedAt: null, isActive: true },
+          select: { id: true },
+        })
+      ).map((r) => r.id),
+    );
+    for (const id of ids.filter((x) => !active.has(x))) {
+      await this.automations.deactivateBySourceRule(id, user.sub);
+      await this.products.clearTitleSuffixForRule(id, user.sub);
+    }
+  }
+
+  /** Publishable (ATP) totals for a company's variants in chunks; null when the company keeps no stock. */
+  private async companyPublishableTotals(
+    companyId: string,
+    variantIds: string[],
+  ): Promise<Map<string, number> | null> {
+    if (variantIds.length === 0) {
+      return this.inventory.publishableTotals(companyId, []);
+    }
+    const merged = new Map<string, number>();
+    for (let i = 0; i < variantIds.length; i += STOCK_PAGE) {
+      const part = await this.inventory.publishableTotals(
+        companyId,
+        variantIds.slice(i, i + STOCK_PAGE),
+      );
+      if (part === null) return null;
+      for (const [k, v] of part) merged.set(k, v);
+    }
+    return merged;
   }
 
   /** Flag, rule logs and audit record of one order, in one transaction. */

@@ -52,8 +52,9 @@ const norm = (s: string | null) => (s ?? '').trim();
  * - the first variant linked to a Trendyol barcode (INT-TY-01a) finds the
  *   content; a product without one, or without approved content, is skipped;
  * - only fields that differ from Trendyol are sent; an empty description is
- *   never sent (it would clear Trendyol's); a name above 100 characters is
- *   skipped (counted in `tooLong`).
+ *   never sent (it would clear Trendyol's); when `titleSuffix` is set, the pushed
+ *   title is `name + ' ' + titleSuffix` (removing the suffix pushes `name` back);
+ *   a suffix that would exceed 100 characters is left out, a name above 100 is skipped (counted in `tooLong`).
  * Brand, category, attributes and images are not changed. Runs once (no
  * retry after the write); polling problems leave the outcome pending.
  */
@@ -98,7 +99,16 @@ export class TrendyolContentPush implements OnModuleInit {
       const barcode = row.variantIds
         .map((v) => barcodes.get(v))
         .find((b) => b !== undefined);
-      const title = norm(row.name);
+      const baseTitle = norm(row.name);
+      const suffix = norm(row.titleSuffix ?? null);
+      const title =
+        baseTitle === ''
+          ? ''
+          : // A suffix that does not fit is left out; the rest is still sent.
+            suffix === '' ||
+              Array.from(`${baseTitle} ${suffix}`).length > MAX_TITLE
+            ? baseTitle
+            : `${baseTitle} ${suffix}`;
       const description = norm(row.description);
       if (!barcode || title === '') {
         stats.skipped += 1;

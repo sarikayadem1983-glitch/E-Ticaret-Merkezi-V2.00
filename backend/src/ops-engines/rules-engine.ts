@@ -82,6 +82,50 @@ export interface RuleHit {
   actions: Action[];
 }
 
+/**
+ * Inclusive ATP stock upper bound for catalog actions (RAISE_PRICE_PERCENT, ADD_TITLE_SUFFIX).
+ * Only single-condition rules `{ field: 'atp_stock', operator: '<' | '<=', value: int >= 1 }`
+ * are supported: `< N` maps to `N - 1`, `<= N` maps to `N`. Any other shape returns null.
+ */
+export function catalogStockLimit(
+  rule: Pick<EngineRule, 'conditions'>,
+): number | null {
+  if (rule.conditions.length !== 1) return null;
+  const [c] = rule.conditions;
+  if (
+    !c ||
+    c.field !== 'atp_stock' ||
+    (c.operator !== '<' && c.operator !== '<=') ||
+    typeof c.value !== 'number' ||
+    !Number.isInteger(c.value) ||
+    c.value < 1 ||
+    c.value > 2_147_483_647
+  ) {
+    return null;
+  }
+  return c.operator === '<' ? c.value - 1 : c.value;
+}
+
+/** Parses RAISE_PRICE_PERCENT value: 0 < p <= 100 with at most 2 decimals; null when invalid. */
+export function parseRaisePercent(raw: unknown): string | null {
+  if (typeof raw !== 'number' && typeof raw !== 'string') return null;
+  if (typeof raw === 'number' && !Number.isFinite(raw)) return null;
+  const s = typeof raw === 'number' ? String(raw) : raw.trim();
+  if (!/^(100(\.0{1,2})?|([1-9]?\d)(\.\d{1,2})?)$/.test(s)) return null;
+  const n = Number(s);
+  if (n <= 0 || n > 100) return null;
+  return s;
+}
+
+/** Parses ADD_TITLE_SUFFIX value: trimmed 1–40 code points; null when invalid. */
+export function parseTitleSuffix(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const len = Array.from(trimmed).length;
+  if (len < 1 || len > 40) return null;
+  return trimmed;
+}
+
 /** Active rules of the category (and company, when scoped), by priority (low number first), then name. */
 export function evaluate(
   rules: EngineRule[],

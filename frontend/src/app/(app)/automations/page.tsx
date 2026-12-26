@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
 import { PageHeader } from '@/components/page-header';
@@ -29,11 +30,13 @@ const SKIPPED: Record<keyof EvaluationResult['skipped'], string> = {
   unchanged: 'fiyat zaten aynı',
   guard: 'sınır dışı fiyat',
   currency: 'TL olmayan fiyat',
+  duplicate: 'başka kuralın önerisi var',
+  notRaise: 'kanal fiyatı zaten daha yüksek',
 };
 
 function evaluationText({ created, skipped }: EvaluationResult): string {
   const parts = (Object.keys(SKIPPED) as (keyof EvaluationResult['skipped'])[])
-    .filter((key) => skipped[key] > 0)
+    .filter((key) => (skipped[key] ?? 0) > 0)
     .map((key) => `${skipped[key]} ${SKIPPED[key]}`);
   return `${created} öneri oluşturuldu.${parts.length ? ` Atlanan: ${parts.join(', ')}.` : ''}`;
 }
@@ -133,13 +136,21 @@ function RuleRow({ rule }: { rule: AutomationRule }) {
     <li className="flex flex-wrap items-center gap-2 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-medium">
-          {rule.name} {!rule.isActive && <Badge variant="outline">Kapalı</Badge>}
+          {rule.name}{' '}
+          {rule.sourceRuleId && <Badge variant="secondary">Kural motoru</Badge>}{' '}
+          {!rule.isActive && <Badge variant="outline">Kapalı</Badge>}
         </p>
         <p className="text-sm text-muted-foreground">{describeRule(rule)}</p>
         <p role="status" className="text-sm">
           {action.error ? <span className="text-destructive">{errorMessage(action.error)}</span> : result}
         </p>
       </div>
+      {rule.sourceRuleId ? (
+        <Button asChild variant="outline" size="sm">
+          <Link href="/rules">Kuralı yönet</Link>
+        </Button>
+      ) : (
+        <>
       <Button
         variant="outline"
         size="sm"
@@ -168,6 +179,8 @@ function RuleRow({ rule }: { rule: AutomationRule }) {
       >
         {rule.isActive ? 'Kapat' : 'Aç'}
       </Button>
+        </>
+      )}
     </li>
   );
 }

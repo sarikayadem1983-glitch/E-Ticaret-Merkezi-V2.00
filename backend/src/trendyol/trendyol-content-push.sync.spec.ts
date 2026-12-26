@@ -121,6 +121,7 @@ function setup(
   opts: {
     live?: boolean;
     status?: { completed: boolean; succeeded: number; failed: number };
+    titleSuffix?: string;
   } = {},
 ) {
   const products = {
@@ -129,6 +130,7 @@ function setup(
         {
           id: P1,
           name: 'Yeni ad',
+          titleSuffix: opts.titleSuffix ?? null,
           description: 'Yeni açıklama',
           variantIds: ['v1'],
         },
@@ -210,6 +212,28 @@ describe('TrendyolContentPush (INT-TY-01b)', () => {
       pushSucceeded: 1,
       pushFailed: 0,
     });
+  });
+
+  it('sends the rule title suffix after the name', async () => {
+    vi.useFakeTimers();
+    const { handler, ctx, adapter } = setup({ titleSuffix: 'Son Ürünler' });
+    const done = handler.run(ctx, [P1]);
+    await vi.runAllTimersAsync();
+    await done;
+    expect(adapter.updateApprovedContent).toHaveBeenCalledWith({}, [
+      { contentId: '7', title: 'Yeni ad Son Ürünler' },
+    ]);
+  });
+
+  it('leaves out a suffix that does not fit instead of skipping the item', async () => {
+    vi.useFakeTimers();
+    const { handler, ctx, adapter } = setup({ titleSuffix: 'x'.repeat(95) });
+    const done = handler.run(ctx, [P1]);
+    await vi.runAllTimersAsync();
+    await done;
+    expect(adapter.updateApprovedContent).toHaveBeenCalledWith({}, [
+      { contentId: '7', title: 'Yeni ad' },
+    ]);
   });
 
   it('leaves the outcome pending when the batch does not finish', async () => {

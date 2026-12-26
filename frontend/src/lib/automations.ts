@@ -13,6 +13,7 @@ export function describeRule(rule: {
   channel: string;
   stockOperator: 'lte' | 'gte';
   stockThreshold: number;
+  stockBasis?: 'sellable' | 'atp';
   percent: string;
 }): string {
   const condition = rule.stockOperator === 'lte' ? 'veya altındaysa' : 'veya üstündeyse';
@@ -22,5 +23,6 @@ export function describeRule(rule: {
     .replace(/\.?0+$/, (zeros) => (rule.percent.includes('.') ? '' : zeros))
     .replace('.', ',');
   const change = value === '0' ? '' : ` ${negative ? '-' : '+'}%${value}`;
-  return `Stok ${rule.stockThreshold} ${condition} ${rule.channel} fiyatı = liste fiyatı${change}`;
+  const stockLabel = rule.stockBasis === 'atp' ? 'ATP stok' : 'Stok';
+  return `${stockLabel} ${rule.stockThreshold} ${condition} ${rule.channel} fiyatı = liste fiyatı${change}`;
 }
