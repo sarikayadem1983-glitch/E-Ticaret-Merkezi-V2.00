@@ -900,9 +900,13 @@ export class ProductsService {
   }
 
   /** PH2: per-variant safety stock (units never offered to channels). */
-  async safetyStocks(ids: string[]): Promise<Map<string, number>> {
+  async safetyStocks(
+    ids: string[],
+    db?: PrismaTx,
+  ): Promise<Map<string, number>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.repository.prisma.productVariant.findMany({
+    const client = (db ?? this.repository.prisma) as PrismaTx;
+    const rows = await client.productVariant.findMany({
       where: { id: { in: ids } },
       select: { id: true, safetyStock: true },
     });

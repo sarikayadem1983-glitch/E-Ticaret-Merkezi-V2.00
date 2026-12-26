@@ -58,8 +58,9 @@ export function parsePushPayload(raw: unknown): PushPayload {
 /**
  * INT-AMZ-02. Pull reads price and stock of already linked listings (INT-AMZ-01)
  * into local data (price channel `amazon`, opening stock once; nothing is
- * written to Amazon). Push WRITES local sellable stock and the local `amazon`
- * price of the selected variants (max 50, user started), one Listings Items
+ * written to Amazon). Push WRITES local publishable stock (on hand −
+ * reserved − safety stock) and the local `amazon` price of the selected
+ * variants (max 50, user started), one Listings Items
  * PATCH per SKU; Amazon answers each synchronously. Only variants linked to an
  * Amazon SKU with a local price and known local stock are sent; others are
  * skipped. One run only (no retry after a write).
@@ -154,7 +155,7 @@ export class AmazonStockPriceSync implements OnModuleInit {
   async push(ctx: SyncContext, variantIds: string[]): Promise<void> {
     this.guard(ctx);
     const stats = ctx.stats;
-    const available = await this.inventory.availableTotals(
+    const available = await this.inventory.publishableTotals(
       ctx.companyId,
       variantIds,
     );

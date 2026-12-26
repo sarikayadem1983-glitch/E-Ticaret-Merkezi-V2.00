@@ -262,6 +262,28 @@ export class InventoryService {
   }
 
   /**
+   * Publishable stock per variant for marketplace channels: sellable stock
+   * (`availableTotals`) minus each variant's safety stock, clamped at 0.
+   * Variants without any stock row remain absent (unknown stock is never
+   * reported as 0). Returns null when the company keeps no stock. No user check.
+   */
+  async publishableTotals(
+    companyId: string,
+    variantIds: string[],
+    db?: PrismaTx,
+  ): Promise<Map<string, number> | null> {
+    const available = await this.availableTotals(companyId, variantIds, db);
+    if (available === null) return null;
+    if (available.size === 0) return available;
+    const safety = await this.products.safetyStocks([...available.keys()], db);
+    const out = new Map<string, number>();
+    for (const [variantId, qty] of available) {
+      out.set(variantId, Math.max(0, qty - (safety.get(variantId) ?? 0)));
+    }
+    return out;
+  }
+
+  /**
    * For channel reads (INT-TY-02a): seeds a variant's stock from the
    * marketplace ONCE. Writes an `opening` movement in the company's default
    * warehouse only when the variant has no stock movement at all; afterwards

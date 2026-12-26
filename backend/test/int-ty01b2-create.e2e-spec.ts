@@ -305,7 +305,8 @@ describe('INT-TY-01b-2 Trendyol product create (e2e)', () => {
         barcode: `BR-${run}`,
         brandId: 77,
         categoryId: 2,
-        quantity: 4,
+        // 4 on hand − 2 safety stock (column default).
+        quantity: 2,
         salePrice: 199.9,
         attributes: [{ attributeId: 47, attributeValueIds: [10] }],
       },

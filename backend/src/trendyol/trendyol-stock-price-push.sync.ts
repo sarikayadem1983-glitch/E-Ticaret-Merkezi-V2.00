@@ -57,7 +57,8 @@ const cents = (s: string) => Math.round(Number(s) * 100);
  * variants to Trendyol (manual, user-started; no automatic push yet).
  * - Only variants linked to a Trendyol barcode (INT-TY-01a) are sent; others
  *   are skipped.
- * - quantity = sellable local stock (on hand − reserved, all warehouses).
+ * - quantity = publishable local stock (on hand − reserved − safety stock,
+ *   all warehouses).
  *   A company without warehouses keeps no stock: nothing is sent. A variant
  *   without any stock row is skipped (never sent as 0).
  * - salePrice = the variant's local `trendyol` price, else Trendyol's current
@@ -96,7 +97,7 @@ export class TrendyolStockPricePush implements OnModuleInit {
       throw new SyncError('SYNC_LIVE_CALLS_DISABLED', 'permanent');
     }
     const stats = ctx.stats;
-    const available = await this.inventory.availableTotals(
+    const available = await this.inventory.publishableTotals(
       ctx.companyId,
       variantIds,
     );

@@ -160,7 +160,7 @@ function build(over: {
   prices: Map<string, string>;
 }) {
   const inventory = {
-    availableTotals: vi.fn().mockResolvedValue(over.stock),
+    publishableTotals: vi.fn().mockResolvedValue(over.stock),
     openingFromChannel: vi.fn(),
   };
   const products = {

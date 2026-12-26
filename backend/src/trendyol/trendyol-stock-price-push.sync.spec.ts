@@ -46,7 +46,7 @@ function setup(opts: {
     ),
   };
   const inventory = {
-    availableTotals: vi.fn(() =>
+    publishableTotals: vi.fn(() =>
       Promise.resolve(
         opts.available === undefined
           ? new Map([

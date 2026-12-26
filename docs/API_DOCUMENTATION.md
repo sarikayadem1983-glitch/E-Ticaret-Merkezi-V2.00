@@ -807,6 +807,10 @@ Yetki: okuma `inventory:read`, yazma `inventory:write`, firma bazında. Başka t
 
 `GET /api/v1/reports/restock?lead_days=7&cover_days=30&company_id=` — `inventory:read`, firma kapsamı uygulanır. LLM kullanılmaz: günlük satış = son 28 günün net satış hareketleri (satış − iptal − iade) ortalaması; önerilen adet = hız × (tedarik + hedef gün) − satılabilir − açık satın alma siparişlerinde bekleyen. Yalnız adet gereken varyantlar döner, en az günü kalan önce. `meta.backtest`: aynı yöntemin son 14 gündeki hatası (`mae`, `wape`; satış yoksa `null`). Mevsimsellik ve kampanya etkisi hesaba katılmaz.
 
+## Pazaryerine gönderilen stok (ATP)
+
+Trendyol, Hepsiburada, n11 ve Amazon stok gönderimlerinde ve Trendyol yeni ürün oluşturmada miktar = eldeki − ayrılmış − güvenlik stoğu (`product_variants.safety_stock`, varsayılan 2), en az 0. Eldeki miktarı güvenlik stoğu kadar veya daha az olan ürün pazaryerine 0 gider. Stok satırı olmayan varyant gönderilmez. Gönderim yine kullanıcı başlatınca çalışır; otomatik gönderim yoktur. Depo ekranı ve otomasyon kuralları satılabilir stoğu (eldeki − ayrılmış) kullanmaya devam eder.
+
 ## Kural motoru: elle uygulama ve istisna işareti kaldırma
 
 Otomatik veya zamanlanmış çalıştırma yoktur. Yalnız etkin (`isActive = true`) ve silinmemiş kuralların `FLAG_EXCEPTION` aksiyonu yerel siparişe uygulanır; `HOLD_INVOICE`, `SET_CARRIER`, `RAISE_PRICE_PERCENT` ve `ADD_TITLE_SUFFIX` uygulanmaz ve `unsupportedActions` sayacına yazılır. Sipariş durumu (`status`), stok, fiyat, tutar, e-fatura, kargo veya pazaryeri değişmez.
