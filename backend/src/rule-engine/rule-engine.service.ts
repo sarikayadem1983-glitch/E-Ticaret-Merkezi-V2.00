@@ -539,7 +539,7 @@ export class RuleEngineService {
       const carriers = hits.flatMap((hit) => {
         const action = hit.actions.find((a) => a.type === 'SET_CARRIER');
         const code = action ? ruleCarrier(action) : null;
-        return code && code !== carrierCode(o.cargoProvider)
+        return code
           ? [{ ...hit, code, note: cut(hit.ruleName, EXCEPTION_NOTE_MAX) }]
           : [];
       });
@@ -548,6 +548,10 @@ export class RuleEngineService {
       );
       if (
         freshCarrier &&
+        // The highest-priority carrier decides: when the order already has it, a lower rule
+        // must not suggest another one.
+        carriers[0].code !== carrierCode(o.cargoProvider) &&
+        freshCarrier.code !== carrierCode(o.cargoProvider) &&
         !o.suggestedCarrier &&
         o.facts.channel === 'trendyol' &&
         (o.status === 'created' || o.status === 'picking') &&

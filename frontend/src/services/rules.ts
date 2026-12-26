@@ -149,7 +149,7 @@ export function describeAction(a: Action): string {
     case 'FLAG_EXCEPTION':
       return `İstisna kuyruğuna al${typeof a.note === 'string' ? `: ${a.note}` : ''}`;
     case 'SET_CARRIER':
-      return `Kargoyu ${String(a.carrier)} yap`;
+      return `Kargo öner: ${String(a.carrier)}`;
     case 'RAISE_PRICE_PERCENT':
       return `Fiyatı %${String(a.value)} artır`;
     case 'ADD_TITLE_SUFFIX':

@@ -25,7 +25,7 @@ describe('rule text', () => {
     expect(describeAction({ type: 'HOLD_INVOICE' })).toBe('Faturayı durdur');
     expect(
       describeAction({ type: 'SET_CARRIER', carrier: 'Yurtiçi Kargo' }),
-    ).toBe('Kargoyu Yurtiçi Kargo yap');
+    ).toBe('Kargo öner: Yurtiçi Kargo');
     expect(describeAction({ type: 'RAISE_PRICE_PERCENT', value: 10 })).toBe(
       'Fiyatı %10 artır',
     );

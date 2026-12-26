@@ -1,6 +1,8 @@
 -- Rollback: remove suggested carrier constraint and columns from orders.
 -- Refuses to run while any order carries suggested_carrier or suggested_carrier_note.
 BEGIN;
+-- Before the check: a suggestion committed in between would be dropped unseen.
+LOCK TABLE "orders" IN ACCESS EXCLUSIVE MODE;
 DO $$
 BEGIN
   IF EXISTS (

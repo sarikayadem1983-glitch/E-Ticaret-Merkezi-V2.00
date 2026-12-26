@@ -41,6 +41,8 @@ const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 export const CARRIER_USER_LIMIT = { limit: 20, windowMs: 60_000 };
 /** Trendyol allows changing the cargo provider of a package at most once per 5 minutes. */
 export const CARRIER_ORDER_LIMIT = { limit: 1, windowMs: 5 * 60_000 };
+/** How long a sent change counts as waiting for the orders pull. */
+const PENDING_MS = 60 * 60_000;
 /** Cargo provider can be changed on Trendyol only before invoicing/shipping. */
 const ALLOWED_STATUSES: readonly OrderStatus[] = ['created', 'picking'];
 
@@ -128,7 +130,20 @@ export class TrendyolCarrierController {
         `Sipariş "${from}" durumundayken kargo firması değiştirilemez`,
       );
     }
-    if (carrierCode(order.cargoProvider) === req.carrier) {
+    // The local carrier lags until the next pull. The keys hold the local cargo state, so they
+    // stop matching as soon as a pull changes it.
+    const pending = `channel-carrier-pending:${order.id}:${carrierCode(order.cargoProvider) ?? '-'}:${order.trackingNo ?? '-'}`;
+    if (await this.hits.isMarked(`${pending}:${req.carrier}`)) {
+      throw refused(
+        'CHANNEL_CARRIER_PENDING',
+        'Bu değişiklik zaten gönderildi; önce siparişleri yeniden çekin',
+      );
+    }
+    // With a change on its way, going back to the local carrier is a real change.
+    if (
+      carrierCode(order.cargoProvider) === req.carrier &&
+      !(await this.hits.isMarked(pending))
+    ) {
       throw refused(
         'CHANNEL_CARRIER_SAME',
         'Siparişin kargo firması zaten bu firma',
@@ -159,6 +174,17 @@ export class TrendyolCarrierController {
     // Trendyol enforces a 5-minute cooldown per package. Counted last, so a refusal
     // before the request leaves does not make the user wait.
     await this.hits.hit(`channel-carrier:${order.id}`, CARRIER_ORDER_LIMIT);
+    const remember = async (outcome: 'sent' | 'unknown') => {
+      // Neither may turn a write that has left into an error: the user would send again.
+      const results = await Promise.allSettled([
+        this.hits.mark(pending, PENDING_MS),
+        this.hits.mark(`${pending}:${req.carrier}`, PENDING_MS),
+        this.orders.recordChannelCarrierWrite(order, req.carrier, outcome),
+      ]);
+      if (results.some((r) => r.status === 'rejected')) {
+        this.log.error(`channel carrier record failed for order ${order.id}`);
+      }
+    };
     try {
       await this.adapter.changeCargoProvider(
         credentials,
@@ -167,13 +193,15 @@ export class TrendyolCarrierController {
       );
     } catch (e) {
       if (!(e instanceof SyncError)) throw e;
-      if (e.code === 'CHANNEL_TIMEOUT') {
-        // The write may have reached Trendyol: do not suggest sending again.
+      if (e.kind === 'transient') {
+        // Timeout, 5xx or an odd answer: the write may have reached Trendyol,
+        // so do not call it refused and do not suggest sending again.
+        await remember('unknown');
         throw new HttpException(
           {
             code: 'CHANNEL_RESULT_UNKNOWN',
             message:
-              'Trendyol yanıt vermedi; sonuç belirsiz, siparişleri yeniden çekin',
+              'Trendyol net yanıt vermedi; sonuç belirsiz, siparişleri yeniden çekin',
           },
           HttpStatus.GATEWAY_TIMEOUT,
         );
@@ -186,13 +214,7 @@ export class TrendyolCarrierController {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    // Written to Trendyol: an audit/cleanup failure must not turn this into an
-    // error (the user would send again). The pull brings the new cargo/tracking.
-    await this.orders
-      .recordChannelCarrierWrite(order, req.carrier)
-      .catch(() =>
-        this.log.error(`channel carrier audit failed for order ${order.id}`),
-      );
+    await remember('sent');
     return { data: { sent: req.carrier, localCarrier: order.cargoProvider } };
   }
 }

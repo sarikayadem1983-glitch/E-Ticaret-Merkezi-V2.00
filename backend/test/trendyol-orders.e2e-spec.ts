@@ -17,6 +17,7 @@ import { TenantContext } from './../src/tenancy/tenant-context.js';
 import {
   claims,
   createTestApp,
+  ownerPool,
   purgeTenants,
   registerOwner,
 } from './helpers.js';
@@ -399,6 +400,52 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
       .send({ productIds: [id] })
       .expect(202);
     expect(again.body.data.syncJobId).toBe(first.body.data.syncJobId);
+  });
+
+  it('the pull ends a carrier suggestion that is done or too late', async () => {
+    const cargo = (provider: string) => ({
+      cargo: { provider, trackingNo: 'T1', trackingUrl: null },
+    });
+    const pool = ownerPool();
+    const suggest = async (packageId: string) => {
+      await apply(pkg(packageId, 'created'));
+      const { id } = (await byNo(packageId))[0];
+      await pool.query(
+        "UPDATE orders SET suggested_carrier = 'YKMP', suggested_carrier_note = 'Ağır' WHERE id = $1",
+        [id],
+      );
+      return id;
+    };
+    try {
+      const done = await suggest('870001');
+      await apply({ ...pkg('870001', 'picking'), ...cargo('Yurtiçi Kargo') });
+      expect(await detail(done)).toMatchObject({
+        suggestedCarrier: null,
+        suggestedCarrierNote: null,
+      });
+
+      const late = await suggest('870002');
+      await apply({ ...pkg('870002', 'picking'), ...cargo('Aras Kargo') });
+      expect((await detail(late)).suggestedCarrier).toBe('YKMP');
+      await apply({ ...pkg('870002', 'invoiced'), ...cargo('Aras Kargo') });
+      expect((await detail(late)).suggestedCarrier).toBeNull();
+
+      // Both columns or none, and only known codes.
+      for (const [code, note] of [
+        ['YKMP', null],
+        [null, 'x'],
+        ['XYZ', 'x'],
+      ]) {
+        await expect(
+          pool.query(
+            'UPDATE orders SET suggested_carrier = $2, suggested_carrier_note = $3 WHERE id = $1',
+            [late, code, note],
+          ),
+        ).rejects.toThrow('orders_suggested_carrier_valid');
+      }
+    } finally {
+      await pool.end();
+    }
   });
 
   it('starting a pull validates days', async () => {

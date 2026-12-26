@@ -25,6 +25,7 @@ import type { PrismaTx } from '../database/prisma.types.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
 import {
+  carrierCode,
   isTrendyolCarrierCode,
   type TrendyolCarrierCode,
 } from '../channels/trendyol-carriers.js';
@@ -429,6 +430,7 @@ export class OrdersService {
         externalOrderNo: true,
         status: true,
         cargoProvider: true,
+        trackingNo: true,
         suggestedCarrier: true,
         suggestedCarrierNote: true,
       },
@@ -439,9 +441,9 @@ export class OrdersService {
   }
 
   /**
-   * Clears any carrier suggestion and writes the audit row after a cargo
-   * provider change is sent to the marketplace. Local cargoProvider and
-   * trackingNo are not changed here: they arrive with the next channel pull.
+   * Audit row of a cargo provider change sent to the marketplace. `sent` also clears the
+   * suggestion; `unknown` (no clear answer) keeps it. Local cargoProvider and trackingNo are
+   * not changed here: they arrive with the next channel pull.
    */
   async recordChannelCarrierWrite(
     order: {
@@ -451,32 +453,61 @@ export class OrdersService {
       suggestedCarrierNote: string | null;
     },
     carrier: TrendyolCarrierCode,
+    outcome: 'sent' | 'unknown',
   ): Promise<void> {
-    const { count } = await this.prisma.order.updateMany({
-      where: { id: order.id, suggestedCarrier: { not: null } },
-      data: { suggestedCarrier: null, suggestedCarrierNote: null },
+    await this.prisma.$transaction(async (tx) => {
+      const cleared =
+        outcome === 'sent' &&
+        (
+          await tx.order.updateMany({
+            where: { id: order.id, suggestedCarrier: { not: null } },
+            data: { suggestedCarrier: null, suggestedCarrierNote: null },
+          })
+        ).count === 1;
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: ENTITY,
+          entityId: order.id,
+          before: {
+            cargoProvider: order.cargoProvider,
+            ...(cleared
+              ? {
+                  suggestedCarrier: order.suggestedCarrier,
+                  suggestedCarrierNote: order.suggestedCarrierNote,
+                }
+              : {}),
+          },
+          after: {
+            cargoProvider: order.cargoProvider,
+            channelCarrierSent: { carrier, outcome },
+            ...(cleared
+              ? { suggestedCarrier: null, suggestedCarrierNote: null }
+              : {}),
+          },
+        },
+        tx,
+      );
     });
-    await this.audit.record({
-      action: 'UPDATE',
-      module: MODULE,
-      entityType: ENTITY,
-      entityId: order.id,
-      before: {
-        cargoProvider: order.cargoProvider,
-        ...(count === 1
-          ? {
-              suggestedCarrier: order.suggestedCarrier,
-              suggestedCarrierNote: order.suggestedCarrierNote,
-            }
-          : {}),
+  }
+
+  /** A suggestion is over once the carrier is the suggested one or can no longer be changed. */
+  private async dropSettledSuggestion(
+    tx: PrismaTx,
+    orderId: string,
+    status: OrderStatus,
+    cargoProvider: string | null | undefined,
+  ) {
+    const changeable = status === 'created' || status === 'picking';
+    const code = carrierCode(cargoProvider);
+    if (changeable && code === null) return;
+    await tx.order.updateMany({
+      where: {
+        id: orderId,
+        suggestedCarrier: changeable ? code : { not: null },
       },
-      after: {
-        cargoProvider: order.cargoProvider,
-        channelCarrierSent: { carrier },
-        ...(count === 1
-          ? { suggestedCarrier: null, suggestedCarrierNote: null }
-          : {}),
-      },
+      data: { suggestedCarrier: null, suggestedCarrierNote: null },
     });
   }
 
@@ -934,6 +965,12 @@ export class OrdersService {
             result = 'status_changed';
             finalStatus = pkg.status;
           }
+          await this.dropSettledSuggestion(
+            tx,
+            order.id,
+            finalStatus,
+            pkg.cargo?.provider,
+          );
           const linkedCount = LATE_LINKABLE.has(finalStatus)
             ? await this.linkLateLines(tx, order, pkg, deps.variantIdsByBarcode)
             : 0;

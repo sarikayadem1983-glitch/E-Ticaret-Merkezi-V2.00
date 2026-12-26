@@ -848,6 +848,18 @@ describe('RuleEngineService', () => {
         expect(orders.suggestCarrierByRule).not.toHaveBeenCalled();
       });
 
+      it('lets no lower rule override the carrier the first rule wants', async () => {
+        const { svc, orders } = build({
+          rules: [
+            carrierRule(),
+            { ...carrierRule('Horoz'), id: 'r-low', priority: 5 },
+          ],
+          orders: [heavy({ cargoProvider: 'Yurtiçi Kargo' })],
+        });
+        await run(() => svc.apply(user));
+        expect(orders.suggestCarrierByRule).not.toHaveBeenCalled();
+      });
+
       it('does not bring back a suggestion the user removed', async () => {
         const { svc, orders } = build({
           rules: [carrierRule()],

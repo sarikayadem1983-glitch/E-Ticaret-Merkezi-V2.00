@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SyncError } from '../sync/sync-errors.js';
+import { httpFailure, SyncError } from '../sync/sync-errors.js';
 import {
   parseChannelCarrierBody,
   TrendyolCarrierController,
@@ -14,6 +14,7 @@ const baseOrder = {
   externalOrderNo: '10001/987',
   status: 'created',
   cargoProvider: 'Aras Kargo Marketplace',
+  trackingNo: 'T1',
   suggestedCarrier: 'HOROZMP',
   suggestedCarrierNote: 'Ağır',
 };
@@ -29,7 +30,12 @@ function setup(order: Record<string, unknown> = {}, live = true) {
     credentialsFor: vi.fn(() => Promise.resolve({ supplierId: '1' })),
   };
   const limiter = { take: vi.fn(() => Promise.resolve({ ok: true })) };
-  const hits = { hit: vi.fn(() => Promise.resolve()) };
+  const marks = new Set<string>();
+  const hits = {
+    hit: vi.fn(() => Promise.resolve()),
+    mark: vi.fn((key: string) => Promise.resolve(void marks.add(key))),
+    isMarked: vi.fn((key: string) => Promise.resolve(marks.has(key))),
+  };
   const adapter = { changeCargoProvider: vi.fn(() => Promise.resolve()) };
   const c = new TrendyolCarrierController(
     orders as never,
@@ -77,7 +83,11 @@ describe('TrendyolCarrierController', () => {
       '987',
       'HOROZMP',
     );
-    expect(orders.recordChannelCarrierWrite).toHaveBeenCalledOnce();
+    expect(orders.recordChannelCarrierWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'o1' }),
+      'HOROZMP',
+      'sent',
+    );
   });
 
   it.each([
@@ -134,19 +144,59 @@ describe('TrendyolCarrierController', () => {
   });
 
   it.each([
-    ['CHANNEL_TIMEOUT', 'CHANNEL_RESULT_UNKNOWN', 504],
-    ['CHANNEL_HTTP_400', 'CHANNEL_HTTP_400', 502],
-  ])('maps %s and keeps the suggestion', async (from, to, status) => {
+    new SyncError('CHANNEL_TIMEOUT', 'transient'),
+    httpFailure(502),
+    httpFailure(302),
+  ])('calls %s an unknown result and blocks a repeat', async (error) => {
     const { c, adapter, orders } = setup();
-    adapter.changeCargoProvider.mockRejectedValue(
-      new SyncError(from as never, 'permanent'),
+    adapter.changeCargoProvider.mockRejectedValue(error);
+    expect(await failure(c.change(user, 'o1', { carrier: 'YKMP' }))).toEqual({
+      code: 'CHANNEL_RESULT_UNKNOWN',
+      status: 504,
+    });
+    expect(orders.recordChannelCarrierWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      'YKMP',
+      'unknown',
     );
     expect(await failure(c.change(user, 'o1', { carrier: 'YKMP' }))).toEqual({
-      code: to,
-      status,
+      code: 'CHANNEL_CARRIER_PENDING',
+      status: 422,
     });
-    expect(orders.recordChannelCarrierWrite).not.toHaveBeenCalled();
+    expect(adapter.changeCargoProvider).toHaveBeenCalledOnce();
   });
+
+  it('lets a sent change be undone before the pull, and again after it', async () => {
+    const { c, orders, adapter } = setup();
+    await c.change(user, 'o1', { carrier: 'YKMP' });
+    await c.change(user, 'o1', { carrier: 'ARASMP' });
+    expect(adapter.changeCargoProvider).toHaveBeenCalledTimes(2);
+    // The pull brought the new carrier: the old marks no longer apply.
+    orders.channelCarrierTarget.mockResolvedValue({
+      ...baseOrder,
+      cargoProvider: 'Yurtiçi Kargo',
+      trackingNo: 'T2',
+    });
+    await c.change(user, 'o1', { carrier: 'ARASMP' });
+    expect(adapter.changeCargoProvider).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [httpFailure(400), 'CHANNEL_REJECTED_400', 502],
+    [httpFailure(429), 'CHANNEL_RATE_LIMITED', 502],
+  ])(
+    'reports %s as a refusal and keeps the suggestion',
+    async (error, to, status) => {
+      const { c, adapter, orders, hits } = setup();
+      adapter.changeCargoProvider.mockRejectedValue(error);
+      expect(await failure(c.change(user, 'o1', { carrier: 'YKMP' }))).toEqual({
+        code: to,
+        status,
+      });
+      expect(orders.recordChannelCarrierWrite).not.toHaveBeenCalled();
+      expect(hits.mark).not.toHaveBeenCalled();
+    },
+  );
 
   it('stays a success when only the audit fails', async () => {
     const { c, orders } = setup();

@@ -50,6 +50,8 @@ export function TrendyolCarrierSection({
   const clear = useClearSuggestedCarrier(order.id);
   const [picked, setPicked] = useState<TrendyolCarrierCode | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Sent, but the order still shows the old carrier until the next pull. */
+  const [sent, setSent] = useState<{ carrier: TrendyolCarrierCode; from: string | null } | null>(null);
 
   if (
     !canWrite ||
@@ -64,7 +66,8 @@ export function TrendyolCarrierSection({
     : null;
   const selected: TrendyolCarrierCode | '' = picked ?? suggested ?? '';
   const currentCode = trendyolCarrierCode(order.cargoProvider);
-  const sameAsCurrent = selected !== '' && selected === currentCode;
+  const waiting = sent !== null && sent.from === order.cargoProvider;
+  const sameAsCurrent = selected !== '' && selected === currentCode && !waiting;
   const busy = change.isPending || clear.isPending;
 
   const submit = () => {
@@ -74,6 +77,7 @@ export function TrendyolCarrierSection({
         toast.success(
           'Kargo değişikliği Trendyol’a gönderildi. Yeni takip numarası sonraki sipariş çekmede gelir.',
         );
+        setSent({ carrier: selected, from: order.cargoProvider });
         setConfirmOpen(false);
         setPicked(null);
       },
@@ -139,6 +143,12 @@ export function TrendyolCarrierSection({
             </SelectContent>
           </Select>
         </div>
+        {waiting && sent && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {trendyolCarrierLabel(sent.carrier)} gönderildi; siparişler yeniden çekilince görünür. Trendyol
+            aynı siparişte 5 dakikada bir değişikliğe izin verir.
+          </p>
+        )}
         {sameAsCurrent && (
           <p className="text-xs text-muted-foreground">
             Siparişin mevcut kargo firması zaten bu firma.
@@ -150,7 +160,11 @@ export function TrendyolCarrierSection({
           size="sm"
           className="rounded-full border-sky-300 text-sky-700"
           disabled={!selected || sameAsCurrent || busy}
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => {
+            // Fixed now: a refetched suggestion must not change what is being confirmed.
+            if (selected) setPicked(selected);
+            setConfirmOpen(true);
+          }}
         >
           Kargo firması değiştir
         </Button>
