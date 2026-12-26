@@ -399,9 +399,10 @@ function OrdersView() {
       ),
     onSuccess: () => {
       toast.success('Fatura durdurması kaldırıldı');
-      void qc.invalidateQueries({ queryKey: orderKeys.orders });
     },
     onError: (err) => toast.error(errorMessage(err)),
+    // Also after an error: someone else may have released it already.
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.orders }),
   });
   const session = useSession();
   const printed = usePrintedLabels();
@@ -495,7 +496,9 @@ function OrdersView() {
       toast.error(
         kind === 'cargo'
           ? 'Seçili siparişlerde indirilebilir kargo etiketi yok (yalnız takip numaralı Trendyol siparişleri).'
-          : 'Seçili siparişlerde indirilecek kesilmiş fatura yok.',
+          : kind === 'invoice'
+            ? 'Seçili siparişlerde faturası kesilebilecek sipariş yok (durdurulmuş veya zaten kesilmiş).'
+            : 'Seçili siparişlerde indirilecek kesilmiş fatura yok.',
       );
       return;
     }
@@ -526,7 +529,8 @@ function OrdersView() {
     } else {
       setReport({ kind, result, links });
     }
-    if (result.ok > 0) void list.refetch();
+    // A refused invoice may mean the order was held meanwhile: show the current state.
+    if (result.ok > 0 || kind === 'invoice') void list.refetch();
   };
 
   // Invoices go to GİB and cannot be undone: always ask first.

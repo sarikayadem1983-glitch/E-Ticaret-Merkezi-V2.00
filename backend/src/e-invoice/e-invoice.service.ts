@@ -89,6 +89,12 @@ const notFound = (what = 'Fatura') =>
 const invalid = (code: string, message: string, details?: unknown) =>
   new UnprocessableEntityException({ code, message, ...(details ? { details } : {}) });
 
+const invoiceHeld = () =>
+  new ConflictException({
+    code: 'ORDER_INVOICE_HELD',
+    message: 'Bu siparişin faturası kural tarafından durduruldu; önce Siparişler listesinden durdurmayı kaldırın',
+  });
+
 const ACCOUNT_FIELDS = {
   id: true,
   tenantId: true,
@@ -665,6 +671,23 @@ export class EInvoiceService {
     return { data: { url } };
   }
 
+  /**
+   * Rule engine: whether a sales invoice of the order is out, on its way or of unknown outcome.
+   * Such an order cannot be held any more. Call it while holding the order's row lock.
+   */
+  async hasOutgoingSalesInvoice(orderId: string, tx: PrismaTx): Promise<boolean> {
+    const row = await tx.eInvoice.findFirst({
+      where: {
+        orderId,
+        invoiceType: { not: 'IADE' },
+        status: { not: 'cancelled' },
+        OR: [{ status: 'sent' }, { issueState: { in: ['sending', 'unknown'] } }],
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   /** Draft from an order: amounts from the engine; one not-cancelled invoice per order. */
   async createDraft(user: AuthUser, dto: CreateEInvoiceDto) {
     await this.assertManager(user);
@@ -679,6 +702,8 @@ export class EInvoiceService {
     if (['cancelled', 'unsupplied'].includes(order.status)) {
       throw invalid('EINVOICE_ORDER_STATE', 'İptal edilmiş sipariş faturalanamaz');
     }
+    // No draft either: a leftover draft would block a new one after the hold is released.
+    if (order.invoiceHoldAt) throw invoiceHeld();
 
     const calc = computeInvoiceLines({
       lines: order.items.map((i) => ({
@@ -804,13 +829,9 @@ export class EInvoiceService {
     await this.prisma.$transaction(async (tx) => {
       if (
         row.invoiceType !== 'IADE' &&
-        (await this.orders.isInvoiceHeld(row.orderId, tx))
+        !(await this.orders.lockUnheldForInvoice(row.orderId, tx))
       ) {
-        throw new ConflictException({
-          code: 'ORDER_INVOICE_HELD',
-          message:
-            'Bu siparişin faturası kural tarafından durduruldu; önce durdurmayı kaldırın',
-        });
+        throw invoiceHeld();
       }
       const { count } = await tx.eInvoice.updateMany({
         where: {

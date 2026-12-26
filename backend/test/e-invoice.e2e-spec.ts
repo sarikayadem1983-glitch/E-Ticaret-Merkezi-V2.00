@@ -284,9 +284,47 @@ describe('e-invoice (e2e, EFT-01/02)', () => {
     const row = (await http().get(`/api/v1/e-invoices/${id}`).set(bearer(tokenA)).expect(200)).body.data;
     expect(row).toMatchObject({ status: 'draft', issueState: null });
 
+    // No new draft for a held order, so nothing is left over to block one after the release.
+    const other = await newOrder();
+    await sql("UPDATE orders SET invoice_hold_at = now(), invoice_hold_note = 'Zararına satış' WHERE id = $1", [other]);
+    const noDraft = await draft(other);
+    expect(noDraft.status).toBe(409);
+    expect(noDraft.body.code ?? noDraft.body.error?.code).toBe('ORDER_INVOICE_HELD');
+    await http().post(`/api/v1/orders/${other}/release-invoice-hold`).set(bearer(tokenA)).expect(200);
+    await draft(other).expect(201);
+
     await http().post(`/api/v1/orders/${orderId}/release-invoice-hold`).set(bearer(tokenA)).expect(200);
     await http().post(`/api/v1/e-invoices/${id}/issue`).set(bearer(tokenA)).expect(200);
     expect(fake.issued.length).toBe(before + 1);
+  });
+
+  it('invoice hold: an order whose sales invoice is out is not held by a rule', async () => {
+    const out = await newOrder();
+    const open = await newOrder();
+    const id = (await draft(out).expect(201)).body.data.id as string;
+    await sql("UPDATE e_invoices SET issue_state = 'unknown' WHERE id = $1", [id]);
+    const rule = await http()
+      .post('/api/v1/rules')
+      .set(bearer(tokenA))
+      .send({
+        name: 'Hepsini durdur',
+        category: 'FINANCE',
+        conditions: [{ field: 'order_total', operator: '>', value: 0 }],
+        actions: [{ type: 'HOLD_INVOICE' }],
+      })
+      .expect(201);
+    try {
+      await http().post('/api/v1/rules/apply').set(bearer(tokenA)).expect(200);
+      const hold = async (orderId: string) =>
+        (await http().get(`/api/v1/orders/${orderId}`).set(bearer(tokenA)).expect(200)).body.data.invoiceHoldNote as string | null;
+      expect(await hold(open)).toBe('Hepsini durdur');
+      expect(await hold(out)).toBeNull();
+    } finally {
+      await sql('UPDATE orders SET invoice_hold_at = NULL, invoice_hold_note = NULL WHERE company_id = $1', [companyA]);
+      await sql('UPDATE e_invoices SET issue_state = NULL WHERE id = $1', [id]);
+      await sql('DELETE FROM rule_engine_logs WHERE rule_id = $1', [rule.body.data.id]);
+      await sql('DELETE FROM rule_engine_rules WHERE tenant_id = (SELECT tenant_id FROM companies WHERE id = $1)', [companyA]);
+    }
   });
 
   it('concurrent issue: exactly one request sends; result written once', async () => {

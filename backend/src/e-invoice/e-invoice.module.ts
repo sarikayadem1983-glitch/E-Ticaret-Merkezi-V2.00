@@ -53,5 +53,6 @@ import { TrendyolEfaturamProvider } from './providers/trendyol-efaturam.provider
         ]),
     },
   ],
+  exports: [EInvoiceService],
 })
 export class EInvoiceModule {}

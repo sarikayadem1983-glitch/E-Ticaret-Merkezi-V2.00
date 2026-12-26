@@ -14,6 +14,7 @@ function build(
     logs?: { ruleId: string; entityId: string; actionTaken: string }[];
     flagResult?: boolean;
     holdResult?: boolean;
+    invoiceOut?: boolean;
   } = {},
 ) {
   const rule = {
@@ -47,11 +48,17 @@ function build(
     flagByRule: vi.fn().mockResolvedValue(opts.flagResult ?? true),
     holdInvoiceByRule: vi.fn().mockResolvedValue(opts.holdResult ?? true),
   };
+  const invoices = {
+    hasOutgoingSalesInvoice: vi
+      .fn()
+      .mockResolvedValue(opts.invoiceOut ?? false),
+  };
   const svc = new RuleEngineService(
     prisma as never,
     access as never,
     audit as never,
     orders as never,
+    invoices as never,
   );
   return { svc, rule, log, audit, access, orders, tx };
 }
@@ -462,6 +469,7 @@ describe('RuleEngineService', () => {
       expect(orders.holdInvoiceByRule).toHaveBeenCalledWith(
         'o1',
         'Desteklenmeyenler',
+        expect.any(Date),
         expect.anything(),
       );
       expect(log.create).toHaveBeenCalledTimes(1);
@@ -602,6 +610,23 @@ describe('RuleEngineService', () => {
       const res = await run(() => svc.apply(user));
       expect(res.data.held).toBe(0);
       expect(orders.holdInvoiceByRule).not.toHaveBeenCalled();
+    });
+
+    it('rolls the hold back when the sales invoice is already out', async () => {
+      const { svc, log, audit } = build({ ...holdRule(), invoiceOut: true });
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('rolls the hold back when a parallel apply logged it first', async () => {
+      const { svc, log } = build(holdRule());
+      log.findMany.mockReset();
+      log.findMany.mockResolvedValueOnce([]).mockResolvedValue([{ id: 'l' }]);
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(log.create).not.toHaveBeenCalled();
     });
 
     it('writes no log when the order was already held or changed meanwhile', async () => {

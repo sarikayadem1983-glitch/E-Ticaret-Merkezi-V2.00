@@ -844,7 +844,7 @@ BFF: `POST /api/bff/orders/:id/release-invoice-hold`
 
 ### Fatura kesmede durdurma engeli (`ORDER_INVOICE_HELD`)
 
-`POST /api/v1/e-invoices/:id/issue` çağrısında `invoiceType !== 'IADE'` olan bir fatura için siparişin yerel fatura durdurması aktifse, fatura `sending` durumuna alınmadan önce işlem içinde `409 Conflict` `{ "code": "ORDER_INVOICE_HELD", "message": "Bu siparişin faturası kural tarafından durduruldu; önce durdurmayı kaldırın" }` döner. Entegratöre istek gitmez, aylık kota ayrılmaz, fatura `draft` kalır. İade faturaları (`invoiceType = 'IADE'`) bu engelden etkilenmez.
+`POST /api/v1/e-invoices/:id/issue` çağrısında `invoiceType !== 'IADE'` olan bir fatura için siparişin yerel fatura durdurması aktifse, fatura `sending` durumuna alınmadan önce işlem içinde `409 Conflict` `{ "code": "ORDER_INVOICE_HELD", "message": "Bu siparişin faturası kural tarafından durduruldu; önce durdurmayı kaldırın" }` döner. Entegratöre istek gitmez, aylık kota ayrılmaz, fatura `draft` kalır. Durdurulmuş siparişe yeni taslak da açılmaz (`POST /api/v1/e-invoices` aynı kodla `409`). Kontrol sipariş satırını kilitler: aynı anda çalışan kural, gönderilmekte olan faturayı görür. Satış faturası gönderilmiş, gönderiliyor veya sonucu belirsiz sipariş kuralla durdurulmaz. İade faturaları (`invoiceType = 'IADE'`) bu engelden etkilenmez. Trendyol'a elle `invoiced` durumu bildirmek fatura kesmediği için kapsam dışıdır.
 
 ## Fatura muhasebe dökümü (EFT-05)
 

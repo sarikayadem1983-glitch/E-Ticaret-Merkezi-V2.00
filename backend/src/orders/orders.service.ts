@@ -1431,6 +1431,7 @@ export class OrdersService {
   async holdInvoiceByRule(
     orderId: string,
     note: string,
+    at: Date,
     tx?: PrismaTx,
   ): Promise<boolean> {
     const client = (tx ?? this.prisma) as PrismaTx;
@@ -1443,7 +1444,7 @@ export class OrdersService {
         },
       },
       data: {
-        invoiceHoldAt: new Date(),
+        invoiceHoldAt: at,
         // By code point: a split emoji is not valid text for PostgreSQL.
         invoiceHoldNote: Array.from(note).slice(0, 500).join(''),
       },
@@ -1451,14 +1452,17 @@ export class OrdersService {
     return count === 1;
   }
 
-  /** Rule engine: whether the order currently carries a local invoice hold. */
-  async isInvoiceHeld(orderId: string, tx?: PrismaTx): Promise<boolean> {
-    const client = (tx ?? this.prisma) as PrismaTx;
-    const row = await client.order.findFirst({
-      where: { id: orderId },
-      select: { invoiceHoldAt: true },
+  /**
+   * Issuing a sales invoice: locks the order row until the caller's transaction ends and tells
+   * whether the invoice may go out (false = the order is held). A hold placed in parallel waits
+   * for that transaction, so it sees the invoice as `sending`; one committed first is seen here.
+   */
+  async lockUnheldForInvoice(orderId: string, tx: PrismaTx): Promise<boolean> {
+    const { count } = await tx.order.updateMany({
+      where: { id: orderId, invoiceHoldAt: null },
+      data: { updatedAt: new Date() },
     });
-    return row?.invoiceHoldAt != null;
+    return count === 1;
   }
 
   /**

@@ -100,9 +100,9 @@ test('müşteri soruları, Buybox ve kural uygulama ekranları gerçek veriyle �
   await expect(page.getByText('henüz uygulanmaz').first()).toBeVisible();
   await page.getByRole('button', { name: 'Şimdi uygula' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Fatura, kargo ve fiyat değişmez');
+  await expect(dialog).toContainText('Kesilmiş fatura, kargo, stok ve fiyat değişmez');
   await dialog.getByRole('button', { name: 'Şimdi uygula' }).click();
-  await expect(page.getByText(/9 sipariş: 1 işaretlendi, 8 zaten işaretli/)).toBeVisible();
+  await expect(page.getByText(/9 sipariş: 1 işaretlendi, \d+ fatura durduruldu, 8 zaten işaretli/)).toBeVisible();
 
   // The flagged order is the least urgent, so it is on the second page of the queue.
   await page.goto('/dashboard');

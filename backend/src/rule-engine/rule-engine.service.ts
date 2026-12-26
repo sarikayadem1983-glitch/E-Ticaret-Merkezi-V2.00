@@ -11,6 +11,7 @@ import {
   InjectPrisma,
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
+import { EInvoiceService } from '../e-invoice/e-invoice.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { OrdersService } from '../orders/orders.service.js';
 import {
@@ -134,6 +135,7 @@ export class RuleEngineService {
     private readonly access: AccessService,
     private readonly audit: AuditService,
     private readonly orders: OrdersService,
+    private readonly invoices: EInvoiceService,
   ) {}
 
   private async assertWriter(user: AuthUser) {
@@ -499,10 +501,14 @@ export class RuleEngineService {
     holds: { ruleId: string; ruleName: string; note: string }[],
   ): Promise<'held' | 'handled' | 'changed'> {
     const [first] = holds;
+    const at = new Date();
     try {
       return await this.prisma.$transaction(async (tx) => {
-        if (!(await this.orders.holdInvoiceByRule(orderId, first.note, tx)))
+        if (!(await this.orders.holdInvoiceByRule(orderId, first.note, at, tx)))
           return 'changed';
+        // The order status does not tell this: an issued invoice leaves it unchanged.
+        if (await this.invoices.hasOutgoingSalesInvoice(orderId, tx))
+          throw new AlreadyHandled();
         // The update above holds the row lock, so a parallel apply's logs are visible here.
         const handled = await tx.ruleEngineLog.findMany({
           where: {
@@ -536,7 +542,7 @@ export class RuleEngineService {
             entityId: orderId,
             before: { invoiceHoldAt: null, invoiceHoldNote: null },
             after: {
-              invoiceHoldAt: new Date(),
+              invoiceHoldAt: at,
               invoiceHoldNote: first.note,
               ruleId: first.ruleId,
               ruleName: first.ruleName,

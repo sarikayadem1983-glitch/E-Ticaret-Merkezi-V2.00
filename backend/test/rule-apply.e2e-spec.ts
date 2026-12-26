@@ -742,11 +742,15 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
       });
       const pool = ownerPool();
       try {
-        const { rows } = await pool.query<{ n: number; d: number }>(
-          'SELECT count(*)::int AS n, count(DISTINCT rule_id)::int AS d FROM rule_engine_logs WHERE entity_id = $1',
+        const { rows } = await pool.query<{ action: string; n: number }>(
+          "SELECT split_part(action_taken, ':', 1) AS action, count(*)::int AS n FROM rule_engine_logs WHERE entity_id = $1 GROUP BY 1 ORDER BY 1",
           [orderId],
         );
-        expect(rows[0]).toEqual({ n: 2, d: 2 });
+        // Two rules flag, one of them also holds: each logged once despite the parallel runs.
+        expect(rows).toEqual([
+          { action: 'FLAG_EXCEPTION', n: 2 },
+          { action: 'HOLD_INVOICE', n: 1 },
+        ]);
       } finally {
         await pool.end();
       }
