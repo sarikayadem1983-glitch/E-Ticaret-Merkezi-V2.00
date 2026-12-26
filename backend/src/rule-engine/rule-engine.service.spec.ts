@@ -11,8 +11,10 @@ function build(
     rules?: unknown[];
     systemCount?: number;
     orders?: unknown[];
-    logs?: { ruleId: string; entityId: string }[];
+    logs?: { ruleId: string; entityId: string; actionTaken: string }[];
     flagResult?: boolean;
+    holdResult?: boolean;
+    invoiceOut?: boolean;
   } = {},
 ) {
   const rule = {
@@ -24,7 +26,11 @@ function build(
     update: vi.fn(),
   };
   const log = {
-    findMany: vi.fn().mockResolvedValue(opts.logs ?? []),
+    // First read: every log of the orders. Later reads: the per-action check under the row lock.
+    findMany: vi
+      .fn()
+      .mockResolvedValue([])
+      .mockResolvedValueOnce(opts.logs ?? []),
     create: vi.fn().mockResolvedValue({ id: 'l1' }),
   };
   const tx = { ruleEngineRule: rule, ruleEngineLog: log };
@@ -40,12 +46,19 @@ function build(
   const orders = {
     recentForRules: vi.fn().mockResolvedValue(opts.orders ?? []),
     flagByRule: vi.fn().mockResolvedValue(opts.flagResult ?? true),
+    holdInvoiceByRule: vi.fn().mockResolvedValue(opts.holdResult ?? true),
+  };
+  const invoices = {
+    hasOutgoingSalesInvoice: vi
+      .fn()
+      .mockResolvedValue(opts.invoiceOut ?? false),
   };
   const svc = new RuleEngineService(
     prisma as never,
     access as never,
     audit as never,
     orders as never,
+    invoices as never,
   );
   return { svc, rule, log, audit, access, orders, tx };
 }
@@ -328,6 +341,7 @@ describe('RuleEngineService', () => {
         flagged: 1,
         alreadyFlagged: 0,
         skippedByLog: 0,
+        held: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);
@@ -387,6 +401,7 @@ describe('RuleEngineService', () => {
         flagged: 1,
         alreadyFlagged: 0,
         skippedByLog: 0,
+        held: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);
@@ -409,7 +424,7 @@ describe('RuleEngineService', () => {
       });
     });
 
-    it('counts every unsupported action without executing them', async () => {
+    it('holds the invoice and only counts the actions it cannot run', async () => {
       const { svc, orders, log, audit } = build({
         rules: [
           {
@@ -447,11 +462,25 @@ describe('RuleEngineService', () => {
         flagged: 0,
         alreadyFlagged: 0,
         skippedByLog: 0,
-        unsupportedActions: 4,
+        held: 1,
+        unsupportedActions: 3,
       });
       expect(orders.flagByRule).not.toHaveBeenCalled();
-      expect(log.create).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
+      expect(orders.holdInvoiceByRule).toHaveBeenCalledWith(
+        'o1',
+        'Desteklenmeyenler',
+        expect.any(Date),
+        expect.anything(),
+      );
+      expect(log.create).toHaveBeenCalledTimes(1);
+      expect(log.create.mock.calls[0][0].data).toMatchObject({
+        tenantId: TENANT,
+        ruleId: 'r-unsup',
+        entityId: 'o1',
+        actionTaken: 'HOLD_INVOICE: Desteklenmeyenler',
+        isDryRun: false,
+      });
+      expect(audit.record).toHaveBeenCalledTimes(1);
     });
 
     it('falls back to rule name when note is absent and truncates long notes to column limits', async () => {
@@ -543,6 +572,71 @@ describe('RuleEngineService', () => {
       ],
     });
 
+    const holdRule = () => {
+      const base = oneRule('Uyarı');
+      return {
+        rules: [
+          {
+            ...base.rules[0],
+            actionsJson: [
+              { type: 'HOLD_INVOICE' },
+              { type: 'FLAG_EXCEPTION', note: 'Uyarı' },
+            ],
+          },
+        ],
+        orders: [{ ...base.orders[0], exceptionType: 'LOSS_ORDER' }],
+      };
+    };
+
+    it('holds the invoice even when the order has another exception or an old flag log', async () => {
+      const { svc, orders } = build({
+        ...holdRule(),
+        logs: [
+          { ruleId: 'r1', entityId: 'o1', actionTaken: 'FLAG_EXCEPTION: x' },
+        ],
+      });
+      const res = await run(() => svc.apply(user));
+      expect(res.data).toMatchObject({ held: 1, flagged: 0 });
+      expect(orders.flagByRule).not.toHaveBeenCalled();
+    });
+
+    it('does not hold again after a user released the hold', async () => {
+      const { svc, orders } = build({
+        ...holdRule(),
+        logs: [
+          { ruleId: 'r1', entityId: 'o1', actionTaken: 'HOLD_INVOICE: Kural' },
+        ],
+      });
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(orders.holdInvoiceByRule).not.toHaveBeenCalled();
+    });
+
+    it('rolls the hold back when the sales invoice is already out', async () => {
+      const { svc, log, audit } = build({ ...holdRule(), invoiceOut: true });
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('rolls the hold back when a parallel apply logged it first', async () => {
+      const { svc, log } = build(holdRule());
+      log.findMany.mockReset();
+      log.findMany.mockResolvedValueOnce([]).mockResolvedValue([{ id: 'l' }]);
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(log.create).not.toHaveBeenCalled();
+    });
+
+    it('writes no log when the order was already held or changed meanwhile', async () => {
+      const { svc, log, audit } = build({ ...holdRule(), holdResult: false });
+      const res = await run(() => svc.apply(user));
+      expect(res.data.held).toBe(0);
+      expect(log.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
     it('never cuts an emoji in half', async () => {
       const { svc, orders, log } = build(oneRule('😀'.repeat(600)));
       await run(() => svc.apply(user));
@@ -558,9 +652,7 @@ describe('RuleEngineService', () => {
 
     it('rolls back when a parallel apply logged the rule after the first read', async () => {
       const { svc, log, audit } = build(oneRule('Uyarı'));
-      log.findMany
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: 'log-1' }]);
+      log.findMany.mockResolvedValue([{ id: 'log-1' }]);
       const res = await run(() => svc.apply(user));
       expect(res.data).toMatchObject({ flagged: 0, skippedByLog: 1 });
       expect(log.create).not.toHaveBeenCalled();
@@ -615,7 +707,13 @@ describe('RuleEngineService', () => {
             facts: { order_total: 10 },
           },
         ],
-        logs: [{ ruleId: 'r1', entityId: 'o-logged' }],
+        logs: [
+          {
+            ruleId: 'r1',
+            entityId: 'o-logged',
+            actionTaken: 'FLAG_EXCEPTION: Uyarı',
+          },
+        ],
         flagResult: false,
       });
 
@@ -626,6 +724,7 @@ describe('RuleEngineService', () => {
         flagged: 0,
         alreadyFlagged: 2,
         skippedByLog: 1,
+        held: 0,
         unsupportedActions: 0,
       });
       expect(orders.flagByRule).toHaveBeenCalledTimes(1);

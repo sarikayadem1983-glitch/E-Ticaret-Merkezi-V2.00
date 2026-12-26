@@ -11,6 +11,7 @@ import {
   InjectPrisma,
   type TenantPrismaClient,
 } from '../database/prisma.service.js';
+import { EInvoiceService } from '../e-invoice/e-invoice.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { OrdersService } from '../orders/orders.service.js';
 import {
@@ -33,12 +34,16 @@ const MODULE = 'rule-engine';
 const ENTITY = 'RuleEngineRule';
 const EXCEPTION_NOTE_MAX = 500;
 const ACTION_TAKEN_MAX = 200;
+const SUPPORTED_ACTIONS = new Set<Action['type']>([
+  'FLAG_EXCEPTION',
+  'HOLD_INVOICE',
+]);
 
 /** Cuts by code point: a split emoji is not valid text for PostgreSQL. */
 const cut = (text: string, max: number) =>
   Array.from(text).slice(0, max).join('');
 
-/** Rolls back one order's flag when a parallel apply already handled these rules. */
+/** Rolls back one order's flag or invoice hold when a parallel apply already handled these rules. */
 class AlreadyHandled extends Error {}
 
 function flagNote(action: Action, ruleName: string): string {
@@ -130,6 +135,7 @@ export class RuleEngineService {
     private readonly access: AccessService,
     private readonly audit: AuditService,
     private readonly orders: OrdersService,
+    private readonly invoices: EInvoiceService,
   ) {}
 
   private async assertWriter(user: AuthUser) {
@@ -306,11 +312,14 @@ export class RuleEngineService {
   }
 
   /**
-   * Manually applies active rules' FLAG_EXCEPTION actions to the latest 100 unshipped orders.
-   * Never mutates order status, stock, prices, totals, invoices, carriers, or marketplaces.
-   * Non-FLAG_EXCEPTION actions are counted in `unsupportedActions` and not executed.
-   * Every matching rule is logged with the flag, so none of them flags the order again after a
-   * user clears it; a rule that did not match or was inactive then still can. The other counters count orders, each at most once.
+   * Manually applies active rules' FLAG_EXCEPTION and HOLD_INVOICE actions to the latest 100 unshipped orders.
+   * Never mutates order status, stock, prices, totals, issued invoices, carriers, or marketplaces;
+   * HOLD_INVOICE only sets a local hold that blocks future sales-invoice issuance until released.
+   * FLAG_EXCEPTION and HOLD_INVOICE run independently and deduplicate per action via rule_engine_logs:
+   * a cleared flag or released hold is never re-applied by the same rule, while a new or previously
+   * inactive/unmatched rule still can. Unsupported actions (SET_CARRIER, RAISE_PRICE_PERCENT,
+   * ADD_TITLE_SUFFIX) are counted in `unsupportedActions` and not executed. The other counters count
+   * orders, each at most once (`flagged`, `alreadyFlagged`, `skippedByLog` for flags; `held` for holds).
    */
   async apply(user: AuthUser) {
     await this.assertWriter(user);
@@ -345,45 +354,71 @@ export class RuleEngineService {
               ruleId: { in: rules.map((r) => r.id) },
               entityId: { in: orders.map((o) => o.id) },
             },
-            select: { ruleId: true, entityId: true },
+            select: { ruleId: true, entityId: true, actionTaken: true },
           })
         : [];
-    const loggedPairs = new Set(
-      existingLogs.map((l) => `${l.ruleId}:${l.entityId}`),
+    const flaggedLogs = new Set(
+      existingLogs
+        .filter((l) => l.actionTaken?.startsWith('FLAG_EXCEPTION'))
+        .map((l) => `${l.ruleId}:${l.entityId}`),
+    );
+    const heldLogs = new Set(
+      existingLogs
+        .filter((l) => l.actionTaken?.startsWith('HOLD_INVOICE'))
+        .map((l) => `${l.ruleId}:${l.entityId}`),
     );
 
     let flagged = 0;
     let alreadyFlagged = 0;
     let skippedByLog = 0;
+    let held = 0;
     let unsupportedActions = 0;
 
     for (const o of orders) {
       const hits = evaluate(rules, o.facts as Facts, undefined, o.companyId);
       for (const hit of hits) {
         unsupportedActions += hit.actions.filter(
-          (a) => a.type !== 'FLAG_EXCEPTION',
+          (a) => !SUPPORTED_ACTIONS.has(a.type),
         ).length;
       }
+
       const flags = hits.flatMap((hit) => {
         const action = hit.actions.find((a) => a.type === 'FLAG_EXCEPTION');
         return action ? [{ ...hit, note: flagNote(action, hit.ruleName) }] : [];
       });
-      if (flags.length === 0) continue;
-      if (o.exceptionType !== null) {
-        alreadyFlagged += 1;
-        continue;
+      if (flags.length > 0) {
+        if (o.exceptionType !== null) {
+          alreadyFlagged += 1;
+        } else {
+          const fresh = flags.filter(
+            (f) => !flaggedLogs.has(`${f.ruleId}:${o.id}`),
+          );
+          if (fresh.length === 0) {
+            skippedByLog += 1;
+          } else {
+            const result = await this.flagOrder(tenantId, o.id, fresh);
+            if (result === 'flagged') flagged += 1;
+            else if (result === 'handled') skippedByLog += 1;
+            else alreadyFlagged += 1;
+          }
+        }
       }
-      const fresh = flags.filter(
-        (f) => !loggedPairs.has(`${f.ruleId}:${o.id}`),
-      );
-      if (fresh.length === 0) {
-        skippedByLog += 1;
-        continue;
+
+      const holds = hits.flatMap((hit) => {
+        const hasHold = hit.actions.some((a) => a.type === 'HOLD_INVOICE');
+        return hasHold
+          ? [{ ...hit, note: cut(hit.ruleName, EXCEPTION_NOTE_MAX) }]
+          : [];
+      });
+      if (holds.length > 0 && !o.invoiceHoldAt && !o.invoiced) {
+        const freshHolds = holds.filter(
+          (h) => !heldLogs.has(`${h.ruleId}:${o.id}`),
+        );
+        if (freshHolds.length > 0) {
+          const result = await this.holdOrder(tenantId, o.id, freshHolds);
+          if (result === 'held') held += 1;
+        }
       }
-      const result = await this.flagOrder(tenantId, o.id, fresh);
-      if (result === 'flagged') flagged += 1;
-      else if (result === 'handled') skippedByLog += 1;
-      else alreadyFlagged += 1;
     }
 
     return {
@@ -393,6 +428,7 @@ export class RuleEngineService {
         flagged,
         alreadyFlagged,
         skippedByLog,
+        held,
         unsupportedActions,
       },
     };
@@ -416,6 +452,7 @@ export class RuleEngineService {
             isDryRun: false,
             entityId: orderId,
             ruleId: { in: flags.map((f) => f.ruleId) },
+            actionTaken: { startsWith: 'FLAG_EXCEPTION' },
           },
           select: { id: true },
           take: 1,
@@ -450,6 +487,70 @@ export class RuleEngineService {
           tx,
         );
         return 'flagged';
+      });
+    } catch (e) {
+      if (e instanceof AlreadyHandled) return 'handled';
+      throw e;
+    }
+  }
+
+  /** Invoice hold, rule logs and audit record of one order, in one transaction. */
+  private async holdOrder(
+    tenantId: string,
+    orderId: string,
+    holds: { ruleId: string; ruleName: string; note: string }[],
+  ): Promise<'held' | 'handled' | 'changed'> {
+    const [first] = holds;
+    const at = new Date();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (!(await this.orders.holdInvoiceByRule(orderId, first.note, at, tx)))
+          return 'changed';
+        // The order status does not tell this: an issued invoice leaves it unchanged.
+        if (await this.invoices.hasOutgoingSalesInvoice(orderId, tx))
+          throw new AlreadyHandled();
+        // The update above holds the row lock, so a parallel apply's logs are visible here.
+        const handled = await tx.ruleEngineLog.findMany({
+          where: {
+            entityType: 'ORDER',
+            isDryRun: false,
+            entityId: orderId,
+            ruleId: { in: holds.map((h) => h.ruleId) },
+            actionTaken: { startsWith: 'HOLD_INVOICE' },
+          },
+          select: { id: true },
+          take: 1,
+        });
+        if (handled.length > 0) throw new AlreadyHandled();
+        for (const h of holds) {
+          await tx.ruleEngineLog.create({
+            data: {
+              tenantId,
+              ruleId: h.ruleId,
+              entityType: 'ORDER',
+              entityId: orderId,
+              actionTaken: cut(`HOLD_INVOICE: ${h.note}`, ACTION_TAKEN_MAX),
+              isDryRun: false,
+            },
+          });
+        }
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: 'Order',
+            entityId: orderId,
+            before: { invoiceHoldAt: null, invoiceHoldNote: null },
+            after: {
+              invoiceHoldAt: at,
+              invoiceHoldNote: first.note,
+              ruleId: first.ruleId,
+              ruleName: first.ruleName,
+            },
+          },
+          tx,
+        );
+        return 'held';
       });
     } catch (e) {
       if (e instanceof AlreadyHandled) return 'handled';

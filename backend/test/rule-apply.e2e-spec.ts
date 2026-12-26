@@ -160,6 +160,23 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
     }
   };
 
+  const readHold = async (orderId: string) => {
+    const pool = ownerPool();
+    try {
+      const { rows } = await pool.query<{
+        at: Date | null;
+        note: string | null;
+      }>(
+        'SELECT invoice_hold_at AS at, invoice_hold_note AS note FROM orders WHERE id = $1',
+        [orderId],
+      );
+      expect(rows[0].at === null).toBe(rows[0].note === null);
+      return rows[0].note;
+    } finally {
+      await pool.end();
+    }
+  };
+
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PRISMA);
@@ -461,8 +478,14 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
         flagged: 1,
         alreadyFlagged: 1,
         skippedByLog: 0,
-        unsupportedActions: 2,
+        // Hold is independent of the exception flag: both matching orders are held.
+        held: 2,
+        unsupportedActions: 0,
       });
+      expect(await readHold(targetOrderA1)).toBe('Düşük Marj Uyarısı');
+      expect(await readHold(existingLossOrderA1)).toBe('Düşük Marj Uyarısı');
+      for (const id of [shippedOrderA1, otherCompanyOrderA2, tenantBOrder])
+        expect(await readHold(id)).toBeNull();
 
       // Flagged order: RULE_FLAG + note, status and total untouched.
       expect(await readOrder(targetOrderA1)).toEqual({
@@ -513,15 +536,21 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
           'SELECT rule_id, entity_type, entity_id, action_taken, is_dry_run FROM rule_engine_logs WHERE tenant_id = $1',
           [tenantA],
         );
-        expect(logsA.rows).toEqual([
-          {
-            rule_id: activeRuleId,
-            entity_type: 'ORDER',
-            entity_id: targetOrderA1,
-            action_taken: 'FLAG_EXCEPTION: Düşük marj uyarısı',
-            is_dry_run: false,
-          },
-        ]);
+        const log = (entity_id: string, action_taken: string) => ({
+          rule_id: activeRuleId,
+          entity_type: 'ORDER',
+          entity_id,
+          action_taken,
+          is_dry_run: false,
+        });
+        expect(logsA.rows).toHaveLength(3);
+        expect(logsA.rows).toEqual(
+          expect.arrayContaining([
+            log(targetOrderA1, 'FLAG_EXCEPTION: Düşük marj uyarısı'),
+            log(targetOrderA1, 'HOLD_INVOICE: Düşük Marj Uyarısı'),
+            log(existingLossOrderA1, 'HOLD_INVOICE: Düşük Marj Uyarısı'),
+          ]),
+        );
         const logsB = await pool.query<{ n: number }>(
           'SELECT count(*)::int AS n FROM rule_engine_logs WHERE tenant_id = $1',
           [tenantB],
@@ -563,6 +592,7 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
         flagged: 0,
         skippedByLog: 0,
         alreadyFlagged: 2,
+        held: 0,
       });
 
       const pool = ownerPool();
@@ -571,10 +601,39 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
           'SELECT count(*)::int AS n FROM rule_engine_logs WHERE tenant_id = $1',
           [tenantA],
         );
-        expect(rows[0].n).toBe(1);
+        expect(rows[0].n).toBe(3);
       } finally {
         await pool.end();
       }
+    });
+
+    it('releases an invoice hold once, only for writers of the company, and apply does not hold it again', async () => {
+      const release = (id: string, token: string) =>
+        http()
+          .post(`/api/v1/orders/${id}/release-invoice-hold`)
+          .set(bearer(token));
+      await http()
+        .post(`/api/v1/orders/${targetOrderA1}/release-invoice-hold`)
+        .expect(401);
+      await release(targetOrderA1, tokenB).expect(404);
+      await release(targetOrderA1, viewerTokenA1).expect(403);
+      await release(otherCompanyOrderA2, tokenA).expect(404);
+      expect(await readHold(targetOrderA1)).toBe('Düşük Marj Uyarısı');
+
+      const res = await release(targetOrderA1, opsTokenA1).expect(200);
+      expect(res.body.data).toEqual({ id: targetOrderA1, released: true });
+      expect(await readHold(targetOrderA1)).toBeNull();
+      await release(targetOrderA1, tokenA).expect(404);
+      // The exception flag is a separate mark and stays.
+      expect((await readOrder(targetOrderA1)).exception_type).toBe('RULE_FLAG');
+
+      const again = await http()
+        .post('/api/v1/rules/apply')
+        .set(bearer(tokenA))
+        .expect(200);
+      expect(again.body.data.held).toBe(0);
+      expect(await readHold(targetOrderA1)).toBeNull();
+      expect(await readHold(existingLossOrderA1)).toBe('Düşük Marj Uyarısı');
     });
 
     it('enforces tenant isolation and refuses clearing non-RULE_FLAG or missing flags with 404', async () => {
@@ -683,11 +742,15 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
       });
       const pool = ownerPool();
       try {
-        const { rows } = await pool.query<{ n: number; d: number }>(
-          'SELECT count(*)::int AS n, count(DISTINCT rule_id)::int AS d FROM rule_engine_logs WHERE entity_id = $1',
+        const { rows } = await pool.query<{ action: string; n: number }>(
+          "SELECT split_part(action_taken, ':', 1) AS action, count(*)::int AS n FROM rule_engine_logs WHERE entity_id = $1 GROUP BY 1 ORDER BY 1",
           [orderId],
         );
-        expect(rows[0]).toEqual({ n: 2, d: 2 });
+        // Two rules flag, one of them also holds: each logged once despite the parallel runs.
+        expect(rows).toEqual([
+          { action: 'FLAG_EXCEPTION', n: 2 },
+          { action: 'HOLD_INVOICE', n: 1 },
+        ]);
       } finally {
         await pool.end();
       }

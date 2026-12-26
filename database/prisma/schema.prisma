@@ -920,6 +920,9 @@ model Order {
   labelPrintedAt       DateTime? @map("label_printed_at") @db.Timestamptz
   invoiceCreated       Boolean  @default(false) @map("invoice_created")
   invoiceCreatedAt     DateTime? @map("invoice_created_at") @db.Timestamptz
+  /// Rule engine: local invoice hold; set and cleared together (SQL CHECK orders_invoice_hold_valid).
+  invoiceHoldAt        DateTime? @map("invoice_hold_at") @db.Timestamptz
+  invoiceHoldNote      String?   @map("invoice_hold_note") @db.VarChar(500)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

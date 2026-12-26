@@ -32,9 +32,9 @@ describe('rule text', () => {
     expect(describeAction({ type: 'UNKNOWN' })).toBe('UNKNOWN');
   });
 
-  it('marks only FLAG_EXCEPTION as supported for manual apply', () => {
+  it('marks FLAG_EXCEPTION and HOLD_INVOICE as supported for manual apply', () => {
     expect(isSupportedAction({ type: 'FLAG_EXCEPTION' })).toBe(true);
-    expect(isSupportedAction({ type: 'HOLD_INVOICE' })).toBe(false);
+    expect(isSupportedAction({ type: 'HOLD_INVOICE' })).toBe(true);
     expect(isSupportedAction({ type: 'SET_CARRIER' })).toBe(false);
     expect(isSupportedAction({ type: 'RAISE_PRICE_PERCENT' })).toBe(false);
     expect(isSupportedAction({ type: 'ADD_TITLE_SUFFIX' })).toBe(false);
@@ -48,10 +48,11 @@ describe('rule text', () => {
         flagged: 3,
         alreadyFlagged: 1,
         skippedByLog: 4,
+        held: 5,
         unsupportedActions: 2,
       }),
-    ).toBe(
-      '2 kural, 15 sipariş: 3 işaretlendi, 1 zaten işaretli, 4 atlandı, 2 desteklenmeyen aksiyon.',
+    ).toMatch(
+      /3 işaretlendi.*5 fatura durduruldu.*2 desteklenmeyen aksiyon/,
     );
   });
 

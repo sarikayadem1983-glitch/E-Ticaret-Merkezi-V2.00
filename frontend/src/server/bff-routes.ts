@@ -248,6 +248,7 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^dashboard\/sla-radar$/, query: ['company_id'] },
   { method: 'GET', path: /^orders\/exceptions$/, query: ['page', 'per_page', 'company_id'] },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/clear-rule-flag$`) },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/release-invoice-hold$`) },
   { method: 'POST', path: /^orders\/bulk\/send-to-pack$/, body: true },
   { method: 'POST', path: new RegExp(`^profit/orders/${UUID}/economics$`) },
   { method: 'POST', path: /^profit\/economics\/backfill$/ },

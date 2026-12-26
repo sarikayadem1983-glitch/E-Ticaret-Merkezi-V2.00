@@ -23,6 +23,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -64,9 +65,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { type OrderListParams, useOrders } from '@/hooks/orders';
+import { type OrderListParams, orderKeys, useOrders } from '@/hooks/orders';
 import { useCompanies, useSession } from '@/hooks/queries';
-import { errorMessage } from '@/lib/api';
+import { bff, errorMessage } from '@/lib/api';
 import { usePrintedLabels } from '@/lib/label-printed';
 import { formatAmount } from '@/lib/money';
 import { canPrintLabel } from '@/lib/shipping-label';
@@ -389,6 +390,20 @@ function OrdersView() {
   };
 
   const list = useOrders({ ...filters, page });
+  const qc = useQueryClient();
+  const releaseHold = useMutation({
+    mutationFn: (orderId: string) =>
+      bff<{ data: { id: string; released: boolean } }>(
+        `orders/${orderId}/release-invoice-hold`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      toast.success('Fatura durdurması kaldırıldı');
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+    // Also after an error: someone else may have released it already.
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.orders }),
+  });
   const session = useSession();
   const printed = usePrintedLabels();
   // Passive companies are not offered: their orders are not listed either.
@@ -481,7 +496,9 @@ function OrdersView() {
       toast.error(
         kind === 'cargo'
           ? 'Seçili siparişlerde indirilebilir kargo etiketi yok (yalnız takip numaralı Trendyol siparişleri).'
-          : 'Seçili siparişlerde indirilecek kesilmiş fatura yok.',
+          : kind === 'invoice'
+            ? 'Seçili siparişlerde faturası kesilebilecek sipariş yok (durdurulmuş veya zaten kesilmiş).'
+            : 'Seçili siparişlerde indirilecek kesilmiş fatura yok.',
       );
       return;
     }
@@ -512,7 +529,8 @@ function OrdersView() {
     } else {
       setReport({ kind, result, links });
     }
-    if (result.ok > 0) void list.refetch();
+    // A refused invoice may mean the order was held meanwhile: show the current state.
+    if (result.ok > 0 || kind === 'invoice') void list.refetch();
   };
 
   // Invoices go to GİB and cannot be undone: always ask first.
@@ -571,7 +589,10 @@ function OrdersView() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {canWrite && (
-          <DropdownMenuItem onSelect={() => ask('invoice', [o])}>
+          <DropdownMenuItem
+            disabled={!canIssueInvoice(o)}
+            onSelect={() => ask('invoice', [o])}
+          >
             <Receipt className="size-4" aria-hidden /> Fatura kes
           </DropdownMenuItem>
         )}
@@ -610,7 +631,13 @@ function OrdersView() {
           size="sm"
           className={cn(iconBtn, invoiced ? OK_CLS : NO_CLS)}
           disabled={busy !== null || (!invoiced && !(canWrite && canIssueInvoice(o)))}
-          title={invoiced ? 'Fatura oluşturuldu (bağlantıyı aç)' : 'Fatura oluşturulmadı (kes)'}
+          title={
+            invoiced
+              ? 'Fatura oluşturuldu (bağlantıyı aç)'
+              : o.invoiceHoldAt
+                ? `Fatura durduruldu${o.invoiceHoldNote ? `: ${o.invoiceHoldNote}` : ''}`
+                : 'Fatura oluşturulmadı (kes)'
+          }
           aria-label={`${orderLabel(o)} ${invoiced ? 'faturayı aç' : 'fatura kes'}`}
           onClick={() => ask(invoiced ? 'download' : 'invoice', [o])}
         >
@@ -622,6 +649,36 @@ function OrdersView() {
           </Link>
         </Button>
         {menu(o)}
+      </div>
+    );
+  };
+
+  const invoiceHoldBlock = (o: Order) => {
+    if (!o.invoiceHoldAt) return null;
+    const releasing = releaseHold.isPending && releaseHold.variables === o.id;
+    return (
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <span
+          title={o.invoiceHoldNote ?? undefined}
+          className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 ring-1 ring-amber-200"
+        >
+          Fatura durduruldu
+        </span>
+        {canWrite && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            disabled={releasing}
+            onClick={(e) => {
+              e.stopPropagation();
+              releaseHold.mutate(o.id);
+            }}
+          >
+            {releasing ? 'Kaldırılıyor…' : 'Durdurmayı kaldır'}
+          </Button>
+        )}
       </div>
     );
   };
@@ -1002,6 +1059,7 @@ function OrdersView() {
                     </TableCell>
                     <TableCell className="border-l px-4 text-left">
                       <OrderStatusBadge status={o.status} />
+                      {invoiceHoldBlock(o)}
                     </TableCell>
                     <TableCell className="border-l px-4">{rowActions(o)}</TableCell>
                   </TableRow>
@@ -1027,6 +1085,7 @@ function OrdersView() {
                       </Link>
                       <OrderStatusBadge status={o.status} />
                     </div>
+                    {invoiceHoldBlock(o)}
                     <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                       <MarketplaceBadge channel={o.channel} className="mr-1 align-middle" /> {formatDateTime(o.orderedAt)}
                     </p>

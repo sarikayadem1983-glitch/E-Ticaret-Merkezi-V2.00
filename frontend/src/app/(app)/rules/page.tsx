@@ -101,6 +101,7 @@ export default function RulesPage() {
       setLog([
         `$ ${r.rules} aktif kural, son ${r.orders} gönderilmemiş siparişe uygulandı`,
         `> İşaretlenen: ${r.flagged}`,
+        `> Faturası durdurulan: ${r.held}`,
         `> Zaten işaretli: ${r.alreadyFlagged}`,
         `> Önceki günlükle atlanan: ${r.skippedByLog}`,
         `> Desteklenmeyen aksiyon: ${r.unsupportedActions}`,
@@ -110,9 +111,8 @@ export default function RulesPage() {
       setApplyOpen(false);
       onError(e);
     },
-    // Orders are flagged one by one, so a failed call may still have flagged some.
-    onSettled: () =>
-      qc.invalidateQueries({ queryKey: ['orders', 'exceptions'] }),
+    // Orders are updated one by one, so a failed call may still have flagged or held some.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['orders'] }),
   });
 
   const rules = query.data ?? [];
@@ -121,7 +121,7 @@ export default function RulesPage() {
     <div>
       <PageHeader
         title="Otomasyon Kuralları"
-        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız istisna işareti koyar, otomatik çalışmaz."
+        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız istisna işareti koyar ve yerel fatura durdurması uygular, otomatik çalışmaz."
         actions={
           <>
             <Button
@@ -317,8 +317,9 @@ export default function RulesPage() {
           <DialogHeader>
             <DialogTitle>Kuralları şimdi uygula</DialogTitle>
             <DialogDescription>
-              Etkin kurallar son 100 gönderilmemiş siparişe bakar ve yalnız
-              istisna işareti koyar. Fatura, kargo ve fiyat değişmez.
+              Etkin kurallar son 100 gönderilmemiş siparişe bakar; yalnız
+              istisna işareti koyar ve yerel fatura durdurması uygular. Kesilmiş
+              fatura, kargo, stok ve fiyat değişmez.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

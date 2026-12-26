@@ -217,7 +217,9 @@ export default function OrderPage() {
             </>
           ) : (
             <p className="text-muted-foreground">
-              Fatura henüz kesilmedi. Siparişler listesinden kesebilirsiniz.
+              {o.invoiceHoldAt
+                ? `Fatura kural tarafından durduruldu (${o.invoiceHoldNote}). Durdurmayı Siparişler listesinden kaldırabilirsiniz.`
+                : 'Fatura henüz kesilmedi. Siparişler listesinden kesebilirsiniz.'}
             </p>
           )}
         </InfoCard>
