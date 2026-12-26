@@ -925,6 +925,18 @@ export class ProductsService {
     });
   }
 
+  /** Rule engine: rules that currently have a title suffix on some product. */
+  async titleSuffixRuleIds(): Promise<string[]> {
+    const rows = await this.repository.prisma.product.findMany({
+      where: { titleSuffixRuleId: { not: null } },
+      select: { titleSuffixRuleId: true },
+      distinct: ['titleSuffixRuleId'],
+    });
+    return rows.flatMap((r) =>
+      r.titleSuffixRuleId ? [r.titleSuffixRuleId] : [],
+    );
+  }
+
   /**
    * Rule engine: removes all title suffixes placed by `ruleId` when the rule is
    * deactivated or soft-deleted. Conditional updates and audit rows run in one transaction.

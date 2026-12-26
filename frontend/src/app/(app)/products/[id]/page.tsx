@@ -77,7 +77,9 @@ export default function ProductPage() {
                   Başlık eki: {p.titleSuffix}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {'Ek Trendyol\'a yalnız "içerik gönder" ile gider.'}
+                  {Array.from(`${p.name} ${p.titleSuffix}`).length > 100
+                    ? 'Ad ve ek 100 karakteri aşıyor; Trendyol’a eksiz gider.'
+                    : 'Ek Trendyol’a yalnız "içerik gönder" ile gider.'}
                 </span>
               </>
             )}

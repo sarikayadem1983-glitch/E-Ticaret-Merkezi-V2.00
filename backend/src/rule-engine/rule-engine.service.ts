@@ -434,6 +434,9 @@ export class RuleEngineService {
       }
     }
 
+    // Leftovers of rules whose own cleanup failed when they were switched off or deleted.
+    await this.cleanInactiveSources(user);
+
     const recent = await this.orders.recentForRules(user, 100, WRITE, {
       unshippedOnly: true,
     });
@@ -533,80 +536,72 @@ export class RuleEngineService {
         return tracked;
       };
 
-      for (const plan of catalogPlans) {
-        const targetCompanies = plan.rule.companyId
-          ? activeCompanySet.has(plan.rule.companyId)
-            ? [plan.rule.companyId]
-            : []
-          : activeCompanyIds;
+      try {
+        for (const plan of catalogPlans) {
+          const targetCompanies = plan.rule.companyId
+            ? activeCompanySet.has(plan.rule.companyId)
+              ? [plan.rule.companyId]
+              : []
+            : activeCompanyIds;
 
-        if (plan.kind === 'price') {
-          for (const companyId of targetCompanies) {
-            if (!(await hasWarehouse(companyId))) continue;
-            const res = await this.automations.suggestFromRule(user, {
-              sourceRuleId: plan.rule.id,
-              companyId,
-              name: plan.rule.name,
-              threshold: plan.threshold,
-              percent: plan.percent,
-            });
-            priceSuggestions += res.created;
-          }
-        } else {
-          for (const companyId of targetCompanies) {
-            if (!(await hasWarehouse(companyId))) continue;
-            const companyProducts =
-              await this.products.productVariantsForRules(companyId);
-            if (companyProducts.length === 0) continue;
-            const allVariantIds = companyProducts.flatMap((p) => p.variantIds);
-            const stock = await this.companyPublishableTotals(
-              companyId,
-              allVariantIds,
-            );
-            if (stock === null) continue;
-            const evaluatedProductIds: string[] = [];
-            const productIds: string[] = [];
-            for (const p of companyProducts) {
-              // Variants without a stock row are never treated as 0; a product with none is untouched.
-              const withStock = p.variantIds.filter((vid) => stock.has(vid));
-              if (withStock.length === 0) continue;
-              evaluatedProductIds.push(p.id);
-              const totalAtp = withStock.reduce(
-                (sum, vid) => sum + (stock.get(vid) ?? 0),
-                0,
-              );
-              if (totalAtp <= plan.threshold) {
-                productIds.push(p.id);
-              }
+          if (plan.kind === 'price') {
+            for (const companyId of targetCompanies) {
+              if (!(await hasWarehouse(companyId))) continue;
+              const res = await this.automations.suggestFromRule(user, {
+                sourceRuleId: plan.rule.id,
+                companyId,
+                name: plan.rule.name,
+                threshold: plan.threshold,
+                percent: plan.percent,
+              });
+              priceSuggestions += res.created;
             }
-            const res = await this.products.syncTitleSuffix({
-              ruleId: plan.rule.id,
-              companyId,
-              suffix: plan.suffix,
-              productIds,
-              evaluatedProductIds,
-              actorUserId: user.sub,
-            });
-            titleSuffixAdded += res.added;
-            titleSuffixRemoved += res.removed;
+          } else {
+            for (const companyId of targetCompanies) {
+              if (!(await hasWarehouse(companyId))) continue;
+              const companyProducts =
+                await this.products.productVariantsForRules(companyId);
+              if (companyProducts.length === 0) continue;
+              const allVariantIds = companyProducts.flatMap(
+                (p) => p.variantIds,
+              );
+              const stock = await this.companyPublishableTotals(
+                companyId,
+                allVariantIds,
+              );
+              if (stock === null) continue;
+              const evaluatedProductIds: string[] = [];
+              const productIds: string[] = [];
+              for (const p of companyProducts) {
+                // A variant without a stock row is unknown, not 0: such a product may lose
+                // the suffix once its known stock is high enough, but never gains it.
+                const withStock = p.variantIds.filter((vid) => stock.has(vid));
+                if (withStock.length === 0) continue;
+                const totalAtp = withStock.reduce(
+                  (sum, vid) => sum + (stock.get(vid) ?? 0),
+                  0,
+                );
+                const low = totalAtp <= plan.threshold;
+                if (low && withStock.length < p.variantIds.length) continue;
+                evaluatedProductIds.push(p.id);
+                if (low) productIds.push(p.id);
+              }
+              const res = await this.products.syncTitleSuffix({
+                ruleId: plan.rule.id,
+                companyId,
+                suffix: plan.suffix,
+                productIds,
+                evaluatedProductIds,
+                actorUserId: user.sub,
+              });
+              titleSuffixAdded += res.added;
+              titleSuffixRemoved += res.removed;
+            }
           }
         }
-      }
-
-      // A rule switched off or deleted while this ran has already been cleaned up once;
-      // clean up again so nothing written after that stays behind.
-      const planned = [...new Set(catalogPlans.map((p) => p.rule.id))];
-      const stillActive = new Set(
-        (
-          await this.prisma.ruleEngineRule.findMany({
-            where: { id: { in: planned }, deletedAt: null, isActive: true },
-            select: { id: true },
-          })
-        ).map((r) => r.id),
-      );
-      for (const id of planned.filter((p) => !stillActive.has(p))) {
-        await this.automations.deactivateBySourceRule(id, user.sub);
-        await this.products.clearTitleSuffixForRule(id, user.sub);
+      } finally {
+        // A rule switched off while this ran was cleaned up before these writes; also after an error.
+        await this.cleanInactiveSources(user);
       }
     }
 
@@ -624,6 +619,28 @@ export class RuleEngineService {
         unsupportedActions,
       },
     };
+  }
+
+  /** Switches off linked automations and removes title suffixes of rules that are no longer active. */
+  private async cleanInactiveSources(user: AuthUser) {
+    const [automations, products] = await Promise.all([
+      this.automations.liveSourceRuleIds(),
+      this.products.titleSuffixRuleIds(),
+    ]);
+    const ids = [...new Set([...automations, ...products])];
+    if (ids.length === 0) return;
+    const active = new Set(
+      (
+        await this.prisma.ruleEngineRule.findMany({
+          where: { id: { in: ids }, deletedAt: null, isActive: true },
+          select: { id: true },
+        })
+      ).map((r) => r.id),
+    );
+    for (const id of ids.filter((x) => !active.has(x))) {
+      await this.automations.deactivateBySourceRule(id, user.sub);
+      await this.products.clearTitleSuffixForRule(id, user.sub);
+    }
   }
 
   /** Publishable (ATP) totals for a company's variants in chunks; null when the company keeps no stock. */

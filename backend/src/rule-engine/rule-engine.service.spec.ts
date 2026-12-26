@@ -63,6 +63,7 @@ function build(
   const automations = {
     suggestFromRule: vi.fn().mockResolvedValue({ created: 1, skipped: {} }),
     deactivateBySourceRule: vi.fn().mockResolvedValue(undefined),
+    liveSourceRuleIds: vi.fn().mockResolvedValue([]),
   };
   const products = {
     productVariantsForRules: vi.fn().mockResolvedValue([
@@ -72,6 +73,7 @@ function build(
     ]),
     syncTitleSuffix: vi.fn().mockResolvedValue({ added: 1, removed: 0 }),
     clearTitleSuffixForRule: vi.fn().mockResolvedValue(0),
+    titleSuffixRuleIds: vi.fn().mockResolvedValue([]),
   };
   const inventory = {
     publishableTotals: vi.fn(async () =>
@@ -860,25 +862,50 @@ describe('RuleEngineService', () => {
         expect(odd.automations.suggestFromRule).not.toHaveBeenCalled();
       });
 
-      it('cleans up again when the rule was switched off meanwhile', async () => {
-        const { svc, rule, automations, products } = build({
+      it('never marks a product whose stock is only partly known', async () => {
+        const { svc, products } = build({
           rules: [catalogRule()],
-          stock,
+          stock: { v1: 1, v3: 9 },
         });
-        rule.findMany
-          .mockReset()
-          .mockResolvedValueOnce([catalogRule()])
-          .mockResolvedValueOnce([]);
         await run(() => svc.apply(user));
-        expect(automations.deactivateBySourceRule).toHaveBeenCalledWith(
-          'r-cat',
-          'u1',
-        );
-        expect(products.clearTitleSuffixForRule).toHaveBeenCalledWith(
-          'r-cat',
-          'u1',
+        expect(products.syncTitleSuffix).toHaveBeenCalledWith(
+          expect.objectContaining({
+            productIds: [],
+            evaluatedProductIds: ['p-high'],
+          }),
         );
       });
+
+      it.each(['succeeds', 'fails'])(
+        'cleans up rules switched off meanwhile when apply %s',
+        async (outcome) => {
+          const { svc, rule, automations, products } = build({
+            rules: [catalogRule()],
+            stock,
+          });
+          rule.findMany
+            .mockReset()
+            .mockResolvedValueOnce([catalogRule()])
+            .mockResolvedValue([]);
+          // Nothing is left over at the start; this run writes, then the rule is gone.
+          automations.liveSourceRuleIds
+            .mockResolvedValueOnce([])
+            .mockResolvedValue(['r-cat']);
+          if (outcome === 'fails')
+            products.syncTitleSuffix.mockRejectedValue(new Error('boom'));
+          const done = run(() => svc.apply(user));
+          if (outcome === 'fails') await expect(done).rejects.toThrow('boom');
+          else await done;
+          expect(automations.deactivateBySourceRule).toHaveBeenCalledWith(
+            'r-cat',
+            'u1',
+          );
+          expect(products.clearTitleSuffixForRule).toHaveBeenCalledWith(
+            'r-cat',
+            'u1',
+          );
+        },
+      );
     });
   });
 });

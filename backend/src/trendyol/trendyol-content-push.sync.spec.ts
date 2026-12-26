@@ -225,6 +225,17 @@ describe('TrendyolContentPush (INT-TY-01b)', () => {
     ]);
   });
 
+  it('leaves out a suffix that does not fit instead of skipping the item', async () => {
+    vi.useFakeTimers();
+    const { handler, ctx, adapter } = setup({ titleSuffix: 'x'.repeat(95) });
+    const done = handler.run(ctx, [P1]);
+    await vi.runAllTimersAsync();
+    await done;
+    expect(adapter.updateApprovedContent).toHaveBeenCalledWith({}, [
+      { contentId: '7', title: 'Yeni ad' },
+    ]);
+  });
+
   it('leaves the outcome pending when the batch does not finish', async () => {
     vi.useFakeTimers();
     const { handler, ctx } = setup({

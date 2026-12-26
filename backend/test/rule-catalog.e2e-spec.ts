@@ -212,6 +212,108 @@ describe('Rule engine catalog actions (e2e)', () => {
     expect(await pending(other.variantId)).toHaveLength(0);
   });
 
+  it('offers no cut, ignores partly known stock and cannot be driven from Automations', async () => {
+    const dear = await item(3);
+    await http()
+      .put(
+        `/api/v1/products/${dear.id}/variants/${dear.variantId}/prices/trendyol`,
+      )
+      .set(bearer(tokenA))
+      .send({ amount: '150.00', currency: 'TRY' })
+      .expect(200);
+    const low = await item(3);
+    const partial = (
+      await post('products', {
+        companyId: company,
+        name: `Kısmi ${seq}`,
+        variants: [
+          { sku: `RCAT-${run}-${seq++}` },
+          { sku: `RCAT-${run}-${seq++}` },
+        ],
+      }).expect(201)
+    ).body.data as { id: string; variants: { id: string }[] };
+    await move(partial.variants[0].id, 1);
+    const ruleId = (
+      await post('rules', {
+        name: 'Silinecek kural',
+        category: 'CATALOG',
+        companyId: company,
+        conditions: [{ field: 'atp_stock', operator: '<=', value: 2 }],
+        actions: [
+          { type: 'RAISE_PRICE_PERCENT', value: 10 },
+          { type: 'ADD_TITLE_SUFFIX', value: 'Az kaldı' },
+        ],
+      }).expect(201)
+    ).body.data.id as string;
+    await apply();
+    // List 100 + 10 % is below the current 150: a raise rule must not offer 110.
+    expect(await suggestions(dear.variantId)).toHaveLength(0);
+    expect((await product(partial.id)).titleSuffix).toBeNull();
+    expect((await product(low.id)).titleSuffix).toBe('Az kaldı');
+    const [open] = await pending(low.variantId);
+
+    const [linked] = await sql<{ id: string }>(
+      'SELECT id FROM automation_rules WHERE source_rule_id = $1',
+      [ruleId],
+    );
+    await post(`automations/rules/${linked.id}/evaluate`).expect(409);
+    await http()
+      .patch(`/api/v1/automations/rules/${linked.id}`)
+      .set(bearer(tokenA))
+      .send({ isActive: false })
+      .expect(409);
+
+    await http()
+      .delete(`/api/v1/rules/${ruleId}`)
+      .set(bearer(tokenA))
+      .expect((r) => expect(r.status).toBeLessThan(300));
+    expect((await product(low.id)).titleSuffix).toBeNull();
+    await post(`automations/suggestions/${open.id}/approve`).expect(409);
+    expect(await trendyolPrice(low.variantId)).toBeNull();
+
+    // Leftovers of a cleanup that failed are swept by the next apply.
+    await sql('UPDATE automation_rules SET is_active = true WHERE id = $1', [
+      linked.id,
+    ]);
+    await sql(
+      "UPDATE products SET title_suffix = 'Az kaldı', title_suffix_rule_id = $2 WHERE id = $1",
+      [low.id, ruleId],
+    );
+    await apply();
+    expect((await product(low.id)).titleSuffix).toBeNull();
+    expect(
+      await sql('SELECT id FROM automation_rules WHERE id = $1 AND is_active', [
+        linked.id,
+      ]),
+    ).toHaveLength(0);
+  });
+
+  it('leaves nothing behind when the rule is switched off during apply', async () => {
+    const low = await item(3);
+    const ruleId = (
+      await post('rules', {
+        name: 'Yarış',
+        category: 'CATALOG',
+        companyId: company,
+        conditions: [{ field: 'atp_stock', operator: '<=', value: 2 }],
+        actions: [
+          { type: 'RAISE_PRICE_PERCENT', value: 10 },
+          { type: 'ADD_TITLE_SUFFIX', value: 'Yarış' },
+        ],
+      }).expect(201)
+    ).body.data.id as string;
+    // Apply may answer 409 when it loses the race; what it leaves behind is what counts.
+    await Promise.all([
+      post('rules/apply').then((r) => expect([200, 409]).toContain(r.status)),
+      http()
+        .patch(`/api/v1/rules/${ruleId}/toggle`)
+        .set(bearer(tokenA))
+        .expect(200),
+    ]);
+    expect((await product(low.id)).titleSuffix).toBeNull();
+    expect(await pending(low.variantId)).toHaveLength(0);
+  });
+
   it("never touches another tenant's catalog", async () => {
     const mine = await item(3);
     await post(

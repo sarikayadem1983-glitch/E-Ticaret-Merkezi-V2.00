@@ -162,8 +162,49 @@ export class AutomationsService {
     return { data: toRule(row) };
   }
 
+  /** A rule-engine row follows its source rule: switching or running it here would bypass that rule. */
+  private assertNotManaged(rule: AutomationRule) {
+    if (rule.sourceRuleId !== null) {
+      throw conflict(
+        'AUTOMATION_MANAGED',
+        'Bu otomasyon Otomasyon Kuralları ekranından yönetilir',
+      );
+    }
+  }
+
+  /** Marks the rule's pending suggestions stale: a switched-off rule leaves nothing to approve. */
+  private async stalePending(
+    tx: PrismaTx,
+    ruleId: string,
+    actorUserId: string,
+  ) {
+    const pending = await tx.automationSuggestion.findMany({
+      where: { ruleId, status: 'pending' },
+      select: { id: true },
+    });
+    if (pending.length === 0) return;
+    await tx.automationSuggestion.updateMany({
+      where: { id: { in: pending.map((p) => p.id) }, status: 'pending' },
+      data: { status: 'stale', decidedBy: actorUserId, decidedAt: new Date() },
+    });
+    for (const p of pending) {
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: SUGGESTION,
+          entityId: p.id,
+          before: { status: 'pending' },
+          after: { status: 'stale' },
+          actorUserId,
+        },
+        tx,
+      );
+    }
+  }
+
   async setActive(user: AuthUser, id: string, isActive: boolean) {
-    await this.writableRule(user, id);
+    this.assertNotManaged(await this.writableRule(user, id));
     // Same serializable transaction as approvals: they cannot interleave.
     const row = await this.products.priceTransaction(async (tx) => {
       const changed = await tx.automationRule.updateMany({
@@ -183,6 +224,7 @@ export class AutomationsService {
           tx,
         );
       }
+      if (!isActive) await this.stalePending(tx, id, user.sub);
       return tx.automationRule.findFirstOrThrow({ where: { id } });
     });
     return { data: toRule(row) };
@@ -342,6 +384,23 @@ export class AutomationsService {
     return this.evaluateRule(linked);
   }
 
+  /** Rule engine: source rules whose linked automation is on or still has something to approve. */
+  async liveSourceRuleIds(): Promise<string[]> {
+    const rows = await this.prisma.automationRule.findMany({
+      where: {
+        sourceRuleId: { not: null },
+        OR: [
+          { isActive: true },
+          { suggestions: { some: { status: 'pending' } } },
+        ],
+      },
+      select: { sourceRuleId: true },
+    });
+    return [
+      ...new Set(rows.flatMap((r) => (r.sourceRuleId ? [r.sourceRuleId] : []))),
+    ];
+  }
+
   /**
    * Rule engine: when a source rule is deactivated or deleted, deactivates its
    * linked automation rules and marks their pending suggestions stale in the
@@ -357,7 +416,6 @@ export class AutomationsService {
         select: { id: true, isActive: true },
       });
       if (rules.length === 0) return;
-      const now = new Date();
       for (const rule of rules) {
         if (rule.isActive) {
           const changed = await tx.automationRule.updateMany({
@@ -379,33 +437,7 @@ export class AutomationsService {
             );
           }
         }
-        const pending = await tx.automationSuggestion.findMany({
-          where: { ruleId: rule.id, status: 'pending' },
-          select: { id: true },
-        });
-        if (pending.length > 0) {
-          await tx.automationSuggestion.updateMany({
-            where: {
-              id: { in: pending.map((p) => p.id) },
-              status: 'pending',
-            },
-            data: { status: 'stale', decidedBy: actorUserId, decidedAt: now },
-          });
-          for (const p of pending) {
-            await this.audit.record(
-              {
-                action: 'UPDATE',
-                module: MODULE,
-                entityType: SUGGESTION,
-                entityId: p.id,
-                before: { status: 'pending' },
-                after: { status: 'stale' },
-                actorUserId,
-              },
-              tx,
-            );
-          }
-        }
+        await this.stalePending(tx, rule.id, actorUserId);
       }
     });
   }
@@ -416,6 +448,7 @@ export class AutomationsService {
    */
   async evaluate(user: AuthUser, id: string) {
     const rule = await this.writableRule(user, id);
+    this.assertNotManaged(rule);
     return { data: await this.evaluateRule(rule) };
   }
 
@@ -440,6 +473,7 @@ export class AutomationsService {
       guard: 0,
       currency: 0,
       duplicate: 0,
+      notRaise: 0,
     };
     const found: {
       tenantId: string;
@@ -485,7 +519,14 @@ export class AutomationsService {
         } else {
           const proposal = proposePrice(list, current, money(rule.percent));
           if ('skip' in proposal) skipped[proposal.skip] += 1;
-          else {
+          // "Raise the price" must never offer a cut when the channel price is already higher.
+          else if (
+            rule.sourceRuleId !== null &&
+            current &&
+            Number(proposal.amount) <= Number(current.amount)
+          ) {
+            skipped.notRaise += 1;
+          } else {
             found.push({
               tenantId,
               companyId: rule.companyId,
@@ -524,6 +565,8 @@ export class AutomationsService {
             channel: rule.channel,
             status: 'pending',
             ruleId: { not: rule.id },
+            // A switched-off rule's leftover cannot be approved, so it blocks nobody.
+            rule: { isActive: true },
             variantId: { in: found.map((f) => f.variantId) },
           },
           select: { variantId: true },

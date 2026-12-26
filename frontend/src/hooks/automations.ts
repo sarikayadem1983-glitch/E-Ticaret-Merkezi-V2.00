@@ -38,6 +38,7 @@ export interface EvaluationResult {
     guard: number;
     currency: number;
     duplicate?: number;
+    notRaise?: number;
   };
 }
 

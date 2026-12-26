@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
 import { PageHeader } from '@/components/page-header';
@@ -30,6 +31,7 @@ const SKIPPED: Record<keyof EvaluationResult['skipped'], string> = {
   guard: 'sınır dışı fiyat',
   currency: 'TL olmayan fiyat',
   duplicate: 'başka kuralın önerisi var',
+  notRaise: 'kanal fiyatı zaten daha yüksek',
 };
 
 function evaluationText({ created, skipped }: EvaluationResult): string {
@@ -143,6 +145,12 @@ function RuleRow({ rule }: { rule: AutomationRule }) {
           {action.error ? <span className="text-destructive">{errorMessage(action.error)}</span> : result}
         </p>
       </div>
+      {rule.sourceRuleId ? (
+        <Button asChild variant="outline" size="sm">
+          <Link href="/rules">Kuralı yönet</Link>
+        </Button>
+      ) : (
+        <>
       <Button
         variant="outline"
         size="sm"
@@ -171,6 +179,8 @@ function RuleRow({ rule }: { rule: AutomationRule }) {
       >
         {rule.isActive ? 'Kapat' : 'Aç'}
       </Button>
+        </>
+      )}
     </li>
   );
 }

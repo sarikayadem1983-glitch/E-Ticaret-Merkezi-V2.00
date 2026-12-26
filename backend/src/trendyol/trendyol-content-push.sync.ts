@@ -54,7 +54,7 @@ const norm = (s: string | null) => (s ?? '').trim();
  * - only fields that differ from Trendyol are sent; an empty description is
  *   never sent (it would clear Trendyol's); when `titleSuffix` is set, the pushed
  *   title is `name + ' ' + titleSuffix` (removing the suffix pushes `name` back);
- *   a title above 100 characters is skipped (counted in `tooLong`).
+ *   a suffix that would exceed 100 characters is left out, a name above 100 is skipped (counted in `tooLong`).
  * Brand, category, attributes and images are not changed. Runs once (no
  * retry after the write); polling problems leave the outcome pending.
  */
@@ -104,7 +104,9 @@ export class TrendyolContentPush implements OnModuleInit {
       const title =
         baseTitle === ''
           ? ''
-          : suffix === ''
+          : // A suffix that does not fit is left out; the rest is still sent.
+            suffix === '' ||
+              Array.from(`${baseTitle} ${suffix}`).length > MAX_TITLE
             ? baseTitle
             : `${baseTitle} ${suffix}`;
       const description = norm(row.description);

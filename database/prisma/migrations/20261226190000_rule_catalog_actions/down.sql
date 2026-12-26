@@ -1,5 +1,6 @@
 -- Rollback: remove rule-engine link columns from automation_rules and title suffix columns from products.
 -- Refuses to run while any linked automation_rule or product title_suffix exists.
+BEGIN;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "automation_rules" WHERE "source_rule_id" IS NOT NULL) THEN
@@ -24,3 +25,4 @@ ALTER TABLE "products"
   DROP CONSTRAINT IF EXISTS "products_title_suffix_valid",
   DROP COLUMN IF EXISTS "title_suffix",
   DROP COLUMN IF EXISTS "title_suffix_rule_id";
+COMMIT;
