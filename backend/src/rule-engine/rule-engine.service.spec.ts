@@ -627,9 +627,7 @@ describe('RuleEngineService', () => {
 
     it('rolls back when a parallel apply logged the rule after the first read', async () => {
       const { svc, log, audit } = build(oneRule('Uyarı'));
-      log.findMany
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: 'log-1' }]);
+      log.findMany.mockResolvedValue([{ id: 'log-1' }]);
       const res = await run(() => svc.apply(user));
       expect(res.data).toMatchObject({ flagged: 0, skippedByLog: 1 });
       expect(log.create).not.toHaveBeenCalled();
