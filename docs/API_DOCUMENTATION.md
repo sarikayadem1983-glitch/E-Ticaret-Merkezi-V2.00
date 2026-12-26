@@ -516,7 +516,7 @@ Yetki: `orders:read` (Owner, Admin, Operasyon, Muhasebe, Görüntüleyici), `ord
 
 Sorgu: `page`, `per_page` (≤ 100), `company_id`, `status`, `channel`, `search` (pazaryeri sipariş no, başından eşleşir). Yanıt `{ data: [order], meta: { page, per_page, total } }`; en yeni sipariş önce; kalemler listede dönmez.
 
-`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, cargoProvider, trackingNo, trackingUrl, invoiceHoldAt, invoiceHoldNote, createdAt, updatedAt }`. Kargo alanları (SHP-02) pazaryeri atayana kadar `null`; `trackingUrl` yalnızca `https://`. `invoiceHoldAt` / `invoiceHoldNote` kural motoru tarafından yerel fatura durdurması konulduğunda dolar (birlikte `null` veya birlikte dolu).
+`order`: `{ id, companyId, channel, channelAccountId, externalOrderNo, status, currency, subtotal, discountTotal, channelDiscountTotal, shippingTotal, total, orderedAt, cargoProvider, trackingNo, trackingUrl, invoiceHoldAt, invoiceHoldNote, suggestedCarrier, suggestedCarrierNote, createdAt, updatedAt }`. Kargo alanları (SHP-02) pazaryeri atayana kadar `null`; `trackingUrl` yalnızca `https://`. `invoiceHoldAt` / `invoiceHoldNote` kural motoru tarafından yerel fatura durdurması konulduğunda dolar (birlikte `null` veya birlikte dolu). `suggestedCarrier` / `suggestedCarrierNote` kural motoru tarafından yerel Trendyol kargo önerisi kaydedildiğinde dolar (birlikte `null` veya birlikte dolu; Trendyol'a otomatik yazılmaz).
 
 #### GET /api/v1/orders/:id
 
@@ -533,6 +533,10 @@ Hatalar: 404 `NOT_FOUND` (firma yok/erişim yok), 409 `COMPANY_INACTIVE`, 422 `V
 Gövde `{ status }`. Geçişler `backend/src/orders/order-status.ts` tablosuna göre (13 × 13 tablonun tamamı testli). Durum yalnızca okunan durum hâlâ geçerliyse değişir; her geçiş `order_status_history`'e (source `user`) ve Audit Log'a yazılır. 200 → detay.
 
 Hatalar: 409 `ORDER_TRANSITION_INVALID`, 409 `CONCURRENT_UPDATE` (eşzamanlı değişiklik), 409 `CHANNEL_MANAGED` (pazaryeri siparişi: durum pazaryerinden gelir, INT-TY-03), 422 bilinmeyen durum, 404.
+
+#### POST /api/v1/orders/:id/clear-suggested-carrier
+
+Yetki `orders:write` (siparişin firması). Sipariş üzerindeki yerel kargo önerisini (`suggestedCarrier`, `suggestedCarrierNote`) temizler ve Audit Log'a `UPDATE` yazar. Pazaryerine çağrı yapmaz. Yanıt: `200 { data: { id, cleared: true } }`. Hatalar: `404 NOT_FOUND` (sipariş yok, erişim yok veya kaldırılacak kargo önerisi yok), `403`. BFF: `POST /api/bff/orders/:id/clear-suggested-carrier`.
 
 ### İadeler (SHP-01)
 
@@ -591,6 +595,16 @@ Yetki `orders:write`. Trendyol paketinin durumunu Trendyol'a **canlı yazar** (e
 - `{ "status": "unsupplied", "reasonId": 500 }` → `items/unsupplied`, paketin **tüm** kalemleri tam adetle (kısmi iptal yok; Trendyol kısmi iptalde paketi böler). `reasonId` 500 stok yok, 501 kusurlu, 502 hatalı fiyat, 503 hatalı görsel/barkod/adet, 504 entegrasyon hatası, 505 toplu alım, 506 mücbir sebep.
 
 Yerel durum değişmez; Trendyol'un yeni durumu sonraki `orders-pull` ile gelir (iptalde stok serbest bırakma da o zaman). Başarı 200 `{ data: { sent, localStatus } }`, audit kaydı `UPDATE` (`channelStatusSent`). Hatalar: 422 `VALIDATION_ERROR`, 422 `CHANNEL_STATUS_NOT_SUPPORTED` (Trendyol paketi değil / paket ya da satır numarası yok), 422 `CHANNEL_STATUS_NOT_ALLOWED` (yerel durumdan bu geçiş ORD-02 tablosunda yok; `unsupplied` yalnızca `created`/`picking`), 422 `SYNC_LIVE_CALLS_DISABLED`, 429 (kullanıcı başına 20/dk, aynı sipariş + aynı durum dakikada 1, hesap limiti `CHANNEL_RATE_LIMITED`), 504 `CHANNEL_RESULT_UNKNOWN` (zaman aşımı; yazma gerçekleşmiş olabilir, yeniden göndermeden önce siparişleri çekin), 502 Trendyol reddi (pazaryeri metni döndürülmez).
+
+#### POST /api/v1/orders/:id/channel-carrier
+
+Yetki `orders:write` (siparişin firması) + `@RequireModule('trendyol')`. Tek bir Trendyol paketinin kargo firmasını Trendyol'a **canlı yazar** (`PUT /integration/order/sellers/{supplierId}/shipment-packages/{packageId}/cargo-providers`, elle ve kullanıcı onayıyla; otomatik kargo değişikliği yapılmaz). Gövde kesin olarak `{ "carrier": "<kod>" }` (fazla alan reddedilir):
+
+- Geçerli kodlar: `YKMP` (Yurtiçi Kargo), `ARASMP` (Aras Kargo), `SURATMP` (Sürat Kargo), `HOROZMP` (Horoz Lojistik), `DHLECOMMP` (DHL eCommerce), `PTTMP` (PTT Kargo), `CEVAMP` (CEVA), `TEXMP` (Trendyol Express), `KOLAYGELSINMP` (Kolay Gelsin).
+
+Yerel `cargoProvider` ve `trackingNo` **değiştirilmez**; yeni kargo firması ve takip numarası sonraki `orders-pull` ile gelir (eski etiket kullanılmamalıdır). Başarıda varsa yerel `suggestedCarrier` / `suggestedCarrierNote` önerisi temizlenir ve Audit Log'a `UPDATE` (`channelCarrierSent`) yazılır; audit/temizleme hatası yanıtı hataya çevirmez. Başarı: `200 { data: { sent, localCarrier } }`. BFF: `POST /api/bff/orders/:id/channel-carrier`.
+
+Hatalar: `422 VALIDATION_ERROR`, `422 CHANNEL_CARRIER_NOT_SUPPORTED` (Trendyol paketi değil / paket numarası yok), `422 CHANNEL_CARRIER_NOT_ALLOWED` (yerel durum `created` veya `picking` değil), `422 CHANNEL_CARRIER_SAME` (mevcut `cargoProvider` zaten aynı kargo firması), `422 SYNC_LIVE_CALLS_DISABLED`, `429` (kullanıcı başına 20/dk, sipariş başına 5 dakikada 1 — Trendyol sınırı, hesap limiti `CHANNEL_RATE_LIMITED`), `504 CHANNEL_RESULT_UNKNOWN` (zaman aşımı; sonuç belirsiz, siparişleri yeniden çekin), `502` Trendyol reddi (pazaryeri yanıt gövdesi okunmaz ve döndürülmez).
 
 #### Trendyol iade talepleri: bekleyenler, onay, ret (INT-TY-03c-2)
 
@@ -820,7 +834,7 @@ Otomatik veya zamanlanmış çalıştırma yoktur; pazaryerine otomatik çağrı
   - `RAISE_PRICE_PERCENT`: fiyat yazmaz; `AutomationsService` üzerinden `channel = "trendyol"`, `stockOperator = "lte"`, `stockBasis = "atp"` ile bağlı `automation_rules` kaydını açar/günceller ve değerlendirerek onay bekleyen fiyat önerileri üretir. Fiyat hep liste fiyatından hesaplanır (tekrarda katlanmaz) ve yalnız kullanıcı Otomasyonlar ekranında onaylayınca yazılır. Aynı varyant + kanalda başka bir kuralın `pending` önerisi varsa yeni öneri açılmaz (`skipped.duplicate`). Kanal fiyatı hedeften yüksek veya eşitse öneri açılmaz (`skipped.notRaise`). Bağlı kayıt Otomasyonlar ucundan açılıp kapatılamaz ve değerlendirilemez (409 `AUTOMATION_MANAGED`); kural kapanınca veya silinince kapanır, bekleyen önerileri `stale` olur.
   - Stoku kısmen bilinen ürüne (bazı varyantların stok kaydı yok) ek konmaz. Ad ve ek 100 karakteri aşarsa Trendyol'a yalnız ad gider. Her uygulama, kapalı veya silinmiş kurallardan kalan otomasyon ve ekleri de temizler.
   - `ADD_TITLE_SUFFIX`: `products.name` alanını değiştirmez; geri alınabilir `products.title_suffix` / `title_suffix_rule_id` kolonlarını günceller. Ürünün ATP'si yalnız stok satırı olan varyantlarının toplamıdır; hiç stok satırı olmayan ürün değerlendirilmez. Toplam ≤ eşik ise yalnız `title_suffix` boş (`NULL`) ürünlere ek yazılır (başka kuralın eki ezilmez); toplam > eşik ise yalnız aynı kuralın koyduğu ek kaldırılır. Ek Trendyol'a yalnız elle başlatılan `content-push` ile gider.
-- `SET_CARRIER` henüz uygulanmaz ve sipariş eşleşmesi başına `unsupportedActions` sayacına yazılır.
+- `SET_CARRIER`: kargoyu değiştirmez; `created` / `picking` durumundaki Trendyol siparişine yerel öneri yazar (`suggestedCarrier`, sayaç `carriersSuggested`). Mevcut firma aynıysa veya öneri varsa atlanır; kaldırılan öneri aynı kuralla geri gelmez. Trendyol'da karşılığı olmayan firma adı `unsupportedActions` sayılır. Gönderim yalnız kullanıcının onayıyla `POST /orders/:id/channel-carrier` üzerinden olur. `desi` = varyant desisi × adet toplamı; desisi girilmemiş bir kalem varsa bilinmez ve kural eşleşmez.
 - Kural kapatıldığında (`PATCH /api/v1/rules/:id/toggle`) veya silindiğinde (`DELETE /api/v1/rules/:id`), bağlı `automation_rules` kapatılır, bekleyen önerileri `stale` olur ve kuralın koyduğu `products.title_suffix` değerleri audit kaydıyla kaldırılır.
 
 ### POST /api/v1/rules/apply
@@ -828,7 +842,7 @@ Otomatik veya zamanlanmış çalıştırma yoktur; pazaryerine otomatik çağrı
 Açıklama: Etkin ve silinmemiş kuralları son 100 gönderilmemiş siparişe (üyenin `orders:write` kapsamındaki firmalar) ve kapsamındaki aktif firmaların ATP stoklarına elle uygular (`RuleEngineController`, `@Controller('rules')`, `POST /api/v1/rules/simulate` ile aynı önek). `companyId` dolu kural yalnız o firmanın kayıtlarına uygulanır (aynı süzgeç `POST /api/v1/rules/simulate` için de geçerlidir). `FLAG_EXCEPTION` ve `HOLD_INVOICE` birbirinden bağımsız çalışır ve aksiyon bazlı `rule_engine_logs` tekrar koruması kullanır (`action_taken` öneki `'FLAG_EXCEPTION'` veya `'HOLD_INVOICE'`). Etkin ve çalıştırılabilir bir katalog aksiyonu (`RAISE_PRICE_PERCENT` veya `ADD_TITLE_SUFFIX`) varsa, hiçbir sipariş veya katalog kaydı yazılmadan önce tenant düzeyinde `products:write` yetkisi de aranır; yetki yoksa aksiyon atlanmaz, istek `403 FORBIDDEN` döner. `flagged`, `alreadyFlagged`, `skippedByLog` ve `held` sipariş; `priceSuggestions` açılan fiyat önerisi; `titleSuffixAdded` / `titleSuffixRemoved` eklenen/kaldırılan başlık eki; `unsupportedActions` desteklenmeyen aksiyon sayar.
 Yetki: Bearer token + tenant düzeyinde `orders:write` (çalıştırılabilir katalog kuralı varsa ayrıca tenant düzeyinde `products:write`; firma düzeyi üyeler `403 FORBIDDEN`).
 İstek: Gövde yok.
-Yanıt: `200` `{ "data": { "rules": 2, "orders": 12, "flagged": 2, "alreadyFlagged": 1, "skippedByLog": 3, "held": 1, "priceSuggestions": 4, "titleSuffixAdded": 3, "titleSuffixRemoved": 1, "unsupportedActions": 1 } }`
+Yanıt: `200` `{ "data": { "rules": 2, "orders": 12, "flagged": 2, "alreadyFlagged": 1, "skippedByLog": 3, "held": 1, "carriersSuggested": 1, "priceSuggestions": 4, "titleSuffixAdded": 3, "titleSuffixRemoved": 1, "unsupportedActions": 1 } }`
 Hatalar: `401`, `403 FORBIDDEN`
 BFF: `POST /api/bff/rules/apply`
 

@@ -24,6 +24,10 @@ import {
 import type { PrismaTx } from '../database/prisma.types.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TenantContext } from '../tenancy/tenant-context.js';
+import {
+  isTrendyolCarrierCode,
+  type TrendyolCarrierCode,
+} from '../channels/trendyol-carriers.js';
 import { canTransition, type OrderStatus } from './order-status.js';
 import type {
   ChangeStatusDto,
@@ -88,6 +92,8 @@ const ORDER_FIELDS = {
   slaDeadline: true,
   invoiceHoldAt: true,
   invoiceHoldNote: true,
+  suggestedCarrier: true,
+  suggestedCarrierNote: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OrderSelect;
@@ -404,6 +410,73 @@ export class OrdersService {
       entityId: order.id,
       before: { status: order.status },
       after: { status: order.status, channelStatusSent: sent },
+    });
+  }
+
+  /**
+   * What a channel cargo-provider write needs (channel, package ref, status,
+   * current cargoProvider and any carrier suggestion). Needs orders:write on
+   * the order's company (404 / 403 as elsewhere). Other modules get these fields only here.
+   */
+  async channelCarrierTarget(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id },
+      select: {
+        id: true,
+        companyId: true,
+        channel: true,
+        channelAccountId: true,
+        externalOrderNo: true,
+        status: true,
+        cargoProvider: true,
+        suggestedCarrier: true,
+        suggestedCarrierNote: true,
+      },
+    });
+    if (!order) throw notFound();
+    await this.assertPermission(user, order.companyId, WRITE);
+    return order;
+  }
+
+  /**
+   * Clears any carrier suggestion and writes the audit row after a cargo
+   * provider change is sent to the marketplace. Local cargoProvider and
+   * trackingNo are not changed here: they arrive with the next channel pull.
+   */
+  async recordChannelCarrierWrite(
+    order: {
+      id: string;
+      cargoProvider: string | null;
+      suggestedCarrier: string | null;
+      suggestedCarrierNote: string | null;
+    },
+    carrier: TrendyolCarrierCode,
+  ): Promise<void> {
+    const { count } = await this.prisma.order.updateMany({
+      where: { id: order.id, suggestedCarrier: { not: null } },
+      data: { suggestedCarrier: null, suggestedCarrierNote: null },
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      module: MODULE,
+      entityType: ENTITY,
+      entityId: order.id,
+      before: {
+        cargoProvider: order.cargoProvider,
+        ...(count === 1
+          ? {
+              suggestedCarrier: order.suggestedCarrier,
+              suggestedCarrierNote: order.suggestedCarrierNote,
+            }
+          : {}),
+      },
+      after: {
+        cargoProvider: order.cargoProvider,
+        channelCarrierSent: { carrier },
+        ...(count === 1
+          ? { suggestedCarrier: null, suggestedCarrierNote: null }
+          : {}),
+      },
     });
   }
 
@@ -1306,6 +1379,8 @@ export class OrdersService {
         status: true,
         exceptionType: true,
         invoiceHoldAt: true,
+        suggestedCarrier: true,
+        cargoProvider: true,
         channel: true,
         externalOrderNo: true,
         total: true,
@@ -1313,16 +1388,46 @@ export class OrdersService {
         profitMargin: true,
         customerId: true,
         orderedAt: true,
+        items: {
+          select: { variantId: true, quantity: true },
+        },
       },
       orderBy: [{ orderedAt: 'desc' }, { id: 'desc' }],
       take: Math.min(Math.max(take, 1), 100),
     });
+    const variantIds = [
+      ...new Set(
+        rows.flatMap((r) =>
+          (r.items ?? []).flatMap((i) => (i.variantId ? [i.variantId] : [])),
+        ),
+      ),
+    ];
+    const desiByVariant =
+      variantIds.length > 0
+        ? await this.products.variantDesis(variantIds)
+        : new Map<string, string | null>();
+    const orderDesi = (
+      items: { variantId: string | null; quantity: number }[] | undefined,
+    ): number | null => {
+      if (!items || items.length === 0) return null;
+      let sum = D('0');
+      for (const item of items) {
+        if (!item.variantId) return null;
+        const vDesi = desiByVariant.get(item.variantId);
+        if (vDesi === undefined || vDesi === null) return null;
+        sum = sum.plus(D(vDesi).times(item.quantity));
+      }
+      return Number(sum.toFixed(2));
+    };
     const TWO_HOURS = 2 * 3_600_000;
     return rows.map((r) => ({
       id: r.id,
       companyId: r.companyId,
+      status: r.status,
       exceptionType: r.exceptionType as ExceptionType | null,
       invoiceHoldAt: r.invoiceHoldAt,
+      suggestedCarrier: r.suggestedCarrier,
+      cargoProvider: r.cargoProvider,
       invoiced: r.status === 'invoiced',
       unshipped: OrdersService.UNSHIPPED.includes(r.status),
       label: r.externalOrderNo ?? r.id.slice(0, 8),
@@ -1341,6 +1446,7 @@ export class OrdersService {
                   TWO_HOURS,
             ).length
           : null,
+        desi: orderDesi(r.items),
       },
     }));
   }
@@ -1517,6 +1623,88 @@ export class OrdersService {
       );
     });
     return { data: { id: orderId, released: true } };
+  }
+
+  /**
+   * Rule engine: atomically records a suggested Trendyol carrier on a created or picking
+   * Trendyol order that does not already carry a suggestion. Does not call Trendyol.
+   */
+  async suggestCarrierByRule(
+    orderId: string,
+    code: TrendyolCarrierCode,
+    note: string,
+    tx?: PrismaTx,
+  ): Promise<boolean> {
+    if (!isTrendyolCarrierCode(code)) return false;
+    const client = (tx ?? this.prisma) as PrismaTx;
+    const { count } = await client.order.updateMany({
+      where: {
+        id: orderId,
+        suggestedCarrier: null,
+        channel: 'trendyol',
+        status: { in: ['created', 'picking'] },
+      },
+      data: {
+        suggestedCarrier: code,
+        // By code point: a split emoji is not valid text for PostgreSQL.
+        suggestedCarrierNote: Array.from(note).slice(0, 500).join(''),
+      },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Rule engine: clears a suggested carrier on an order. Requires `orders:write` on the
+   * order's company; missing orders or orders without a suggestion return 404.
+   */
+  async clearSuggestedCarrier(user: AuthUser, orderId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId },
+        select: {
+          id: true,
+          companyId: true,
+          suggestedCarrier: true,
+          suggestedCarrierNote: true,
+        },
+      });
+      if (!order) throw notFound();
+      await this.assertPermission(user, order.companyId, WRITE);
+      if (order.suggestedCarrier === null) {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak kargo önerisi bulunamadı',
+        });
+      }
+      const { count } = await tx.order.updateMany({
+        where: { id: order.id, suggestedCarrier: { not: null } },
+        data: { suggestedCarrier: null, suggestedCarrierNote: null },
+      });
+      if (count !== 1) {
+        throw new NotFoundException({
+          code: 'NOT_FOUND',
+          message: 'Kaldırılacak kargo önerisi bulunamadı',
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'UPDATE',
+          module: MODULE,
+          entityType: ENTITY,
+          entityId: order.id,
+          before: {
+            suggestedCarrier: order.suggestedCarrier,
+            suggestedCarrierNote: order.suggestedCarrierNote,
+          },
+          after: {
+            suggestedCarrier: null,
+            suggestedCarrierNote: null,
+          },
+        },
+        tx,
+      );
+    });
+    return { data: { id: orderId, cleared: true } };
   }
 
   /**

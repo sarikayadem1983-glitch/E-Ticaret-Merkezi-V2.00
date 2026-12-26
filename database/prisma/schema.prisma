@@ -928,6 +928,9 @@ model Order {
   /// Rule engine: local invoice hold; set and cleared together (SQL CHECK orders_invoice_hold_valid).
   invoiceHoldAt        DateTime? @map("invoice_hold_at") @db.Timestamptz
   invoiceHoldNote      String?   @map("invoice_hold_note") @db.VarChar(500)
+  /// Rule engine: suggested Trendyol cargo provider code; set and cleared together (SQL CHECK orders_suggested_carrier_valid).
+  suggestedCarrier     String?   @map("suggested_carrier") @db.VarChar(20)
+  suggestedCarrierNote String?   @map("suggested_carrier_note") @db.VarChar(500)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

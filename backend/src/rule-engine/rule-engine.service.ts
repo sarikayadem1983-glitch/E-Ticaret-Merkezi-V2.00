@@ -9,6 +9,10 @@ import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import { AutomationsService } from '../automations/automations.service.js';
 import { ProductsService } from '../catalog/products.service.js';
+import {
+  carrierCode,
+  type TrendyolCarrierCode,
+} from '../channels/trendyol-carriers.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import {
   InjectPrisma,
@@ -46,11 +50,16 @@ const ACTION_TAKEN_MAX = 200;
 const ORDER_SUPPORTED_ACTIONS = new Set<Action['type']>([
   'FLAG_EXCEPTION',
   'HOLD_INVOICE',
+  'SET_CARRIER',
 ]);
 const CATALOG_ACTIONS = new Set<Action['type']>([
   'RAISE_PRICE_PERCENT',
   'ADD_TITLE_SUFFIX',
 ]);
+
+/** Carrier code of a SET_CARRIER action; null when Trendyol has no such carrier. */
+const ruleCarrier = (a: Action): TrendyolCarrierCode | null =>
+  typeof a.carrier === 'string' ? carrierCode(a.carrier) : null;
 
 /** Cuts by code point: a split emoji is not valid text for PostgreSQL. */
 const cut = (text: string, max: number) =>
@@ -329,7 +338,7 @@ export class RuleEngineService {
         rules: rules.length,
         orders: orders.length,
         lines,
-        note: 'Siparişlerde desi ve ATP verisi yok; bu alanları kullanan kurallar siparişte eşleşmez.',
+        note: 'Desi, siparişteki her varyantın desisi girilmişse hesaplanır. ATP stok kuralları siparişte eşleşmez; Şimdi uygula ile kataloğa uygulanır.',
       },
     };
   }
@@ -344,8 +353,8 @@ export class RuleEngineService {
    * FLAG_EXCEPTION and HOLD_INVOICE run independently and deduplicate per action via
    * rule_engine_logs. Catalog actions run only for single-condition `atp_stock < / <= N`
    * (int >= 1) rules with valid values; other catalog rule shapes or invalid params are
-   * counted once per rule in `unsupportedActions` (not per order). SET_CARRIER remains
-   * unsupported and is counted per order hit. Requires tenant `products:write` before any
+   * counted once per rule in `unsupportedActions` (not per order). SET_CARRIER only writes a
+   * local suggestion on open Trendyol orders; an unknown carrier counts as unsupported. Requires tenant `products:write` before any
    * write when an active catalog action will run.
    */
   async apply(user: AuthUser) {
@@ -465,18 +474,26 @@ export class RuleEngineService {
         .map((l) => `${l.ruleId}:${l.entityId}`),
     );
 
+    const carrierLogs = new Set(
+      existingLogs
+        .filter((l) => l.actionTaken?.startsWith('SET_CARRIER'))
+        .map((l) => `${l.ruleId}:${l.entityId}`),
+    );
+
     let flagged = 0;
     let alreadyFlagged = 0;
     let skippedByLog = 0;
     let held = 0;
+    let carriersSuggested = 0;
 
     for (const o of orders) {
       const hits = evaluate(rules, o.facts as Facts, undefined, o.companyId);
       for (const hit of hits) {
         unsupportedActions += hit.actions.filter(
           (a) =>
-            !ORDER_SUPPORTED_ACTIONS.has(a.type) &&
-            !CATALOG_ACTIONS.has(a.type),
+            (!ORDER_SUPPORTED_ACTIONS.has(a.type) &&
+              !CATALOG_ACTIONS.has(a.type)) ||
+            (a.type === 'SET_CARRIER' && ruleCarrier(a) === null),
         ).length;
       }
 
@@ -516,6 +533,27 @@ export class RuleEngineService {
           const result = await this.holdOrder(tenantId, o.id, freshHolds);
           if (result === 'held') held += 1;
         }
+      }
+
+      // Only a local suggestion: the change goes to Trendyol when a user confirms it on the order.
+      const carriers = hits.flatMap((hit) => {
+        const action = hit.actions.find((a) => a.type === 'SET_CARRIER');
+        const code = action ? ruleCarrier(action) : null;
+        return code && code !== carrierCode(o.cargoProvider)
+          ? [{ ...hit, code, note: cut(hit.ruleName, EXCEPTION_NOTE_MAX) }]
+          : [];
+      });
+      const freshCarrier = carriers.find(
+        (c) => !carrierLogs.has(`${c.ruleId}:${o.id}`),
+      );
+      if (
+        freshCarrier &&
+        !o.suggestedCarrier &&
+        o.facts.channel === 'trendyol' &&
+        (o.status === 'created' || o.status === 'picking') &&
+        (await this.suggestCarrier(tenantId, o.id, freshCarrier))
+      ) {
+        carriersSuggested += 1;
       }
     }
 
@@ -613,6 +651,7 @@ export class RuleEngineService {
         alreadyFlagged,
         skippedByLog,
         held,
+        carriersSuggested,
         priceSuggestions,
         titleSuffixAdded,
         titleSuffixRemoved,
@@ -783,6 +822,75 @@ export class RuleEngineService {
       });
     } catch (e) {
       if (e instanceof AlreadyHandled) return 'handled';
+      throw e;
+    }
+  }
+
+  /** Carrier suggestion, rule log and audit record of one order, in one transaction. */
+  private async suggestCarrier(
+    tenantId: string,
+    orderId: string,
+    hit: {
+      ruleId: string;
+      ruleName: string;
+      code: TrendyolCarrierCode;
+      note: string;
+    },
+  ): Promise<boolean> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (
+          !(await this.orders.suggestCarrierByRule(
+            orderId,
+            hit.code,
+            hit.note,
+            tx,
+          ))
+        )
+          return false;
+        // The update above holds the row lock, so a parallel apply's logs are visible here.
+        const handled = await tx.ruleEngineLog.findMany({
+          where: {
+            entityType: 'ORDER',
+            isDryRun: false,
+            entityId: orderId,
+            ruleId: hit.ruleId,
+            actionTaken: { startsWith: 'SET_CARRIER' },
+          },
+          select: { id: true },
+          take: 1,
+        });
+        if (handled.length > 0) throw new AlreadyHandled();
+        await tx.ruleEngineLog.create({
+          data: {
+            tenantId,
+            ruleId: hit.ruleId,
+            entityType: 'ORDER',
+            entityId: orderId,
+            actionTaken: `SET_CARRIER: ${hit.code}`,
+            isDryRun: false,
+          },
+        });
+        await this.audit.record(
+          {
+            action: 'UPDATE',
+            module: MODULE,
+            entityType: 'Order',
+            entityId: orderId,
+            before: { suggestedCarrier: null, suggestedCarrierNote: null },
+            after: {
+              suggestedCarrier: hit.code,
+              suggestedCarrierNote: hit.note,
+              ruleId: hit.ruleId,
+              ruleName: hit.ruleName,
+            },
+          },
+          tx,
+        );
+        return true;
+      });
+    } catch (e) {
+      if (e instanceof AlreadyHandled) return false;
       throw e;
     }
   }

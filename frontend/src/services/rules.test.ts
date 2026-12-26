@@ -32,10 +32,10 @@ describe('rule text', () => {
     expect(describeAction({ type: 'UNKNOWN' })).toBe('UNKNOWN');
   });
 
-  it('marks every action but the carrier change as supported for manual apply', () => {
+  it('marks every action as supported for manual apply', () => {
     expect(isSupportedAction({ type: 'FLAG_EXCEPTION' })).toBe(true);
     expect(isSupportedAction({ type: 'HOLD_INVOICE' })).toBe(true);
-    expect(isSupportedAction({ type: 'SET_CARRIER' })).toBe(false);
+    expect(isSupportedAction({ type: 'SET_CARRIER' })).toBe(true);
     expect(isSupportedAction({ type: 'RAISE_PRICE_PERCENT' })).toBe(true);
     expect(isSupportedAction({ type: 'ADD_TITLE_SUFFIX' })).toBe(true);
   });
@@ -49,13 +49,14 @@ describe('rule text', () => {
         alreadyFlagged: 1,
         skippedByLog: 4,
         held: 5,
+        carriersSuggested: 9,
         priceSuggestions: 6,
         titleSuffixAdded: 7,
         titleSuffixRemoved: 8,
         unsupportedActions: 2,
       }),
     ).toMatch(
-      /3 işaretlendi.*5 fatura durduruldu.*6 fiyat önerisi.*7 başlık eki eklendi, 8 kaldırıldı.*2 desteklenmeyen aksiyon/,
+      /3 işaretlendi.*5 fatura durduruldu, 9 kargo önerisi.*6 fiyat önerisi.*7 başlık eki eklendi, 8 kaldırıldı.*2 desteklenmeyen aksiyon/,
     );
   });
 

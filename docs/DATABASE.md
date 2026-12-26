@@ -174,7 +174,7 @@
 - `addresses` — id, customer_id, type, address fields
 
 ### orders (ORD-01; migration `20261114120000_orders_schema`, dev'e uygulandı 2026-11-14)
-- `orders` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle girilen sipariş), external_order_no (100, NULL), status (30), currency `CHAR(3)`, subtotal, discount_total (satıcı indirimi), channel_discount_total (pazaryeri indirimi, ör. Trendyol `totalTyDiscount`), shipping_total, total (`NUMERIC(12,2)`), ordered_at, cargo_provider (100, NULL), tracking_no (100, NULL), tracking_url (500, NULL), invoice_hold_at (`TIMESTAMPTZ`, NULL), invoice_hold_note (`VARCHAR(500)`, NULL), created_at, updated_at
+- `orders` — id, tenant_id, company_id, channel (50), channel_account_id (NULL = elle girilen sipariş), external_order_no (100, NULL), status (30), currency `CHAR(3)`, subtotal, discount_total (satıcı indirimi), channel_discount_total (pazaryeri indirimi, ör. Trendyol `totalTyDiscount`), shipping_total, total (`NUMERIC(12,2)`), ordered_at, cargo_provider (100, NULL), tracking_no (100, NULL), tracking_url (500, NULL), invoice_hold_at (`TIMESTAMPTZ`, NULL), invoice_hold_note (`VARCHAR(500)`, NULL), suggested_carrier (`VARCHAR(20)`, NULL), suggested_carrier_note (`VARCHAR(500)`, NULL), created_at, updated_at
   - Silme yok: `deleted_at` yok, `tm_app` için DELETE yok. İptal/iade bir durumdur.
   - Pazaryeri sipariş no tenant + kanal içinde tekil: kısmi tekil `(tenant_id, channel, external_order_no) WHERE external_order_no IS NOT NULL`. Aynı sipariş iki kez içeri alınamaz (ek koruma: `channel_external_refs`).
   - FK `(tenant_id, company_id, channel, channel_account_id)` → `channel_accounts(tenant_id, company_id, channel, id)`: hesap siparişin firmasına ve kanalına ait olmak zorunda (bunun için `channel_accounts` üzerinde 4 kolonlu tekil indeks eklendi). Hesap varsa `external_order_no` zorunlu.
@@ -346,3 +346,11 @@ Migration `20261226190000_rule_catalog_actions`. Yalnız ekleme; mevcut satırla
   - Kısmi indeks `products_title_suffix_rule_idx`: `(tenant_id, title_suffix_rule_id) WHERE title_suffix_rule_id IS NOT NULL`.
 - Yetkiler: mevcut tablo düzeyindeki `tm_app` (`SELECT, INSERT, UPDATE`; `DELETE` yok) izinleri yeni kolonları da kapsar (`verify.sql` ile doğrulanır).
 - Geri dönüş: `down.sql` (`automation_rules` içinde `source_rule_id IS NOT NULL` veya `products` içinde `title_suffix IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa indeksleri, kısıtları ve kolonları kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.
+
+## Kural motoru kargo firması önerisi (`suggested_carrier`)
+
+Migration `20261226210000_order_suggested_carrier`. Yalnız `orders` tablosuna iki nullable kolon ve bir CHECK kısıtı ekler; başka şema veya veri değişikliği yoktur.
+
+- `orders.suggested_carrier` (`VARCHAR(20)`, NULL) ve `orders.suggested_carrier_note` (`VARCHAR(500)`, NULL): kural motorunun önerdiği Trendyol kargo firması kodu ve notu (otomatik kargo değişikliği yapılmaz; kullanıcı onayıyla `POST /orders/:id/channel-carrier` üzerinden gönderilir).
+- CHECK `orders_suggested_carrier_valid`: iki kolon birlikte `NULL` ya da birlikte dolu olmalıdır ve doluysa `suggested_carrier` geçerli Trendyol kodlarından biri olmalıdır (`YKMP`, `ARASMP`, `SURATMP`, `HOROZMP`, `DHLECOMMP`, `PTTMP`, `CEVAMP`, `TEXMP`, `KOLAYGELSINMP`).
+- Geri dönüş: `down.sql` (`orders` tablosunda `suggested_carrier IS NOT NULL OR suggested_carrier_note IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa `orders_suggested_carrier_valid` kısıtını ve iki kolonu kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.

@@ -24,6 +24,7 @@ import { ChannelQuestionsModule } from '../channel-questions/channel-questions.m
 import { ChannelBuyboxModule } from '../channel-buybox/channel-buybox.module.js';
 import { TrendyolContentPush } from './trendyol-content-push.sync.js';
 import { TrendyolLabelController } from './trendyol-label.controller.js';
+import { TrendyolCarrierController } from './trendyol-carrier.controller.js';
 import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
 import { TrendyolClaimsController } from './trendyol-claims.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
@@ -60,6 +61,7 @@ import { TrendyolWebhookService } from './trendyol-webhook.service.js';
   controllers: [
     TrendyolController,
     TrendyolLabelController,
+    TrendyolCarrierController,
     TrendyolPackageStatusController,
     TrendyolClaimsController,
     ListingImageController,

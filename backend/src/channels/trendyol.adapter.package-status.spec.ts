@@ -59,6 +59,22 @@ describe('TrendyolAdapter package status writes (INT-TY-03c)', () => {
     });
   });
 
+  it('changes the cargo provider of one package', async () => {
+    const f = vi.fn(ok);
+    const a = new TrendyolAdapter('https://x.test', f as never);
+    await a.changeCargoProvider(creds, '987', 'YKMP');
+    const [url, init] = call(f);
+    expect(url).toBe(
+      'https://x.test/integration/order/sellers/123/shipment-packages/987/cargo-providers',
+    );
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ cargoProvider: 'YKMP' });
+    await expect(a.changeCargoProvider(creds, '9/7', 'YKMP')).rejects.toThrow(
+      'SYNC_INVALID_PAYLOAD',
+    );
+    expect(f).toHaveBeenCalledOnce();
+  });
+
   it('accepts a 2xx with a non-JSON body', async () => {
     const f = vi.fn(() => Promise.resolve(new Response('OK', { status: 200 })));
     const a = new TrendyolAdapter('https://x.test', f as never);

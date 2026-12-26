@@ -121,3 +121,29 @@ export function useSendChannelStatus(id: string) {
       }),
   });
 }
+
+/** Sends a cargo provider change to Trendyol (live write). New tracking arrives on the next pull. */
+export function useChangeChannelCarrier(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (carrier: string) =>
+      bff<{ data: { sent: string; localCarrier: string | null } }>(
+        `orders/${id}/channel-carrier`,
+        { method: 'POST', body: { carrier } },
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.orders }),
+  });
+}
+
+/** Clears a rule-suggested cargo provider on the order (local only). */
+export function useClearSuggestedCarrier(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: { id: string; cleared: boolean } }>(
+        `orders/${id}/clear-suggested-carrier`,
+        { method: 'POST' },
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.orders }),
+  });
+}

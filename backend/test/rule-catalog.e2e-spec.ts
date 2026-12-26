@@ -314,6 +314,60 @@ describe('Rule engine catalog actions (e2e)', () => {
     expect(await pending(low.variantId)).toHaveLength(0);
   });
 
+  it('suggests a carrier once, and a removed suggestion stays removed', async () => {
+    const heavy = await item(100);
+    await sql('UPDATE product_variants SET desi = 6 WHERE id = $1', [
+      heavy.variantId,
+    ]);
+    const order = async () =>
+      (
+        await post('orders', {
+          companyId: company,
+          currency: 'TRY',
+          items: [
+            { variantId: heavy.variantId, quantity: 2, unitPrice: '100.00' },
+          ],
+        }).expect(201)
+      ).body.data.id as string;
+    const trendyol = await order();
+    const manual = await order();
+    await sql("UPDATE orders SET channel = 'trendyol' WHERE id = $1", [
+      trendyol,
+    ]);
+    const suggested = async (id: string) =>
+      (await get(`orders/${id}`).expect(200)).body.data.suggestedCarrier as
+        string | null;
+    await post('rules', {
+      name: 'Ağır desi',
+      category: 'SHIPPING',
+      companyId: company,
+      conditions: [{ field: 'desi', operator: '>', value: 10 }],
+      actions: [{ type: 'SET_CARRIER', carrier: 'Yurtiçi Kargo' }],
+    }).expect(201);
+
+    await Promise.all([apply(), apply()]);
+    expect(await suggested(trendyol)).toBe('YKMP');
+    expect(await suggested(manual)).toBeNull();
+    expect(
+      await sql(
+        "SELECT id FROM rule_engine_logs WHERE entity_id = $1 AND action_taken LIKE 'SET_CARRIER%'",
+        [trendyol],
+      ),
+    ).toHaveLength(1);
+
+    // Not a real Trendyol package: refused before any request could leave.
+    await post(`orders/${trendyol}/channel-carrier`, {
+      carrier: 'YKMP',
+    }).expect(422);
+    await post(`orders/${trendyol}/clear-suggested-carrier`, {}, tokenB).expect(
+      404,
+    );
+    await post(`orders/${trendyol}/clear-suggested-carrier`).expect(200);
+    await post(`orders/${trendyol}/clear-suggested-carrier`).expect(404);
+    await apply();
+    expect(await suggested(trendyol)).toBeNull();
+  });
+
   it("never touches another tenant's catalog", async () => {
     const mine = await item(3);
     await post(

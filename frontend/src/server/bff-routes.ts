@@ -209,6 +209,8 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: new RegExp(`^orders/${UUID}/invoice-link$`) },
   // INT-TY-03c: WRITES the package status to Trendyol (live; backend gates it).
   { method: 'POST', path: new RegExp(`^orders/${UUID}/channel-status$`), body: true },
+  // Trendyol cargo provider change (live; backend gates it).
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/channel-carrier$`), body: true },
   // SHP-01: manual returns. Restock on approval also needs inventory:write (backend).
   { method: 'GET', path: /^returns$/, query: ['page', 'per_page', 'company_id', 'status'] },
   { method: 'GET', path: new RegExp(`^returns/${UUID}$`) },
@@ -249,6 +251,7 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: /^orders\/exceptions$/, query: ['page', 'per_page', 'company_id'] },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/clear-rule-flag$`) },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/release-invoice-hold$`) },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/clear-suggested-carrier$`) },
   { method: 'POST', path: /^orders\/bulk\/send-to-pack$/, body: true },
   { method: 'POST', path: new RegExp(`^profit/orders/${UUID}/economics$`) },
   { method: 'POST', path: /^profit\/economics\/backfill$/ },

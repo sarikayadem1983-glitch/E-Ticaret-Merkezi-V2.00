@@ -131,4 +131,15 @@ export class OrdersController {
   ) {
     return this.orders.releaseInvoiceHold(user, id);
   }
+
+  /** Rule engine: clears a suggested carrier on the order (orders without one return 404). */
+  @Post(':id/clear-suggested-carrier')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  clearSuggestedCarrier(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.orders.clearSuggestedCarrier(user, id);
+  }
 }
