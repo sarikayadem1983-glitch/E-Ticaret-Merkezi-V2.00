@@ -53,6 +53,7 @@ function build(
   const orders = {
     recentForRules: vi.fn().mockResolvedValue(opts.orders ?? []),
     flagByRule: vi.fn().mockResolvedValue(opts.flagResult ?? true),
+    suggestCarrierByRule: vi.fn().mockResolvedValue(true),
     holdInvoiceByRule: vi.fn().mockResolvedValue(opts.holdResult ?? true),
   };
   const invoices = {
@@ -374,6 +375,7 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 0,
+        carriersSuggested: 0,
         priceSuggestions: 0,
         titleSuffixAdded: 0,
         titleSuffixRemoved: 0,
@@ -437,6 +439,7 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 0,
+        carriersSuggested: 0,
         priceSuggestions: 0,
         titleSuffixAdded: 0,
         titleSuffixRemoved: 0,
@@ -501,10 +504,11 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 0,
         skippedByLog: 0,
         held: 1,
+        carriersSuggested: 0,
         priceSuggestions: 0,
         titleSuffixAdded: 0,
         titleSuffixRemoved: 0,
-        unsupportedActions: 3,
+        unsupportedActions: 2,
       });
       expect(orders.flagByRule).not.toHaveBeenCalled();
       expect(orders.holdInvoiceByRule).toHaveBeenCalledWith(
@@ -766,6 +770,7 @@ describe('RuleEngineService', () => {
         alreadyFlagged: 2,
         skippedByLog: 1,
         held: 0,
+        carriersSuggested: 0,
         priceSuggestions: 0,
         titleSuffixAdded: 0,
         titleSuffixRemoved: 0,
@@ -779,6 +784,108 @@ describe('RuleEngineService', () => {
       );
       expect(log.create).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    describe('carrier suggestion', () => {
+      const carrierRule = (carrier = 'Yurtiçi Kargo') => ({
+        id: 'r-car',
+        companyId: null,
+        name: 'Ağır desi',
+        category: 'SHIPPING',
+        isActive: true,
+        priority: 1,
+        conditionsJson: [{ field: 'desi', operator: '>', value: 10 }],
+        actionsJson: [{ type: 'SET_CARRIER', carrier }],
+      });
+      const heavy = (over: object = {}, facts: object = {}) => ({
+        id: 'o1',
+        companyId: 'c1',
+        status: 'created',
+        exceptionType: null,
+        suggestedCarrier: null,
+        cargoProvider: 'Aras Kargo Marketplace',
+        unshipped: true,
+        label: 'O-1',
+        facts: { channel: 'trendyol', desi: 12, ...facts },
+        ...over,
+      });
+
+      it('stores one local suggestion with its log', async () => {
+        const { svc, orders, log } = build({
+          rules: [carrierRule()],
+          orders: [heavy()],
+        });
+        const res = await run(() => svc.apply(user));
+        expect(res.data).toMatchObject({
+          carriersSuggested: 1,
+          unsupportedActions: 0,
+        });
+        expect(orders.suggestCarrierByRule).toHaveBeenCalledWith(
+          'o1',
+          'YKMP',
+          'Ağır desi',
+          expect.anything(),
+        );
+        expect(log.create.mock.calls[0][0].data.actionTaken).toBe(
+          'SET_CARRIER: YKMP',
+        );
+      });
+
+      it.each([
+        ['unknown desi', heavy({}, { desi: null })],
+        ['another channel', heavy({}, { channel: 'n11' })],
+        ['an invoiced order', heavy({ status: 'invoiced' })],
+        ['the same carrier', heavy({ cargoProvider: 'Yurtiçi Kargo' })],
+        ['an open suggestion', heavy({ suggestedCarrier: 'HOROZMP' })],
+      ])('suggests nothing for %s', async (_name, order) => {
+        const { svc, orders } = build({
+          rules: [carrierRule()],
+          orders: [order],
+        });
+        expect((await run(() => svc.apply(user))).data.carriersSuggested).toBe(
+          0,
+        );
+        expect(orders.suggestCarrierByRule).not.toHaveBeenCalled();
+      });
+
+      it('lets no lower rule override the carrier the first rule wants', async () => {
+        const { svc, orders } = build({
+          rules: [
+            carrierRule(),
+            { ...carrierRule('Horoz'), id: 'r-low', priority: 5 },
+          ],
+          orders: [heavy({ cargoProvider: 'Yurtiçi Kargo' })],
+        });
+        await run(() => svc.apply(user));
+        expect(orders.suggestCarrierByRule).not.toHaveBeenCalled();
+      });
+
+      it('does not bring back a suggestion the user removed', async () => {
+        const { svc, orders } = build({
+          rules: [carrierRule()],
+          orders: [heavy()],
+          logs: [
+            {
+              ruleId: 'r-car',
+              entityId: 'o1',
+              actionTaken: 'SET_CARRIER: YKMP',
+            },
+          ],
+        });
+        await run(() => svc.apply(user));
+        expect(orders.suggestCarrierByRule).not.toHaveBeenCalled();
+      });
+
+      it('counts a carrier Trendyol does not know as unsupported', async () => {
+        const { svc } = build({
+          rules: [carrierRule('Bilinmeyen')],
+          orders: [heavy()],
+        });
+        expect((await run(() => svc.apply(user))).data).toMatchObject({
+          carriersSuggested: 0,
+          unsupportedActions: 1,
+        });
+      });
     });
 
     describe('catalog actions', () => {

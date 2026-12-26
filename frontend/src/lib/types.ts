@@ -203,6 +203,9 @@ export interface Order {
   /** Rule engine: local invoice hold; blocks issuing a sales invoice until released. */
   invoiceHoldAt: string | null;
   invoiceHoldNote: string | null;
+  /** Rule engine: suggested Trendyol cargo provider code; null when none. */
+  suggestedCarrier: string | null;
+  suggestedCarrierNote: string | null;
   createdAt: string;
   updatedAt: string;
 }

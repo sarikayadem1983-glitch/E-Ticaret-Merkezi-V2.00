@@ -1124,6 +1124,18 @@ export class ProductsService {
     return new Map(rows.map((r) => [r.id, r.safetyStock]));
   }
 
+  /** Rule engine: batch read of variant volumetric weight (desi); null when not set. */
+  async variantDesis(ids: string[]): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.repository.prisma.productVariant.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, desi: true },
+    });
+    return new Map(
+      rows.map((r) => [r.id, r.desi === null ? null : money(r.desi)]),
+    );
+  }
+
   async get(user: AuthUser, id: string) {
     return { data: toProduct(await this.load(user, id, 'products:read')) };
   }

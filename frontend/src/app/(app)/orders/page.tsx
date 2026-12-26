@@ -84,6 +84,7 @@ import {
 } from '@/lib/order-actions';
 import { sendToPack, sendToPackMessage } from '@/services/packing';
 import { channelName, formatDateTime, ORDER_STATUS_LABEL } from '@/lib/orders';
+import { trendyolCarrierLabel } from '@/lib/trendyol-carriers';
 import type { Order } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -683,6 +684,21 @@ function OrdersView() {
     );
   };
 
+  const suggestedCarrierBadge = (o: Order) => {
+    // Once shipped or invoiced the carrier can no longer be changed.
+    if (!o.suggestedCarrier || !['created', 'picking'].includes(o.status)) return null;
+    return (
+      <div className="mt-1.5">
+        <span
+          title={o.suggestedCarrierNote ?? undefined}
+          className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-sky-800 ring-1 ring-sky-200"
+        >
+          Kargo önerisi: {trendyolCarrierLabel(o.suggestedCarrier)}
+        </span>
+      </div>
+    );
+  };
+
   return (
     <>
       <PageHeader
@@ -1060,6 +1076,7 @@ function OrdersView() {
                     <TableCell className="border-l px-4 text-left">
                       <OrderStatusBadge status={o.status} />
                       {invoiceHoldBlock(o)}
+                      {suggestedCarrierBadge(o)}
                     </TableCell>
                     <TableCell className="border-l px-4">{rowActions(o)}</TableCell>
                   </TableRow>
@@ -1086,6 +1103,7 @@ function OrdersView() {
                       <OrderStatusBadge status={o.status} />
                     </div>
                     {invoiceHoldBlock(o)}
+                    {suggestedCarrierBadge(o)}
                     <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                       <MarketplaceBadge channel={o.channel} className="mr-1 align-middle" /> {formatDateTime(o.orderedAt)}
                     </p>

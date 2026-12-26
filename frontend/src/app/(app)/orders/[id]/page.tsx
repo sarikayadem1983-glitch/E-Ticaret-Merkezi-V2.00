@@ -20,6 +20,7 @@ import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { IconTile, InfoCard } from '@/components/orders/info-card';
 import { ReturnsSection } from '@/components/orders/returns';
+import { TrendyolCarrierSection } from '@/components/orders/trendyol-carrier';
 import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -163,6 +164,7 @@ export default function OrderPage() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <CargoSection order={o} />
+        <TrendyolCarrierSection order={o} canWrite={canWrite} />
         <TrendyolStatusSection order={o} canWrite={canWrite} />
         {showStock && (
           <InfoCard icon={CheckCircle2} tone="green" title="Stok işlemleri">

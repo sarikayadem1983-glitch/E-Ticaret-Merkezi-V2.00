@@ -110,6 +110,7 @@ export default function RulesPage() {
         `$ ${r.rules} aktif kural, son ${r.orders} gönderilmemiş sipariş ve katalog üzerinde uygulandı`,
         `> İşaretlenen: ${r.flagged}`,
         `> Faturası durdurulan: ${r.held}`,
+        `> Kargo önerisi: ${r.carriersSuggested}`,
         `> Fiyat önerisi: ${r.priceSuggestions}`,
         `> Başlık eki eklenen: ${r.titleSuffixAdded}`,
         `> Başlık eki kaldırılan: ${r.titleSuffixRemoved}`,
@@ -136,7 +137,7 @@ export default function RulesPage() {
     <div>
       <PageHeader
         title="Otomasyon Kuralları"
-        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız yerel kayıt yazar (istisna işareti, fatura durdurma, onay bekleyen fiyat önerisi ve geri alınabilir başlık eki). Fiyat ve ürün adı doğrudan değişmez, pazaryerine otomatik gönderim yapılmaz."
+        description="Kodsuz EĞER → O ZAMAN kuralları. Simülasyon salt okunurdur; Şimdi uygula yalnız yerel kayıt yazar (istisna işareti, fatura durdurma, kargo önerisi, onay bekleyen fiyat önerisi ve geri alınabilir başlık eki). Fiyat ve ürün adı doğrudan değişmez, pazaryerine otomatik gönderim yapılmaz."
         actions={
           <>
             <Button
@@ -349,7 +350,7 @@ export default function RulesPage() {
             <DialogDescription>
               Etkin kurallar son 100 gönderilmemiş siparişe ve satılabilir (ATP)
               stoğa bakar; yalnız yerel kayıt yazar (istisna işareti, yerel
-              fatura durdurması, Otomasyonlar sayfasında onay bekleyen fiyat
+              fatura durdurması, kargo önerisi, Otomasyonlar sayfasında onay bekleyen fiyat
               önerisi ve geri alınabilir başlık eki). Kesilmiş fatura, kargo,
               stok, fiyat ve ürün adı doğrudan değişmez; pazaryerine otomatik
               çağrı yapılmaz.

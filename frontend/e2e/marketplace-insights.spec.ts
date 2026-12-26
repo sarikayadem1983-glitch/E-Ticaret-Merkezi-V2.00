@@ -97,7 +97,8 @@ test('müşteri soruları, Buybox ve kural uygulama ekranları gerçek veriyle �
   await expect(page.getByRole('cell', { name: /Kazanan \(#1\)/ })).toHaveCount(0);
 
   await page.goto('/rules');
-  await expect(page.getByText('henüz uygulanmaz').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Şimdi uygula' })).toBeEnabled();
+  await expect(page.getByText('henüz uygulanmaz')).toHaveCount(0);
   await page.getByRole('button', { name: 'Şimdi uygula' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Kesilmiş fatura, kargo, stok, fiyat ve ürün adı doğrudan değişmez');

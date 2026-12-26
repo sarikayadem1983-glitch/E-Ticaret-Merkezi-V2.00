@@ -318,6 +318,19 @@ describe('Rule Engine Apply & Clear Rule Flag (e2e)', () => {
       .set(bearer(viewerTokenA1))
       .expect(403);
 
+    // The live carrier change needs orders:write on the order's own company.
+    for (const [orderId, token, status] of [
+      [orderA1, viewerTokenA1, 403],
+      [orderA2, opsTokenA1, 404],
+      [orderA1, tokenB, 404],
+    ] as const) {
+      await http()
+        .post(`/api/v1/orders/${orderId}/channel-carrier`)
+        .set(bearer(token))
+        .send({ carrier: 'YKMP' })
+        .expect(status);
+    }
+
     // Company-level ops on A1 has no role on A2 -> 404.
     await http()
       .post(`/api/v1/orders/${orderA2}/clear-rule-flag`)

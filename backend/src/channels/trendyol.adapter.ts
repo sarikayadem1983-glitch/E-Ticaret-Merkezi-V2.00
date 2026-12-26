@@ -7,6 +7,10 @@ import type { ChannelAdapter, ConnectionResult } from './channel-adapter.js';
 import { channelDefinition } from './channel-adapter.js';
 import { SyncError, httpFailure } from '../sync/sync-errors.js';
 import type { OrderStatus } from '../orders/order-status.js';
+import {
+  isTrendyolCarrierCode,
+  type TrendyolCarrierCode,
+} from './trendyol-carriers.js';
 
 const DEFAULT_BASE = 'https://apigw.trendyol.com';
 const TIMEOUT_MS = 10_000;
@@ -321,6 +325,27 @@ export class TrendyolAdapter implements ChannelAdapter {
         `/integration/order/sellers/${id}/shipment-packages/${packageId}/items/unsupplied`,
       'PUT',
       { lines, reasonId, shouldKeepPreviousStatus: false },
+    );
+  }
+
+  /**
+   * WRITES a cargo provider change for a shipment package to Trendyol
+   * (changeCargoProvider). Validated locally; the response body is not read.
+   */
+  async changeCargoProvider(
+    credentials: Readonly<Record<string, string>>,
+    packageId: string,
+    code: TrendyolCarrierCode,
+  ): Promise<void> {
+    if (!PACKAGE_ID.test(packageId) || !isTrendyolCarrierCode(code)) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    await this.request(
+      credentials,
+      (id) =>
+        `/integration/order/sellers/${id}/shipment-packages/${packageId}/cargo-providers`,
+      'PUT',
+      { cargoProvider: code },
     );
   }
 

@@ -46,6 +46,7 @@ export interface ApplyResult {
   alreadyFlagged: number;
   skippedByLog: number;
   held: number;
+  carriersSuggested: number;
   priceSuggestions: number;
   titleSuffixAdded: number;
   titleSuffixRemoved: number;
@@ -133,11 +134,12 @@ export const describeCondition = (c: Condition) =>
 export const isSupportedAction = (a: Pick<Action, 'type'>): boolean =>
   a.type === 'FLAG_EXCEPTION' ||
   a.type === 'HOLD_INVOICE' ||
+  a.type === 'SET_CARRIER' ||
   a.type === 'RAISE_PRICE_PERCENT' ||
   a.type === 'ADD_TITLE_SUFFIX';
 
 export function applyResultMessage(r: ApplyResult): string {
-  return `${r.rules} kural, ${r.orders} sipariş: ${r.flagged} işaretlendi, ${r.held} fatura durduruldu, ${r.priceSuggestions} fiyat önerisi, ${r.titleSuffixAdded} başlık eki eklendi, ${r.titleSuffixRemoved} kaldırıldı, ${r.alreadyFlagged} zaten işaretli, ${r.skippedByLog} atlandı, ${r.unsupportedActions} desteklenmeyen aksiyon.`;
+  return `${r.rules} kural, ${r.orders} sipariş: ${r.flagged} işaretlendi, ${r.held} fatura durduruldu, ${r.carriersSuggested} kargo önerisi, ${r.priceSuggestions} fiyat önerisi, ${r.titleSuffixAdded} başlık eki eklendi, ${r.titleSuffixRemoved} kaldırıldı, ${r.alreadyFlagged} zaten işaretli, ${r.skippedByLog} atlandı, ${r.unsupportedActions} desteklenmeyen aksiyon.`;
 }
 
 export function describeAction(a: Action): string {
@@ -147,7 +149,7 @@ export function describeAction(a: Action): string {
     case 'FLAG_EXCEPTION':
       return `İstisna kuyruğuna al${typeof a.note === 'string' ? `: ${a.note}` : ''}`;
     case 'SET_CARRIER':
-      return `Kargoyu ${String(a.carrier)} yap`;
+      return `Kargo öner: ${String(a.carrier)}`;
     case 'RAISE_PRICE_PERCENT':
       return `Fiyatı %${String(a.value)} artır`;
     case 'ADD_TITLE_SUFFIX':

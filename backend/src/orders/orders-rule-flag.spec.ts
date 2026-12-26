@@ -25,17 +25,18 @@ function build() {
     assertCompanyPermission: vi.fn().mockResolvedValue(undefined),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  const products = { variantDesis: vi.fn().mockResolvedValue(new Map()) };
   const svc = new OrdersService(
     prisma as never,
     access as never,
     audit as never,
     {} as never,
-    {} as never,
+    products as never,
     {} as never,
     {} as never,
     {} as never,
   );
-  return { svc, order, tx, access, audit };
+  return { svc, order, tx, access, audit, products };
 }
 
 const run = <T>(fn: () => Promise<T>) => TenantContext.run(TENANT, fn);
@@ -184,6 +185,8 @@ describe('OrdersService rule flag & economics behavior', () => {
           status: 'created',
           exceptionType: null,
           invoiceHoldAt: null,
+          suggestedCarrier: null,
+          cargoProvider: null,
           channel: 'manual',
           externalOrderNo: 'ORD-1',
           total: new Prisma.Decimal('100.00'),
@@ -198,6 +201,8 @@ describe('OrdersService rule flag & economics behavior', () => {
           status: 'shipped',
           exceptionType: 'LOSS_ORDER',
           invoiceHoldAt: null,
+          suggestedCarrier: null,
+          cargoProvider: null,
           channel: 'trendyol',
           externalOrderNo: 'ORD-2',
           total: new Prisma.Decimal('50.00'),
@@ -214,6 +219,9 @@ describe('OrdersService rule flag & economics behavior', () => {
         {
           id: 'o1',
           companyId: 'c1',
+          status: 'created',
+          suggestedCarrier: null,
+          cargoProvider: null,
           exceptionType: null,
           invoiceHoldAt: null,
           invoiced: false,
@@ -225,11 +233,15 @@ describe('OrdersService rule flag & economics behavior', () => {
             net_profit: 15,
             profit_margin: 15,
             same_customer_orders_2h: null,
+            desi: null,
           },
         },
         {
           id: 'o2',
           companyId: 'c1',
+          status: 'shipped',
+          suggestedCarrier: null,
+          cargoProvider: null,
           exceptionType: 'LOSS_ORDER',
           invoiceHoldAt: null,
           invoiced: false,
@@ -241,9 +253,52 @@ describe('OrdersService rule flag & economics behavior', () => {
             net_profit: -5,
             profit_margin: -10,
             same_customer_orders_2h: null,
+            desi: null,
           },
         },
       ]);
+    });
+
+    it('sums desi over the lines, and leaves it unknown when one is missing', async () => {
+      const { svc, order, products } = build();
+      products.variantDesis.mockResolvedValue(
+        new Map([
+          ['v1', '1.25'],
+          ['v2', '10.00'],
+          ['v3', null],
+        ]),
+      );
+      const row = (id: string, items: object[]) => ({
+        id,
+        companyId: 'c1',
+        status: 'created',
+        exceptionType: null,
+        invoiceHoldAt: null,
+        suggestedCarrier: null,
+        cargoProvider: null,
+        channel: 'trendyol',
+        externalOrderNo: id,
+        total: new Prisma.Decimal('1.00'),
+        netProfit: null,
+        profitMargin: null,
+        customerId: null,
+        orderedAt: NOW,
+        items,
+      });
+      order.findMany.mockResolvedValue([
+        row('all', [
+          { variantId: 'v1', quantity: 3 },
+          { variantId: 'v2', quantity: 2 },
+        ]),
+        row('missing', [
+          { variantId: 'v1', quantity: 1 },
+          { variantId: 'v3', quantity: 1 },
+        ]),
+        row('unlinked', [{ variantId: null, quantity: 1 }]),
+      ]);
+      const rows = await run(() => svc.recentForRules(user, 20));
+      expect(rows.map((r) => r.facts.desi)).toEqual([23.75, null, null]);
+      expect(products.variantDesis).toHaveBeenCalledOnce();
     });
 
     it('uses the requested permission and unshipped filter when passed', async () => {
