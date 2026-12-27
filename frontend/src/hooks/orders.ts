@@ -49,6 +49,18 @@ export function useOrders(p: OrderListParams) {
   });
 }
 
+/** Yan menü rozeti: "Yeni" durumundaki sipariş sayısı. */
+export function useNewOrderCount(enabled: boolean) {
+  return useQuery({
+    queryKey: [...orderKeys.orders, 'list', 'new-count'],
+    queryFn: () => bff<Page<Order>>('orders?page=1&per_page=1&status=created'),
+    select: (r) => r.meta.total,
+    enabled,
+    retry: false,
+    refetchInterval: 60_000,
+  });
+}
+
 export function useOrder(id: string) {
   return useQuery({
     queryKey: orderKeys.one(id),

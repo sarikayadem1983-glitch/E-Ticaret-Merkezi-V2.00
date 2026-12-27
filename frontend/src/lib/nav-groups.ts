@@ -1,193 +1,198 @@
 /**
- * V2.0 menü: 5 grup, 16 portal (tasarım sistemi, bölüm 3). Veri burada, çizim sidebar'da.
- * `need` yetkisi olmayan üye öğeyi görmez; backend her istekte yine kontrol eder.
+ * V2.0 yan menü: üstte iki sabit sayfa, altında iş türüne göre 9 bölüm.
+ * Veri ve seçim kuralları burada, çizim sidebar'da. `need` yetkisi olmayan üye
+ * sayfayı görmez; backend her istekte yine kontrol eder.
  */
-/** Alt menü: ana menünün altında ağaç olarak açılır. */
-export interface NavChild {
+export type NavBadge = 'orders' | 'questions';
+
+export interface NavItem {
   href: string;
   label: string;
   need?: string;
   /** Yalnız kullanıcı yönetebilen üye (sahip/yönetici) görür. */
   manageOnly?: boolean;
+  badge?: NavBadge;
 }
 
-export interface NavEntry {
-  href: string;
-  label: string;
+export interface NavTopItem extends NavItem {
   /** lucide ikon adı (sidebar eşler). */
   icon: string;
-  /** Rozet türü. */
-  badge?: 'orders' | 'questions' | 'ai' | 'new';
-  need?: string;
-  /** Alt menüler (ağaç). */
-  children?: NavChild[];
 }
 
-export interface NavGroup {
-  title: string;
-  items: NavEntry[];
+export interface NavSection {
+  key: string;
+  /** Bölümün üstündeki küçük başlık; aynı alan art arda bir kez yazılır. */
+  area: string;
+  label: string;
+  icon: string;
+  items: NavItem[];
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+export const NAV_TOP: NavTopItem[] = [
+  { href: '/dashboard', label: 'Komuta Merkezi', icon: 'LayoutDashboard' },
+  { href: '/ai-assistant', label: 'Bugün ne yapmalıyım?', icon: 'Sparkles' },
+];
+
+export const NAV_SECTIONS: NavSection[] = [
   {
-    title: 'OPERASYON & KOMUTA',
+    key: 'operations',
+    area: 'Günlük işler',
+    label: 'Operasyon',
+    icon: 'Package',
     items: [
-      { href: '/dashboard', label: 'Komuta Merkezi', icon: 'LayoutDashboard' },
-      {
-        href: '/orders',
-        label: 'Siparişler & Kargo',
-        icon: 'ShoppingCart',
-        badge: 'orders',
-        children: [
-          { href: '/orders/new', label: 'Elle sipariş', need: 'orders:write' },
-          {
-            href: '/orders?bulk=label',
-            label: 'Toplu etiket yazdır',
-            need: 'orders:read',
-          },
-          {
-            href: '/orders?bulk=invoice',
-            label: 'Toplu fatura kes',
-            need: 'orders:write',
-          },
-          {
-            href: '/e-invoices?tab=pending',
-            label: 'Toplu e-fatura kes',
-            need: 'einvoice:manage',
-          },
-        ],
-      },
-      {
-        href: '/packing',
-        label: 'Paketleme Asistanı',
-        icon: 'PackageCheck',
-        badge: 'new',
-      },
+      { href: '/orders', label: 'Siparişler & kargo', badge: 'orders' },
+      { href: '/packing', label: 'Paketleme Asistanı' },
+      { href: '/orders?bulk=label', label: 'Toplu etiket yazdır', need: 'orders:read' },
+      { href: '/orders/new', label: 'Elle sipariş gir', need: 'orders:write' },
     ],
   },
   {
-    title: 'ÜRÜN, DEPO & AI',
+    key: 'invoices',
+    area: 'Günlük işler',
+    label: 'Fatura',
+    icon: 'FileText',
     items: [
-      {
-        href: '/ai-upload',
-        label: 'AI Ürün Yükleme',
-        icon: 'Sparkles',
-        badge: 'ai',
-      },
-      {
-        href: '/stock',
-        label: 'Çatı Depo & Stok',
-        icon: 'Boxes',
-        children: [
-          { href: '/products', label: 'Ürünler' },
-          {
-            href: '/products/new',
-            label: 'Tekil ürün ekle',
-            need: 'products:write',
-          },
-          {
-            href: '/products/import',
-            label: 'Toplu ürün ekle',
-            need: 'products:write',
-          },
-          { href: '/attributes', label: 'Özellikler', need: 'products:read' },
-          { href: '/purchasing', label: 'Satın alma' },
-        ],
-      },
-      {
-        href: '/buybox',
-        label: 'AI Mağaza & Buybox',
-        icon: 'Store',
-        badge: 'ai',
-        children: [{ href: '/ai-assistant', label: 'AI Asistan' }],
-      },
-      { href: '/competitors', label: 'AI Rakip Satış Takibi', icon: 'Radar' },
-      { href: '/campaigns', label: 'Kampanya Yönetimi', icon: 'Tag' },
+      { href: '/e-invoices', label: 'Fatura listesi', need: 'einvoice:manage' },
+      { href: '/orders?bulk=invoice', label: 'Toplu fatura kes', need: 'orders:write' },
+      { href: '/e-invoices?tab=pending', label: 'Toplu e-fatura kes', need: 'einvoice:manage' },
     ],
   },
   {
-    title: 'MÜŞTERİ & İTİBAR',
+    key: 'customers',
+    area: 'Günlük işler',
+    label: 'Müşteri',
+    icon: 'MessageSquareText',
     items: [
-      {
-        href: '/qa-reviews',
-        label: 'Soru-Cevap & Yorumlar',
-        icon: 'MessageSquareText',
-        badge: 'questions',
-        children: [{ href: '/customers', label: 'Müşteriler' }],
-      },
+      { href: '/qa-reviews', label: 'Sorular & yorumlar', badge: 'questions' },
+      { href: '/customers', label: 'Müşteriler' },
     ],
   },
   {
-    title: 'FİNANS & MUHASEBE',
+    key: 'products',
+    area: 'Ürün ve satış',
+    label: 'Ürün Yükleme',
+    icon: 'Upload',
     items: [
-      {
-        href: '/e-invoices',
-        label: 'Ön Muhasebe & Fatura',
-        icon: 'FileText',
-        need: 'einvoice:manage',
-      },
-      {
-        href: '/finance',
-        label: 'Kâr-Zarar & Mutabakat',
-        icon: 'Scale',
-        children: [{ href: '/ad-spend', label: 'Reklam harcaması' }],
-      },
-      {
-        href: '/reports',
-        label: 'Çoklu Dönem Raporlar',
-        icon: 'BarChart3',
-        children: [
-          { href: '/reports/analytics', label: 'Satış analizi' },
-          { href: '/reports/profit', label: 'Kâr raporu' },
-          { href: '/reports/stock', label: 'Stok raporu' },
-          { href: '/reports/restock', label: 'Yeniden sipariş' },
-          { href: '/reports/settlements', label: 'Hakediş' },
-        ],
-      },
+      { href: '/ai-upload', label: 'AI ile ürün yükle' },
+      { href: '/products/new', label: 'Tek ürün ekle', need: 'products:write' },
+      { href: '/products/import', label: 'Toplu ürün ekle', need: 'products:write' },
+      { href: '/products', label: 'Ürün listesi' },
+      { href: '/attributes', label: 'Özellikler', need: 'products:read' },
     ],
   },
   {
-    title: 'SİSTEM & OTOMASYON',
+    key: 'stock',
+    area: 'Ürün ve satış',
+    label: 'Depo & Stok',
+    icon: 'Warehouse',
     items: [
-      {
-        href: '/rules',
-        label: 'Otomasyon Kuralları',
-        icon: 'Workflow',
-        badge: 'new',
-        children: [{ href: '/automations', label: 'Otomasyonlar (eski)' }],
-      },
-      {
-        href: '/integrations',
-        label: 'Entegrasyonlar & Portal',
-        icon: 'Plug',
-        children: [
-          { href: '/companies', label: 'Firmalar' },
-          { href: '/users', label: 'Kullanıcılar', manageOnly: true },
-          { href: '/plan', label: 'Paket', manageOnly: true },
-          {
-            href: '/support-access',
-            label: 'Destek erişimi',
-            manageOnly: true,
-          },
-        ],
-      },
-      {
-        href: '/system',
-        label: 'Yedekleme & Sistem',
-        icon: 'DatabaseBackup',
-        children: [
-          { href: '/notifications', label: 'Bildirimler' },
-          { href: '/profile', label: 'Profil' },
-        ],
-      },
-      {
-        href: '/ui-kit',
-        label: 'Tasarım Sistemi (UI Kit)',
-        icon: 'Palette',
-        badge: 'new',
-      },
+      { href: '/stock', label: 'Stok durumu' },
+      { href: '/reports/restock', label: 'Stok yenileme önerisi' },
+      { href: '/purchasing', label: 'Satın alma' },
+      { href: '/reports/stock', label: 'Stok raporu' },
+    ],
+  },
+  {
+    key: 'sales',
+    area: 'Ürün ve satış',
+    label: 'Satış & Rekabet',
+    icon: 'TrendingUp',
+    items: [
+      { href: '/buybox', label: 'Buybox takibi' },
+      { href: '/competitors', label: 'Rakip satış takibi' },
+      { href: '/campaigns', label: 'Kampanyalar' },
+      { href: '/ad-spend', label: 'Reklam harcaması' },
+    ],
+  },
+  {
+    key: 'profit',
+    area: 'Para',
+    label: 'Kâr & Zarar',
+    icon: 'Scale',
+    items: [
+      { href: '/finance', label: 'Kâr-zarar özeti' },
+      { href: '/reports/profit', label: 'Kâr raporu' },
+      { href: '/reports/settlements', label: 'Hakediş & mutabakat' },
+      { href: '/reports/analytics', label: 'Satış analizi' },
+      { href: '/reports', label: 'Dönem raporları' },
+    ],
+  },
+  {
+    key: 'integrations',
+    area: 'Yönetim',
+    label: 'Entegrasyonlar',
+    icon: 'Plug',
+    items: [
+      { href: '/integrations', label: 'Pazaryeri bağlantıları' },
+      { href: '/companies', label: 'Firmalar' },
+    ],
+  },
+  {
+    key: 'system',
+    area: 'Yönetim',
+    label: 'Sistem Yönetimi',
+    icon: 'Settings2',
+    items: [
+      { href: '/rules', label: 'Otomasyon kuralları' },
+      { href: '/automations', label: 'Fiyat kuralları' },
+      { href: '/users', label: 'Kullanıcılar', manageOnly: true },
+      { href: '/plan', label: 'Paket & abonelik', manageOnly: true },
+      { href: '/support-access', label: 'Destek erişimi', manageOnly: true },
+      { href: '/system', label: 'Yedekleme & sistem' },
     ],
   },
 ];
 
-export const PORTAL_COUNT = NAV_GROUPS.reduce((n, g) => n + g.items.length, 0);
+export interface NavAccess {
+  permissions: readonly string[];
+  manage: boolean;
+}
+
+/** Üyenin görebildiği bölümler; boş kalan bölüm çıkar. */
+export function visibleSections(
+  sections: NavSection[],
+  { permissions, manage }: NavAccess,
+): NavSection[] {
+  const can = (i: NavItem) =>
+    (!i.need || permissions.includes('*') || permissions.includes(i.need)) &&
+    (!i.manageOnly || manage);
+  return sections
+    .map((s) => ({ ...s, items: s.items.filter(can) }))
+    .filter((s) => s.items.length > 0);
+}
+
+/** Bağlantının sayfa yolu (sorgu parametresi olmadan). */
+export const navPath = (href: string) => href.split('?')[0];
+
+const PAGE_HREFS = [...NAV_TOP, ...NAV_SECTIONS.flatMap((s) => s.items)]
+  .map((i) => i.href)
+  .filter((h) => !h.includes('?'));
+
+/** Etkin menü sayfası: yola uyan en uzun adres (`/products/new`, `/products`'tan önce gelir). */
+export function activeNavHref(pathname: string): string | null {
+  return PAGE_HREFS.filter((h) => pathname === h || pathname.startsWith(`${h}/`)).reduce<
+    string | null
+  >((best, h) => (best === null || h.length > best.length ? h : best), null);
+}
+
+export function sectionKeyFor(pathname: string): string | null {
+  const active = activeNavHref(pathname);
+  return NAV_SECTIONS.find((s) => s.items.some((i) => i.href === active))?.key ?? null;
+}
+
+const lower = (text: string) => text.toLocaleLowerCase('tr-TR');
+
+export const matchesNav = (label: string, query: string) =>
+  lower(label).includes(lower(query.trim()));
+
+/** Bölüm adı uyarsa bütün sayfaları, yoksa yalnız adı uyan sayfaları döner. */
+export function searchNav(sections: NavSection[], query: string): NavSection[] {
+  if (!query.trim()) return sections;
+  return sections
+    .map((s) =>
+      matchesNav(s.label, query)
+        ? s
+        : { ...s, items: s.items.filter((i) => matchesNav(i.label, query)) },
+    )
+    .filter((s) => s.items.length > 0);
+}
