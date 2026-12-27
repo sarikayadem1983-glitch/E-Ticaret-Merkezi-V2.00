@@ -876,6 +876,15 @@ BFF: `POST /api/bff/orders/:id/release-invoice-hold`
 
 `POST /api/v1/companies/:companyId/channel-accounts/:accountId/hepsiburada/listings-pull` ve aynı kökte `POST catalog-match` gövdesiz çalışır. Açık Hepsiburada portalı ve `channels:manage` gerekir. 202 senkron işini döndürür. Her iki iş mevcut varyantı satıcı SKU ile eşler. Eşleşmeyen kayıt ürün oluşturmaz. Bağlantı testi ortak `test-connection` ucundadır.
 
+#### Hepsiburada sipariş çekme ve yazmalar (INT-HB-03)
+
+Uçlar, gövdeler ve kaynak notları: `docs/superpowers/tasks/2026-12-27-hb03-contract.md`.
+
+- `POST .../hepsiburada/orders-pull` `{ days: 1–14 }`: açık kalemler, paketler, kargolanan, teslim edilemeyen, teslim edilen ve iptal listelerini okuyup sipariş numarasına göre birleştirir. Açık kalemi olan sipariş `created`; yoksa durum en geride kalan paketindir. Saat dilimi olmayan tarih Türkiye saatidir.
+- `orders/{id}/hepsiburada/`: `package`, `unpack`, `carriers`, `carrier`, `ship`, `deliver`, `cancel`, `label`. Yazmalar canlıdır, `SYNC_LIVE_CALLS` kapalıyken 422. Paket numarası her istekte canlı sipariş detayından okunur. Net yanıt yoksa 504 `CHANNEL_RESULT_UNKNOWN`: yeniden göndermeden önce siparişleri çekin.
+- `.../hepsiburada/claims/waiting`, `/{claimNumber}/accept`, `/{claimNumber}/reject`.
+- Bilinen sınırlar: çok kalemli siparişte kargo firması paketlemeden önce değiştirilemez; birden çok pakete bölünmüş sipariş desteklenmez; kısmi iptalde yerel kalem ve stok ayırması sipariş kapanana kadar değişmez; iade kabulü stoğu artırmaz. Canlı hesapla denenmedi.
+
 #### Platform yöneticisi: mağazalar (OPS-04 aşama 3)
 
 Yalnız platform oturumu (mağaza belirteci 401; `PLATFORM_JWT_SECRET` yoksa 404).

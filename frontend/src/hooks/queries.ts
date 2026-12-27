@@ -18,6 +18,10 @@ import {
 } from '@/services/channel-buybox';
 import type { AccessValue } from '@/lib/access';
 import type {
+  HepsiburadaClaimFinalizedWith,
+  HepsiburadaClaimRejectReason,
+} from '@/lib/hepsiburada';
+import type {
   ChannelAccount,
   ChannelDefinition,
   ConnectionTestResult,
@@ -515,6 +519,68 @@ export function useDecideTrendyolClaim(companyId: string, accountId: string) {
     mutationFn: ({ action, claimId, ...body }: ClaimDecision) =>
       bff<{ data: { claimId: string } }>(
         `companies/${companyId}/channel-accounts/${accountId}/trendyol/claims/${claimId}/${action}`,
+        { method: 'POST', body },
+      ),
+  });
+}
+
+/** INT-HB-03a: read-only Hepsiburada order pull (1-14 days). */
+export function usePullHepsiburadaOrders(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (days: number) =>
+      bff<{ data: { syncJobId: string; duplicate: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/hepsiburada/orders-pull`,
+        { method: 'POST', body: { days } },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
+export interface WaitingHepsiburadaClaim {
+  claimNumber: string;
+  status: string | null;
+  createdAt: string | null;
+  orderNumber: string | null;
+}
+
+/** INT-HB-03c: Hepsiburada claims waiting for the seller (live read, only on demand). */
+export function useWaitingHepsiburadaClaims(
+  companyId: string,
+  accountId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ['hepsiburada-claims-waiting', companyId, accountId],
+    queryFn: () =>
+      bff<{ data: WaitingHepsiburadaClaim[]; meta: { truncated: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/hepsiburada/claims/waiting`,
+      ),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export type HepsiburadaClaimDecision =
+  | {
+      action: 'accept';
+      claimNumber: string;
+      finalizedWith: HepsiburadaClaimFinalizedWith;
+    }
+  | {
+      action: 'reject';
+      claimNumber: string;
+      reason: HepsiburadaClaimRejectReason;
+      statement: string;
+    };
+
+/** INT-HB-03c: WRITES accept/reject of one Hepsiburada claim. */
+export function useDecideHepsiburadaClaim(companyId: string, accountId: string) {
+  return useMutation({
+    mutationFn: ({ action, claimNumber, ...body }: HepsiburadaClaimDecision) =>
+      bff<{ data: { claimNumber: string; accepted?: true; rejected?: true } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/hepsiburada/claims/${claimNumber}/${action}`,
         { method: 'POST', body },
       ),
   });

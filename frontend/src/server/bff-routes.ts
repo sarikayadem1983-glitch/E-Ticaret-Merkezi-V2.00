@@ -184,6 +184,14 @@ const ROUTES: readonly BffRoute[] = [
   // INT-TY-02b: WRITES local stock + price of selected variants to Trendyol (manual).
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/stock-price-push$`), body: true },
   { method: 'POST', path: new RegExp(`^${ACCOUNT}/trendyol/content-push$`), body: true },
+  // INT-HB-03a/c: Hepsiburada order pull (read-only) and waiting claims (live read/write).
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/hepsiburada/orders-pull$`), body: true },
+  { method: 'GET', path: new RegExp(`^${ACCOUNT}/hepsiburada/claims/waiting$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^${ACCOUNT}/hepsiburada/claims/[0-9]{1,20}/(accept|reject)$`),
+    body: true,
+  },
   // Orders (ORD-03). Status changes of marketplace orders are refused by the backend.
   {
     method: 'GET',
@@ -211,6 +219,15 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^orders/${UUID}/channel-status$`), body: true },
   // Trendyol cargo provider change (live; backend gates it).
   { method: 'POST', path: new RegExp(`^orders/${UUID}/channel-carrier$`), body: true },
+  // INT-HB-03b: Hepsiburada order operations (live writes and read-only carriers/label).
+  {
+    method: 'POST',
+    path: new RegExp(`^orders/${UUID}/hepsiburada/(package|carrier|ship|cancel)$`),
+    body: true,
+  },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/hepsiburada/(unpack|deliver)$`) },
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/hepsiburada/carriers$`) },
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/hepsiburada/label$`), file: true },
   // SHP-01: manual returns. Restock on approval also needs inventory:write (backend).
   { method: 'GET', path: /^returns$/, query: ['page', 'per_page', 'company_id', 'status'] },
   { method: 'GET', path: new RegExp(`^returns/${UUID}$`) },

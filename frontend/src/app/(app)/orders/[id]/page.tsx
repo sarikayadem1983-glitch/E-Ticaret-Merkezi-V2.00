@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
+import { HepsiburadaActionsSection } from '@/components/orders/hepsiburada-actions';
 import { IconTile, InfoCard } from '@/components/orders/info-card';
 import { ReturnsSection } from '@/components/orders/returns';
 import { TrendyolCarrierSection } from '@/components/orders/trendyol-carrier';
@@ -156,7 +157,9 @@ export default function OrderPage() {
               Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
               {o.channel === 'trendyol'
                 ? ' Trendyol’a yalnızca “Trendyol’da durum bildir” ile, onayınızla bilgi gönderilir.'
-                : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
+                : o.channel === 'hepsiburada'
+                  ? ' Hepsiburada’ya yalnızca “Hepsiburada işlemleri” ile, onayınızla bilgi gönderilir.'
+                  : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
             </span>
           </p>
         )}
@@ -166,6 +169,7 @@ export default function OrderPage() {
         <CargoSection order={o} />
         <TrendyolCarrierSection order={o} canWrite={canWrite} />
         <TrendyolStatusSection order={o} canWrite={canWrite} />
+        <HepsiburadaActionsSection order={o} canWrite={canWrite} />
         {showStock && (
           <InfoCard icon={CheckCircle2} tone="green" title="Stok işlemleri">
             {o.stockReserved ? (

@@ -643,4 +643,93 @@ describe('AI routes', () => {
     expect(match('GET', `companies/${ID}/ad-spend`, 'tenant_id=x')).toEqual({ ok: false, status: 400 });
     expect(match('DELETE', `companies/${ID}/ad-spend`)).toEqual({ ok: false, status: 404 });
   });
+
+  it('allows INT-HB-03b/c Hepsiburada order, pull and claim routes and refuses everything around them', () => {
+    const hbOrder = `orders/${ID}/hepsiburada`;
+    const hbAcc = `companies/${ID}/channel-accounts/${ID}/hepsiburada`;
+
+    // Order actions with JSON body
+    for (const tail of ['package', 'carrier', 'ship', 'cancel']) {
+      expect(match('POST', `${hbOrder}/${tail}`)).toMatchObject({
+        ok: true,
+        body: true,
+        file: false,
+      });
+      expect(match('GET', `${hbOrder}/${tail}`)).toEqual({ ok: false, status: 404 });
+      expect(match('POST', `orders/not-a-uuid/hepsiburada/${tail}`)).toEqual({
+        ok: false,
+        status: 404,
+      });
+    }
+
+    // Bodyless order actions
+    for (const tail of ['unpack', 'deliver']) {
+      expect(match('POST', `${hbOrder}/${tail}`)).toMatchObject({
+        ok: true,
+        body: false,
+        file: false,
+      });
+      expect(match('GET', `${hbOrder}/${tail}`)).toEqual({ ok: false, status: 404 });
+    }
+
+    // Read-only carriers & PDF label
+    expect(match('GET', `${hbOrder}/carriers`)).toMatchObject({
+      ok: true,
+      body: false,
+      file: false,
+    });
+    expect(match('POST', `${hbOrder}/carriers`)).toEqual({ ok: false, status: 404 });
+    expect(match('GET', `${hbOrder}/carriers`, 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
+
+    expect(match('GET', `${hbOrder}/label`)).toMatchObject({
+      ok: true,
+      body: false,
+      file: true,
+    });
+    expect(match('POST', `${hbOrder}/label`)).toEqual({ ok: false, status: 404 });
+    expect(match('GET', 'orders/x/hepsiburada/label')).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `${hbOrder}/unknown`)).toEqual({ ok: false, status: 404 });
+
+    // Orders pull
+    expect(match('POST', `${hbAcc}/orders-pull`)).toMatchObject({
+      ok: true,
+      body: true,
+      file: false,
+    });
+    expect(match('GET', `${hbAcc}/orders-pull`)).toEqual({ ok: false, status: 404 });
+
+    // Claims waiting, accept, reject
+    expect(match('GET', `${hbAcc}/claims/waiting`)).toMatchObject({
+      ok: true,
+      body: false,
+      file: false,
+    });
+    expect(match('POST', `${hbAcc}/claims/waiting`)).toEqual({ ok: false, status: 404 });
+    expect(match('GET', `${hbAcc}/claims/waiting`, 'days=30')).toEqual({
+      ok: false,
+      status: 400,
+    });
+
+    expect(match('POST', `${hbAcc}/claims/1234567890/accept`)).toMatchObject({
+      ok: true,
+      body: true,
+      file: false,
+    });
+    expect(match('POST', `${hbAcc}/claims/98765432101234567890/reject`)).toMatchObject({
+      ok: true,
+      body: true,
+      file: false,
+    });
+    expect(match('GET', `${hbAcc}/claims/12345/accept`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `${hbAcc}/claims/abc/accept`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `${hbAcc}/claims/12-34/reject`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `${hbAcc}/claims/${'1'.repeat(21)}/accept`)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(match('POST', `${hbAcc}/claims/12345/delete`)).toEqual({ ok: false, status: 404 });
+  });
 });

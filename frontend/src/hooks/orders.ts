@@ -147,3 +147,99 @@ export function useClearSuggestedCarrier(id: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.orders }),
   });
 }
+
+export interface HepsiburadaPackageRequest {
+  parcelQuantity?: number;
+  deci?: number;
+}
+
+export interface HepsiburadaCarriersData {
+  packaged: boolean;
+  carriers: { code: string; name: string }[];
+}
+
+export interface HepsiburadaShipRequest {
+  trackingNumber: string;
+  trackingUrl?: string;
+}
+
+export interface HepsiburadaCancelRequest {
+  itemId: string;
+  reasonId: number;
+}
+
+/** INT-HB-03b: packages a Hepsiburada order (live write). */
+export function useHepsiburadaPackage(id: string) {
+  return useMutation({
+    mutationFn: (body: HepsiburadaPackageRequest) =>
+      bff<{ data: { packageNumber: string; barcode: string | null } }>(
+        `orders/${id}/hepsiburada/package`,
+        { method: 'POST', body },
+      ),
+  });
+}
+
+/** INT-HB-03b: unpacks a Hepsiburada order package (live write). */
+export function useHepsiburadaUnpack(id: string) {
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: { packageNumber: string } }>(`orders/${id}/hepsiburada/unpack`, {
+        method: 'POST',
+      }),
+  });
+}
+
+/** INT-HB-03b: reads available Hepsiburada carriers on demand only. */
+export function useHepsiburadaCarriers(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['orders', 'hepsiburada-carriers', id] as const,
+    queryFn: () => bff<{ data: HepsiburadaCarriersData }>(`orders/${id}/hepsiburada/carriers`),
+    select: (r) => r.data,
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+/** INT-HB-03b: changes the Hepsiburada cargo provider (live write). */
+export function useHepsiburadaChangeCarrier(id: string) {
+  return useMutation({
+    mutationFn: (carrier: string) =>
+      bff<{ data: { sent: string } }>(`orders/${id}/hepsiburada/carrier`, {
+        method: 'POST',
+        body: { carrier },
+      }),
+  });
+}
+
+/** INT-HB-03b: marks a seller-shipped Hepsiburada order as shipped (live write). */
+export function useHepsiburadaShip(id: string) {
+  return useMutation({
+    mutationFn: (body: HepsiburadaShipRequest) =>
+      bff<{ data: { packageNumber: string } }>(`orders/${id}/hepsiburada/ship`, {
+        method: 'POST',
+        body,
+      }),
+  });
+}
+
+/** INT-HB-03b: marks a seller-shipped Hepsiburada order as delivered (live write). */
+export function useHepsiburadaDeliver(id: string) {
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: { packageNumber: string } }>(`orders/${id}/hepsiburada/deliver`, {
+        method: 'POST',
+      }),
+  });
+}
+
+/** INT-HB-03b: cancels a single Hepsiburada order line item (live write). */
+export function useHepsiburadaCancelItem(id: string) {
+  return useMutation({
+    mutationFn: (body: HepsiburadaCancelRequest) =>
+      bff<{ data: { itemId: string } }>(`orders/${id}/hepsiburada/cancel`, {
+        method: 'POST',
+        body,
+      }),
+  });
+}
