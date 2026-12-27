@@ -2,10 +2,12 @@
 
 import {
   BadgeCheck,
+  Bot,
   Building2,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
+  ExternalLink,
   FileText,
   LayoutDashboard,
   LifeBuoy,
@@ -30,6 +32,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useProductScope } from "@/components/product-scope-provider";
 import { useNewOrderCount } from "@/hooks/orders";
 import { usePlan, useSession } from "@/hooks/queries";
+import { AI_PANEL_LABEL, aiPanelUrl } from "@/lib/ai-panel";
 import {
   NAV_SECTIONS,
   NAV_TOP,
@@ -126,6 +129,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const hostScope = useProductScope();
   const plan = usePlan(!!user);
   const faturakes = menuScope(hostScope, plan.data?.products) === "faturakes";
+  const panelUrl = aiPanelUrl();
+  const panelLabel = `${AI_PANEL_LABEL} (yeni sekmede açılır)`;
   const manage = !!user?.canManageUsers;
   const canReadOrders = !!user && !faturakes && can("orders:read");
   const newOrders = useNewOrderCount(canReadOrders);
@@ -361,6 +366,37 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </p>
         )}
       </nav>
+      {!faturakes && panelUrl && (
+        <div className="shrink-0 border-t border-[var(--border-default)] px-2.5 py-2">
+          <a
+            href={panelUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onNavigate}
+            aria-label={panelLabel}
+            title={collapsed ? panelLabel : undefined}
+            className={cn(ROW, IDLE, collapsed && "justify-center px-0")}
+          >
+            <span
+              aria-hidden
+              className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--accent-orange-soft)] text-[#c2410c]"
+            >
+              <Bot className="size-4" aria-hidden />
+            </span>
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1 leading-snug">
+                  {AI_PANEL_LABEL}
+                </span>
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                  aria-hidden
+                />
+              </>
+            )}
+          </a>
+        </div>
+      )}
       <div className="shrink-0 border-t border-[var(--border-default)] p-3">
         <Link
           href="/profile"
