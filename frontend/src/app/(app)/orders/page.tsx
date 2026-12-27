@@ -743,7 +743,7 @@ function OrdersView() {
           ['Enter', 'Detay'],
         ].map(([k, t]) => (
           <span key={k} className="inline-flex items-center gap-1.5">
-            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-white">{k}</kbd>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-xs text-white">{k}</kbd>
             {t}
           </span>
         ))}

@@ -226,7 +226,7 @@ export default function RulesPage() {
               <div className="mt-4 space-y-2 text-sm">
                 {r.conditions.map((c, i) => (
                   <p key={`c${i}`}>
-                    <span className="mr-2 rounded bg-[var(--ai-indigo-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ai-indigo-text)]">
+                    <span className="mr-2 rounded bg-[var(--ai-indigo-soft)] px-1.5 py-0.5 text-xs font-bold text-[var(--ai-indigo-text)]">
                       EĞER
                     </span>
                     {describeCondition(c)}
@@ -234,12 +234,12 @@ export default function RulesPage() {
                 ))}
                 {r.actions.map((a, i) => (
                   <p key={`a${i}`}>
-                    <span className="mr-2 rounded bg-[var(--accent-orange-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--accent-orange-hover)]">
+                    <span className="mr-2 rounded bg-[var(--accent-orange-soft)] px-1.5 py-0.5 text-xs font-bold text-[var(--accent-orange-hover)]">
                       O ZAMAN
                     </span>
                     {describeAction(a)}
                     {!isSupportedAction(a) && (
-                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-[var(--text-muted)]">
                         henüz uygulanmaz
                       </span>
                     )}
@@ -273,7 +273,7 @@ export default function RulesPage() {
         <h2 className="border-b border-slate-700 px-4 py-2 font-mono text-xs text-slate-400">
           simülasyon.log
         </h2>
-        <pre className="max-h-64 overflow-auto p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-emerald-300">
+        <pre className="max-h-64 overflow-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
           {log.length ? log.join('\n') : '$ Kuralları Simüle Et butonuna bas.'}
         </pre>
       </section>

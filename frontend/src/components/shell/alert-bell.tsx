@@ -54,7 +54,7 @@ export function AlertBell({ unread }: { unread: string | null }) {
       >
         <Bell className="size-4" aria-hidden />
         {unread && (
-          <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-[var(--danger-red)] px-1 text-center text-[10px] font-bold text-white tabular-nums">
+          <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-[var(--danger-red)] px-1 text-center text-xs font-bold text-white tabular-nums">
             {unread}
           </span>
         )}
@@ -62,13 +62,13 @@ export function AlertBell({ unread }: { unread: string | null }) {
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-80 space-y-2 rounded-xl border border-[var(--border-default)] bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between border-b border-[var(--border-table)] pb-2">
-            <span className="text-[12.5px] font-bold text-slate-900">
+            <span className="text-xs font-bold text-slate-900">
               Kritik Operasyon Alarmları
             </span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-[11px] text-slate-400 hover:text-slate-700"
+              className="text-xs text-slate-400 hover:text-slate-700"
             >
               Kapat
             </button>

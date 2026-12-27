@@ -140,7 +140,7 @@ export default function PackingPage() {
                       >
                         <MarketplaceBadge channel={o.channel} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-mono text-[13px] font-semibold">
+                          <span className="block truncate font-mono text-xs font-semibold">
                             {o.orderNo ?? o.id.slice(0, 8)}
                           </span>
                         </span>

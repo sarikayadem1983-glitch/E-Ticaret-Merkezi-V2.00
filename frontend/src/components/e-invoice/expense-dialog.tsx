@@ -29,7 +29,7 @@ import {
 } from '@/services/ledger';
 
 const field =
-  'h-9 w-full rounded-lg border border-[var(--border-default)] px-3 text-[13px]';
+  'h-9 w-full rounded-lg border border-[var(--border-default)] px-3 text-xs';
 const tl = (n: number) =>
   new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n);
 
@@ -208,7 +208,7 @@ export function ExpenseDialog() {
                     <td>
                       {e.description}
                       {e.orderRef && (
-                        <span className="ml-2 font-mono text-[11px] text-slate-400">
+                        <span className="ml-2 font-mono text-xs text-slate-400">
                           #{e.orderRef}
                         </span>
                       )}
@@ -216,7 +216,7 @@ export function ExpenseDialog() {
                     <td className="text-center">
                       {TYPE_LABEL[e.type]}
                       {e.category === 'RETURN_SHIPPING' && (
-                        <span className="ml-1.5 rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--warn-amber-text)]">
+                        <span className="ml-1.5 rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-xs font-semibold text-[var(--warn-amber-text)]">
                           {CATEGORY_LABEL.RETURN_SHIPPING}
                         </span>
                       )}

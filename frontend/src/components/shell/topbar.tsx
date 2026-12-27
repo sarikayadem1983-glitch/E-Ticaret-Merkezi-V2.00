@@ -53,7 +53,7 @@ function GlobalSearch() {
         placeholder="Sipariş, ürün veya SKU ara…"
         className="h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] pr-14 pl-9 text-sm text-[var(--text-body)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-orange)] focus:bg-white focus:ring-2 focus:ring-[var(--accent-orange-soft)] focus:outline-none"
       />
-      <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-[var(--border-default)] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+      <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-[var(--border-default)] bg-white px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
         Ctrl K
       </kbd>
     </form>

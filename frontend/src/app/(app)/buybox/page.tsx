@@ -242,7 +242,7 @@ export default function BuyboxPage() {
                             {row.order !== null ? ` (#${row.order})` : ""}
                           </span>
                           {row.hasMultipleSeller === true && (
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                               Çoklu satıcı
                             </span>
                           )}
@@ -258,7 +258,7 @@ export default function BuyboxPage() {
                             : "—"}
                         </div>
                         {(row.secondPrice || row.thirdPrice) && (
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             {row.secondPrice
                               ? `2.: ${formatAmount(row.secondPrice)}`
                               : ""}

@@ -215,7 +215,7 @@ export default function DashboardPage() {
                     <span className="block text-sm font-medium">{label}</span>
                     <span className="block text-xs text-muted-foreground">{text}</span>
                   </span>
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
                     Açık
                   </span>
                 </Link>
