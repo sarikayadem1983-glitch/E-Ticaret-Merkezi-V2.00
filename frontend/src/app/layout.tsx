@@ -1,19 +1,16 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import { ProductScopeProvider } from '@/components/product-scope-provider';
 import { BRANDS, scopeForRequestHost } from '@/lib/product-scope';
 import './globals.css';
 import { Providers } from './providers';
 
-const inter = Inter({
-  variable: '--font-inter',
+/** Tüm panel tek yazı tipi: 0/O ve 1/l/I ayrılır, rakamlar eşit genişliktedir (SKU, sipariş no, tutar). */
+const plex = IBM_Plex_Sans({
+  variable: '--font-plex',
   subsets: ['latin', 'latin-ext'],
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  variable: '--font-jakarta',
-  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
 });
 
 const jetbrains = JetBrains_Mono({
@@ -39,7 +36,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="tr"
-      className={`${inter.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${plex.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <body className="min-h-full">
         <ProductScopeProvider scope={scope}>

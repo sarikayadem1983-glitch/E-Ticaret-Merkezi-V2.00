@@ -2,6 +2,8 @@
 
 Durum (2026-12-20): Tasarım sistemi, 16 portallı menü ve yeni sayfalar merge edildi (PR #339, #340). Yeni sayfalar örnek veri kullanır. Veri `frontend/src/services/*` altında; sayfalar bu dosyalardaki fonksiyonları çağırır. Gerçek API bağlarken yalnızca bu dosyalar değişir.
 
+Menü ve yazı tipi (2026-12-27, kullanıcı kararı): 16 portallı menünün yerini iş türüne göre 9 bölüm aldı. Üstte Komuta Merkezi ve "Bugün ne yapmalıyım?" sabittir; aynı anda tek bölüm açılır. Raporlar ait oldukları bölümdedir. Bildirimler ve Profil üst bardadır; `/ui-kit` menüde yoktur, adresi çalışır. Liste ve yetkiler: `frontend/src/lib/nav-groups.ts`. Panelin tek yazı tipi IBM Plex Sans'tır (0/O ve 1/l/I ayrılır, rakamlar eşit genişliktedir); kod parçalarında JetBrains Mono kalır.
+
 Kurallar: her tablo `tenant_id` taşır, her sorgu `tenant_id` ile filtrelenir, modüller birbirinin tablosuna doğrudan erişmez.
 
 ## Paketleme Asistanı (`/packing`, `services/packing.ts`)

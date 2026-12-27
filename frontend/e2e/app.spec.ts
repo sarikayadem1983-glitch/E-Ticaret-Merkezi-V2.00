@@ -123,8 +123,8 @@ test.describe('company management', () => {
     await expect(page.getByText('Kadıköy / Ankara')).toBeVisible();
 
     // List and search
-    // Firmalar sits under the Entegrasyonlar & Portal branch of the menu tree.
-    const integrations = page.getByRole('button', { name: 'Entegrasyonlar & Portal alt menüsü' });
+    // Firmalar sits under the Entegrasyonlar section of the menu.
+    const integrations = page.getByRole('button', { name: 'Entegrasyonlar', exact: true });
     if ((await integrations.getAttribute('aria-expanded')) !== 'true') await integrations.click();
     await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Firmalar' }).click();
     await page.getByLabel('Firma ara').fill(vkn);
