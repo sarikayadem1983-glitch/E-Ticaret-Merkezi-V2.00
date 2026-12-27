@@ -561,7 +561,7 @@ export default function ProductsPage() {
                               >
                                 Başlık eki: {p.titleSuffix}
                               </span>
-                              <span className="text-[11px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 {'Ek Trendyol\'a yalnız "içerik gönder" ile gider.'}
                               </span>
                             </div>

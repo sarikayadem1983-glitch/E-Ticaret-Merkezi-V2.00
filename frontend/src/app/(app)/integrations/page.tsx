@@ -84,7 +84,7 @@ export default function IntegrationsPage() {
                 <div className="flex items-center justify-between">
                   <MarketplaceBadge code={code} showName />
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${state.cls}`}
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${state.cls}`}
                   >
                     {state.text}
                   </span>

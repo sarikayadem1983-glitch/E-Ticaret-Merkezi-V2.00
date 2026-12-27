@@ -94,7 +94,7 @@ const BADGE_TEXT: Record<NavBadge, string> = {
 
 const FOCUS =
   "focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none";
-const ROW = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-[14px] font-semibold transition-colors lg:min-h-10 ${FOCUS}`;
+const ROW = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-semibold transition-colors lg:min-h-10 ${FOCUS}`;
 const ACTIVE = "bg-[var(--accent-orange-soft)] text-[#c2410c]";
 const IDLE =
   "text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]";
@@ -102,7 +102,7 @@ const IDLE =
 function Badge({ kind, count }: { kind: NavBadge; count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="ml-auto shrink-0 rounded-full bg-[#c2410c] px-2 py-px text-[11px] font-semibold text-white">
+    <span className="ml-auto shrink-0 rounded-full bg-[#c2410c] px-2 py-px text-xs font-semibold text-white">
       {count > 99 ? "99+" : count}
       <span className="sr-only"> {BADGE_TEXT[kind]}</span>
     </span>
@@ -184,10 +184,10 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </span>
         {!collapsed && (
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="font-display block truncate text-[14px] font-bold text-[var(--text-primary)]">
+            <span className="font-display block truncate text-sm font-bold text-[var(--text-primary)]">
               E-Ticaret Merkezi
             </span>
-            <span className="rounded bg-[var(--accent-orange-soft)] px-1.5 py-px text-[10px] font-bold text-[var(--accent-orange-hover)]">
+            <span className="rounded bg-[var(--accent-orange-soft)] px-1.5 py-px text-xs font-bold text-[var(--accent-orange-hover)]">
               V2.0 ERP
             </span>
           </span>
@@ -271,7 +271,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                     className="mx-2 my-2 h-px bg-[var(--border-default)]"
                   />
                 ) : (
-                  <p className="px-3 pt-3.5 pb-1 text-[12.5px] font-semibold text-[var(--text-muted)]">
+                  <p className="px-3 pt-3.5 pb-1 text-xs font-semibold text-[var(--text-muted)]">
                     {section.area}
                   </p>
                 ))}
@@ -332,7 +332,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                           onClick={() => leave(section.key, item.href)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-1 text-[13.5px] transition-colors lg:min-h-10",
+                            "flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-1 text-sm transition-colors lg:min-h-10",
                             FOCUS,
                             active
                               ? cn(ACTIVE, "font-semibold")
@@ -380,7 +380,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </span>
           {!collapsed && (
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[13px] font-semibold text-[var(--text-primary)]">
+              <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
                 {user?.name}
               </span>
               <span className="block truncate text-xs text-[var(--text-muted)]">

@@ -69,7 +69,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-auto border-r border-b border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2.5 text-left align-middle text-[11.5px] font-semibold tracking-[0.03em] whitespace-nowrap text-[var(--text-muted)] uppercase last:border-r-0 [&:has([role=checkbox])]:pr-0",
+        "h-auto border-r border-b border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 py-2.5 text-left align-middle text-xs font-semibold tracking-[0.03em] whitespace-nowrap text-[var(--text-muted)] uppercase last:border-r-0 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "border-r border-b border-[var(--border-table)] px-3 py-2.5 align-middle text-[13.5px] whitespace-nowrap text-[var(--text-body)] last:border-r-0 [&:has([role=checkbox])]:pr-0",
+        "border-r border-b border-[var(--border-table)] px-3 py-2.5 align-middle text-sm whitespace-nowrap text-[var(--text-body)] last:border-r-0 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

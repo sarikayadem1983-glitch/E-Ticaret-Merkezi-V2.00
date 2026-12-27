@@ -262,7 +262,7 @@ export function SlaExceptions() {
                       </span>
                     )}
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${label.tone}`}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${label.tone}`}
                     >
                       {label.text}
                     </span>

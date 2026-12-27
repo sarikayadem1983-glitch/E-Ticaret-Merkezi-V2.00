@@ -185,7 +185,7 @@ export default function QaReviewsPage() {
                         <MarketplaceBadge channel={q.channel} showName />
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            "rounded-full px-2 py-0.5 text-xs font-semibold",
                             STATUS_BADGE[q.status],
                           )}
                         >
@@ -205,14 +205,14 @@ export default function QaReviewsPage() {
                           </span>
                         )}
                         {q.productRef && (
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-xs">
                             {q.productRef}
                           </span>
                         )}
                       </div>
                     )}
 
-                    <p className="text-[13.5px] font-medium whitespace-pre-wrap text-slate-900">
+                    <p className="text-sm font-medium whitespace-pre-wrap text-slate-900">
                       {q.question}
                     </p>
 
@@ -223,7 +223,7 @@ export default function QaReviewsPage() {
                             Verilen yanıt
                           </span>
                           {q.answeredAt && (
-                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                            <span className="text-xs text-muted-foreground tabular-nums">
                               {formatDateTime(q.answeredAt)}
                             </span>
                           )}

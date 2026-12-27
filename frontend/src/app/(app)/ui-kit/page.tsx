@@ -135,7 +135,7 @@ export default function UiKitPage() {
                     style={{ background: hex }}
                   />
                   <span className="block px-2.5 py-2">
-                    <span className="block truncate font-mono text-[11px] text-[var(--text-muted)]">
+                    <span className="block truncate font-mono text-xs text-[var(--text-muted)]">
                       {name}
                     </span>
                     <span className="block font-mono text-xs font-semibold">
