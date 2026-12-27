@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AccountDialog } from '@/components/integrations/account-dialog';
+import { HepsiburadaClaimsPanel } from '@/components/integrations/hepsiburada-claims';
 import { SyncLog } from '@/components/integrations/sync-log';
 import { TrendyolClaimsPanel } from '@/components/integrations/trendyol-claims';
 import { PageHeader } from '@/components/page-header';
@@ -188,6 +189,9 @@ export default function IntegrationsPage() {
                   <SyncLog companyId={companyId} accountId={account.id} channel={account.channel} />
                   {account.channel === 'trendyol' && (
                     <TrendyolClaimsPanel companyId={companyId} accountId={account.id} />
+                  )}
+                  {account.channel === 'hepsiburada' && (
+                    <HepsiburadaClaimsPanel companyId={companyId} accountId={account.id} />
                   )}
                 </div>
               </section>

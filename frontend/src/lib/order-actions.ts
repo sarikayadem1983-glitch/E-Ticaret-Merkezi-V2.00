@@ -55,6 +55,9 @@ function saveBlob(blob: Blob, fileName: string): void {
 }
 
 export async function saveCargoLabel(o: Order): Promise<void> {
+  if (!canCargoLabel(o)) {
+    throw new Error('Yalnız takip numaralı Trendyol siparişlerinin kargo etiketi indirilebilir.');
+  }
   const { blob, fileName } = await downloadFile(`orders/${o.id}/cargo-label`);
   saveBlob(blob, fileName);
   markLabelsPrinted([o.id]);

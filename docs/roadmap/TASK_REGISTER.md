@@ -214,7 +214,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | DONE-MERGED (PR #255; dev 3e38c12; canlı doğrulama ERTELENDİ 2026-12-16) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | P1 | INT-HB-01, INV-02 | 3 | STANDARD | B | DONE-MERGED (PR #329, dev `723812a`, merge `1282252`; stok/fiyat okuma + yazma; canlı Hepsiburada doğrulaması yok, uç/alan adları doğrulanmadı) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | P1 | INT-HB-01, ORD-02 | 5 | STANDARD | B | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #331, dev `723812a`, merge `ceebe91`; kalan: paketleme, kargo, iptal/iade yazmaları; canlı doğrulama yok) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | P1 | INT-HB-01, ORD-02 | 5 | STANDARD | B | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #331, dev `723812a`, merge `ceebe91`; 03b/c sürüyor 2026-12-27: paketleme, kargo, iptal/iade yazmaları ve 03a kalem listesi düzeltmesi; canlı doğrulama yok) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E3 Amazon Türkiye
 
@@ -504,7 +504,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-04 | Webhook alıcısı (imza doğrulama, tekrar oynatma koruması) | DONE-MERGED (PR #285, dev 683bebe) | 2 | CRITICAL | Öneri (onay bekliyor) |
 | INT-HB-01 | Hepsiburada bağlantısı + listeleme/katalog eşleme | DONE-MERGED (PR #255; dev 3e38c12; canlı doğrulama ERTELENDİ 2026-12-16) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-HB-02 | Hepsiburada stok ve fiyat senkronu | DONE-MERGED (PR #329, dev `723812a`, merge `1282252`; stok/fiyat okuma + yazma; canlı Hepsiburada doğrulaması yok, uç/alan adları doğrulanmadı) | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #331, dev `723812a`, merge `ceebe91`; kalan: paketleme, kargo, iptal/iade yazmaları; canlı doğrulama yok) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-HB-03 | Hepsiburada sipariş, paketleme, kargo, iptal/iade | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #331, dev `723812a`, merge `ceebe91`; 03b/c sürüyor 2026-12-27: paketleme, kargo, iptal/iade yazmaları ve 03a kalem listesi düzeltmesi; canlı doğrulama yok) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-AMZ-01 | Amazon SP-API bağlantısı (LWA OAuth, uygulama kaydı) + listeleme (Listings/Feeds) | IN-PROGRESS (bağlantı + listing okuma/eşleme DONE-MERGED: PR #333, dev `723812a`, merge `4787911`, bağımsız CRITICAL inceleme blocker/high yok; kalan: Feeds ile ürün oluşturma, ürün tipi şeması doğrulaması, uygulama kaydı (kullanıcı); canlı doğrulama yok) | 6 | CRITICAL | Öneri (onay bekliyor) |
 | INT-AMZ-02 | Amazon stok ve fiyat senkronu | DONE-MERGED (PR #335, dev `723812a`, merge `b59485a`; yazma yalnız TR marketplace; canlı doğrulama yok) | 4 | STANDARD | Öneri (onay bekliyor) |
 | INT-AMZ-03 | Amazon sipariş (PII için kısıtlı veri erişimi), kargo onayı, iade | IN-PROGRESS (03a sipariş çekme, PII'siz DONE-MERGED: PR #336 `4cbb680`, dev `723812a`; kalan: kargo onayı ve iade yazmaları; canlı doğrulama yok) | 5 | CRITICAL | Öneri (onay bekliyor) |

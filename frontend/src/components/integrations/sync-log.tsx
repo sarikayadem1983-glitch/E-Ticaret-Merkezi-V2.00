@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import {
   useImportTrendyolProducts,
+  usePullHepsiburadaOrders,
   usePullTrendyolBuybox,
   usePullTrendyolOrders,
   usePullTrendyolProducts,
@@ -71,6 +72,7 @@ export function SyncLog({
   const [importLimit, setImportLimit] = useState('');
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
+  const hbOrders = usePullHepsiburadaOrders(companyId, accountId);
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
   const questions = usePullTrendyolQuestions(companyId, accountId);
   const buybox = usePullTrendyolBuybox(companyId, accountId);
@@ -169,7 +171,7 @@ export function SyncLog({
             {"Stok ve fiyatı Trendyol'dan oku"}
           </Button>
         )}
-        {channel === 'trendyol' && (
+        {(channel === 'trendyol' || channel === 'hepsiburada') && (
           <Select value={orderDays} onValueChange={setOrderDays}>
             <SelectTrigger className="w-32" aria-label="Sipariş çekme aralığı">
               <SelectValue />
@@ -181,6 +183,28 @@ export function SyncLog({
               <SelectItem value="14">Son 14 gün</SelectItem>
             </SelectContent>
           </Select>
+        )}
+        {channel === 'hepsiburada' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={hbOrders.isPending}
+            title="Seçilen aralıktaki (en çok 14 gün) siparişler alınır; stok durumlara göre ayrılır veya düşülür. Hepsiburada'da hiçbir şey değişmez."
+            onClick={() =>
+              hbOrders.mutate(Number(orderDays), {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'Sipariş çekme işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {"Siparişleri Hepsiburada'dan çek"}
+          </Button>
         )}
         {channel === 'trendyol' && (
           <Button

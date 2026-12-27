@@ -386,7 +386,7 @@ export class OrdersService {
         externalOrderNo: true,
         status: true,
         items: {
-          select: { externalLineId: true, quantity: true },
+          select: { id: true, externalLineId: true, quantity: true },
           orderBy: [{ createdAt: 'asc' }, { sku: 'asc' }],
         },
       },
@@ -402,7 +402,13 @@ export class OrdersService {
    */
   async recordChannelStatusWrite(
     order: { id: string; status: string },
-    sent: { status: string; invoiceNumber?: string; reasonId?: number },
+    sent: {
+      status: string;
+      invoiceNumber?: string;
+      reasonId?: number;
+      outcome?: 'sent' | 'unknown';
+      [key: string]: unknown;
+    },
   ): Promise<void> {
     await this.audit.record({
       action: 'UPDATE',
