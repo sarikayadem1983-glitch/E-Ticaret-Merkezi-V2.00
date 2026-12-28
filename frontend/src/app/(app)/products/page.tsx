@@ -437,7 +437,7 @@ export default function ProductsPage() {
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors',
               filters.categoryId === ''
-                ? 'border-brand-orange bg-brand-orange text-white'
+                ? 'border-brand-orange bg-brand-orange text-brand-navy'
                 : 'bg-background text-brand-navy hover:bg-muted',
             )}
           >
@@ -454,7 +454,7 @@ export default function ProductsPage() {
               className={cn(
                 'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors',
                 filters.categoryId === c.id
-                  ? 'border-brand-orange bg-brand-orange text-white'
+                  ? 'border-brand-orange bg-brand-orange text-brand-navy'
                   : 'bg-background text-brand-navy hover:bg-muted',
               )}
             >

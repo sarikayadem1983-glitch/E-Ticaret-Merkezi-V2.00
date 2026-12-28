@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXCEPTION_LABEL, exceptionBadge, timeLeft } from './sla-exceptions';
+import { EXCEPTION_LABEL, exceptionBadge, timeLeft } from './order-exceptions';
 
 const NOW = new Date('2026-12-20T12:00:00Z').getTime();
 const at = (m: number) => new Date(NOW + m * 60_000).toISOString();

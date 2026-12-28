@@ -156,10 +156,12 @@ test.describe('company management', () => {
     await expect(page.getByText('Bu firma pasif.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Aktifleştir' })).toBeVisible();
 
-    // Dashboard counts come from the backend
+    // With a company the home page leaves the welcome state and shows live work
     await page.getByRole('link', { name: 'Komuta Merkezi' }).click();
-    const summary = page.getByRole('region', { name: 'Firma özeti' });
-    await expect(summary.getByText('Pasif firma').locator('..').locator('..')).toContainText('1');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Önümüzdeki 8 saatte süresi dolan sipariş yok',
+    );
+    await expect(page.getByText('Henüz firma eklenmedi')).toHaveCount(0);
   });
 
   test('another tenant cannot see the company (tenant isolation)', async ({ browser }) => {

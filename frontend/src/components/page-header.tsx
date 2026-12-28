@@ -1,3 +1,12 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { NavIcon } from '@/components/shell/nav-icon';
+import { MotionToggle, WaveBand } from '@/components/shell/wave-band';
+import { sectionKeyFor } from '@/lib/nav-groups';
+import { isNavIcon } from '@/lib/nav-icons';
+
+/** Sayfa başlığı: Komuta Merkezi'nin dalgalı bandında, menüdeki bölüm ikonuyla. */
 export function PageHeader({
   title,
   description,
@@ -7,20 +16,37 @@ export function PageHeader({
   description?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
+  const pathname = usePathname() ?? '';
+  const icon = pathname.startsWith('/ai-assistant') ? 'ai' : (sectionKeyFor(pathname) ?? '');
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <h1 className="font-display truncate text-[22px] font-bold text-brand-navy">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        )}
+    <WaveBand>
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <div className="flex min-w-0 flex-[1_1_320px] items-center gap-4">
+          {isNavIcon(icon) && (
+            <span
+              aria-hidden
+              className="hidden size-14 shrink-0 place-items-center rounded-xl bg-[#22324f] text-[#fdba74] sm:grid"
+            >
+              <NavIcon name={icon} className="size-7" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-[28px] leading-tight font-bold text-balance break-words text-white">
+              {title}
+            </h1>
+            {description && (
+              <div className="mt-1.5 max-w-[80ch] text-sm text-[#cbd5e1] [&_.text-muted-foreground:not(.bg-muted)]:text-[#cbd5e1]">
+                {description}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 [&_[data-variant=destructive]]:bg-white [&_[data-variant=destructive]]:hover:bg-red-50">
+          {actions}
+          <MotionToggle iconOnly />
+        </div>
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
-      )}
-    </div>
+    </WaveBand>
   );
 }
 

@@ -15,22 +15,22 @@ export interface NavItem {
 }
 
 export interface NavTopItem extends NavItem {
-  /** lucide ikon adı (sidebar eşler). */
+  /** `nav-icons` adı; FaturaKes menüsünde lucide adı. */
   icon: string;
 }
 
+/** İkon `nav-icons` içinde `key` ile bulunur. */
 export interface NavSection {
   key: string;
   /** Bölümün üstündeki küçük başlık; aynı alan art arda bir kez yazılır. */
   area: string;
   label: string;
-  icon: string;
   items: NavItem[];
 }
 
 export const NAV_TOP: NavTopItem[] = [
-  { href: '/dashboard', label: 'Komuta Merkezi', icon: 'LayoutDashboard' },
-  { href: '/ai-assistant', label: 'Bugün ne yapmalıyım?', icon: 'Sparkles' },
+  { href: '/dashboard', label: 'Komuta Merkezi', icon: 'dashboard' },
+  { href: '/ai-assistant', label: 'Bugün ne yapmalıyım?', icon: 'ai' },
 ];
 
 export const NAV_SECTIONS: NavSection[] = [
@@ -38,7 +38,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'operations',
     area: 'Günlük işler',
     label: 'Operasyon',
-    icon: 'Package',
     items: [
       { href: '/orders', label: 'Siparişler & kargo', badge: 'orders' },
       { href: '/packing', label: 'Paketleme Asistanı' },
@@ -50,7 +49,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'invoices',
     area: 'Günlük işler',
     label: 'Fatura',
-    icon: 'FileText',
     items: [
       { href: '/e-invoices', label: 'Fatura listesi', need: 'einvoice:manage' },
       { href: '/orders?bulk=invoice', label: 'Toplu fatura kes', need: 'orders:write' },
@@ -61,7 +59,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'customers',
     area: 'Günlük işler',
     label: 'Müşteri',
-    icon: 'MessageSquareText',
     items: [
       { href: '/qa-reviews', label: 'Sorular & yorumlar', badge: 'questions' },
       { href: '/customers', label: 'Müşteriler' },
@@ -71,7 +68,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'products',
     area: 'Ürün ve satış',
     label: 'Ürün Yükleme',
-    icon: 'Upload',
     items: [
       { href: '/ai-upload', label: 'AI ile ürün yükle' },
       { href: '/products/new', label: 'Tek ürün ekle', need: 'products:write' },
@@ -84,7 +80,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'stock',
     area: 'Ürün ve satış',
     label: 'Depo & Stok',
-    icon: 'Warehouse',
     items: [
       { href: '/stock', label: 'Stok durumu' },
       { href: '/reports/restock', label: 'Stok yenileme önerisi' },
@@ -96,7 +91,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'sales',
     area: 'Ürün ve satış',
     label: 'Satış & Rekabet',
-    icon: 'TrendingUp',
     items: [
       { href: '/buybox', label: 'Buybox takibi' },
       { href: '/competitors', label: 'Rakip satış takibi' },
@@ -108,7 +102,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'profit',
     area: 'Para',
     label: 'Kâr & Zarar',
-    icon: 'Scale',
     items: [
       { href: '/finance', label: 'Kâr-zarar özeti' },
       { href: '/reports/profit', label: 'Kâr raporu' },
@@ -121,7 +114,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'integrations',
     area: 'Yönetim',
     label: 'Entegrasyonlar',
-    icon: 'Plug',
     items: [
       { href: '/integrations', label: 'Pazaryeri bağlantıları' },
       { href: '/companies', label: 'Firmalar' },
@@ -131,7 +123,6 @@ export const NAV_SECTIONS: NavSection[] = [
     key: 'system',
     area: 'Yönetim',
     label: 'Sistem Yönetimi',
-    icon: 'Settings2',
     items: [
       { href: '/rules', label: 'Otomasyon kuralları' },
       { href: '/automations', label: 'Fiyat kuralları' },

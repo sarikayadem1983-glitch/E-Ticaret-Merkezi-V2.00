@@ -10,7 +10,6 @@ import {
   Info,
   Package,
   Search,
-  ShoppingBag,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -23,6 +22,7 @@ import { IconTile, InfoCard } from '@/components/orders/info-card';
 import { ReturnsSection } from '@/components/orders/returns';
 import { TrendyolCarrierSection } from '@/components/orders/trendyol-carrier';
 import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
+import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -136,34 +136,31 @@ export default function OrderPage() {
         Siparişler
       </Link>
 
-      <section className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-indigo-50 via-white to-orange-50 p-6 shadow-sm">
-        <div className="flex items-center gap-5">
-          <IconTile icon={ShoppingBag} tone="orange" className="size-20 rounded-3xl bg-white shadow-sm [&_svg]:size-10" />
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold break-all text-brand-navy sm:text-3xl">{title}</h1>
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <OrderStatusBadge status={o.status} />
-              <span className="text-foreground/80">
-                {channelName(o.channel)} · {formatDateTime(o.orderedAt)}
-                {company.data ? ` · ${company.data.legalName}` : ''}
-              </span>
-            </p>
-          </div>
-        </div>
-        {o.channel !== 'manual' && (
-          <p className="mt-4 flex items-start gap-2 rounded-full bg-white/70 px-4 py-2 text-sm text-muted-foreground ring-1 ring-indigo-100">
-            <Info className="mt-0.5 size-4 shrink-0 text-indigo-500" aria-hidden />
+      <PageHeader
+        title={title}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <OrderStatusBadge status={o.status} />
             <span>
-              Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
-              {o.channel === 'trendyol'
-                ? ' Trendyol’a yalnızca “Trendyol’da durum bildir” ile, onayınızla bilgi gönderilir.'
-                : o.channel === 'hepsiburada'
-                  ? ' Hepsiburada’ya yalnızca “Hepsiburada işlemleri” ile, onayınızla bilgi gönderilir.'
-                  : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
+              {channelName(o.channel)} · {formatDateTime(o.orderedAt)}
+              {company.data ? ` · ${company.data.legalName}` : ''}
             </span>
-          </p>
-        )}
-      </section>
+          </span>
+        }
+      />
+      {o.channel !== 'manual' && (
+        <p className="flex items-start gap-2 rounded-xl border border-[var(--border-default)] bg-white px-4 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-[#c2410c]" aria-hidden />
+          <span>
+            Bu sipariş pazaryerinden geliyor; durumu pazaryerinden güncellenir.
+            {o.channel === 'trendyol'
+              ? ' Trendyol’a yalnızca “Trendyol’da durum bildir” ile, onayınızla bilgi gönderilir.'
+              : o.channel === 'hepsiburada'
+                ? ' Hepsiburada’ya yalnızca “Hepsiburada işlemleri” ile, onayınızla bilgi gönderilir.'
+                : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
+          </span>
+        </p>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <CargoSection order={o} />

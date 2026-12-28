@@ -1,229 +1,224 @@
 'use client';
 
-import {
-  ArrowRight,
-  Building2,
-  CircleCheck,
-  CirclePause,
-  FileText,
-  Package,
-  Plus,
-  ShoppingCart,
-  Store,
-} from 'lucide-react';
+import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { KpiCards } from '@/components/dashboard/kpi-cards';
-import { SlaExceptions } from '@/components/dashboard/sla-exceptions';
-import { CompanyStatus, PageHeader } from '@/components/page-header';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { Portals } from '@/components/dashboard/portals';
+import { SalesCard, SlaCard, StoresCard } from '@/components/dashboard/side-cards';
+import { WorkList, type WorkFilter } from '@/components/dashboard/work-list';
+import { MotionToggle, WaveBand } from '@/components/shell/wave-band';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useCompanies, useCompanySummary, useSession } from '@/hooks/queries';
+import {
+  EXCEPTIONS_PER_PAGE,
+  useClearRuleFlag,
+  useCommandCenter,
+  type Count,
+} from '@/hooks/command-center';
+import { useCompanySummary, useSession } from '@/hooks/queries';
+import { ApiError, errorMessage } from '@/lib/api';
+import { buildTasks, headline, packingText, type TaskKind } from '@/lib/command-center';
 import { cn } from '@/lib/utils';
 
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  tone,
-  loading,
-}: {
-  label: string;
-  value: number | undefined;
-  icon: typeof Building2;
-  tone: 'navy' | 'orange' | 'green' | 'muted';
-  loading: boolean;
-}) {
-  const tones = {
-    navy: 'bg-brand-navy-50 text-brand-navy',
-    orange: 'bg-brand-orange-50 text-brand-orange-600',
-    green: 'bg-emerald-50 text-emerald-700',
-    muted: 'bg-muted text-muted-foreground',
-  };
-  return (
-    <div className="saas-card p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <span className={cn('grid size-9 place-items-center rounded-lg', tones[tone])}>
-          <Icon className="size-4.5" aria-hidden />
-        </span>
-      </div>
-      {loading ? (
-        <Skeleton className="mt-3 h-8 w-16" />
-      ) : (
-        <p className="mt-2 text-3xl font-semibold text-brand-navy tabular-nums">{value ?? 0}</p>
-      )}
-    </div>
-  );
+const DATE = new Intl.DateTimeFormat('tr-TR', {
+  timeZone: 'Europe/Istanbul',
+  day: 'numeric',
+  month: 'long',
+  weekday: 'long',
+});
+const TIME = new Intl.DateTimeFormat('tr-TR', {
+  timeZone: 'Europe/Istanbul',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }
 
-/** Modules that are usable now; each links to its screen. */
-const MODULES: {
-  label: string;
-  text: string;
-  icon: typeof Store;
-  href: string;
-}[] = [
-  {
-    label: 'Siparişler',
-    text: 'Elle siparişler; pazaryeri siparişleri entegrasyonla gelir',
-    icon: ShoppingCart,
-    href: '/orders',
-  },
-  {
-    label: 'Ürünler ve Stok',
-    text: 'Ürün kataloğu, toplu içe aktarma ve stok takibi',
-    icon: Package,
-    href: '/stock',
-  },
-  {
-    label: 'Pazaryerleri',
-    text: 'Trendyol ve Hepsiburada bağlantıları firma sayfasında',
-    icon: Store,
-    href: '/companies',
-  },
-  {
-    label: 'e-Fatura',
-    text: 'e-Fatura ve e-Arşiv entegrasyonu',
-    icon: FileText,
-    href: '/e-invoices',
-  },
-];
+const countText = (c: Count, format: (n: number) => string = String) =>
+  c.state === 'ok' ? format(c.value) : c.state === 'loading' ? '…' : '—';
 
 export default function DashboardPage() {
   const session = useSession();
+  const user = session.data?.user;
+  const permissions = user?.permissions ?? [];
+  const now = useNow();
+  const [filter, setFilter] = useState<WorkFilter>('');
+  const [page, setPage] = useState(1);
   const summary = useCompanySummary();
-  const recent = useCompanies({
-    page: 1,
-    search: '',
-    status: 'all',
-    perPage: 5,
+  const { kpis, radar, exceptions, week, channels, counts } = useCommandCenter({
+    companyId: session.data?.selectedCompanyId ?? null,
+    canInvoice: permissions.includes('*') || permissions.includes('einvoice:manage'),
+    exceptionPage: page,
   });
-  const firstName = session.data?.user.name.split(' ')[0];
-  const perms = session.data?.user.permissions ?? [];
-  const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
-  const modules = MODULES.filter((m) => m.href !== '/e-invoices' || canInvoice);
+  const clearFlag = useClearRuleFlag();
+
+  // Veri yokken (sayfa yüklenemedi) bulunulan sayfa korunur, geri dönülebilir.
+  const pages = exceptions.data
+    ? Math.max(1, Math.ceil(exceptions.data.meta.total / EXCEPTIONS_PER_PAGE))
+    : page;
+  // Son sayfanın son satırı kaldırılınca o sayfa boş kalır.
+  if (exceptions.data && !exceptions.isPlaceholderData && page > pages) setPage(pages);
+
+  const forbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
+  const noCompany = summary.data?.total === 0;
+  const firstName = user?.name.split(' ')[0];
+  const r = radar.data;
+  const stations: { kind: TaskKind; name: string; count: Count; text: string; sub: string }[] = [
+    { kind: 'siparis' as const, name: 'Yeni sipariş', count: counts.newOrders, sub: 'Henüz işleme alınmadı' },
+    { kind: 'paket' as const, name: 'Paketlenecek', count: counts.packing, sub: 'Paketleme kuyruğunda' },
+    {
+      kind: 'kargo' as const,
+      name: 'Kargoya verilecek',
+      count: counts.pendingShipment,
+      sub: !r
+        ? 'Henüz kargoya verilmedi'
+        : r.overdue > 0
+          ? `${r.overdue} tanesi gecikti`
+          : r.under4h > 0
+            ? `${r.under4h} tanesi 4 saat içinde`
+            : '4 saat içinde süresi dolan yok',
+    },
+    { kind: 'fatura' as const, name: 'Faturası kesilecek', count: counts.invoices, sub: 'İptal edilenler hariç' },
+    { kind: 'soru' as const, name: 'Yanıt bekleyen soru', count: counts.questions, sub: 'Pazaryerinden gelen' },
+  ]
+    .filter((s) => s.count.state !== 'hidden')
+    .map((s) => ({ ...s, text: countText(s.count, s.kind === 'paket' ? packingText : String) }));
+
+  const tasks = buildTasks({
+    now,
+    exceptions: exceptions.data?.data ?? [],
+    pendingShipment: counts.pendingShipment.value,
+    packing: counts.packing.value,
+    newOrders: counts.newOrders.value,
+    invoices: counts.invoices.value,
+    questions: counts.questions.value,
+    lowStock: counts.lowStock.value,
+    buyboxLost: counts.buyboxLost.value,
+    integrationErrors: counts.integrationErrors.value,
+  });
+  const states = Object.values(counts).map((c) => c.state);
+
+  const showShipping = () => {
+    setFilter('kargo');
+    document.getElementById('isler')?.scrollIntoView({ block: 'start' });
+  };
 
   return (
-    <>
-      <PageHeader
-        title={firstName ? `Hoş geldiniz, ${firstName}` : 'Hoş geldiniz'}
-        description={session.data?.user.tenant?.name}
-        actions={
-          <Button asChild variant="brand">
-            <Link href="/companies/new">
-              <Plus className="size-4" aria-hidden />
-              Yeni firma
-            </Link>
-          </Button>
-        }
-      />
-
-      <KpiCards />
-
-      <SlaExceptions />
-
-      <section aria-label="Firma özeti" className="mt-6 grid gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Toplam firma"
-          value={summary.data?.total}
-          icon={Building2}
-          tone="navy"
-          loading={summary.isLoading}
-        />
-        <StatCard
-          label="Aktif firma"
-          value={summary.data?.active}
-          icon={CircleCheck}
-          tone="green"
-          loading={summary.isLoading}
-        />
-        <StatCard
-          label="Pasif firma"
-          value={summary.data?.inactive}
-          icon={CirclePause}
-          tone="muted"
-          loading={summary.isLoading}
-        />
-      </section>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <section className="saas-card lg:col-span-3">
-          <div className="flex items-center justify-between border-b px-5 py-4">
-            <h2 className="font-display text-[15px] font-bold text-brand-navy">Firmalar</h2>
-            <Link
-              href="/companies"
-              className="inline-flex items-center gap-1 text-sm font-medium text-brand-navy hover:underline"
-            >
-              Tümü <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
+    <div className="flex flex-col gap-7">
+      <WaveBand belt>
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <div className="min-w-0 flex-[1_1_320px]">
+            <p className="mb-2 text-[15px] text-[#cbd5e1]">
+              {DATE.format(now)}, {TIME.format(now)}
+            </p>
+            <h1 className="max-w-[18em] text-[30px] leading-[1.1] font-bold text-balance sm:text-[38px]">
+              {noCompany && firstName ? `Hoş geldiniz, ${firstName}` : headline(r)}
+            </h1>
           </div>
-          {recent.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : recent.data?.data.length ? (
-            <ul className="divide-y">
-              {recent.data.data.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    href={`/companies/${c.id}`}
-                    className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-navy-50 text-brand-navy">
-                      <Building2 className="size-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{c.legalName}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {c.city} · VKN/TCKN {c.taxNumber}
-                      </span>
-                    </span>
-                    <CompanyStatus active={c.isActive} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="px-5 py-12 text-center">
-              <Building2 className="mx-auto size-10 text-brand-orange" aria-hidden />
-              <p className="mt-3 font-medium text-brand-navy">Henüz firma eklenmedi</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Faturalama ve pazaryeri işlemleri için ilk firmanızı ekleyin.
-              </p>
-              <Button asChild variant="brand" className="mt-4">
-                <Link href="/companies/new">Firma ekle</Link>
+          <div className="flex flex-wrap gap-2.5">
+            {!noCompany && (
+              <Button variant="brand" size="lg" onClick={showShipping}>
+                Kargo işlerini göster
+              </Button>
+            )}
+            <MotionToggle />
+          </div>
+        </div>
+        {stations.length > 0 && (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-3">
+            {stations.map((s) => (
+              <button
+                key={s.kind}
+                type="button"
+                aria-pressed={filter === s.kind}
+                onClick={() => setFilter(filter === s.kind ? '' : s.kind)}
+                className={cn(
+                  'flex flex-col gap-0.5 rounded-xl border-2 bg-[#22324f] px-4.5 py-4 text-left text-white hover:bg-[#2a3c5e] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]',
+                  filter === s.kind ? 'border-[#f97316]' : 'border-transparent',
+                )}
+              >
+                <span className="text-[15px] font-semibold">{s.name}</span>
+                <span className="num text-[44px] leading-[1.1] font-bold">{s.text}</span>
+                <span className="text-sm text-[#cbd5e1]">
+                  {s.count.state === 'error' ? 'Sayı yüklenemedi' : s.sub}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </WaveBand>
+
+      <div className="flex flex-wrap items-stretch gap-5">
+        {noCompany ? (
+          <section
+            aria-label="Yapılacaklar"
+            className="saas-card grid min-w-0 flex-[2_1_480px] place-items-center px-5 py-12 text-center"
+          >
+            <div>
+              <Building2 className="mx-auto size-10 text-[#c2410c]" aria-hidden />
+              <h2 className="mt-3 text-xl font-bold text-[var(--text-primary)]">Henüz firma eklenmedi</h2>
+              <p className="mt-1 text-sm">Faturalama ve pazaryeri işlemleri için ilk firmanızı ekleyin.</p>
+              <Button asChild variant="brand" size="lg" className="mt-4">
+                <Link href="/companies/new">
+                  <Plus className="size-4" aria-hidden />
+                  Yeni firma
+                </Link>
               </Button>
             </div>
+          </section>
+        ) : (
+          <WorkList
+            tasks={tasks}
+            filter={filter}
+            onFilter={setFilter}
+            loading={exceptions.isLoading || states.includes('loading')}
+            incomplete={
+              (exceptions.isError && !forbidden(exceptions.error)) || states.includes('error')
+            }
+            page={page}
+            pages={pages}
+            onPage={setPage}
+            paging={exceptions.isPlaceholderData}
+            clearing={clearFlag.isPending ? clearFlag.variables : null}
+            onClear={(id) =>
+              clearFlag.mutate(id, {
+                onSuccess: () => toast.success('Kural uyarısı kaldırıldı'),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          />
+        )}
+        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
+          {kpis.data?.todaySales && (
+            <SalesCard
+              day={kpis.data.day}
+              sales={kpis.data.todaySales}
+              week={week.data}
+              weekFailed={week.isError}
+            />
           )}
-        </section>
-
-        <section className="saas-card lg:col-span-2">
-          <div className="border-b px-5 py-4">
-            <h2 className="font-display text-[15px] font-bold text-brand-navy">Modüller</h2>
-            <p className="text-xs text-muted-foreground">Kullanıma açık modüller</p>
-          </div>
-          <ul className="divide-y">
-            {modules.map(({ label, text, icon: Icon, href }) => (
-              <li key={label}>
-                <Link href={href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/60">
-                  <span className="grid size-9 place-items-center rounded-lg bg-brand-orange-50 text-brand-orange-600">
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{label}</span>
-                    <span className="block text-xs text-muted-foreground">{text}</span>
-                  </span>
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                    Açık
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+          {!forbidden(radar.error) && <SlaCard radar={r} failed={radar.isError} />}
+          {(kpis.data?.todaySales || !!kpis.data?.integrationErrors) && (
+            <StoresCard
+              channels={kpis.data.todaySales ? channels.data : []}
+              failed={channels.isError}
+              errors={kpis.data.integrationErrors ?? 0}
+            />
+          )}
+        </div>
       </div>
-    </>
+
+      <Portals
+        access={{ permissions, manage: !!user?.canManageUsers }}
+        badges={{ orders: counts.newOrders.value ?? 0, questions: counts.questions.value ?? 0 }}
+      />
+    </div>
   );
 }
