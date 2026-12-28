@@ -150,7 +150,7 @@ describe('reconcileSettlements (STL-02)', () => {
     expect(byId.get('ord-4')).toMatchObject({
       expectedNet: '150.00',
       paidNet: '0.00',
-      discrepancy: '-150.00',
+      discrepancy: '0.00',
       status: 'unsettled',
     });
 
@@ -163,12 +163,82 @@ describe('reconcileSettlements (STL-02)', () => {
       unsettledCount: 1,
       unmatchedSettlementCount: 1,
       totalOrderGross: '1160.00',
+      totalAwaitingGross: '150.00',
       totalCommission: '151.50',
       totalDeduction: '25.00',
-      totalExpectedNet: '983.50',
+      totalExpectedNet: '833.50',
       totalPaidNet: '838.49',
-      totalDiscrepancy: '-145.01',
+      totalDiscrepancy: '4.99',
       totalUnmatchedNet: '-25.00',
+    });
+  });
+
+  it('returns zero totals when there are no orders or settlements', () => {
+    const report = reconcileSettlements([], []);
+    expect(report.rows).toEqual([]);
+    expect(report.unmatchedSettlements).toEqual([]);
+    expect(report.summary).toEqual({
+      orderCount: 0,
+      matchedCount: 0,
+      underpaidCount: 0,
+      overpaidCount: 0,
+      unsettledCount: 0,
+      unmatchedSettlementCount: 0,
+      totalOrderGross: '0.00',
+      totalAwaitingGross: '0.00',
+      totalCommission: '0.00',
+      totalDeduction: '0.00',
+      totalExpectedNet: '0.00',
+      totalPaidNet: '0.00',
+      totalDiscrepancy: '0.00',
+      totalUnmatchedNet: '0.00',
+    });
+  });
+
+  it('keeps totalDiscrepancy and totalExpectedNet at 0.00 when all orders are unsettled', () => {
+    const report = reconcileSettlements(
+      [
+        {
+          id: 'ord-u1',
+          channel: 'trendyol',
+          externalOrderNo: 'TY-U1',
+          status: 'shipped',
+          total: '200.00',
+          channelDiscountTotal: '25.00',
+          currency: 'TRY',
+          orderedAt: t,
+        },
+        {
+          id: 'ord-u2',
+          channel: 'trendyol',
+          externalOrderNo: 'TY-U2',
+          status: 'delivered',
+          total: '100.00',
+          channelDiscountTotal: '0.00',
+          currency: 'TRY',
+          orderedAt: t,
+        },
+      ],
+      [],
+    );
+
+    expect(report.rows.every((r) => r.status === 'unsettled')).toBe(true);
+    expect(report.rows.every((r) => r.discrepancy === '0.00')).toBe(true);
+    expect(report.summary).toEqual({
+      orderCount: 2,
+      matchedCount: 0,
+      underpaidCount: 0,
+      overpaidCount: 0,
+      unsettledCount: 2,
+      unmatchedSettlementCount: 0,
+      totalOrderGross: '325.00',
+      totalAwaitingGross: '325.00',
+      totalCommission: '0.00',
+      totalDeduction: '0.00',
+      totalExpectedNet: '0.00',
+      totalPaidNet: '0.00',
+      totalDiscrepancy: '0.00',
+      totalUnmatchedNet: '0.00',
     });
   });
 });

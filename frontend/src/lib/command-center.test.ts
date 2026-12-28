@@ -69,6 +69,14 @@ describe('weekBars', () => {
 });
 
 describe('buildTasks', () => {
+  it('names the kind of warning next to its note even when a deadline is known', () => {
+    const [task] = buildTasks({
+      ...none,
+      exceptions: [{ ...exception, exceptionType: 'RULE_FLAG', exceptionNote: 'Marj düşük' }],
+    });
+    expect(task.sub).toBe('Kural uyarısı · Marj düşük');
+    expect(task.when).toBe('1 sa 10 dk kaldı');
+  });
   it('leaves out unknown (null) and zero counts', () => {
     expect(buildTasks(none)).toEqual([]);
     expect(buildTasks({ ...none, newOrders: 0, questions: 0, lowStock: 0 })).toEqual([]);

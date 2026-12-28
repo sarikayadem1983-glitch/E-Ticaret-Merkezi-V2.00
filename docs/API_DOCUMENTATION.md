@@ -538,6 +538,14 @@ Hatalar: 409 `ORDER_TRANSITION_INVALID`, 409 `CONCURRENT_UPDATE` (eşzamanlı de
 
 Yetki `orders:write` (siparişin firması). Sipariş üzerindeki yerel kargo önerisini (`suggestedCarrier`, `suggestedCarrierNote`) temizler ve Audit Log'a `UPDATE` yazar. Pazaryerine çağrı yapmaz. Yanıt: `200 { data: { id, cleared: true } }`. Hatalar: `404 NOT_FOUND` (sipariş yok, erişim yok veya kaldırılacak kargo önerisi yok), `403`. BFF: `POST /api/bff/orders/:id/clear-suggested-carrier`.
 
+#### POST /api/v1/orders/:id/items/:itemId/link
+
+Yetki `orders:write` (siparişin firması; firmada rol yok `404`, yazma izni yok `403`). Gövde `{ variantId }` (UUID). Bağsız (`variantId = null`) bir sipariş kalemini aynı firmanın silinmemiş bir varyantına koşullu güncelleme (`variantId IS NULL`) ile bağlar. Yalnız kapanmış durumlarda (`delivered`, `returned`, `cancelled`, `unsupplied`) çalışır; diğerlerinde `409 ORDER_NOT_LINKABLE` döner. Neden: kargolanabilir siparişte bağlanan kalem kargolanınca yerel stoktan bir kez daha düşer veya stok yetmezse durum güncellemesini engeller. Stoğa dokunmaz. Aynı işlemde Audit Log (`UPDATE`) yazar ve siparişin saklı `netProfit`/`profitMargin` değerlerini `null` yaparak mevcut kâr yeniden hesaplama akışına (`POST /profit/economics/backfill`) dahil eder. Yanıt: `200` sipariş detayı. Hatalar: `404 NOT_FOUND` (sipariş/kalem yok veya erişim yok), `404 VARIANT_NOT_FOUND` (varyant yok, silinmiş veya başka firmada), `409 ORDER_ITEM_ALREADY_LINKED`, `409 ORDER_NOT_LINKABLE`, `409 CONCURRENT_UPDATE`, `422`.
+
+#### POST /api/v1/orders/items/auto-link
+
+Yetki `orders:write` (hedef firmada). Gövde `{ company_id, dry_run? }` (`dry_run` varsayılan `true`). Firmanın kapanmış siparişlerindeki bağsız kalemleri tarar (çağrı başına en çok 20.000 kalem okur, 1000 kalem bağlar; kalan varsa `truncated: true`) ve satırın `barcode` (birebir) veya `sku` (büyük/küçük harf duyarsız) değeriyle aynı firmanın silinmemiş tek bir varyantına bağlar; belirsiz eşleşmeler ve `"merchantSku"` yer tutucusu atlanır. `dry_run: false` iken her eşleşen kalem için tekli bağlama akışını kullanır (denetim kaydı + kâr sıfırlama, stok ayırmaz). Yanıt: `200 { data: { matched, linked, ambiguous, unmatched, truncated } }`. Hatalar: `403`, `404`, `422`.
+
 ### İadeler (SHP-01)
 
 Elle iade akışı: talep → onay (stoğa dönüşlü/dönüşsüz) veya ret. Erişim siparişin firmasına göre (rol yok → 404, yetki yok → 403). Bağlı pazaryeri hesabı olan siparişlerin iadesi pazaryerinden gelir (INT-TY-03b). Kanal bildirimi (Trendyol'a onay/ret gönderme) INT-TY-03c'dedir, burada yapılmaz.
@@ -637,7 +645,7 @@ Yetki: `inventory:read` (tüm roller), `inventory:write` (Owner, Admin, Operasyo
 - `POST /api/v1/stock-transfers` `{ fromWarehouseId, toWarehouseId, variantId, quantity (1–1000000) }` (`inventory:write`, INV-04) → 201 `{ data: { transferId, quantity } }`. Aynı işlemde iki hareket: kaynakta `transfer_out`, hedefte `transfer_in`, ikisi de `reference_type = transfer`, aynı `reference_id`. Aynı depo veya farklı firmanın deposu 422; yetersiz (ayrılmış dahil) stok 409 `STOCK_INSUFFICIENT` / `STOCK_RESERVED`, hiçbir şey yazılmaz.
 - `POST /api/v1/stock-counts` `{ warehouseId, variantId, counted (0–1000000) }` (`inventory:write`, INV-04) → 201 `{ data: { counted, difference } }`. Sayılan ile eldeki arasındaki fark tek `count` hareketi olarak yazılır (fark 0 ise yazılmaz). SERIALIZABLE; eşzamanlı satışla çakışırsa 409 `CONCURRENT_UPDATE`. Ayrılmış stoğun altına sayım 409 `STOCK_RESERVED`. Arayüz: Stok sayfası → "Transfer / sayım".
 - `PUT /api/v1/stock-thresholds/:variantId` `{ threshold: 0–1000000 | null }` (`inventory:write`) → `{ data: { variantId, threshold } }`; `null` eşiği kaldırır. Varyant yok/başka firma → 404.
-- `GET /api/v1/stock-levels/low?company_id` (`inventory:read`) → `{ data: [{ variantId, companyId, sku, productName, threshold, available }] }`: tüm depolarda kullanılabilir toplamı eşiğe eşit veya altında olanlar, en acil olan önce. `GET /stock-levels` satırları `threshold` alanını da taşır.
+- `GET /api/v1/stock-levels/low?company_id` (`inventory:read`) → `{ data: [{ variantId, companyId, sku, productName, threshold, available }], meta: { outOfStock } }`: `data` tüm depolarda kullanılabilir toplamı eşiğe eşit veya altında olanlar, en acil olan önce; `meta.outOfStock` okunabilir firmalardaki silinmemiş ve arşivlenmemiş ürünlerin tüm depolarda toplam `(on_hand − reserved) <= 0` olan varyant sayısıdır (stok satırı olmayan 0 sayılır). `GET /stock-levels` satırları `threshold` alanını da taşır.
 
 ### Raporlar (RPT-01)
 
@@ -686,19 +694,21 @@ Yanıt 200 `{ data: { rows, products, variants, errors: [{ row, column, message 
 
 #### GET /api/v1/dashboard/kpis?company_id
 
-Tek bir izin istemez; her KPI kendi iznine bakar, görülemiyorsa `null` döner (kısmi sayı asla). Yanıt `{ data: { day, todaySales, pendingShipment, lowStock, integrationErrors } }`:
+Tek bir izin istemez; her KPI kendi iznine bakar, görülemiyorsa `null` döner (kısmi sayı asla). Yanıt `{ data: { day, todaySales, pendingShipment, lowStock, outOfStock, integrationErrors, lastOrderSyncAt } }`:
 - `day`: İstanbul tarihi (`YYYY-AA-GG`).
 - `todaySales` (`orders:read`): `GET /reports/sales?from=day&to=day` ile **aynı** `meta.totals` (para birimi başına; iptal/tedarik edilemeyen hariç, iade ayrı).
 - `pendingShipment` (`orders:read`): `awaiting, created, picking, invoiced, unpacked, repack` durumundaki siparişler.
 - `lowStock` (`inventory:read`): `GET /stock-levels/low` satır sayısı.
+- `outOfStock` (`inventory:read`): `GET /stock-levels/low` `meta.outOfStock` değeri (okunabilir firmalarda silinmemiş, arşiv olmayan ürünlerde tüm depolarda toplam satılabilir stoğu `<= 0` olan varyant sayısı).
 - `integrationErrors` (`channels:manage`): son 7 günde başarısız senkron işleri.
+- `lastOrderSyncAt` (`orders:read`): firmanın/erişilebilir firmaların tamamlanmış (`succeeded`) sipariş çekme işlerinin en son bitiş zamanı (ISO 8601) veya `null`.
 Hepsi üyenin firma rollerine göre süzülür.
 
 #### GET /api/v1/dashboard/sla-radar?company_id
 
-Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri kargo son tarihine kalan süreye göre kümülatif sayar. Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, kargolanmamış ve son tarihi bilinmeyen (`slaDeadline = null`) sipariş sayısıdır. Elle ve pazaryerinden gelen yeni siparişlerde `slaDeadline`, sipariş zamanı + 24 saat olarak yazılır; pazar günü (İstanbul) sayılmaz.
+Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış (`awaiting, created, picking, invoiced, unpacked, repack`) siparişleri etkin kargo son tarihine (`slaDeadline ?? shipByDeadline(orderedAt)`) kalan süreye göre kümülatif sayar (veritabanına yazmaz). Yanıt `{ data: { under1h, under4h, under8h, overdue, noDeadline } }`: `noDeadline`, etkin kargo son tarihi türetilemeyen (hem `slaDeadline` hem `orderedAt` boş) sipariş sayısıdır (normalde `0`). Elle ve pazaryerinden gelen yeni siparişlerde `slaDeadline`, sipariş zamanı + 24 saat olarak yazılır; pazar günü (İstanbul) sayılmaz.
 
-İstisna kuyruğu (`GET /api/v1/orders/exceptions`) da kargo son tarihini ve SLA durumunu okuma anında değerlendirir; süresi dolan kargolanmamış siparişler kuyruğa girer, kargolananların bayat `SLA_CRITICAL` işareti listelenmez.
+İstisna kuyruğu (`GET /api/v1/orders/exceptions`) ve paketleme kuyruğu da etkin kargo son tarihini (`slaDeadline ?? shipByDeadline(orderedAt)`) okuma anında değerlendirir; `slaDeadline` alanı `null` olan gecikmiş kargolanmamış siparişler de kuyruğa girer ve bellekte etkin son tarihe göre sıralanır, kargolananların bayat `SLA_CRITICAL` işareti listelenmez.
 
 ### Dışa aktarma (IMP-04)
 
@@ -708,9 +718,9 @@ Yetki: `orders:read`; üyenin firma rollerine göre süzülür. Kargolanmamış 
 - `=`, `+`, `-`, `@`, sekme veya CR ile başlayan her hücrenin başına `'` eklenir (CSV/formül enjeksiyonu); `;`, `"` veya satır sonu içeren hücreler tırnaklanır.
 - En çok 20 000 satır (fazlası 422 `EXPORT_TOO_LARGE`; firma seçerek daraltın).
 
-### Trendyol'dan ürün içe aktarırken görseller
+### Trendyol'dan ürün içe aktarırken görseller ve durum
 
-`trendyol.products.import` yeni taslak ürün açtıktan sonra Trendyol ürün yanıtındaki `images: [{ url }]` adreslerini (en çok 8, Trendyol sırasıyla; ilki kapak) indirip ürüne ekler. Salt okuma; Trendyol'a yazılmaz. Yalnızca bu koşuda **yeni açılan** ürünler görsel alır; zaten eşleşmiş ürünlerin görselleri değişmez, tekrar koşuda görsel çoğalmaz (ürünün görseli varsa atlanır).
+`trendyol.products.import` Trendyol'da onaylı, arşivlenmemiş ve satışta olan yeni ürünleri yerelde `active`, diğerlerini `draft` olarak açar (`products-pull` ve `products-import` okumalarında önceden içe aktarılmış ve hâlâ `draft` kalan bağlı aktif ürünler de `draft -> active` yapılır; kullanıcının `archived` seçimine dokunulmaz, elle `draft` yapılan bağlı ürün de yeniden `active` olur, canlı yazma tetiklenmez; Trendyol yanıtında `onSale` alanı yoksa onaylı ürün satışta sayılır). Yeni açılan ürünler Trendyol ürün yanıtındaki `images: [{ url }]` adreslerini (en çok 8, Trendyol sırasıyla; ilki kapak) indirip ürüne ekler. Salt okuma; Trendyol'a yazılmaz. Yalnızca bu koşuda **yeni açılan** ürünler görsel alır; zaten eşleşmiş ürünlerin görselleri değişmez, tekrar koşuda görsel çoğalmaz (ürünün görseli varsa atlanır).
 
 - İndirme koruması (SSRF): yalnız `https`, kullanıcı bilgisi/özel port/IP adresi yok; alan adı izin listesinde olmalı (varsayılan `dsmcdn.com` ve alt alan adları, Trendyol CDN `cdn.dsmcdn.com`; ortam değişkeni `TRENDYOL_IMAGE_HOSTS` virgülle ayrılmış ek alan adı soneklerini ekler); yönlendirme izlenmez (200 dışı = hata); alan adı çözümlenen her adres genel olmalı (loopback/özel/link-local/CGNAT reddedilir) ve bağlantı doğrulanan adrese sabitlenir; 8 MB üst sınır; `Content-Type` JPEG/PNG/WebP ve ilk baytlar (magic byte) uyuşmalı; 10 sn zaman aşımı; aynı anda en çok 3 indirme.
 - Depolama: yükleme akışıyla aynı (`ImagesService`): yeniden kodlama, `tenants/<tenantId>/products/<productId>/...` anahtarı, ürün başına üst sınır, audit `CREATE` / `ProductImage`.
@@ -755,10 +765,17 @@ Yetki: okuma `products:read`, yazma `products:write`; firma bazlı uçlar üyeni
 Yetki: `products:write` (alış maliyeti gizliliği) ve sipariş/rapor uçlarında ayrıca `orders:read`. İptal (`cancelled`) ve tedarik edilemeyen (`unsupplied`) siparişler hariç tutulur; onaylı iadeler net adetten düşülür ve gerçekleşen iade kargo bedeli yansıtılır. Komisyon hakediş gelene kadar tahmini (`commissionEstimated: true`), alış maliyeti güncel `purchase_cost` (`costBasis: "current_purchase_cost"`) olarak etiketlenir.
 
 - `GET /api/v1/profit/products/:variantId?channel=&as_of?&sale_price?` → `{ data: { variantId, sku, productName, companyId, channel, currency, salePrice, priceSource, purchaseCost, missingCost, desi, profileSource, commissionEstimated, costBasis, result } }`.
-- `GET /api/v1/profit/orders/:orderId` → `{ data: { orderId, companyId, channel, status, currency, orderedAt, excluded, units, returnedUnits, grossRevenue, returnedRevenue, orderDiscount, netRevenue, productCost, commissionCost, shippingCost, returnCost, otherCost, totalCost, netProfit, marginPct, missingCostItems, items } }`.
-- `POST /api/v1/profit/orders/:orderId/economics` → `{ data: { excluded: true } }` veya `{ data: { excluded: false, netProfit, profitMargin, missingCostItems, exceptionType } }`. Siparişin net kârını, marjını ve istisna türünü kaydeder; `missingCostItems > 0` ve net kâr negatif değilse `netProfit` ile `profitMargin` `null` kalır (negatif sonuçlar kaydedilir).
+- `GET /api/v1/profit/orders/:orderId` → `{ data: { orderId, companyId, channel, status, currency, orderedAt, excluded, units, returnedUnits, grossRevenue, returnedRevenue, orderDiscount, netRevenue, productCost, commissionCost, shippingCost, returnCost, otherCost, totalCost, netProfit, marginPct, missingCostItems, unlinkedItems, items } }`. `missingCostItems` maliyeti bilinmeyen toplam kalem sayısıdır; `unlinkedItems` bunların içinde `variantId = null` (ürüne bağlı olmayan) olduğu için maliyeti bilinmeyen kalem sayısıdır.
+- `POST /api/v1/profit/orders/:orderId/economics` → `{ data: { excluded: true } }` veya `{ data: { excluded: false, netProfit, profitMargin, missingCostItems, unlinkedItems, exceptionType } }`. Siparişin net kârını, marjını ve istisna türünü kaydeder; `missingCostItems > 0` ve net kâr negatif değilse `netProfit` ile `profitMargin` `null` kalır (negatif sonuçlar kaydedilir).
 - `POST /api/v1/profit/economics/backfill` → `{ data: { processed, updated, skipped, missingCost, failed, remaining } }`. Net kârı `null` olan en eski güncellenmiş en çok 50 siparişi hesaplar; alış maliyeti eksik ve negatif olmayan siparişlerde `netProfit` ile `profitMargin` `null` kalır ve `missingCost` sayacında bildirilir.
-- `GET /api/v1/profit/report?from=&to=&group_by=day|channel|product&company_id?&channel?` → `{ data: [row], meta: { from, to, groupBy, excludedStatuses, commissionEstimated, costBasis, totals } }`. Tarihler İstanbul takvim günüdür (`YYYY-AA-GG`, en çok 366 gün, en çok 20 000 sipariş). Para birimleri asla toplanmaz.
+- `GET /api/v1/profit/report?from=&to=&group_by=day|channel|product&company_id?&channel?` → `{ data: [row], meta: { from, to, groupBy, excludedStatuses, commissionEstimated, costBasis, totals } }`. Satırlar ve `totals` hem `missingCostItems` hem `unlinkedItems` alanlarını taşır. Tarihler İstanbul takvim günüdür (`YYYY-AA-GG`, en çok 366 gün, en çok 20 000 sipariş). Para birimleri asla toplanmaz.
+
+### Hakediş mutabakatı (STL-02)
+
+- `GET /api/v1/companies/:companyId/settlements/reconciliation?channel?&status?&onlyDiscrepancies?&from?&to?` (`orders:read`) → `{ data: { rows, unmatchedSettlements, summary } }`.
+  - Hakediş kaydı henüz gelmemiş siparişler (`status: "unsettled"`) satırda `discrepancy: "0.00"` taşır; `summary.totalDiscrepancy` ve `summary.totalExpectedNet` yalnızca hakedişi gelen siparişleri toplar.
+  - `summary.totalAwaitingGross`, `unsettled` siparişlerin brüt toplamıdır (`orderGross = total + channelDiscountTotal`). `totalOrderGross` bütün siparişleri kapsar; beklenen net, ödenen ve fark yalnız hakedişi gelenleri.
+  - `onlyDiscrepancies=true` filtresi `matched` dışındaki tüm satırları (`underpaid`, `overpaid`, `unsettled`) döndürmeye devam eder.
 
 ### e-Fatura iptali ve iade faturası (EFT-03)
 

@@ -130,7 +130,8 @@ function exceptionTask(e: ExceptionRow, now: number): Task {
     key: `order-${e.id}`,
     kind: e.exceptionType === 'SLA_CRITICAL' ? 'kargo' : 'diger',
     title: e.externalOrderNo ?? `Sipariş #${e.id.slice(0, 8)}`,
-    sub: e.exceptionNote ?? badge,
+    // The kind stays visible even when `when` shows the time left.
+    sub: e.exceptionNote && e.exceptionNote !== badge ? `${badge} · ${e.exceptionNote}` : badge,
     when: left === null ? badge : left < 0 ? time : `${time} kaldı`,
     tone: left === null || left < 4 * HOUR || e.exceptionType === 'LOSS_ORDER' ? 'red' : 'amber',
     action: 'Siparişi aç',

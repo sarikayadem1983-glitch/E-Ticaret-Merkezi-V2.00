@@ -125,6 +125,7 @@ export interface OrderProfitResult {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems: number;
   items: OrderItemProfitResult[];
 }
 
@@ -159,6 +160,7 @@ export function calculateOrderProfit(
       netProfit: '0.00',
       marginPct: '0.00',
       missingCostItems: 0,
+      unlinkedItems: 0,
       items: [],
     };
   }
@@ -188,6 +190,7 @@ export function calculateOrderProfit(
   let otherCostSum = ZERO;
   let totalCostSum = ZERO;
   let missingCostItems = 0;
+  let unlinkedItems = 0;
 
   for (const line of order.items) {
     const qty = line.quantity;
@@ -257,7 +260,10 @@ export function calculateOrderProfit(
       snap.costCurrency === order.currency;
     const unitProductCost = hasValidCost ? D(snap.purchaseCost!) : ZERO;
     const missingCost = netQty > 0 && !hasValidCost;
-    if (missingCost) missingCostItems++;
+    if (missingCost) {
+      missingCostItems++;
+      if (line.variantId === null) unlinkedItems++;
+    }
 
     const commissionCost =
       netQty > 0 ? r2(lineNetRev.mul(commissionPct).div(100)) : ZERO;
@@ -368,6 +374,7 @@ export function calculateOrderProfit(
     netProfit: netProfit.toFixed(2),
     marginPct: marginPct.toFixed(2),
     missingCostItems,
+    unlinkedItems,
     items,
   };
 }
@@ -393,6 +400,7 @@ export interface ProfitReportRow {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems: number;
 }
 
 export interface ProfitReportTotal {
@@ -405,6 +413,7 @@ export interface ProfitReportTotal {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems: number;
 }
 
 /** Formats a UTC instant as an Istanbul (UTC+3) YYYY-MM-DD calendar day. */
@@ -431,6 +440,7 @@ interface Bucket {
   totalCost: Decimal;
   netProfit: Decimal;
   missingCostItems: number;
+  unlinkedItems: number;
 }
 
 function getBucket(
@@ -460,6 +470,7 @@ function getBucket(
       totalCost: ZERO,
       netProfit: ZERO,
       missingCostItems: 0,
+      unlinkedItems: 0,
     };
     map.set(id, b);
   }
@@ -491,6 +502,7 @@ export function buildProfitReport(
     tot.totalCost = tot.totalCost.plus(D(r.totalCost));
     tot.netProfit = tot.netProfit.plus(D(r.netProfit));
     tot.missingCostItems += r.missingCostItems;
+    tot.unlinkedItems += r.unlinkedItems;
 
     if (groupBy === 'product') {
       for (const item of r.items) {
@@ -514,7 +526,10 @@ export function buildProfitReport(
         b.otherCost = b.otherCost.plus(itemOther);
         b.totalCost = b.totalCost.plus(D(item.totalCost));
         b.netProfit = b.netProfit.plus(D(item.netProfit));
-        if (item.missingCost) b.missingCostItems++;
+        if (item.missingCost) {
+          b.missingCostItems++;
+          if (item.variantId === null) b.unlinkedItems++;
+        }
       }
     } else {
       const key =
@@ -534,6 +549,7 @@ export function buildProfitReport(
       b.totalCost = b.totalCost.plus(D(r.totalCost));
       b.netProfit = b.netProfit.plus(D(r.netProfit));
       b.missingCostItems += r.missingCostItems;
+      b.unlinkedItems += r.unlinkedItems;
     }
   }
 
@@ -564,6 +580,7 @@ export function buildProfitReport(
         ? r2(b.netProfit.div(b.netRevenue).mul(100)).toFixed(2)
         : '0.00',
       missingCostItems: b.missingCostItems,
+      unlinkedItems: b.unlinkedItems,
     }));
 
   const totals: ProfitReportTotal[] = [...totalsMap.values()]
@@ -580,6 +597,7 @@ export function buildProfitReport(
         ? r2(t.netProfit.div(t.netRevenue).mul(100)).toFixed(2)
         : '0.00',
       missingCostItems: t.missingCostItems,
+      unlinkedItems: t.unlinkedItems,
     }));
 
   return { rows, totals };
