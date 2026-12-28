@@ -68,6 +68,8 @@ export default function DashboardPage() {
 
   const forbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
   const noCompany = summary.data?.total === 0;
+  const hasCompany =
+    Boolean(session.data?.selectedCompanyId) || (summary.data?.total ?? 0) > 0;
   const firstName = user?.name.split(' ')[0];
   const r = radar.data;
   const stations: { kind: TaskKind; name: string; count: Count; text: string; sub: string }[] = [
@@ -100,6 +102,7 @@ export default function DashboardPage() {
     invoices: counts.invoices.value,
     questions: counts.questions.value,
     lowStock: counts.lowStock.value,
+    outOfStock: counts.outOfStock.value,
     buyboxLost: counts.buyboxLost.value,
     integrationErrors: counts.integrationErrors.value,
   });
@@ -205,11 +208,17 @@ export default function DashboardPage() {
             />
           )}
           {!forbidden(radar.error) && <SlaCard radar={r} failed={radar.isError} />}
-          {(kpis.data?.todaySales || !!kpis.data?.integrationErrors) && (
+          {(kpis.data?.todaySales ||
+            !!kpis.data?.integrationErrors ||
+            (kpis.data?.lastOrderSyncAt !== undefined &&
+              (kpis.data.lastOrderSyncAt !== null || hasCompany))) && (
             <StoresCard
               channels={kpis.data.todaySales ? channels.data : []}
               failed={channels.isError}
               errors={kpis.data.integrationErrors ?? 0}
+              lastOrderSyncAt={kpis.data.lastOrderSyncAt}
+              hasCompany={hasCompany}
+              now={now}
             />
           )}
         </div>

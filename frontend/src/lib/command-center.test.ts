@@ -111,4 +111,15 @@ describe('buildTasks', () => {
   it('writes a capped packing count as "100+"', () => {
     expect(buildTasks({ ...none, packing: 100 })[0].title).toBe('100+ sipariş paketlenecek');
   });
+  it('adds an out-of-stock row linking to /stock when outOfStock > 0', () => {
+    expect(buildTasks({ ...none, outOfStock: 0 })).toEqual([]);
+    expect(buildTasks({ ...none, outOfStock: null })).toEqual([]);
+    const [task] = buildTasks({ ...none, outOfStock: 3 });
+    expect(task).toMatchObject({
+      kind: 'diger',
+      title: '3 varyantta stok yok',
+      tone: 'red',
+      href: '/stock',
+    });
+  });
 });

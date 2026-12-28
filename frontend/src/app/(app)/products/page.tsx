@@ -52,8 +52,8 @@ import {
   useCategories,
   useProducts,
 } from '@/hooks/catalog';
-import { useLowStock } from '@/hooks/inventory';
-import { useVariantProfits } from '@/hooks/product-profit';
+import { useLowStockSummary } from '@/hooks/inventory';
+import { hasNoPrice, useVariantProfits } from '@/hooks/product-profit';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
@@ -166,7 +166,7 @@ export default function ProductsPage() {
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const categories = useCategories();
   const brands = useBrands();
-  const lowStock = useLowStock(companyId);
+  const lowStock = useLowStockSummary(companyId);
   const session = useSession();
   const perms = session.data?.user.permissions ?? [];
   const canCost = perms.includes('*') || perms.includes('products:write');
@@ -186,7 +186,7 @@ export default function ProductsPage() {
   const rows = base.filter((p) => {
     if (quick === 'all') return true;
     const pr = profitOf(p);
-    if (!pr) return false;
+    if (!pr || hasNoPrice(pr)) return false;
     const net = Number(pr.result.netProfit);
     if (quick === 'loss') return net < 0;
     return pr.purchaseCost !== null && net < (Number(pr.purchaseCost) * targetPct) / 100;
@@ -226,7 +226,14 @@ export default function ProductsPage() {
   ]);
   const allCount = counts.all;
   const activeCount = counts.active;
-  const lowCount = lowStock.data?.length;
+  const lowCount = lowStock.data?.rows.length;
+  const outOfStock = lowStock.data?.outOfStock;
+  const lowStockHint =
+    outOfStock !== undefined && outOfStock > 0
+      ? { text: `${outOfStock} varyant stoksuz`, cls: 'text-red-600' }
+      : lowCount === 0 && (outOfStock ?? 0) === 0
+        ? { text: 'Sorun yok', cls: 'text-emerald-600' }
+        : { text: 'Eşiğin altında', cls: lowCount ? 'text-red-600' : 'text-emerald-600' };
 
   const cards = [
     {
@@ -251,8 +258,8 @@ export default function ProductsPage() {
     {
       title: 'Stok azalan',
       value: lowCount,
-      hint: lowCount === 0 ? 'Sorun yok' : 'Eşiğin altında',
-      hintCls: lowCount ? 'text-red-600' : 'text-emerald-600',
+      hint: lowStockHint.text,
+      hintCls: lowStockHint.cls,
       icon: Boxes,
       tone: 'bg-sky-50 text-sky-600',
     },
@@ -618,6 +625,7 @@ export default function ProductsPage() {
                         {(() => {
                           const pr = profitOf(p);
                           if (!pr) return '—';
+                          if (hasNoPrice(pr)) return <span className="text-xs font-normal text-muted-foreground">fiyat yok</span>;
                           if (pr.missingCost) return <span className="text-xs font-normal text-muted-foreground">alış yok</span>;
                           const net = Number(pr.result.netProfit);
                           return (

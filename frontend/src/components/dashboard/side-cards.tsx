@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { Kpis, SalesRow } from '@/hooks/command-center';
 import { slaBars, weekBars, type Radar } from '@/lib/command-center';
 import { formatAmount } from '@/lib/money';
-import { channelName } from '@/lib/orders';
+import { channelName, formatDateTime } from '@/lib/orders';
 
 const FAILED = (
   <p className="mt-3 text-sm text-[#b91c1c]">Yüklenemedi. Biraz sonra yeniden denenecek.</p>
@@ -105,19 +105,39 @@ export function SlaCard({ radar, failed }: { radar: Radar | undefined; failed: b
   );
 }
 
+const DAY_MS = 24 * 3_600_000;
+
 export function StoresCard({
   channels,
   failed,
   errors,
+  lastOrderSyncAt,
+  hasCompany = false,
+  now,
 }: {
   channels: SalesRow[] | undefined;
   failed: boolean;
   errors: number;
+  lastOrderSyncAt?: string | null;
+  hasCompany?: boolean;
+  now?: number;
 }) {
   const orders = new Map<string, number>();
   for (const c of channels ?? []) orders.set(c.key, (orders.get(c.key) ?? 0) + c.orders);
   const row =
     'flex min-h-[46px] items-center gap-3 border-t border-[var(--border-table)] text-[15px]';
+  const syncMs = lastOrderSyncAt ? Date.parse(lastOrderSyncAt) : Number.NaN;
+  const syncLabel = lastOrderSyncAt
+    ? Number.isNaN(syncMs)
+      ? lastOrderSyncAt
+      : formatDateTime(lastOrderSyncAt)
+    : null;
+  const syncStale =
+    syncLabel !== null &&
+    now !== undefined &&
+    !Number.isNaN(syncMs) &&
+    now - syncMs > DAY_MS;
+
   return (
     <section className="saas-card px-5 pt-4.5 pb-2.5">
       <h2 className="mb-1.5 text-base font-bold text-[var(--text-primary)]">Mağazalar</h2>
@@ -138,6 +158,27 @@ export function StoresCard({
           </div>
         ))
       )}
+      {syncLabel ? (
+        syncStale ? (
+          <Link
+            href="/integrations"
+            className={`${row} font-medium text-[#b45309] hover:underline`}
+          >
+            Son sipariş çekme: {syncLabel}
+          </Link>
+        ) : (
+          <p className={`${row} text-sm text-[var(--text-muted)]`}>
+            Son sipariş çekme: {syncLabel}
+          </p>
+        )
+      ) : lastOrderSyncAt === null && hasCompany ? (
+        <Link
+          href="/integrations"
+          className={`${row} font-medium text-[#b45309] hover:underline`}
+        >
+          Henüz sipariş çekilmedi
+        </Link>
+      ) : null}
       {errors > 0 && (
         <Link href="/integrations" className={`${row} font-medium text-[#b91c1c] hover:underline`}>
           Eşitleme hatası: {errors} (son 7 gün)

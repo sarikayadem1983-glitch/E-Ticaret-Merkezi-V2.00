@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPnl, type ProfitChannelRow } from './finance';
+import { RECON_LABEL, buildPnl, type ProfitChannelRow } from './finance';
 
 const row = (o: Partial<ProfitChannelRow>): ProfitChannelRow => ({
   currency: 'TRY',
@@ -47,11 +47,17 @@ describe('buildPnl', () => {
   it('counts TRY order lines without a purchase cost, so the page can warn', () => {
     expect(
       buildPnl([
-        row({ missingCostItems: 30 }),
-        row({ missingCostItems: 5 }),
-        row({ currency: 'USD', missingCostItems: 9 }),
-      ]).missingCostItems,
-    ).toBe(35);
-    expect(buildPnl([]).missingCostItems).toBe(0);
+        row({ missingCostItems: 30, unlinkedItems: 4 }),
+        row({ missingCostItems: 5, unlinkedItems: 1 }),
+        row({ currency: 'USD', missingCostItems: 9, unlinkedItems: 3 }),
+      ]),
+    ).toMatchObject({ missingCostItems: 35, unlinkedItems: 5 });
+    expect(buildPnl([])).toMatchObject({ missingCostItems: 0, unlinkedItems: 0 });
+  });
+});
+
+describe('RECON_LABEL', () => {
+  it('labels unsettled settlements neutrally as "Hakediş bekleniyor"', () => {
+    expect(RECON_LABEL.unsettled).toBe('Hakediş bekleniyor');
   });
 });

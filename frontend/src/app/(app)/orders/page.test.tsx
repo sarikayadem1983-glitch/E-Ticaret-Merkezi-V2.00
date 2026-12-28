@@ -69,6 +69,12 @@ describe('OrdersPage global company filter', () => {
           meta: { page: 1, per_page: 100, total: 2 },
         };
       }
+      if (path.startsWith(`companies/${GLOBAL_COMPANY_ID}/e-invoices/pending-orders`)) {
+        return {
+          data: [],
+          meta: { page: 1, per_page: 1, total: 4 },
+        };
+      }
       if (path.startsWith('orders?')) {
         return {
           data: [],
@@ -105,11 +111,78 @@ describe('OrdersPage global company filter', () => {
       const orderCalls = bffMock.mock.calls
         .map((c) => String(c[0]))
         .filter((p) => p.startsWith('orders?'));
-      expect(orderCalls.length).toBeGreaterThanOrEqual(7);
+      expect(orderCalls.length).toBeGreaterThanOrEqual(6);
       for (const call of orderCalls) {
         const qs = new URLSearchParams(call.split('?')[1]);
         expect(qs.get('company_id')).toBe(GLOBAL_COMPANY_ID);
       }
     });
+  });
+
+  it('shows the real pending invoice count with subtitle and links to /e-invoices?tab=pending', async () => {
+    bffMock.mockImplementation(async (path: string) => {
+      if (path.startsWith('companies?')) {
+        return {
+          data: [{ id: GLOBAL_COMPANY_ID, legalName: 'Acme A.Ş.' }],
+          meta: { page: 1, per_page: 100, total: 1 },
+        };
+      }
+      if (path.startsWith(`companies/${GLOBAL_COMPANY_ID}/e-invoices/pending-orders`)) {
+        return {
+          data: [],
+          meta: { page: 1, per_page: 1, total: 7 },
+        };
+      }
+      if (path.startsWith('orders?')) {
+        const qs = new URLSearchParams(path.split('?')[1]);
+        const total = qs.get('status') === 'picking' ? 19 : 25;
+        return { data: [], meta: { page: 1, per_page: 10, total } };
+      }
+      return { data: [] };
+    });
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    qc.setQueryData(keys.session, { data: SESSION });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <OrdersPage />
+      </QueryClientProvider>,
+    );
+
+    const cardLink = await screen.findByRole('link', { name: /Fatura Bekleyen/ });
+    expect(cardLink.getAttribute('href')).toBe('/e-invoices?tab=pending');
+    expect(cardLink.textContent).toContain('Faturası kesilmemiş');
+    await waitFor(() => {
+      expect(cardLink.textContent).toContain('7');
+    });
+  });
+
+  it('hides the pending invoice card when the member lacks einvoice:manage permission', async () => {
+    const restrictedSession: SessionInfo = {
+      ...SESSION,
+      user: { ...SESSION.user, permissions: ['orders:read'] },
+    };
+    requestMock.mockResolvedValue({ data: restrictedSession });
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    qc.setQueryData(keys.session, { data: restrictedSession });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <OrdersPage />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText('Toplam Sipariş');
+    expect(screen.queryByText('Fatura Bekleyen')).toBeNull();
+    const pendingCalls = bffMock.mock.calls
+      .map((c) => String(c[0]))
+      .filter((p) => p.includes('e-invoices/pending-orders'));
+    expect(pendingCalls).toHaveLength(0);
   });
 });

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keys } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE } from '@/hooks/use-company-filter';
-import type { SessionInfo } from '@/lib/types';
+import type { Product, SessionInfo } from '@/lib/types';
 import ProductsPage from './page';
 
 const { bffMock, requestMock } = vi.hoisted(() => ({
@@ -131,5 +131,144 @@ describe('ProductsPage global company filter', () => {
         expect(qs.get('company_id')).toBe(GLOBAL_COMPANY_ID);
       }
     });
+  });
+
+  it('shows out-of-stock variant count in red and only shows "Sorun yok" when both counts are zero', async () => {
+    bffMock.mockImplementation(async (path: string) => {
+      if (path.startsWith('companies?')) {
+        return { data: [{ id: GLOBAL_COMPANY_ID, legalName: 'Acme A.Ş.' }], meta: { page: 1, per_page: 100, total: 1 } };
+      }
+      if (path.startsWith('categories?') || path.startsWith('brands?')) {
+        return { data: [], meta: { page: 1, per_page: 100, total: 0 } };
+      }
+      if (path.startsWith('stock-levels/low')) {
+        return { data: [], meta: { outOfStock: 3 } };
+      }
+      if (path.startsWith('products?')) {
+        return { data: [], meta: { page: 1, per_page: 10, total: 0 } };
+      }
+      return { data: [] };
+    });
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    qc.setQueryData(keys.session, { data: SESSION });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <ProductsPage />
+      </QueryClientProvider>,
+    );
+
+    const hint = await screen.findByText('3 varyant stoksuz');
+    expect(hint.className).toContain('text-red-600');
+    expect(screen.queryByText('Sorun yok')).toBeNull();
+  });
+
+  it('shows "fiyat yok" instead of a loss when priceSource is none and excludes it from loss/target filters', async () => {
+    const makeProduct = (id: string, name: string, variantId: string, sku: string): Product => ({
+      id,
+      companyId: GLOBAL_COMPANY_ID,
+      categoryId: null,
+      brandId: null,
+      name,
+      description: null,
+      status: 'active',
+      vatRate: '20',
+      variants: [
+        {
+          id: variantId,
+          productId: id,
+          sku,
+          barcode: null,
+          desi: '1',
+          attributes: [],
+          prices: [],
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    });
+
+    const noPriceProduct = makeProduct('p-noprice', 'Fiyatsız Ürün', 'v-noprice', 'SKU-NP');
+    const lossProduct = makeProduct('p-loss', 'Zararlı Ürün', 'v-loss', 'SKU-LOSS');
+
+    bffMock.mockImplementation(async (path: string) => {
+      if (path.startsWith('companies?')) {
+        return { data: [{ id: GLOBAL_COMPANY_ID, legalName: 'Acme A.Ş.' }], meta: { page: 1, per_page: 100, total: 1 } };
+      }
+      if (path.startsWith('categories?') || path.startsWith('brands?')) {
+        return { data: [], meta: { page: 1, per_page: 100, total: 0 } };
+      }
+      if (path.startsWith('stock-levels/low')) {
+        return { data: [], meta: { outOfStock: 0 } };
+      }
+      if (path.startsWith('products?')) {
+        const qs = new URLSearchParams(path.split('?')[1]);
+        const perPage = Number(qs.get('per_page') ?? 10);
+        return {
+          data: perPage === 1 ? [] : [noPriceProduct, lossProduct],
+          meta: { page: 1, per_page: perPage, total: 2 },
+        };
+      }
+      if (path.startsWith('profit/products/v-noprice')) {
+        return {
+          data: {
+            variantId: 'v-noprice',
+            currency: 'TRY',
+            salePrice: null,
+            priceSource: 'none',
+            purchaseCost: '50.00',
+            missingCost: false,
+            desi: '1',
+            result: { netProfit: '-80.00', marginPct: '0.00' },
+          },
+        };
+      }
+      if (path.startsWith('profit/products/v-loss')) {
+        return {
+          data: {
+            variantId: 'v-loss',
+            currency: 'TRY',
+            salePrice: '60.00',
+            priceSource: 'channel',
+            purchaseCost: '80.00',
+            missingCost: false,
+            desi: '1',
+            result: { netProfit: '-30.00', marginPct: '-50.00' },
+          },
+        };
+      }
+      return { data: [] };
+    });
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    qc.setQueryData(keys.session, { data: SESSION });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <ProductsPage />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText('fiyat yok');
+    await screen.findByText('-30,00 ₺');
+    expect(screen.queryByText(/-80,00/)).toBeNull();
+    expect(screen.getAllByText('Fiyatsız Ürün').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Zararlı Ürün').length).toBeGreaterThan(0);
+
+    const quickSelect = screen.getByLabelText('Hızlı filtre');
+    fireEvent.change(quickSelect, { target: { value: 'loss' } });
+    expect(screen.queryByText('Fiyatsız Ürün')).toBeNull();
+    expect(screen.getAllByText('Zararlı Ürün').length).toBeGreaterThan(0);
+
+    fireEvent.change(quickSelect, { target: { value: 'target' } });
+    expect(screen.queryByText('Fiyatsız Ürün')).toBeNull();
+    expect(screen.getAllByText('Zararlı Ürün').length).toBeGreaterThan(0);
   });
 });

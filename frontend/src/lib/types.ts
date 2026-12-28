@@ -215,6 +215,7 @@ export interface OrderItem {
   variantId: string | null;
   externalLineId: string | null;
   sku: string;
+  barcode?: string | null;
   name: string;
   quantity: number;
   unitPrice: string;

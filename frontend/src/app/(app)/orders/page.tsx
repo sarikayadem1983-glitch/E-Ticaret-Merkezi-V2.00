@@ -66,6 +66,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { type OrderListParams, orderKeys, useOrders } from '@/hooks/orders';
+import { usePendingInvoices } from '@/hooks/command-center';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
@@ -148,10 +149,11 @@ const STAT_CARDS = [
   {
     key: 'invoicePending',
     title: 'Fatura Bekleyen',
-    hint: 'Yeni + hazırlanıyor',
+    hint: 'Faturası kesilmemiş',
     chip: 'bg-red-50 text-red-700',
     icon: 'bg-red-50 text-red-500',
     Icon: FileText,
+    href: '/e-invoices?tab=pending',
   },
 ] as const;
 
@@ -368,7 +370,11 @@ function OrdersView() {
   });
   const [page, setPage] = useState(1);
   const [labelFilter, setLabelFilter] = useState<'all' | 'yes' | 'no'>('all');
-  const [costFor, setCostFor] = useState<{ id: string; no: string | null } | null>(null);
+  const [costFor, setCostFor] = useState<{
+    id: string;
+    no: string | null;
+    companyId: string;
+  } | null>(null);
   const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
     scope: '',
@@ -431,6 +437,8 @@ function OrdersView() {
   // The backend decides per company; this only hides a button a viewer cannot use.
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('orders:write');
+  const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
+  const pendingInvoices = usePendingInvoices(companyId || null, canInvoice);
   const total = list.data?.meta.total ?? 0;
   const perPage = filters.perPage ?? PER_PAGE;
   const pages = Math.max(1, Math.ceil(total / perPage));
@@ -447,21 +455,21 @@ function OrdersView() {
       dateTo: filters.dateTo,
     }).data?.meta.total;
   const cAll = useCount('all');
-  const cCreated = useCount('created');
   const cPicking = useCount('picking');
   const cShipped = useCount('shipped');
   const cDelivered = useCount('delivered');
   const cCancelled = useCount('cancelled');
   const counts: Record<string, number | undefined> = {
     all: cAll,
-    created: cCreated,
     picking: cPicking,
     shipped: cShipped,
     delivered: cDelivered,
     cancelled: cCancelled,
-    invoicePending:
-      cCreated === undefined || cPicking === undefined ? undefined : cCreated + cPicking,
+    invoicePending: pendingInvoices.state === 'ok' ? pendingInvoices.value : undefined,
   };
+  const visibleCards = STAT_CARDS.filter(
+    (c) => c.key !== 'invoicePending' || pendingInvoices.state !== 'hidden',
+  );
   // Label and invoice state are not server filters: they narrow the loaded page only.
   const rows = useMemo(
     () =>
@@ -766,23 +774,46 @@ function OrdersView() {
         ))}
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {STAT_CARDS.map((c) => (
-          <div key={c.title} className="flex items-center justify-between saas-card p-5 shadow-xs">
-            <div>
-              <p className="text-sm text-muted-foreground">{c.title}</p>
-              <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
-                {counts[c.key] ?? '—'}
-              </p>
-              <span className={cn('mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium', c.chip)}>
-                {c.hint}
+      <div
+        className={cn(
+          'mb-6 grid gap-4 sm:grid-cols-2',
+          visibleCards.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
+        )}
+      >
+        {visibleCards.map((c) => {
+          const inner = (
+            <>
+              <div>
+                <p className="text-sm text-muted-foreground">{c.title}</p>
+                <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
+                  {counts[c.key] ?? '—'}
+                </p>
+                <span className={cn('mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium', c.chip)}>
+                  {c.hint}
+                </span>
+              </div>
+              <span className={cn('flex size-11 items-center justify-center rounded-full', c.icon)}>
+                <c.Icon className="size-5" aria-hidden />
               </span>
+            </>
+          );
+          if ('href' in c) {
+            return (
+              <Link
+                key={c.title}
+                href={c.href}
+                className="flex items-center justify-between saas-card p-5 shadow-xs transition-colors hover:border-brand-orange/60"
+              >
+                {inner}
+              </Link>
+            );
+          }
+          return (
+            <div key={c.title} className="flex items-center justify-between saas-card p-5 shadow-xs">
+              {inner}
             </div>
-            <span className={cn('flex size-11 items-center justify-center rounded-full', c.icon)}>
-              <c.Icon className="size-5" aria-hidden />
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="overflow-hidden saas-card">
@@ -1073,7 +1104,9 @@ function OrdersView() {
                     <TableCell className="border-l px-4 text-left tabular-nums">
                       <button
                         type="button"
-                        onClick={() => setCostFor({ id: o.id, no: o.externalOrderNo })}
+                        onClick={() =>
+                          setCostFor({ id: o.id, no: o.externalOrderNo, companyId: o.companyId })
+                        }
                         aria-label="Maliyet dökümünü aç"
                         className="rounded text-left hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
                       >
@@ -1277,6 +1310,7 @@ function OrdersView() {
       <LandedCostDrawer
         orderId={costFor?.id ?? null}
         orderNo={costFor?.no ?? null}
+        companyId={costFor?.companyId}
         onClose={() => setCostFor(null)}
       />
     </>

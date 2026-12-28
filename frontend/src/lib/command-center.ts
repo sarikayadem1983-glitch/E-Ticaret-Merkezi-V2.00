@@ -111,6 +111,7 @@ export interface TaskInput {
   invoices: number | null;
   questions: number | null;
   lowStock: number | null;
+  outOfStock?: number | null;
   buyboxLost: number | null;
   integrationErrors: number | null;
 }
@@ -189,6 +190,15 @@ export function buildTasks(i: TaskInput): Task[] {
       tone: 'amber',
       action: 'Soruları aç',
       href: '/qa-reviews',
+    }),
+    ...row(i.outOfStock, {
+      kind: 'diger',
+      title: `${i.outOfStock} varyantta stok yok`,
+      sub: 'Stok sıfır veya altında',
+      when: 'Stok yok',
+      tone: 'red',
+      action: 'Stoka git',
+      href: '/stock',
     }),
     ...row(i.lowStock, {
       kind: 'diger',

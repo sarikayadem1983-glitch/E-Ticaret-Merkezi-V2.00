@@ -390,6 +390,25 @@ describe('matchBffRoute', () => {
     expect(match('DELETE', `orders/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('GET', `orders/${ID}/status`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', 'orders/not-a-uuid/status')).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `orders/${ID}/items/${ID}/link`)).toMatchObject({
+      ok: true,
+      body: true,
+    });
+    expect(match('GET', `orders/${ID}/items/${ID}/link`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `orders/not-a-uuid/items/${ID}/link`)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(match('POST', `orders/${ID}/items/not-a-uuid/link`)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(match('POST', 'orders/items/auto-link')).toMatchObject({ ok: true, body: true });
+    expect(match('GET', 'orders/items/auto-link')).toEqual({ ok: false, status: 404 });
+    expect(match('POST', 'orders/items/auto-link', 'tenant_id=x')).toEqual({
+      ok: false,
+      status: 400,
+    });
   });
 
   it('allows the queued import routes; only the upload gets a larger body (IMP-02)', () => {

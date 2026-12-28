@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { MissingCostNotice } from '@/components/profit/missing-cost-notice';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import {
@@ -27,6 +28,7 @@ export interface OrderCost {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems?: number;
   commissionEstimated: boolean;
 }
 
@@ -48,10 +50,12 @@ export function costLines(c: OrderCost): { label: string; value: string }[] {
 export function LandedCostDrawer({
   orderId,
   orderNo,
+  companyId,
   onClose,
 }: {
   orderId: string | null;
   orderNo: string | null;
+  companyId?: string;
   onClose: () => void;
 }) {
   const q = useQuery({
@@ -60,6 +64,7 @@ export function LandedCostDrawer({
     enabled: !!orderId,
   });
   const c = q.data?.data;
+  const incomplete = c ? c.missingCostItems > 0 || (c.unlinkedItems ?? 0) > 0 : false;
 
   return (
     <Sheet open={!!orderId} onOpenChange={(open) => !open && onClose()}>
@@ -98,20 +103,33 @@ export function LandedCostDrawer({
                   </div>
                 ))}
                 <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
-                  <dt>Net kâr (%{c.marginPct})</dt>
+                  <dt className="flex items-center gap-1.5">
+                    <span>Net kâr (%{c.marginPct})</span>
+                    {incomplete && (
+                      <span className="rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--warn-amber-text)]">
+                        eksik veriyle
+                      </span>
+                    )}
+                  </dt>
                   <dd
-                    className={`num tabular-nums ${Number(c.netProfit) < 0 ? 'text-[var(--danger-red-dark)]' : 'text-[var(--finance-green-dark)]'}`}
+                    className={`num tabular-nums ${
+                      Number(c.netProfit) < 0
+                        ? 'text-[var(--danger-red-dark)]'
+                        : incomplete
+                          ? 'text-[var(--warn-amber-text)]'
+                          : 'text-[var(--finance-green-dark)]'
+                    }`}
                   >
                     {formatAmount(c.netProfit, c.currency)}
                   </dd>
                 </div>
               </dl>
-              {c.missingCostItems > 0 && (
-                <p className="mt-4 rounded-lg bg-[var(--warn-amber-soft)] px-3 py-2 text-xs text-[var(--warn-amber-text)]">
-                  {c.missingCostItems} üründe alış maliyeti girilmemiş; ürün
-                  maliyeti eksik hesaplandı, gerçek kâr daha düşük olabilir.
-                </p>
-              )}
+              <MissingCostNotice
+                missingCostItems={c.missingCostItems}
+                unlinkedItems={c.unlinkedItems ?? 0}
+                companyId={companyId}
+                className="mt-4"
+              />
               {c.commissionEstimated && (
                 <p className="mt-2 text-xs text-[var(--text-muted)]">
                   Komisyon, hakediş gelene kadar profil/kategori oranından

@@ -19,6 +19,8 @@ export interface Kpis {
   todaySales: { currency: string; orders: number; revenue: string; returned: number }[] | null;
   pendingShipment: number | null;
   lowStock: number | null;
+  outOfStock?: number | null;
+  lastOrderSyncAt?: string | null;
   integrationErrors: number | null;
 }
 
@@ -157,6 +159,7 @@ export function useCommandCenter({
       buyboxLost: toCount(buybox, (r) => r.meta.lost),
       pendingShipment: toCount(kpis, (k) => k.pendingShipment),
       lowStock: toCount(kpis, (k) => k.lowStock),
+      outOfStock: toCount(kpis, (k) => k.outOfStock ?? null),
       integrationErrors: toCount(kpis, (k) => k.integrationErrors),
       invoices: usePendingInvoices(companyId, canInvoice),
     },
@@ -167,7 +170,7 @@ export function useCommandCenter({
 const MAX_COMPANIES = 20;
 
 /** Faturası kesilmemiş siparişler. Uç firma bazlıdır; biri yüklenemezse toplam gösterilmez. */
-function usePendingInvoices(companyId: string | null, enabled: boolean): Count {
+export function usePendingInvoices(companyId: string | null, enabled: boolean): Count {
   const companies = useQuery({
     queryKey: ['companies', 'active-ids'],
     queryFn: () =>

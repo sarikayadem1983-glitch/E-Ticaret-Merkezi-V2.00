@@ -11,6 +11,7 @@ export interface ProfitChannelRow {
   otherCost: string;
   netProfit: string;
   missingCostItems: number;
+  unlinkedItems?: number;
 }
 
 export interface PnlLine {
@@ -28,6 +29,7 @@ export function buildPnl(rows: ProfitChannelRow[]): {
   lines: PnlLine[];
   net: number;
   missingCostItems: number;
+  unlinkedItems: number;
 } {
   const tl = rows.filter((r) => r.currency === 'TRY');
   const sum = (pick: (r: ProfitChannelRow) => string) =>
@@ -44,7 +46,13 @@ export function buildPnl(rows: ProfitChannelRow[]): {
     (s, r) => s + (r.missingCostItems ?? 0),
     0,
   );
-  return { lines, net: sum((r) => r.netProfit), missingCostItems };
+  const unlinkedItems = tl.reduce((s, r) => s + (r.unlinkedItems ?? 0), 0);
+  return {
+    lines,
+    net: sum((r) => r.netProfit),
+    missingCostItems,
+    unlinkedItems,
+  };
 }
 
 export interface ReconSummary {
@@ -53,9 +61,11 @@ export interface ReconSummary {
   underpaidCount: number;
   overpaidCount: number;
   unsettledCount: number;
+  unmatchedSettlementCount?: number;
   totalExpectedNet: string;
   totalPaidNet: string;
   totalDiscrepancy: string;
+  totalAwaitingGross?: string;
 }
 
 export interface ReconRow {
@@ -72,5 +82,5 @@ export const RECON_LABEL: Record<ReconRow['status'], string> = {
   matched: 'Eşleşti',
   underpaid: 'Eksik ödeme',
   overpaid: 'Fazla ödeme',
-  unsettled: 'Henüz ödenmedi',
+  unsettled: 'Hakediş bekleniyor',
 };

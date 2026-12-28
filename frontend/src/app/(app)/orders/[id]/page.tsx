@@ -19,6 +19,7 @@ import { CargoSection } from '@/components/orders/cargo';
 import { OrderStatusBadge } from '@/components/orders/common';
 import { HepsiburadaActionsSection } from '@/components/orders/hepsiburada-actions';
 import { IconTile, InfoCard } from '@/components/orders/info-card';
+import { LinkItemDialog } from '@/components/orders/link-item-dialog';
 import { ReturnsSection } from '@/components/orders/returns';
 import { TrendyolCarrierSection } from '@/components/orders/trendyol-carrier';
 import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
@@ -58,6 +59,15 @@ import {
   ORDER_STATUS_LABEL,
   type OrderStatus,
 } from '@/lib/orders';
+import type { OrderItem } from '@/lib/types';
+
+/** Shows barcode instead of the placeholder "merchantSku" returned by marketplaces. */
+function displayItemSku(item: Pick<OrderItem, 'sku' | 'barcode'>): string {
+  if (item.sku.trim().toLowerCase() === 'merchantsku') {
+    return item.barcode?.trim() || '—';
+  }
+  return item.sku;
+}
 
 /** Statuses before shipping: stock can still be reserved (backend checks again). */
 const RESERVABLE: readonly OrderStatus[] = ['awaiting', 'created', 'picking', 'invoiced', 'unpacked', 'repack'];
@@ -70,6 +80,7 @@ export default function OrderPage() {
   const reserve = useReserveOrder(id);
   const company = useCompany(order.data?.companyId ?? '');
   const [confirm, setConfirm] = useState<OrderStatus | null>(null);
+  const [linkItem, setLinkItem] = useState<OrderItem | null>(null);
   const [q, setQ] = useState('');
   const [invoiceUrl, setInvoiceUrl] = useState<string | null>(null);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
@@ -110,7 +121,12 @@ export default function OrderPage() {
 
   const needle = q.trim().toLowerCase();
   const items = needle
-    ? o.items.filter((i) => i.name.toLowerCase().includes(needle) || i.sku.toLowerCase().includes(needle))
+    ? o.items.filter(
+        (i) =>
+          i.name.toLowerCase().includes(needle) ||
+          i.sku.toLowerCase().includes(needle) ||
+          (i.barcode?.toLowerCase().includes(needle) ?? false),
+      )
     : o.items;
   const showStock = canStock && RESERVABLE.includes(o.status);
   const invoiced = hasInvoice(o);
@@ -294,14 +310,27 @@ export default function OrderPage() {
                     <span className="font-semibold text-brand-navy">
                       {i.name}
                       {!i.variantId && (
-                        <span className="ml-2 rounded-full border border-orange-300 px-2 py-0.5 text-xs font-normal text-orange-600">
-                          eşleşmedi
+                        <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
+                          <span className="rounded-full border border-orange-300 px-2 py-0.5 text-xs font-normal text-orange-600">
+                            eşleşmedi
+                          </span>
+                          {canWrite && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 px-2 text-xs font-normal"
+                              onClick={() => setLinkItem(i)}
+                            >
+                              Ürüne bağla
+                            </Button>
+                          )}
                         </span>
                       )}
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="font-mono text-xs">{i.sku}</TableCell>
+                <TableCell className="font-mono text-xs">{displayItemSku(i)}</TableCell>
                 <TableCell className="text-right tabular-nums">{i.quantity}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatAmount(i.unitPrice, o.currency)}
@@ -330,12 +359,32 @@ export default function OrderPage() {
           {items.map((i) => (
             <li key={i.id} className="p-4">
               <div className="flex justify-between gap-3">
-                <span className="font-medium">{i.name}</span>
+                <span className="font-medium">
+                  {i.name}
+                  {!i.variantId && (
+                    <span className="ml-2 rounded-full border border-orange-300 px-2 py-0.5 text-xs font-normal text-orange-600">
+                      eşleşmedi
+                    </span>
+                  )}
+                </span>
                 <span className="font-medium tabular-nums">
                   {formatAmount(i.lineTotal, o.currency)}
                 </span>
               </div>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">{i.sku}</p>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
+                {displayItemSku(i)}
+              </p>
+              {!i.variantId && canWrite && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 h-7 px-2.5 text-xs"
+                  onClick={() => setLinkItem(i)}
+                >
+                  Ürüne bağla
+                </Button>
+              )}
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {i.quantity} × {formatAmount(i.unitPrice, o.currency)}
                 {i.discount !== '0.00' && ` − ${formatAmount(i.discount, o.currency)}`}
@@ -417,6 +466,14 @@ export default function OrderPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {linkItem && (
+        <LinkItemDialog
+          orderId={o.id}
+          companyId={o.companyId}
+          item={linkItem}
+          onClose={() => setLinkItem(null)}
+        />
+      )}
     </div>
   );
 }

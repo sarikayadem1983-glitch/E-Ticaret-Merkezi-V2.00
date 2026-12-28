@@ -78,6 +78,7 @@ interface ReconciliationSummary {
   totalPaidNet: string;
   totalDiscrepancy: string;
   totalUnmatchedNet: string;
+  totalAwaitingGross?: string;
 }
 
 interface ReconciliationResponse {
@@ -105,7 +106,7 @@ const STATUS_META: Record<
     className: 'bg-amber-50 text-amber-800 border-amber-200',
   },
   unsettled: {
-    label: 'Hakediş Bekliyor',
+    label: 'Hakediş bekleniyor',
     className: 'bg-slate-100 text-slate-700 border-slate-200',
   },
 };
@@ -187,6 +188,17 @@ export default function SettlementsReconciliationPage() {
   const summary = report?.summary;
   const rows = report?.rows ?? [];
   const unmatched = report?.unmatchedSettlements ?? [];
+  const settledCount = summary
+    ? summary.matchedCount + summary.underpaidCount + summary.overpaidCount
+    : 0;
+  const hasAnySettlement = summary
+    ? settledCount > 0 || summary.unmatchedSettlementCount > 0
+    : false;
+  const settledDiscrepancy = summary
+    ? settledCount === 0
+      ? '0.00'
+      : summary.totalDiscrepancy
+    : '0.00';
 
   return (
     <>
@@ -255,7 +267,7 @@ export default function SettlementsReconciliationPage() {
               <option value="">Tümü</option>
               <option value="underpaid">Eksik Ödeme</option>
               <option value="overpaid">Fazla Ödeme</option>
-              <option value="unsettled">Hakediş Bekliyor</option>
+              <option value="unsettled">Hakediş bekleniyor</option>
               <option value="matched">Mutabık</option>
             </NativeSelect>
           </div>
@@ -311,6 +323,15 @@ export default function SettlementsReconciliationPage() {
         </Alert>
       )}
 
+      {summary && !hasAnySettlement && (
+        <Alert className="mb-6">
+          <Clock className="size-4" />
+          <AlertDescription>
+            Bu dönem için hakediş verisi gelmedi.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Summary KPI Cards */}
       {query.isLoading ? (
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -328,6 +349,11 @@ export default function SettlementsReconciliationPage() {
             <div className="mt-1 text-xs text-muted-foreground">
               {summary.orderCount} sipariş
             </div>
+            {summary.totalAwaitingGross !== undefined && (
+              <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                Hakediş bekleyen: {formatAmount(summary.totalAwaitingGross, 'TRY')}
+              </div>
+            )}
           </div>
 
           <div className="saas-card p-4 shadow-xs">
@@ -355,10 +381,13 @@ export default function SettlementsReconciliationPage() {
             <div
               className={cn(
                 'mt-1 text-xl tabular-nums',
-                discrepancyTone(summary.totalDiscrepancy),
+                discrepancyTone(settledDiscrepancy),
               )}
             >
-              {formatAmount(summary.totalDiscrepancy, 'TRY')}
+              {formatAmount(settledDiscrepancy, 'TRY')}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Yalnız gelen hakedişler
             </div>
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1 text-emerald-700">
@@ -429,6 +458,7 @@ export default function SettlementsReconciliationPage() {
               <TableBody>
                 {rows.map((row) => {
                   const meta = STATUS_META[row.status];
+                  const isUnsettled = row.status === 'unsettled';
                   return (
                     <TableRow key={row.orderId}>
                       <TableCell className="font-mono text-xs">
@@ -442,7 +472,9 @@ export default function SettlementsReconciliationPage() {
                         {formatAmount(row.orderGross, row.currency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
-                        {formatAmount(row.commissionTotal, row.currency)}
+                        {isUnsettled
+                          ? '—'
+                          : formatAmount(row.commissionTotal, row.currency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
                         {formatAmount(row.deductionTotal, row.currency)}
@@ -456,10 +488,14 @@ export default function SettlementsReconciliationPage() {
                       <TableCell
                         className={cn(
                           'text-right tabular-nums',
-                          discrepancyTone(row.discrepancy),
+                          isUnsettled
+                            ? 'text-muted-foreground'
+                            : discrepancyTone(row.discrepancy),
                         )}
                       >
-                        {formatAmount(row.discrepancy, row.currency)}
+                        {isUnsettled
+                          ? '—'
+                          : formatAmount(row.discrepancy, row.currency)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={meta.className}>
