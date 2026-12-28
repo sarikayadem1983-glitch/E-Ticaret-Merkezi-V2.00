@@ -12,6 +12,8 @@ describe('timeLeft', () => {
   it('marks late orders and handles a missing deadline', () => {
     expect(timeLeft(at(-45), NOW)).toBe('45 dk gecikti');
     expect(timeLeft(at(-90), NOW)).toBe('1 sa 30 dk gecikti');
+    expect(timeLeft(at(-47 * 60), NOW)).toBe('47 sa 0 dk gecikti');
+    expect(timeLeft(at(-388 * 60 - 42), NOW)).toBe('16 gün gecikti');
     expect(timeLeft(null, NOW)).toBe('—');
   });
 });
