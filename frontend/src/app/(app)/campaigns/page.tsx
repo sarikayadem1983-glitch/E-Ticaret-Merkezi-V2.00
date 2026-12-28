@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/table';
 import { useProducts } from '@/hooks/catalog';
 import { useCompanies, useSession } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import { channelName } from '@/lib/orders';
@@ -126,7 +127,11 @@ export default function CampaignsPage() {
     () => companiesQuery.data?.data ?? [],
     [companiesQuery.data],
   );
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const {
+    companyId: selectedCompanyId,
+    setCompanyId: setSelectedCompanyId,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const companyId = selectedCompanyId || companies[0]?.id || '';
 
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -146,6 +151,13 @@ export default function CampaignsPage() {
   const [selectedVariantIds, setSelectedVariantIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setSelectedVariantIds([]);
+    setNotice(null);
+    setActionError(null);
+  }
 
   const perms = session.data?.user.permissions ?? [];
   const canWrite =
@@ -349,6 +361,8 @@ export default function CampaignsPage() {
           <NativeSelect
             id="campaign-company"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setSelectedCompanyId(e.target.value);
               setSelectedVariantIds([]);

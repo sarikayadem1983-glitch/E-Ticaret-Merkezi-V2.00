@@ -12,11 +12,17 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePurchaseOrders, usePurchasingAction, useSuppliers } from '@/hooks/purchasing';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { errorMessage } from '@/lib/api';
 
 export default function PurchasingPage() {
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [name, setName] = useState('');
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setName('');
+  }
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const suppliers = useSuppliers(companyId);
   const orders = usePurchaseOrders(companyId);
@@ -36,7 +42,13 @@ export default function PurchasingPage() {
       )}
       <div className="mb-6 max-w-sm space-y-1">
         <Label htmlFor="company">Firma</Label>
-        <NativeSelect id="company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <NativeSelect
+          id="company"
+          value={companyId}
+          disabled={companyLocked}
+          title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+          onChange={(e) => setCompanyId(e.target.value)}
+        >
           <option value="">Firma seçin</option>
           {(companies.data?.data ?? []).map((c) => (
             <option key={c.id} value={c.id}>

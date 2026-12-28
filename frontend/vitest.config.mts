@@ -1,10 +1,12 @@
 import { resolve } from 'node:path';
 import nextEnv from '@next/env';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 nextEnv.loadEnvConfig(resolve(import.meta.dirname, '..'));
 
 export default defineConfig({
+  plugins: [react()],
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
@@ -14,6 +16,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 });

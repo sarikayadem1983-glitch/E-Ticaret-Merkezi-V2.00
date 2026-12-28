@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/table';
 import { useCustomers } from '@/hooks/customers';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { errorMessage } from '@/lib/api';
 import { customerTitle, isValidCustomerSearch } from '@/lib/customers';
 import { channelName, formatDateTime } from '@/lib/orders';
@@ -30,8 +31,13 @@ const PER_PAGE = 20;
 export default function CustomersPage() {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [page, setPage] = useState(1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -55,7 +61,7 @@ export default function CustomersPage() {
   const total = list.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const rows = list.data?.data ?? [];
-  const filtered = search !== '' || companyId !== '';
+  const filtered = search !== '' || (!companyLocked && companyId !== '');
 
   return (
     <>
@@ -91,6 +97,8 @@ export default function CustomersPage() {
           <NativeSelect
             aria-label="Firma"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setCompanyId(e.target.value);
               setPage(1);

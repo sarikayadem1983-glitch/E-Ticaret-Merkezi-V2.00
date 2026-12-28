@@ -19,6 +19,7 @@ import {
   useAutomationSuggestions,
 } from '@/hooks/automations';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { errorMessage } from '@/lib/api';
 import { describeRule, parsePercent } from '@/lib/automations';
 import { formatAmount } from '@/lib/money';
@@ -248,7 +249,7 @@ function Suggestions({ items }: { items: AutomationSuggestion[] }) {
 }
 
 export default function AutomationsPage() {
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const rules = useAutomationRules(companyId);
   const suggestions = useAutomationSuggestions(companyId);
@@ -267,7 +268,13 @@ export default function AutomationsPage() {
       )}
       <div className="mb-6 max-w-sm space-y-1">
         <Label htmlFor="company">Firma</Label>
-        <NativeSelect id="company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <NativeSelect
+          id="company"
+          value={companyId}
+          disabled={companyLocked}
+          title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+          onChange={(e) => setCompanyId(e.target.value)}
+        >
           <option value="">Firma seçin</option>
           {(companies.data?.data ?? []).map((c) => (
             <option key={c.id} value={c.id}>

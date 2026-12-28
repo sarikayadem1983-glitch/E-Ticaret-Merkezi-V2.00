@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCompanyFilter } from "@/hooks/use-company-filter";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatAmount } from "@/lib/money";
 import { formatDateTime } from "@/lib/orders";
@@ -40,13 +41,20 @@ const FILTER_TABS: readonly [BuyboxFilter, string][] = [
 ];
 
 export default function BuyboxPage() {
+  const { companyId } = useCompanyFilter();
   const [filter, setFilter] = useState<BuyboxFilter>("ALL");
   const [page, setPage] = useState(1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+  }
 
   const buybox = useQuery({
-    queryKey: [...CHANNEL_BUYBOX_KEY, filter, page, PER_PAGE],
+    queryKey: [...CHANNEL_BUYBOX_KEY, companyId, filter, page, PER_PAGE],
     queryFn: () =>
       fetchChannelBuybox({
+        companyId: companyId || undefined,
         status: filter === "ALL" ? undefined : filter,
         page,
         perPage: PER_PAGE,

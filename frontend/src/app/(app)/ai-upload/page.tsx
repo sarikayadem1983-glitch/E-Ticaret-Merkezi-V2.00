@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProducts } from '@/hooks/catalog';
 import { useCompanies, useSession } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatKurusTry } from '@/lib/billing';
 import { channelName } from '@/lib/orders';
@@ -105,7 +106,11 @@ export default function AiUploadPage() {
     () => companiesQuery.data?.data ?? [],
     [companiesQuery.data],
   );
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const {
+    companyId: selectedCompanyId,
+    setCompanyId: setSelectedCompanyId,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const companyId = selectedCompanyId || companies[0]?.id || '';
 
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -116,6 +121,14 @@ export default function AiUploadPage() {
   const [injectionWarning, setInjectionWarning] = useState(false);
   const [bulkSummary, setBulkSummary] = useState<BulkEnrichData | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setSelectedProductId('');
+    setBulkSummary(null);
+    setNotice(null);
+    setActionError(null);
+  }
 
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('products:write');
@@ -350,6 +363,8 @@ export default function AiUploadPage() {
           <NativeSelect
             id="ai-company"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setSelectedCompanyId(e.target.value);
               setSelectedProductId('');

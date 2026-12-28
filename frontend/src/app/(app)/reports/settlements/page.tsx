@@ -28,6 +28,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import { channelName } from '@/lib/orders';
@@ -142,7 +143,11 @@ export default function SettlementsReconciliationPage() {
     day(new Date(today.getTime() - 29 * 86_400_000)),
   );
   const [to, setTo] = useState(day(today));
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const {
+    companyId: selectedCompanyId,
+    setCompanyId: setSelectedCompanyId,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const [channel, setChannel] = useState('');
   const [status, setStatus] = useState('');
   const [onlyDiscrepancies, setOnlyDiscrepancies] = useState(false);
@@ -208,6 +213,8 @@ export default function SettlementsReconciliationPage() {
             <NativeSelect
               id="stl-company"
               value={activeCompanyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
             >
               {companyList.length === 0 && (

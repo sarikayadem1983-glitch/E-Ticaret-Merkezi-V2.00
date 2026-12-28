@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useProducts } from '@/hooks/catalog';
 import { useStockCount, useStockTransfer, useWarehouses } from '@/hooks/inventory';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { errorMessage } from '@/lib/api';
 import { variantLabel } from '@/lib/catalog';
 import { cn } from '@/lib/utils';
@@ -32,7 +33,9 @@ export function TransferCountDialog({
   const transfer = useStockTransfer();
   const count = useStockCount();
   const [mode, setMode] = useState<Mode>('transfer');
-  const [companyId, setCompanyId] = useState(companies.length === 1 ? companies[0].id : '');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter(
+    companies.length === 1 ? companies[0].id : '',
+  );
   const warehouses = useWarehouses(companyId);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -41,6 +44,13 @@ export function TransferCountDialog({
   const [variantId, setVariantId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setFrom('');
+    setTo('');
+    setVariantId('');
+  }
   const busy = transfer.isPending || count.isPending;
   const variants = (products.data?.data ?? []).flatMap((p) =>
     p.variants.map((v) => ({
@@ -117,6 +127,8 @@ export function TransferCountDialog({
           <NativeSelect
             aria-label="Firma"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setCompanyId(e.target.value);
               setFrom('');

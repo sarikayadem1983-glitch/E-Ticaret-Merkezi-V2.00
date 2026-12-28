@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/table';
 import { useCreateDraft, useEInvoices, usePendingOrders } from '@/hooks/e-invoice';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { ApiError, errorMessage } from '@/lib/api';
 import { INVOICE_FILTERS, PROFILE_LABEL } from '@/lib/e-invoice';
 import { formatAmount } from '@/lib/money';
@@ -366,14 +367,22 @@ function Invoices({ companyId }: { companyId: string }) {
 function EInvoicesView() {
   const params = useSearchParams();
   const router = useRouter();
+  const { companyId: globalCompanyId, locked: companyLocked } = useCompanyFilter();
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const list = companies.data?.data ?? [];
   const requested = params.get('company') ?? '';
-  const companyId = list.some((c) => c.id === requested) ? requested : (list[0]?.id ?? '');
+  const companyId = companyLocked
+    ? globalCompanyId
+    : list.some((c) => c.id === requested)
+      ? requested
+      : (list[0]?.id ?? '');
   const tab: Tab = params.get('tab') === 'invoices' ? 'invoices' : 'pending';
 
   const go = (next: { company?: string; tab?: Tab }) => {
-    const q = new URLSearchParams({ company: next.company ?? companyId, tab: next.tab ?? tab });
+    const q = new URLSearchParams({
+      company: companyLocked ? companyId : (next.company ?? companyId),
+      tab: next.tab ?? tab,
+    });
     router.replace(`/e-invoices?${q}`);
   };
 
@@ -438,6 +447,8 @@ function EInvoicesView() {
               <NativeSelect
                 aria-label="Firma"
                 value={companyId}
+                disabled={companyLocked}
+                title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
                 onChange={(e) => go({ company: e.target.value })}
                 className="sm:w-64"
               >
