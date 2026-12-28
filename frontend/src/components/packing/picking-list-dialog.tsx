@@ -43,7 +43,7 @@ export function PickingListDialog({ orders }: { orders: PackingOrder[] }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.sku}>
+                <tr key={r.barcode}>
                   <td className="tabular-nums">{r.sku}</td>
                   <td>{r.name}</td>
                   <td className="tabular-nums">{r.barcode}</td>

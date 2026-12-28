@@ -92,6 +92,46 @@ describe('parsePackagePage', () => {
     expect(page.items).toHaveLength(1);
   });
 
+  it('uses barcode as sku when merchantSku is blank or literal "merchantSku" (case-insensitive)', () => {
+    const line = (over: Record<string, unknown>) => ({
+      id: 501,
+      barcode: '8690001',
+      merchantSku: 'merchantSku',
+      productName: 'Kalem',
+      quantity: 1,
+      amount: 100,
+      discount: 0,
+      price: 100,
+      vatBaseAmount: 20,
+      ...over,
+    });
+    const page = parsePackagePage({
+      content: [
+        raw({
+          lines: [
+            line({ id: 501, merchantSku: 'merchantSku', barcode: '8690001' }),
+            line({ id: 502, merchantSku: 'MERCHANTSKU', barcode: '8690002' }),
+            line({ id: 503, merchantSku: ' MerchantSku ', barcode: '8690003' }),
+            line({ id: 504, merchantSku: '   ', barcode: '8690004' }),
+            line({ id: 505, merchantSku: null, barcode: '8690005' }),
+            line({ id: 506, merchantSku: 'merchantSku', barcode: null }),
+            line({ id: 507, merchantSku: 'merchantSku-1', barcode: '8690007' }),
+          ],
+        }),
+      ],
+      totalPages: 1,
+    });
+    expect(page.items[0].lines.map((l) => l.sku)).toEqual([
+      '8690001',
+      '8690002',
+      '8690003',
+      '8690004',
+      '8690005',
+      '506',
+      'merchantSku-1',
+    ]);
+  });
+
   it('rejects a body without content', () => {
     expect(() => parsePackagePage({})).toThrow();
   });
@@ -113,6 +153,31 @@ describe('packageHash', () => {
       content: [raw({ shipmentPackageStatus: 'Shipped' })],
     }).items;
     expect(packageHash(a)).not.toBe(packageHash(b));
+  });
+
+  it('is unaffected by sku placeholder replacement so old packages stay unchanged', () => {
+    const [withRealSku] = parsePackagePage({ content: [raw()] }).items;
+    const [withPlaceholder] = parsePackagePage({
+      content: [
+        raw({
+          lines: [
+            {
+              id: 501,
+              barcode: 'B1',
+              merchantSku: 'merchantSku',
+              productName: 'Kalem',
+              quantity: 2,
+              amount: 100,
+              discount: 20,
+              price: 90,
+              vatBaseAmount: 20,
+            },
+          ],
+        }),
+      ],
+    }).items;
+    expect(withPlaceholder.lines[0].sku).toBe('B1');
+    expect(packageHash(withPlaceholder)).toBe(packageHash(withRealSku));
   });
 });
 
@@ -182,11 +247,16 @@ describe('TrendyolOrdersSync', () => {
     expect(end).toEqual(now);
     expect(now.getTime() - start.getTime()).toBe(3 * 86_400_000);
     const [pkg, deps] = orders.applyChannelPackage.mock.calls[0] as unknown as [
-      { externalOrderNo: string; channelAccountId: string },
+      {
+        externalOrderNo: string;
+        channelAccountId: string;
+        lines: { barcode: string | null; productBarcode?: string | null }[];
+      },
       { variantIdsByBarcode: Map<string, string> },
     ];
     expect(pkg.externalOrderNo).toBe('10001/3001');
     expect(pkg.channelAccountId).toBe('acc');
+    expect(pkg.lines[0].productBarcode).toBe('B1');
     expect(deps.variantIdsByBarcode.get('B1')).toBe('v1');
   });
 

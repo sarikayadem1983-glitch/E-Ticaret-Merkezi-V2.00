@@ -967,6 +967,8 @@ model OrderItem {
   externalLineId String?  @map("external_line_id") @db.VarChar(100)
   /// Snapshot at order time: later catalog edits do not change past orders.
   sku            String   @db.VarChar(100)
+  /// Physical product barcode when reported by the channel; snapshot at order time.
+  barcode        String?  @db.VarChar(100)
   name           String   @db.VarChar(300)
   quantity       Int
   unitPrice      Decimal  @map("unit_price") @db.Decimal(12, 2)

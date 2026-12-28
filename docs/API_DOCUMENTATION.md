@@ -520,7 +520,7 @@ Sorgu: `page`, `per_page` (≤ 100), `company_id`, `status`, `channel`, `search`
 
 #### GET /api/v1/orders/:id
 
-`order` + `items: [{ id, variantId, externalLineId, sku, name, quantity, unitPrice, discount, vatRate, lineTotal }]` + `statusHistory: [{ id, fromStatus, toStatus, source, changedBy, changedAt }]`. Müşteri kişisel verisi yok (CRM-01).
+`order` + `items: [{ id, variantId, externalLineId, sku, barcode, name, quantity, unitPrice, discount, vatRate, lineTotal }]` + `statusHistory: [{ id, fromStatus, toStatus, source, changedBy, changedAt }]`. `barcode`, kanalın bildirdiği fiziksel ürün barkodunun sipariş anı kopyasıdır (yoksa `null`). Müşteri kişisel verisi yok (CRM-01).
 
 #### POST /api/v1/orders
 

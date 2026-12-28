@@ -183,8 +183,8 @@
   - Para: tutarlar pazaryerinin bildirdiği gibi **olduğu gibi** saklanır, hepsi ≥ 0 (CHECK). Pazaryeri indirimi satırlara kuruş kuruş dağıtıp her alanı ayrı yuvarladığından toplamlar arasında eşitlik CHECK'i yoktur; tutarsızlık ORD-02/INT-TY-03'te uzlaştırılıp işaretlenir. `channel` biçimi `variant_prices.channel` ile aynı.
   - Kargo (SHP-02, migration `20261129100000_order_cargo`): CHECK `orders_cargo_valid` — `tracking_no` `^[A-Za-z0-9-]{1,100}$`, `tracking_url` `^https://`. Uymayan pazaryeri değeri adaptörde düşürülür (senkron çökmez). Kargo verisi gelmeyen paket son bilinen takibi silmez. Etiket saklanmaz.
   - **Müşteri kişisel verisi (ad, adres, telefon) burada tutulmaz**; `customer_id` ile `customers` tablosunda şifreli tutulur (CRM-01).
-- `order_items` — id, tenant_id, company_id, order_id, variant_id (NULL = yerel varyantla eşleşmeyen pazaryeri satırı), external_line_id (100, NULL), sku (100), name (300), quantity, unit_price, discount, vat_rate `NUMERIC(5,2)` NULL, line_total, created_at, updated_at
-  - sku/name sipariş anının kopyasıdır; katalog değişikliği geçmiş siparişi değiştirmez.
+- `order_items` — id, tenant_id, company_id, order_id, variant_id (NULL = yerel varyantla eşleşmeyen pazaryeri satırı), external_line_id (100, NULL), sku (100), barcode (100, NULL), name (300), quantity, unit_price, discount, vat_rate `NUMERIC(5,2)` NULL, line_total, created_at, updated_at
+  - sku/barcode/name sipariş anının kopyasıdır; katalog değişikliği geçmiş siparişi değiştirmez. `barcode` ürünün fiziksel barkodudur (kanal verdiyse; NULL olabilir, CHECK `order_items_barcode_not_blank`).
   - CHECK `quantity > 0`, tutarlar ≥ 0, KDV 0–100. `line_total` pazaryerinin bildirdiği tutardır (yuvarlama nedeniyle `quantity × unit_price − discount`'a eşit olmak zorunda değil).
   - Kısmi tekil `(tenant_id, order_id, external_line_id) WHERE external_line_id IS NOT NULL`.
   - FK `(tenant_id, company_id, order_id)` → `orders(tenant_id, company_id, id)` ve `(tenant_id, company_id, variant_id)` → `product_variants(tenant_id, company_id, id)`: satır, siparişin firmasına ait olmayan varyanta bağlanamaz (iki tarafa `(tenant_id, company_id, id)` tekil indeksi eklendi).
@@ -354,3 +354,12 @@ Migration `20261226210000_order_suggested_carrier`. Yalnız `orders` tablosuna i
 - `orders.suggested_carrier` (`VARCHAR(20)`, NULL) ve `orders.suggested_carrier_note` (`VARCHAR(500)`, NULL): kural motorunun önerdiği Trendyol kargo firması kodu ve notu (otomatik kargo değişikliği yapılmaz; kullanıcı onayıyla `POST /orders/:id/channel-carrier` üzerinden gönderilir).
 - CHECK `orders_suggested_carrier_valid`: iki kolon birlikte `NULL` ya da birlikte dolu olmalıdır ve doluysa `suggested_carrier` geçerli Trendyol kodlarından biri olmalıdır (`YKMP`, `ARASMP`, `SURATMP`, `HOROZMP`, `DHLECOMMP`, `PTTMP`, `CEVAMP`, `TEXMP`, `KOLAYGELSINMP`).
 - Geri dönüş: `down.sql` (`orders` tablosunda `suggested_carrier IS NOT NULL OR suggested_carrier_note IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa `orders_suggested_carrier_valid` kısıtını ve iki kolonu kaldırır). Prova: `verify.sql`, `rehearsal-seed.sql`.
+
+## Sipariş satırı ürün barkodu (`order_items.barcode`)
+
+Migration `20261228200000_order_item_barcode`. Yalnız `order_items` tablosuna nullable bir kolon ve bir CHECK kısıtı ekler, ayrıca `tm_app` rolüne `pack_session_items` üzerinde `DELETE` yetkisi verir; mevcut satırlar `NULL` kalır.
+
+- `order_items.barcode` (`VARCHAR(100)`, NULL): ürünün fiziksel barkodunun sipariş anı kopyası (yalnız gerçek ürün barkodu bildiren kanallarda, ör. Trendyol; Hepsiburada/n11/Amazon eşleştirme anahtarları bu kolona yazılmaz).
+- CHECK `order_items_barcode_not_blank`: `barcode IS NULL OR length(btrim(barcode)) > 0`.
+- `tm_app`: `pack_session_items` için `DELETE` yetkisi eklendi (barkodu sonradan gelen veya değişen açık paketleme oturumunun kalemlerini tek işlemde yenilemek için; kodu değişmeyen kalemlerin sayımı korunur).
+- Geri dönüş: `down.sql` (`order_items` tablosunda `barcode IS NOT NULL` satırı varsa `RAISE EXCEPTION` ile durur; yoksa kısıtı, kolonu ve `pack_session_items` `DELETE` yetkisini kaldırır). İlk Trendyol çekmesinden sonra kolon dolacağı için geri dönüş önce barkodların elle boşaltılmasını ister. Eski siparişlerin barkodu yalnız çekilen pencerede dolar; yayından sonra bir kez `days: 14` ile sipariş çekilmelidir. Prova: `verify.sql`, `rehearsal-seed.sql`.

@@ -109,6 +109,7 @@ const DETAIL_FIELDS = {
       variantId: true,
       externalLineId: true,
       sku: true,
+      barcode: true,
       name: true,
       quantity: true,
       unitPrice: true,
@@ -902,6 +903,7 @@ export class OrdersService {
     },
   ): Promise<ChannelApplyResult> {
     let reserveId: string | null = null;
+    let localId = null as string | null;
     let outcome: { result: ChannelApplyResult; linkedCount: number };
     try {
       outcome = await this.prisma.$transaction(
@@ -918,7 +920,16 @@ export class OrdersService {
           if (claim.localId === null) {
             return { result: 'unchanged', linkedCount: 0 };
           }
+          localId = claim.localId;
           if (claim.decision !== 'updated') {
+            const barcodeCandidates = this.barcodeBackfillCandidates(pkg);
+            if (barcodeCandidates.length > 0) {
+              await this.backfillLineBarcodes(
+                tx,
+                claim.localId,
+                barcodeCandidates,
+              );
+            }
             if (
               this.linkableLines(pkg, deps.variantIdsByBarcode).length === 0
             ) {
@@ -977,6 +988,10 @@ export class OrdersService {
             finalStatus,
             pkg.cargo?.provider,
           );
+          const barcodeCandidates = this.barcodeBackfillCandidates(pkg);
+          if (barcodeCandidates.length > 0) {
+            await this.backfillLineBarcodes(tx, order.id, barcodeCandidates);
+          }
           const linkedCount = LATE_LINKABLE.has(finalStatus)
             ? await this.linkLateLines(tx, order, pkg, deps.variantIdsByBarcode)
             : 0;
@@ -984,7 +999,18 @@ export class OrdersService {
         },
       );
     } catch (error) {
-      if (error instanceof ChannelTransitionRefused) return 'status_refused';
+      if (error instanceof ChannelTransitionRefused) {
+        // The refusal rolled everything back, but the order can still be packed here (e.g. locally
+        // `picking`, still `created` on the channel): it needs its barcodes.
+        const refusedId = localId;
+        const candidates = this.barcodeBackfillCandidates(pkg);
+        if (refusedId !== null && candidates.length > 0) {
+          await this.prisma.$transaction((tx) =>
+            this.backfillLineBarcodes(tx, refusedId, candidates),
+          );
+        }
+        return 'status_refused';
+      }
       throw error;
     }
     if (outcome.linkedCount > 0) deps.onLinesLinked?.(outcome.linkedCount);
@@ -993,6 +1019,63 @@ export class OrdersService {
       if (!ok) return 'created_unreserved';
     }
     return outcome.result;
+  }
+
+  private barcodeBackfillCandidates(
+    pkg: ChannelPackage,
+  ): { externalLineId: string; barcode: string }[] {
+    const out: { externalLineId: string; barcode: string }[] = [];
+    const seen = new Set<string>();
+    for (const line of pkg.lines) {
+      if (
+        !line.externalLineId ||
+        !line.externalLineId.trim() ||
+        seen.has(line.externalLineId)
+      ) {
+        continue;
+      }
+      const barcode = normalizeProductBarcode(line.productBarcode);
+      if (barcode) {
+        seen.add(line.externalLineId);
+        out.push({ externalLineId: line.externalLineId, barcode });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Backfills missing physical barcodes on previously imported order lines.
+   * Reads missing lines first so orders whose barcodes are already filled issue zero writes.
+   * Never modifies status, variant links, stock or reservations.
+   */
+  private async backfillLineBarcodes(
+    tx: PrismaTx,
+    orderId: string,
+    candidates: { externalLineId: string; barcode: string }[],
+  ): Promise<number> {
+    if (candidates.length === 0) return 0;
+    const missing = await tx.orderItem.findMany({
+      where: {
+        orderId,
+        barcode: null,
+        externalLineId: { in: candidates.map((c) => c.externalLineId) },
+      },
+      select: { externalLineId: true },
+    });
+    if (missing.length === 0) return 0;
+    const missingIds = new Set(
+      missing.flatMap((m) => (m.externalLineId ? [m.externalLineId] : [])),
+    );
+    let total = 0;
+    for (const { externalLineId, barcode } of candidates) {
+      if (!missingIds.has(externalLineId)) continue;
+      const { count } = await tx.orderItem.updateMany({
+        where: { orderId, externalLineId, barcode: null },
+        data: { barcode },
+      });
+      total += count;
+    }
+    return total;
   }
 
   private linkableLines(
@@ -1292,7 +1375,13 @@ export class OrdersService {
     packStatus: true,
     slaDeadline: true,
     items: {
-      select: { sku: true, name: true, quantity: true, variantId: true },
+      select: {
+        sku: true,
+        barcode: true,
+        name: true,
+        quantity: true,
+        variantId: true,
+      },
       orderBy: { createdAt: 'asc' },
     },
   } as const;
@@ -2027,6 +2116,7 @@ export class OrdersService {
               : null,
             externalLineId: l.externalLineId,
             sku: l.sku,
+            barcode: normalizeProductBarcode(l.productBarcode),
             name: l.name,
             quantity: l.quantity,
             unitPrice: D(l.unitPrice),
@@ -2092,6 +2182,17 @@ function cargoData(pkg: ChannelPackage) {
   };
 }
 
+/** Normalizes a physical product barcode for order_items.barcode (trim, empty -> null, 100 chars). */
+function normalizeProductBarcode(
+  value: string | null | undefined,
+): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replaceAll('\0', '').trim();
+  if (trimmed === '') return null;
+  const capped = Array.from(trimmed).slice(0, 100).join('').trim();
+  return capped === '' ? null : capped;
+}
+
 export interface ChannelPackage {
   companyId: string;
   channel: string;
@@ -2107,6 +2208,8 @@ export interface ChannelPackage {
   lines: {
     externalLineId: string;
     barcode: string | null;
+    /** Physical product barcode reported by the channel (distinct from the matching key `barcode`). */
+    productBarcode?: string | null;
     sku: string;
     name: string;
     quantity: number;
