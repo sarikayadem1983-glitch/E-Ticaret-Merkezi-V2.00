@@ -69,6 +69,25 @@ describe('consolidatePicking', () => {
   });
 });
 
+describe('consolidatePicking with a shared placeholder SKU', () => {
+  it('keeps two products apart by barcode', () => {
+    const o = (id: string, name: string, barcode: string): PackingOrder => ({
+      id,
+      companyId: 'c',
+      channel: 'trendyol',
+      orderNo: id,
+      packStatus: 'IN_QUEUE',
+      slaDeadline: null,
+      lines: [{ sku: 'merchantSku', name, barcode, requiredQty: 1, scannedQty: 0 }],
+    });
+    const rows = consolidatePicking([o('o1', 'Mavi Pantolon', '2'), o('o2', 'Kırmızı Tişört', '1')]);
+    expect(rows.map((r) => [r.name, r.quantity])).toEqual([
+      ['Kırmızı Tişört', 1],
+      ['Mavi Pantolon', 1],
+    ]);
+  });
+});
+
 describe('sendToPackMessage', () => {
   it('reports queued and skipped counts', () => {
     expect(sendToPackMessage({ queued: 3, skipped: 0 })).toBe(

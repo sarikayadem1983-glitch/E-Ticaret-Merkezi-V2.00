@@ -26,25 +26,68 @@ export interface Line {
   scannedQty: number;
 }
 
+export interface PackLineItemInput {
+  sku: string;
+  barcode?: string | null;
+  name?: string;
+  quantity: number;
+  variantId: string | null;
+}
+
+export interface LineTarget {
+  sku: string;
+  barcode: string;
+  name: string;
+  requiredQty: number;
+}
+
+const nonBlank = (value: string | null | undefined): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+
+/** One form for stored targets (VARCHAR 50) and scanned input, so long codes still match. */
+const scanCode = (value: string) =>
+  Array.from(value.trim()).slice(0, 50).join('');
+
 /** Merges order lines of the same code (two lines of one variant scan as one). Pure. */
 export function lineTargets(
-  items: { sku: string; quantity: number; variantId: string | null }[],
+  items: PackLineItemInput[],
   barcodes: Map<string, string | null>,
-): { sku: string; barcode: string; requiredQty: number }[] {
-  const byCode = new Map<
-    string,
-    { sku: string; barcode: string; requiredQty: number }
-  >();
+): LineTarget[] {
+  const byCode = new Map<string, LineTarget>();
   for (const i of items) {
-    const code = ((i.variantId ? barcodes.get(i.variantId) : null) ?? i.sku)
-      .trim()
-      .slice(0, 50);
+    const variantBarcode = i.variantId
+      ? nonBlank(barcodes.get(i.variantId))
+      : null;
+    const itemBarcode = nonBlank(i.barcode);
+    const code = scanCode(variantBarcode ?? itemBarcode ?? i.sku);
     const have = byCode.get(code);
     if (have) have.requiredQty += i.quantity;
     else
-      byCode.set(code, { sku: i.sku, barcode: code, requiredQty: i.quantity });
+      byCode.set(code, {
+        sku: i.sku,
+        barcode: code,
+        name: i.name ?? i.sku,
+        requiredQty: i.quantity,
+      });
   }
   return [...byCode.values()];
+}
+
+function sessionMatchesTargets(
+  items: { sku?: string; barcode: string; requiredQty: number }[],
+  targets: { sku: string; barcode: string; requiredQty: number }[],
+): boolean {
+  if (items.length !== targets.length) return false;
+  const byBarcode = new Map(items.map((i) => [i.barcode, i]));
+  if (byBarcode.size !== items.length) return false;
+  return targets.every((t) => {
+    const item = byBarcode.get(t.barcode);
+    if (!item || item.requiredQty !== t.requiredQty) return false;
+    return item.sku === undefined || item.sku === t.sku;
+  });
 }
 
 const wrongBarcode = () =>
@@ -98,8 +141,7 @@ export class PickPackService {
         );
         const lines = lineTargets(r.items, barcodes).map((l) => ({
           ...l,
-          name: r.items.find((i) => i.sku === l.sku)?.name ?? l.sku,
-          scannedQty: scanned.get(l.barcode) ?? 0,
+          scannedQty: Math.min(scanned.get(l.barcode) ?? 0, l.requiredQty),
         }));
         return {
           id: r.id,
@@ -115,7 +157,7 @@ export class PickPackService {
   }
 
   async scan(user: AuthUser, dto: { orderId: string; barcode: string }) {
-    const code = dto.barcode.trim();
+    const code = scanCode(dto.barcode);
     const order = await this.orders.packableOrder(user, dto.orderId);
     const targets = lineTargets(
       order.items,
@@ -160,6 +202,44 @@ export class PickPackService {
           }),
         };
         await this.orders.setPackStatus(order.id, 'PACKING', tx);
+      } else {
+        // Row lock: scans of one order run one after another, and the items below are read after
+        // the lock, so a parallel scan is never lost when the lines are rebuilt.
+        const sessionId = session.id;
+        const { count: locked } = await tx.packSession.updateMany({
+          where: { id: sessionId, status: { not: 'COMPLETED' } },
+          data: { status: 'SCANNING' },
+        });
+        if (locked !== 1) {
+          throw new ConflictException({
+            code: 'CONCURRENT_UPDATE',
+            message:
+              'Paketleme oturumu başka bir işlemle değişti; yeniden deneyin',
+          });
+        }
+        let items = await tx.packSessionItem.findMany({ where: { sessionId } });
+        if (!sessionMatchesTargets(items, targets)) {
+          // Codes changed after the session was opened (a barcode arrived from the channel, or the
+          // variant barcode was edited). Counts of unchanged codes are kept; the rest is rescanned.
+          const old = new Map(items.map((i) => [i.barcode, i]));
+          await tx.packSessionItem.deleteMany({ where: { sessionId } });
+          await tx.packSessionItem.createMany({
+            data: targets.map((t) => {
+              const prev = old.get(t.barcode);
+              return {
+                tenantId,
+                sessionId,
+                sku: t.sku,
+                barcode: t.barcode,
+                requiredQty: t.requiredQty,
+                scannedQty: Math.min(prev?.scannedQty ?? 0, t.requiredQty),
+                lastScannedAt: prev?.lastScannedAt ?? null,
+              };
+            }),
+          });
+          items = await tx.packSessionItem.findMany({ where: { sessionId } });
+        }
+        session = { id: sessionId, items };
       }
       const hit = session.items.find((i) => i.barcode === code);
       if (!hit) throw wrongBarcode();
@@ -180,7 +260,7 @@ export class PickPackService {
           requiredQty: true,
           scannedQty: true,
         },
-        orderBy: { sku: 'asc' },
+        orderBy: [{ sku: 'asc' }, { barcode: 'asc' }],
       });
       const completed = items.every((i) => i.scannedQty >= i.requiredQty);
       if (completed) {

@@ -136,7 +136,10 @@ export class TrendyolOrdersSync implements OnModuleInit {
         channelDiscountTotal: pkg.channelDiscountTotal,
         total: pkg.total,
         orderedAt: pkg.orderedAt,
-        lines: pkg.lines,
+        lines: pkg.lines.map((l) => ({
+          ...l,
+          productBarcode: l.barcode,
+        })),
         cargo: pkg.cargo,
         customer: pkg.customer,
       },

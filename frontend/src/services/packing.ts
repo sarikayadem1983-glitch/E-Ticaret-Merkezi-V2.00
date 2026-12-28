@@ -67,21 +67,21 @@ export interface PickRow {
 }
 
 /**
- * Toplama listesi: kuyruktaki siparişlerin henüz okutulmamış satırlarını SKU'ya göre
+ * Toplama listesi: kuyruktaki siparişlerin henüz okutulmamış satırlarını barkoda göre
  * birleştirir (raftan bir kerede toplamak için). Yalnız gösterim; sunucuya yazmaz.
  */
 export function consolidatePicking(orders: PackingOrder[]): PickRow[] {
-  const bySku = new Map<string, PickRow>();
+  const byBarcode = new Map<string, PickRow>();
   for (const o of orders) {
     for (const l of o.lines) {
       const left = l.requiredQty - l.scannedQty;
       if (!(left > 0)) continue;
-      const row = bySku.get(l.sku);
+      const row = byBarcode.get(l.barcode);
       if (row) {
         row.quantity += left;
         if (!row.orderIds.includes(o.id)) row.orderIds.push(o.id);
       } else {
-        bySku.set(l.sku, {
+        byBarcode.set(l.barcode, {
           sku: l.sku,
           name: l.name,
           barcode: l.barcode,
@@ -91,7 +91,9 @@ export function consolidatePicking(orders: PackingOrder[]): PickRow[] {
       }
     }
   }
-  return [...bySku.values()].sort((a, b) => a.sku.localeCompare(b.sku));
+  return [...byBarcode.values()].sort(
+    (a, b) => a.sku.localeCompare(b.sku) || a.name.localeCompare(b.name, 'tr'),
+  );
 }
 
 /** Seçili siparişleri paketleme kuyruğuna alır (yalnız yerel durum; pazaryerine bir şey gitmez). */

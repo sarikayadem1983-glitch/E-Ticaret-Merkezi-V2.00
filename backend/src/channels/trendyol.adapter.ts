@@ -1320,11 +1320,15 @@ function parsePackage(raw: Record<string, unknown>): TrendyolPackage | null {
     const lineTotal = priceString(net * q);
     if (lineTotal === null) return null;
     const barcode = str(l.barcode, 50);
+    // Trendyol sends literal "merchantSku" when the seller left the SKU blank.
+    const rawSku = str(l.merchantSku, 100);
+    const merchantSku =
+      rawSku && rawSku.toLowerCase() !== 'merchantsku' ? rawSku : null;
     const vat = l.vatBaseAmount;
     lines.push({
       externalLineId: lineId,
       barcode,
-      sku: str(l.merchantSku, 100) ?? barcode ?? lineId,
+      sku: merchantSku ?? barcode ?? lineId,
       name: str(l.productName, 300) ?? barcode ?? lineId,
       quantity: q,
       unitPrice,
