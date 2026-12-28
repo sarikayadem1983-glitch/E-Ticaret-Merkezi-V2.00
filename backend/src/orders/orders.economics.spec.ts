@@ -23,34 +23,35 @@ function build(prisma: Record<string, unknown>, scope: string[] | null = null) {
 }
 
 describe('OrdersService PH2-03', () => {
-  it('slaRadar counts only unshipped orders with a deadline and scopes the query', async () => {
+  it('slaRadar derives a missing deadline from the order date and scopes the query', async () => {
     const findMany = vi.fn().mockResolvedValue([
       { slaDeadline: min(30), status: 'created' },
       { slaDeadline: min(200), status: 'picking' },
       { slaDeadline: min(-5), status: 'created' },
+      // No stored deadline: ten days old is overdue, just ordered is not urgent.
+      {
+        slaDeadline: null,
+        orderedAt: min(-10 * 24 * 60),
+        status: 'created',
+      },
+      { slaDeadline: null, orderedAt: NOW, status: 'created' },
     ]);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    const count = vi.fn().mockResolvedValue(2);
-    const svc = build({ order: { findMany, count } }, ['c1']);
+    const svc = build({ order: { findMany } }, ['c1']);
     const r = await svc.slaRadar(user);
     vi.useRealTimers();
     expect(r.data).toEqual({
-      under1h: 2,
-      under4h: 3,
-      under8h: 3,
-      overdue: 1,
-      noDeadline: 2,
+      under1h: 3,
+      under4h: 4,
+      under8h: 4,
+      overdue: 2,
+      noDeadline: 0,
     });
-    // Orders whose deadline is unknown are counted apart, with the same scope and statuses.
-    const unknown = count.mock.calls[0][0].where;
-    expect(unknown.companyId).toEqual({ in: ['c1'] });
-    expect(unknown.status.in).not.toContain('shipped');
-    expect(unknown.slaDeadline).toBeNull();
     const where = findMany.mock.calls[0][0].where;
     expect(where.companyId).toEqual({ in: ['c1'] });
     expect(where.status.in).not.toContain('shipped');
-    expect(where.slaDeadline).toEqual({ not: null });
+    expect(where.slaDeadline).toBeUndefined();
   });
 
   it('listExceptions orders by urgency, pages in memory and formats money', async () => {
@@ -80,8 +81,8 @@ describe('OrdersService PH2-03', () => {
     expect(r.data.map((x) => x.id)).toEqual(['sla']);
     expect(r.meta).toEqual({ page: 1, per_page: 1, total: 2 });
     expect(r.data[0].total).toBe('100.00');
-    expect(findMany.mock.calls[0][0].where.OR[0]).toEqual({
-      exceptionType: { not: null },
+    expect(findMany.mock.calls[1][0].where.exceptionType).toEqual({
+      not: null,
     });
   });
 
@@ -134,13 +135,14 @@ describe('OrdersService PH2-03', () => {
     expect(r.meta.total).toBe(6);
     const arg = findMany.mock.calls[0][0];
     expect(arg.where.companyId).toEqual({ in: ['c1'] });
-    expect(arg.where.OR[1].slaDeadline).toEqual({ lt: min(60) });
-    expect(arg.where.OR[1].status.in).toContain('created');
-    expect(arg.where.OR[1].status.in).not.toContain('shipped');
-    // The 500-row cap must keep the most urgent orders.
-    expect(arg.orderBy[0]).toEqual({
-      slaDeadline: { sort: 'asc', nulls: 'last' },
-    });
+    expect(arg.where.OR).toEqual([
+      { slaDeadline: { lt: min(60) } },
+      { slaDeadline: null, orderedAt: { lt: min(60 - 24 * 60) } },
+    ]);
+    expect(arg.where.status.in).toContain('created');
+    expect(arg.where.status.in).not.toContain('shipped');
+    // The 500-row cap must keep the most urgent (oldest) orders.
+    expect(arg.orderBy[0]).toEqual({ orderedAt: 'asc' });
   });
 
   it('setEconomics stores the numbers and flags a loss', async () => {

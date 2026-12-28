@@ -287,5 +287,158 @@ describe('PRF-02 order profit calculation (hand-verified)', () => {
     const byProduct = buildProfitReport([oTry], 'product');
     expect(byProduct.rows[0].key).toBe('SKU-1');
     expect(byProduct.rows[0].netProfit).toBe('89.00');
+    expect(byProduct.rows[0].unlinkedItems).toBe(0);
+    expect(byProduct.totals[0].unlinkedItems).toBe(0);
+  });
+
+  it('distinguishes unlinkedItems from linked items missing purchase cost across order and report', () => {
+    const order: OrderProfitInput = {
+      id: 'o5',
+      companyId: 'c1',
+      channel: 'trendyol',
+      status: 'delivered',
+      currency: 'TRY',
+      discountTotal: '0.00',
+      orderedAt: new Date('2026-12-10T10:00:00Z'),
+      items: [
+        // Unlinked (variantId null) -> counts in both missingCostItems and unlinkedItems
+        {
+          id: 'i-unlinked',
+          variantId: null,
+          sku: 'UNLINKED-1',
+          name: 'Bağsız Ürün',
+          quantity: 1,
+          unitPrice: '300.00',
+          discount: '0.00',
+          lineTotal: '300.00',
+        },
+        // Linked but missing purchase cost -> counts in missingCostItems only
+        {
+          id: 'i-nocost',
+          variantId: 'v-nocost',
+          sku: 'NOCOST-1',
+          name: 'Maliyetsiz Ürün',
+          quantity: 1,
+          unitPrice: '300.00',
+          discount: '0.00',
+          lineTotal: '300.00',
+        },
+        // Linked with valid cost -> counts in neither
+        {
+          id: 'i-ok',
+          variantId: 'v1',
+          sku: 'SKU-1',
+          name: 'Ürün 1',
+          quantity: 1,
+          unitPrice: '300.00',
+          discount: '0.00',
+          lineTotal: '300.00',
+        },
+        // Unlinked but fully returned (netQty === 0) -> counts in neither
+        {
+          id: 'i-ret',
+          variantId: null,
+          sku: 'UNLINKED-RET',
+          name: 'İade Bağsız',
+          quantity: 1,
+          unitPrice: '300.00',
+          discount: '0.00',
+          lineTotal: '300.00',
+        },
+      ],
+      approvedReturns: [{ orderItemId: 'i-ret', quantity: 1 }],
+    };
+
+    const res = calculateOrderProfit(
+      order,
+      baseCtx({
+        variantCosts: new Map([
+          [
+            'v1',
+            {
+              categoryId: 'cat1',
+              desi: '1.50',
+              purchaseCost: '100.00',
+              costCurrency: 'TRY',
+            },
+          ],
+          [
+            'v-nocost',
+            {
+              categoryId: 'cat1',
+              desi: '1.50',
+              purchaseCost: null,
+              costCurrency: null,
+            },
+          ],
+        ]),
+      }),
+    );
+
+    expect(res.missingCostItems).toBe(2);
+    expect(res.unlinkedItems).toBe(1);
+
+    const byDay = buildProfitReport([res], 'day');
+    expect(byDay.rows[0].missingCostItems).toBe(2);
+    expect(byDay.rows[0].unlinkedItems).toBe(1);
+    expect(byDay.totals[0].missingCostItems).toBe(2);
+    expect(byDay.totals[0].unlinkedItems).toBe(1);
+
+    const byChannel = buildProfitReport([res], 'channel');
+    expect(byChannel.rows[0].missingCostItems).toBe(2);
+    expect(byChannel.rows[0].unlinkedItems).toBe(1);
+
+    const byProduct = buildProfitReport([res], 'product');
+    const rowByKey = new Map(byProduct.rows.map((r) => [r.key, r]));
+    expect(rowByKey.get('UNLINKED-1')).toMatchObject({
+      missingCostItems: 1,
+      unlinkedItems: 1,
+    });
+    expect(rowByKey.get('NOCOST-1')).toMatchObject({
+      missingCostItems: 1,
+      unlinkedItems: 0,
+    });
+    expect(rowByKey.get('SKU-1')).toMatchObject({
+      missingCostItems: 0,
+      unlinkedItems: 0,
+    });
+    expect(rowByKey.get('UNLINKED-RET')).toMatchObject({
+      missingCostItems: 0,
+      unlinkedItems: 0,
+    });
+    expect(byProduct.totals[0]).toMatchObject({
+      missingCostItems: 2,
+      unlinkedItems: 1,
+    });
+  });
+
+  it('sets unlinkedItems to 0 for excluded orders', () => {
+    const res = calculateOrderProfit(
+      {
+        id: 'o-cancel',
+        companyId: 'c1',
+        channel: 'trendyol',
+        status: 'cancelled',
+        currency: 'TRY',
+        discountTotal: '0.00',
+        orderedAt: new Date('2026-12-10T10:00:00Z'),
+        items: [
+          {
+            id: 'i1',
+            variantId: null,
+            sku: 'X',
+            name: 'X',
+            quantity: 1,
+            unitPrice: '100.00',
+            discount: '0.00',
+            lineTotal: '100.00',
+          },
+        ],
+        approvedReturns: [],
+      },
+      baseCtx(),
+    );
+    expect(res.missingCostItems).toBe(0);
+    expect(res.unlinkedItems).toBe(0);
   });
 });

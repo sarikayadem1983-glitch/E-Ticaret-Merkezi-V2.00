@@ -70,6 +70,7 @@ export interface ReconciliationSummary {
   unsettledCount: number;
   unmatchedSettlementCount: number;
   totalOrderGross: string;
+  totalAwaitingGross: string;
   totalCommission: string;
   totalDeduction: string;
   totalExpectedNet: string;
@@ -134,6 +135,7 @@ export function reconcileSettlements(
   let unsettledCount = 0;
 
   let totalOrderGross = ZERO;
+  let totalAwaitingGross = ZERO;
   let totalCommission = ZERO;
   let totalDeduction = ZERO;
   let totalExpectedNet = ZERO;
@@ -157,12 +159,14 @@ export function reconcileSettlements(
     paidNet = round2(paidNet);
 
     const expectedNet = round2(orderGross.minus(commission).minus(deduction));
-    const discrepancy = round2(paidNet.minus(expectedNet));
+    const settled = items.length > 0;
+    const discrepancy = settled ? round2(paidNet.minus(expectedNet)) : ZERO;
 
     let status: ReconciliationStatus;
-    if (items.length === 0) {
+    if (!settled) {
       status = 'unsettled';
       unsettledCount++;
+      totalAwaitingGross = totalAwaitingGross.plus(orderGross);
     } else if (discrepancy.eq(ZERO)) {
       status = 'matched';
       matchedCount++;
@@ -175,11 +179,13 @@ export function reconcileSettlements(
     }
 
     totalOrderGross = totalOrderGross.plus(orderGross);
-    totalCommission = totalCommission.plus(commission);
-    totalDeduction = totalDeduction.plus(deduction);
-    totalExpectedNet = totalExpectedNet.plus(expectedNet);
-    totalPaidNet = totalPaidNet.plus(paidNet);
-    totalDiscrepancy = totalDiscrepancy.plus(discrepancy);
+    if (settled) {
+      totalCommission = totalCommission.plus(commission);
+      totalDeduction = totalDeduction.plus(deduction);
+      totalExpectedNet = totalExpectedNet.plus(expectedNet);
+      totalPaidNet = totalPaidNet.plus(paidNet);
+      totalDiscrepancy = totalDiscrepancy.plus(discrepancy);
+    }
 
     return {
       orderId: order.id,
@@ -210,6 +216,7 @@ export function reconcileSettlements(
       unsettledCount,
       unmatchedSettlementCount: unmatchedSettlements.length,
       totalOrderGross: round2(totalOrderGross).toFixed(2),
+      totalAwaitingGross: round2(totalAwaitingGross).toFixed(2),
       totalCommission: round2(totalCommission).toFixed(2),
       totalDeduction: round2(totalDeduction).toFixed(2),
       totalExpectedNet: round2(totalExpectedNet).toFixed(2),

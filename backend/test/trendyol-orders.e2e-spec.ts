@@ -448,6 +448,152 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     }
   });
 
+  it('packs a mixed order whose barcode arrives after scanning started', async () => {
+    const mixed = (
+      packageId: string,
+      status: OrderStatus,
+      withBarcode: boolean,
+    ): ChannelPackage => {
+      const base = pkg(packageId, status);
+      const line = (
+        n: number,
+        code: string,
+        name: string,
+        quantity: number,
+      ) => ({
+        ...base.lines[0],
+        externalLineId: `L-${packageId}-${n}`,
+        barcode: `none-${run}-${n}`,
+        productBarcode: withBarcode ? code : null,
+        sku: n === 1 ? `K-${run}` : 'merchantSku',
+        name,
+        quantity,
+      });
+      return {
+        ...base,
+        lines: [
+          line(1, `K-${run}`, 'Kalem', 2),
+          line(2, `P-${run}`, 'Mavi Pantolon', 1),
+          line(3, `T-${run}`, 'Kırmızı Tişört', 1),
+        ],
+      };
+    };
+    const scan = (orderId: string, code: string) =>
+      http()
+        .post('/api/v1/pickpack/scan')
+        .set(bearer(token))
+        .send({ orderId, barcode: code });
+
+    expect(await apply(mixed('pack1', 'created', false))).toMatch(/^created/);
+    const [{ id }] = await byNo('pack1');
+    // Old state: both placeholder lines are one target; the real barcode is refused.
+    await scan(id, `K-${run}`).expect(200);
+    await scan(id, `P-${run}`).expect(400);
+
+    expect(await apply(mixed('pack1', 'created', true))).toBe('unchanged');
+    const lines = (await detail(id)).items as {
+      name: string;
+      barcode: string | null;
+    }[];
+    expect(lines.map((l) => l.barcode).sort()).toEqual(
+      [`K-${run}`, `P-${run}`, `T-${run}`].sort(),
+    );
+
+    // The earlier scan is kept; two parallel scans on the rebuilt session are both counted.
+    const parallel = await Promise.all([
+      scan(id, `P-${run}`),
+      scan(id, `K-${run}`),
+    ]);
+    expect(parallel.map((r) => r.status)).toEqual([200, 200]);
+    await scan(id, `K-${run}`).expect(409);
+    const last = await scan(id, `T-${run}`).expect(200);
+    expect(last.body.data.completed).toBe(true);
+    const pool = ownerPool();
+    try {
+      const { rows } = await pool.query(
+        'SELECT pack_status FROM orders WHERE id = $1',
+        [id],
+      );
+      expect(rows[0].pack_status).toBe('PACKED');
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('fills the barcode even when the channel status is refused', async () => {
+    const withCode = (status: OrderStatus): ChannelPackage => {
+      const base = pkg('ref1', status, `none-${run}-ref`);
+      return {
+        ...base,
+        lines: [{ ...base.lines[0], productBarcode: `R-${run}` }],
+      };
+    };
+    expect(await apply(pkg('ref1', 'picking', `none-${run}-ref`))).toMatch(
+      /^created/,
+    );
+    const [{ id }] = await byNo('ref1');
+    expect(await apply(withCode('created'))).toBe('status_refused');
+    const after = await detail(id);
+    expect(after.status).toBe('picking');
+    expect(after.items[0].barcode).toBe(`R-${run}`);
+  });
+
+  it('links an unmatched line of a closed order only: preview, auto-link, stock untouched', async () => {
+    const base = pkg('link1', 'delivered', `none-${run}-link`);
+    // A shippable order stays unlinked: shipping it would deduct stock a second time.
+    const open = pkg('link2', 'created', `none-${run}-open`);
+    await apply({
+      ...open,
+      lines: [{ ...open.lines[0], productBarcode: barcode() }],
+    });
+    await apply({
+      ...base,
+      lines: [
+        {
+          ...base.lines[0],
+          sku: 'merchantSku',
+          productBarcode: barcode(),
+          quantity: 1,
+        },
+      ],
+    });
+    const [{ id }] = await byNo('link1');
+    const itemId = (await detail(id)).items[0].id as string;
+    const auto = (dry_run: boolean) =>
+      http()
+        .post('/api/v1/orders/items/auto-link')
+        .set(bearer(token))
+        .send({ company_id: companyId, dry_run })
+        .expect(200);
+    const link = (variant: string) =>
+      http()
+        .post(`/api/v1/orders/${id}/items/${itemId}/link`)
+        .set(bearer(token))
+        .send({ variantId: variant });
+
+    const preview = (await auto(true)).body.data;
+    expect(preview.matched).toBeGreaterThanOrEqual(1);
+    expect(preview.linked).toBe(0);
+    expect((await detail(id)).items[0].variantId).toBeNull();
+    await link(randomUUID()).expect(404);
+
+    const before = await level();
+    expect((await auto(false)).body.data.linked).toBe(preview.matched);
+    expect((await detail(id)).items[0].variantId).toBe(variantId);
+    await link(variantId).expect(409);
+    expect(await level()).toEqual(before);
+
+    const [{ id: openId }] = await byNo('link2');
+    const openItem = (await detail(openId)).items[0];
+    expect(openItem.variantId).toBeNull();
+    const refused = await http()
+      .post(`/api/v1/orders/${openId}/items/${openItem.id}/link`)
+      .set(bearer(token))
+      .send({ variantId })
+      .expect(409);
+    expect(refused.body.error.code).toBe('ORDER_NOT_LINKABLE');
+  });
+
   it('starting a pull validates days', async () => {
     await http()
       .post(
