@@ -312,7 +312,7 @@ export function GlobalSearch() {
   };
 
   return (
-    <div ref={containerRef} className="relative min-w-0 md:w-full md:max-w-sm md:flex-1">
+    <div ref={containerRef} className="relative shrink-0 md:w-full md:min-w-0 md:shrink md:max-w-sm md:flex-1">
       {!mobileOpen && (
         <Button
           type="button"
@@ -369,7 +369,7 @@ export function GlobalSearch() {
               id={listboxId}
               role="listbox"
               aria-label="Arama sonuçları"
-              className="absolute right-0 left-0 z-50 mt-1 max-h-[min(28rem,70vh)] overflow-y-auto rounded-xl border border-[var(--border-default)] bg-white shadow-lg"
+              className="absolute right-0 left-0 z-50 mt-1 max-h-[min(28rem,70vh)] md:right-auto md:w-[34rem] md:max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--border-default)] bg-white shadow-lg"
             >
               {renderGroup('orders', 'Siparişler', ShoppingBag, orderOptions)}
               {renderGroup('products', 'Ürünler', Package, productOptions)}
