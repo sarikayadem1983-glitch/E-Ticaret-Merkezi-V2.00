@@ -36,7 +36,7 @@ export function TenantSelector() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="h-11 max-w-[14rem] min-w-0 justify-between gap-2 bg-white"
+          className="h-11 max-w-[14rem] min-w-0 shrink justify-between gap-2 bg-white"
           aria-label="Mağaza seç"
           disabled={switchTenant.isPending}
         >
