@@ -9,20 +9,10 @@ import {
   ChevronsRight,
   ExternalLink,
   FileText,
-  LayoutDashboard,
   LifeBuoy,
-  MessageSquareText,
-  Package,
-  Plug,
-  Scale,
   Search,
-  Settings2,
-  Sparkles,
-  TrendingUp,
-  Upload,
   UserRound,
   Users,
-  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProductScope } from "@/components/product-scope-provider";
+import { NavIcon } from "@/components/shell/nav-icon";
 import { useNewOrderCount } from "@/hooks/orders";
 import { usePlan, useSession } from "@/hooks/queries";
 import { AI_PANEL_LABEL, aiPanelUrl } from "@/lib/ai-panel";
@@ -45,6 +36,7 @@ import {
   type NavBadge,
   type NavTopItem,
 } from "@/lib/nav-groups";
+import { isNavIcon } from "@/lib/nav-icons";
 import { BRANDS, menuScope } from "@/lib/product-scope";
 import { cn } from "@/lib/utils";
 import {
@@ -53,23 +45,14 @@ import {
 } from "@/services/channel-questions";
 import { useUi } from "@/stores/ui";
 
+/** Yalnız FaturaKes menüsü; V2.0 menüsü NavIcon setini kullanır. */
 const ICONS: Record<string, LucideIcon> = {
   BadgeCheck,
   Building2,
   FileText,
-  LayoutDashboard,
   LifeBuoy,
-  MessageSquareText,
-  Package,
-  Plug,
-  Scale,
-  Settings2,
-  Sparkles,
-  TrendingUp,
-  Upload,
   UserRound,
   Users,
-  Warehouse,
 };
 
 /** FaturaKes menüsü düz kalır (bölüm ve arama yok). */
@@ -183,7 +166,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-[var(--border-default)] px-4">
         <span
           aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#fb923c] to-[#ea580c] text-sm font-bold text-white"
+          className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#c2410c] text-sm font-bold text-white"
         >
           {BRANDS[hostScope].mark}
         </span>
@@ -253,7 +236,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                     active ? ACTIVE : IDLE,
                   )}
                 >
-                  <Icon className="size-[18px] shrink-0" aria-hidden />
+                  {isNavIcon(item.icon) ? (
+                    <NavIcon name={item.icon} />
+                  ) : (
+                    <Icon className="size-[19px] shrink-0" aria-hidden />
+                  )}
                   {!collapsed && <span className="min-w-0">{item.label}</span>}
                 </Link>
               </li>
@@ -261,7 +248,6 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           })}
         </ul>
         {sections.map((section, index) => {
-          const Icon = ICONS[section.icon] ?? FileText;
           const newArea = section.area !== sections[index - 1]?.area;
           const expanded = !collapsed && (searching || openKey === section.key);
           const current = section.key === activeSection;
@@ -305,7 +291,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                       : IDLE,
                 )}
               >
-                <Icon className="size-[18px] shrink-0" aria-hidden />
+                {isNavIcon(section.key) && <NavIcon name={section.key} />}
                 {!collapsed && (
                   <>
                     <span className="min-w-0">{section.label}</span>

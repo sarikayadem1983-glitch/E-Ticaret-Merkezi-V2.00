@@ -50,7 +50,7 @@ export function AlertBell({ unread }: { unread: string | null }) {
         aria-label="Bildirimler"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="relative grid size-9 place-items-center rounded-lg border border-[var(--border-default)] bg-white text-[var(--text-body)] hover:bg-[var(--bg-canvas)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
+        className="relative grid size-11 place-items-center rounded-lg border border-[var(--border-default)] bg-white text-[var(--text-body)] hover:bg-[var(--bg-canvas)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
       >
         <Bell className="size-4" aria-hidden />
         {unread && (
@@ -60,15 +60,15 @@ export function AlertBell({ unread }: { unread: string | null }) {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 space-y-2 rounded-xl border border-[var(--border-default)] bg-white p-3 shadow-lg">
-          <div className="flex items-center justify-between border-b border-[var(--border-table)] pb-2">
-            <span className="text-xs font-bold text-slate-900">
+        <div className="absolute right-0 z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[var(--border-default)] bg-white shadow-lg">
+          <div className="flex items-center justify-between border-b border-[var(--border-table)] bg-[var(--bg-canvas)] pl-3">
+            <span className="text-sm font-semibold text-[var(--text-primary)]">
               Kritik Operasyon Alarmları
             </span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-xs text-slate-400 hover:text-slate-700"
+              className="min-h-11 px-3 text-sm font-medium text-[var(--text-body)] hover:text-[#c2410c]"
             >
               Kapat
             </button>
@@ -76,9 +76,9 @@ export function AlertBell({ unread }: { unread: string | null }) {
           <Link
             href="/dashboard"
             onClick={() => setOpen(false)}
-            className="block rounded-lg bg-[var(--danger-red-soft)] p-2 text-xs hover:opacity-90"
+            className="block border-b border-[var(--border-table)] px-3 py-2.5 text-sm hover:bg-[var(--accent-orange-soft)]"
           >
-            <div className="font-bold text-[var(--danger-red)]">
+            <div className="font-semibold text-[#b91c1c]">
               SLA &amp; Zarar Uyarıları
             </div>
             <div className="text-slate-600">
@@ -89,9 +89,9 @@ export function AlertBell({ unread }: { unread: string | null }) {
             <Link
               href="/qa-reviews"
               onClick={() => setOpen(false)}
-              className="block rounded-lg bg-[var(--warn-amber-soft)] p-2 text-xs hover:opacity-90"
+              className="block border-b border-[var(--border-table)] px-3 py-2.5 text-sm hover:bg-[var(--accent-orange-soft)]"
             >
-              <div className="font-bold text-[var(--warn-amber-text)]">
+              <div className="font-semibold text-[#9a3412]">
                 {pending} Bekleyen Müşteri Sorusu
               </div>
               <div className="text-slate-600">
@@ -102,7 +102,7 @@ export function AlertBell({ unread }: { unread: string | null }) {
           <Link
             href="/notifications"
             onClick={() => setOpen(false)}
-            className="block pt-1 text-center text-xs font-semibold text-[var(--accent-orange-hover)]"
+            className="flex min-h-11 items-center justify-center text-sm font-semibold text-[#c2410c] hover:bg-[var(--accent-orange-soft)]"
           >
             Tüm bildirimler
           </Link>

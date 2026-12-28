@@ -2,6 +2,8 @@
 
 Durum (2026-12-20): Tasarım sistemi, 16 portallı menü ve yeni sayfalar merge edildi (PR #339, #340). Yeni sayfalar örnek veri kullanır. Veri `frontend/src/services/*` altında; sayfalar bu dosyalardaki fonksiyonları çağırır. Gerçek API bağlarken yalnızca bu dosyalar değişir.
 
+Anasayfa (2026-12-28, kullanıcı kararı): Komuta Merkezi tasarımı `komuta-merkezi-tasarim.html` dosyasındadır. Yeni uç yoktur; `useCommandCenter` mevcut uçları okur. Yetki yoksa kart görünmez, yüklenemeyen sayı "—" olur.
+
 Menü ve yazı tipi (2026-12-27, kullanıcı kararı): 16 portallı menünün yerini iş türüne göre 9 bölüm aldı. Üstte Komuta Merkezi ve "Bugün ne yapmalıyım?" sabittir; aynı anda tek bölüm açılır. Raporlar ait oldukları bölümdedir. Bildirimler ve Profil üst bardadır; `/ui-kit` menüde yoktur, adresi çalışır. Liste ve yetkiler: `frontend/src/lib/nav-groups.ts`. Panelin tek yazı tipi IBM Plex Sans'tır (0/O ve 1/l/I ayrılır, rakamlar eşit genişliktedir); kod parçalarında JetBrains Mono kalır.
 
 AI Mağaza Yönetim Paneli (2026-12-27, kullanıcı kararı): yan menünün altında, profilin üstünde ayrı portal bağlantısıdır. Yeni sekmede ayrı uygulamayı açar (yerelde `http://localhost:3001/`). İki uygulamanın oturumu, verisi ve kodu ayrıdır; tek oturum açma yoktur. Adres `NEXT_PUBLIC_AI_PANEL_URL` ile verilir, boşsa bağlantı görünmez. FaturaKes menüsünde yoktur.

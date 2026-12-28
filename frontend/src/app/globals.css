@@ -100,16 +100,16 @@
   --popover: #ffffff;
   --popover-foreground: #0f172a;
   --primary: #f97316;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #0f172a;
   --accent: #fff7ed;
-  --accent-foreground: #ea580c;
+  --accent-foreground: #c2410c;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
   --muted-foreground: #64748b;
   --destructive: #dc2626;
   --border: #e2e8f0;
-  --input: #e2e8f0;
+  --input: #cbd5e1;
   --ring: #f97316;
   --chart-1: #f97316;
   --chart-2: #10b981;
@@ -144,7 +144,6 @@
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
   .ops-table {
     width: 100%;
@@ -154,8 +153,6 @@
   .ops-table th {
     font-size: 0.8334rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
     color: #64748b;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
@@ -193,6 +190,33 @@
   }
   .font-display {
     font-family: var(--font-plex), sans-serif;
+  }
+}
+
+/* Komuta Merkezi dalgaları ve taşıma bandı: yalnız transform canlanır. */
+@keyframes kay {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bant {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.motion-wave-back { animation: kay 60s linear infinite; }
+.motion-wave-slow { animation: kay 46s linear infinite; }
+.motion-wave { animation: kay 30s linear infinite; }
+.motion-wave-fast { animation: kay 20s linear infinite; }
+.motion-belt { animation: bant 40s linear infinite; }
+.motion-paused :is(.motion-wave-back, .motion-wave-slow, .motion-wave, .motion-wave-fast, .motion-belt) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-wave-back,
+  .motion-wave-slow,
+  .motion-wave,
+  .motion-wave-fast,
+  .motion-belt {
+    animation: none;
   }
 }
 

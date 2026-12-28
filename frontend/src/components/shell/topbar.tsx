@@ -51,7 +51,7 @@ function GlobalSearch() {
         onChange={(e) => setText(e.target.value)}
         aria-label="Genel arama"
         placeholder="Sipariş, ürün veya SKU ara…"
-        className="h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] pr-14 pl-9 text-sm text-[var(--text-body)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-orange)] focus:bg-white focus:ring-2 focus:ring-[var(--accent-orange-soft)] focus:outline-none"
+        className="h-11 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] pr-14 pl-9 text-sm text-[var(--text-body)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-orange)] focus:bg-white focus:ring-2 focus:ring-[var(--accent-orange-soft)] focus:outline-none"
       />
       <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-[var(--border-default)] bg-white px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
         Ctrl K
@@ -97,7 +97,7 @@ export function Topbar() {
             <AlertBell unread={badge} />
             <Link
               href="/ai-upload"
-              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-orange)] px-3.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-[var(--accent-orange-hover)] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:ring-offset-2 focus-visible:outline-none sm:inline-flex"
+              className="hidden h-11 items-center gap-1.5 rounded-lg bg-[var(--accent-orange)] px-4 text-sm font-bold whitespace-nowrap text-[#0f172a] hover:bg-[#fb923c] focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:ring-offset-2 focus-visible:outline-none sm:inline-flex"
             >
               <Plus className="size-4" aria-hidden />
               AI Ürün Yükle
