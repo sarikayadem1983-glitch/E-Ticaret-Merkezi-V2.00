@@ -186,9 +186,10 @@ describe('STL-02 Settlement reconciliation engine API (e2e)', () => {
       unsettledCount: 1,
       unmatchedSettlementCount: 1,
       totalOrderGross: '600.00',
-      totalExpectedNet: '500.00',
+      totalExpectedNet: '400.00',
+      totalAwaitingGross: '100.00',
       totalPaidNet: '394.75',
-      totalDiscrepancy: '-105.25',
+      totalDiscrepancy: '-5.25',
       totalUnmatchedNet: '-12.50',
     });
 

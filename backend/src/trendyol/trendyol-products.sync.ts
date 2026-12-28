@@ -58,17 +58,24 @@ export function parseImportPayload(raw: unknown): ImportPayload {
 export interface NewProduct {
   name: string;
   vatRate: string | null;
+  status: 'draft' | 'active';
   variants: { sku: string; barcode: string }[];
   /** Image URLs of the group (first item with images wins; deduplicated, capped). */
   images: string[];
 }
 
+/** True when Trendyol reports the product as approved, not archived, and on sale. */
+export function isTrendyolProductActive(p: TrendyolProduct): boolean {
+  return p.approved === true && p.archived !== true && p.onSale !== false;
+}
+
 /**
- * Groups unmatched Trendyol items into draft products: one product per
+ * Groups unmatched Trendyol items into local products: one product per
  * productMainId (else per barcode). SKU = stock code, or the barcode when
- * there is none. Items whose SKU or barcode is already taken locally (also by
- * deleted variants), or repeats inside the batch, are left out; a group that
- * loses all items is dropped. Returns the products and how many items were left out.
+ * there is none. Status is 'active' when any variant in the group is approved,
+ * not archived, and on sale on Trendyol; otherwise 'draft'. Items whose SKU or
+ * barcode is already taken locally (also by deleted variants), or repeats inside
+ * the batch, are left out; a group that loses all items is dropped.
  */
 export function planNewProducts(
   items: readonly TrendyolProduct[],
@@ -93,16 +100,20 @@ export function planNewProducts(
     seenSku.add(key);
     seenBarcode.add(it.barcode);
     const groupKey = it.productMainId ?? `barcode:${it.barcode}`;
+    const itemActive = isTrendyolProductActive(it);
     let g = groups.get(groupKey);
     if (!g) {
       const vat = it.vatRate === null ? null : String(it.vatRate);
       g = {
         name: (it.title ?? sku).slice(0, 250),
         vatRate: vat !== null && VAT_RATES.has(vat) ? vat : null,
+        status: itemActive ? 'active' : 'draft',
         variants: [],
         images: [],
       };
       groups.set(groupKey, g);
+    } else if (itemActive) {
+      g.status = 'active';
     }
     g.variants.push({ sku, barcode: it.barcode });
     for (const url of it.images) {
@@ -234,7 +245,7 @@ export class TrendyolProductsSync implements OnModuleInit {
           source,
         );
         totalPages = res.totalPages;
-        const unmatched = await this.processPage(res.items, ctx);
+        const unmatched = await this.processPage(res.items, ctx, createFor);
         if (createFor !== undefined && unmatched.length > 0) {
           remaining -= await this.createMissing(
             unmatched,
@@ -323,10 +334,11 @@ export class TrendyolProductsSync implements OnModuleInit {
     }
   }
 
-  /** Links matches; returns the items still without a local variant. */
+  /** Links matches and promotes linked draft products that are active on Trendyol; returns unmatched items. */
   private async processPage(
     items: readonly TrendyolProduct[],
     ctx: SyncContext,
+    actorUserId?: string,
   ): Promise<{ item: TrendyolProduct; refId: string }[]> {
     const unmatched: { item: TrendyolProduct; refId: string }[] = [];
     if (items.length === 0) return unmatched;
@@ -336,6 +348,7 @@ export class TrendyolProductsSync implements OnModuleInit {
       [...new Set(items.flatMap((i) => (i.stockCode ? [i.stockCode] : [])))],
     );
     const matches = pickMatches(items, variants);
+    const activeLinkedVariantIds: string[] = [];
     for (const item of items) {
       const claim = await ctx.claim({
         entityType: 'variant',
@@ -343,13 +356,23 @@ export class TrendyolProductsSync implements OnModuleInit {
         externalUpdatedAt: item.lastUpdateDate,
         payloadHash: productHash(item),
       });
-      const localId = matches.get(item.barcode);
+      const localId = claim.localId ?? matches.get(item.barcode) ?? null;
       if (claim.localId === null && localId) {
         await ctx.linkLocal(claim.refId, localId);
       } else if (claim.localId === null) {
         ctx.stats.skipped += 1;
         unmatched.push({ item, refId: claim.refId });
       }
+      if (localId && isTrendyolProductActive(item)) {
+        activeLinkedVariantIds.push(localId);
+      }
+    }
+    if (activeLinkedVariantIds.length > 0) {
+      await this.products.activateDraftsFromChannel(
+        ctx.companyId,
+        activeLinkedVariantIds,
+        actorUserId ?? null,
+      );
     }
     return unmatched;
   }

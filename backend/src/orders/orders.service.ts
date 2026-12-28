@@ -31,8 +31,10 @@ import {
 } from '../channels/trendyol-carriers.js';
 import { canTransition, type OrderStatus } from './order-status.js';
 import type {
+  AutoLinkOrderItemsDto,
   ChangeStatusDto,
   CreateOrderDto,
+  LinkOrderItemDto,
   ListOrdersQuery,
 } from './orders.dto.js';
 import {
@@ -64,6 +66,24 @@ const LATE_LINKABLE: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
   'cancelled',
   'unsupplied',
 ]);
+/** Auto-link: lines read per batch, batches per call and links per call. */
+const AUTO_LINK_BATCH = 1000;
+const AUTO_LINK_MAX_BATCHES = 20;
+const AUTO_LINK_MAX_LINKS = 1000;
+
+const effectiveSlaDeadline = (
+  slaDeadline: Date | null,
+  orderedAt: Date | null | undefined,
+): Date | null => slaDeadline ?? (orderedAt ? shipByDeadline(orderedAt) : null);
+
+const normalizeLinkCode = (value: string | null | undefined): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+
+const isPlaceholderSku = (sku: string): boolean =>
+  sku.toLowerCase() === 'merchantsku';
 
 const notFound = () =>
   new NotFoundException({ code: 'NOT_FOUND', message: 'Sipariş bulunamadı' });
@@ -1242,26 +1262,25 @@ export class OrdersService {
       ...(await this.scopedCompanyFilter(user, companyId)),
       status: { in: OrdersService.UNSHIPPED },
     };
-    const [rows, noDeadline] = await Promise.all([
-      this.prisma.order.findMany({
-        where: { ...baseWhere, slaDeadline: { not: null } },
-        select: { slaDeadline: true, status: true },
-        take: 10_000,
-      }),
-      this.prisma.order.count({
-        where: { ...baseWhere, slaDeadline: null },
-      }),
-    ]);
+    const rows = await this.prisma.order.findMany({
+      where: baseWhere,
+      select: { slaDeadline: true, orderedAt: true, status: true },
+      orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+      take: 10_000,
+    });
+    let noDeadline = 0;
+    const withEffective = rows.map((r) => {
+      const deadline = effectiveSlaDeadline(r.slaDeadline, r.orderedAt);
+      if (deadline === null) noDeadline += 1;
+      return {
+        slaDeadline: deadline,
+        shipped: false,
+        cancelled: false,
+      };
+    });
     return {
       data: {
-        ...slaRadar(
-          rows.map((r) => ({
-            slaDeadline: r.slaDeadline,
-            shipped: false,
-            cancelled: false,
-          })),
-          new Date(),
-        ),
+        ...slaRadar(withEffective, new Date()),
         noDeadline,
       },
     };
@@ -1274,46 +1293,71 @@ export class OrdersService {
   ) {
     const now = new Date();
     const slaCutoff = new Date(now.getTime() + 3_600_000);
-    const rows = await this.prisma.order.findMany({
-      where: {
-        ...(await this.scopedCompanyFilter(user, q.company_id)),
-        OR: [
-          { exceptionType: { not: null } },
-          {
-            status: { in: OrdersService.UNSHIPPED },
-            slaDeadline: { lt: slaCutoff },
+    // shipByDeadline(orderedAt) is always >= orderedAt + 24h (Sunday only pushes it later),
+    // so NULL-deadline unshipped orders can breach slaCutoff only if ordered before slaCutoff - 24h.
+    const nullSlaOrderedBefore = new Date(slaCutoff.getTime() - 86_400_000);
+    const companyFilter = await this.scopedCompanyFilter(user, q.company_id);
+    const select = {
+      id: true,
+      companyId: true,
+      channel: true,
+      externalOrderNo: true,
+      status: true,
+      currency: true,
+      total: true,
+      orderedAt: true,
+      slaDeadline: true,
+      netProfit: true,
+      profitMargin: true,
+      exceptionType: true,
+      exceptionNote: true,
+    } satisfies Prisma.OrderSelect;
+    const [slaCandidates, flaggedCandidates] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          ...companyFilter,
+          status: { in: OrdersService.UNSHIPPED },
+          OR: [
+            { slaDeadline: { lt: slaCutoff } },
+            {
+              slaDeadline: null,
+              orderedAt: { lt: nullSlaOrderedBefore },
+            },
+          ],
+        },
+        select,
+        orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+        take: 500,
+      }),
+      this.prisma.order.findMany({
+        where: {
+          ...companyFilter,
+          exceptionType: { not: null },
+          status: {
+            notIn: ['cancelled', 'unsupplied', 'delivered', 'returned'],
           },
-        ],
-        status: { notIn: ['cancelled', 'unsupplied', 'delivered', 'returned'] },
-      },
-      select: {
-        id: true,
-        companyId: true,
-        channel: true,
-        externalOrderNo: true,
-        status: true,
-        currency: true,
-        total: true,
-        orderedAt: true,
-        slaDeadline: true,
-        netProfit: true,
-        profitMargin: true,
-        exceptionType: true,
-        exceptionNote: true,
-      },
-      orderBy: [
-        { slaDeadline: { sort: 'asc', nulls: 'last' } },
-        { orderedAt: 'desc' },
-      ],
-      take: 500,
-    });
+        },
+        select,
+        orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+        take: 500,
+      }),
+    ]);
+    const byId = new Map(slaCandidates.map((r) => [r.id, r]));
+    for (const r of flaggedCandidates) {
+      if (!byId.has(r.id)) byId.set(r.id, r);
+    }
+    const rows = [...byId.values()];
     const sorted = sortExceptions(
       rows.flatMap((r) => {
         const netProfit = r.netProfit?.toFixed(2) ?? null;
+        const effectiveDeadline = effectiveSlaDeadline(
+          r.slaDeadline,
+          r.orderedAt,
+        );
         const resolved = this.resolveException(
           {
             status: r.status,
-            slaDeadline: r.slaDeadline,
+            slaDeadline: effectiveDeadline,
             netProfit,
             exceptionType: r.exceptionType,
             exceptionNote: r.exceptionNote,
@@ -1324,6 +1368,7 @@ export class OrdersService {
         return [
           {
             ...r,
+            slaDeadline: effectiveDeadline,
             exceptionType: resolved.type,
             exceptionNote: resolved.note,
             netProfit,
@@ -1391,20 +1436,34 @@ export class OrdersService {
     user: AuthUser,
     q: { company_id?: string; limit: number },
   ) {
-    return this.prisma.order.findMany({
+    const limit = Math.min(Math.max(q.limit, 1), 100);
+    const rows = await this.prisma.order.findMany({
       where: {
         ...(await this.scopedCompanyFilter(user, q.company_id)),
         status: { in: OrdersService.UNSHIPPED },
         packStatus: { not: 'PACKED' },
       },
-      select: OrdersService.PACK_SELECT,
-      orderBy: [
-        { slaDeadline: { sort: 'asc', nulls: 'last' } },
-        { orderedAt: 'asc' },
-        { id: 'asc' },
-      ],
-      take: Math.min(Math.max(q.limit, 1), 100),
+      select: { ...OrdersService.PACK_SELECT, orderedAt: true },
+      orderBy: [{ orderedAt: 'asc' }, { id: 'asc' }],
+      take: 500,
     });
+    return rows
+      .map(({ orderedAt, ...r }) => ({
+        ...r,
+        orderedAt,
+        slaDeadline: effectiveSlaDeadline(r.slaDeadline, orderedAt),
+      }))
+      .sort((a, b) => {
+        const da = a.slaDeadline?.getTime() ?? Infinity;
+        const db = b.slaDeadline?.getTime() ?? Infinity;
+        if (da !== db) return da - db;
+        const oa = a.orderedAt?.getTime() ?? Infinity;
+        const ob = b.orderedAt?.getTime() ?? Infinity;
+        if (oa !== ob) return oa - ob;
+        return a.id.localeCompare(b.id);
+      })
+      .slice(0, limit)
+      .map(({ orderedAt: _orderedAt, ...r }) => r);
   }
 
   /** PH2: one packable order for a member who may write orders of its company. */
@@ -1909,6 +1968,265 @@ export class OrdersService {
   }
 
   /**
+   * Shared race-safe link implementation for both manual link and auto-link.
+   * Validates linkable status and company variant, conditionally updates the
+   * item only while variantId is NULL, resets stored profit so the existing
+   * recalculation mechanism picks the order up, and records an audit entry.
+   * Never reserves stock.
+   */
+  private async linkOrderItemTx(
+    tx: PrismaTx,
+    order: {
+      id: string;
+      companyId: string;
+      status: string;
+      netProfit: Prisma.Decimal | null;
+      exceptionType: string | null;
+    },
+    itemId: string,
+    variantId: string,
+  ): Promise<void> {
+    // An order that can still ship would deduct local stock for the linked line (the channel's
+    // stock read already counts that sale) or be refused when stock is short.
+    if (!LATE_LINKABLE.has(order.status as OrderStatus)) {
+      throw new ConflictException({
+        code: 'ORDER_NOT_LINKABLE',
+        message:
+          'Yalnız teslim edilmiş, iade veya iptal siparişin kalemi ürüne bağlanabilir',
+      });
+    }
+    const item = await tx.orderItem.findFirst({
+      where: { id: itemId, orderId: order.id },
+      select: { id: true, variantId: true },
+    });
+    if (!item) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Sipariş kalemi bulunamadı',
+      });
+    }
+    if (item.variantId !== null) {
+      throw new ConflictException({
+        code: 'ORDER_ITEM_ALREADY_LINKED',
+        message: 'Bu sipariş kalemi zaten bir varyanta bağlı',
+      });
+    }
+    const [variant] = await this.products.variantsForOrder(
+      order.companyId,
+      [variantId],
+      tx,
+    );
+    if (!variant) {
+      throw new NotFoundException({
+        code: 'VARIANT_NOT_FOUND',
+        message: 'Varyant bulunamadı veya bu firmaya ait değil',
+      });
+    }
+    const { count: orderLocked } = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
+      data: {
+        netProfit: null,
+        profitMargin: null,
+        ...(order.exceptionType === 'LOSS_ORDER'
+          ? { exceptionType: null, exceptionNote: null }
+          : {}),
+      },
+    });
+    if (orderLocked !== 1) {
+      throw new ConflictException({
+        code: 'CONCURRENT_UPDATE',
+        message: 'Sipariş başka bir işlemle değişti; yeniden deneyin',
+      });
+    }
+    const { count } = await tx.orderItem.updateMany({
+      where: { id: item.id, orderId: order.id, variantId: null },
+      data: { variantId: variant.id },
+    });
+    if (count !== 1) {
+      throw new ConflictException({
+        code: 'ORDER_ITEM_ALREADY_LINKED',
+        message: 'Bu sipariş kalemi zaten bir varyanta bağlı',
+      });
+    }
+    await this.audit.record(
+      {
+        action: 'UPDATE',
+        module: MODULE,
+        entityType: ENTITY,
+        entityId: order.id,
+        before: {
+          itemId: item.id,
+          variantId: null,
+          ...(order.netProfit !== null
+            ? { netProfit: money(order.netProfit) }
+            : {}),
+        },
+        after: {
+          itemId: item.id,
+          variantId: variant.id,
+          ...(order.netProfit !== null ? { netProfit: null } : {}),
+        },
+      },
+      tx,
+    );
+  }
+
+  /** Links one unlinked order item to an active variant of the same company (never reserves stock). */
+  async linkItem(
+    user: AuthUser,
+    orderId: string,
+    itemId: string,
+    dto: LinkOrderItemDto,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId },
+        select: {
+          id: true,
+          companyId: true,
+          status: true,
+          netProfit: true,
+          exceptionType: true,
+        },
+      });
+      if (!order) throw notFound();
+      await this.assertPermission(user, order.companyId, WRITE);
+      await this.linkOrderItemTx(tx, order, itemId, dto.variantId);
+    });
+    return this.get(user, orderId);
+  }
+
+  /**
+   * Links up to 1000 unlinked items of closed orders of a company to active variants of
+   * the same company by exact barcode or unique SKU (skipping ambiguous matches
+   * and the "merchantSku" placeholder). Uses `linkOrderItemTx` when not dry_run.
+   */
+  async autoLinkItems(user: AuthUser, dto: AutoLinkOrderItemsDto) {
+    await this.assertPermission(user, dto.company_id, WRITE);
+    if (
+      !(await this.companies.namesByIds([dto.company_id])).has(dto.company_id)
+    ) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Firma bulunamadı',
+      });
+    }
+    const dryRun = dto.dry_run ?? true;
+    let matched = 0;
+    let linked = 0;
+    let ambiguous = 0;
+    let unmatched = 0;
+    let truncated = false;
+    let lastId: string | null = null;
+
+    // Reads on past lines that match nothing, so old unmatched lines never hide newer ones.
+    scan: for (let batch = 0; ; batch += 1) {
+      if (batch === AUTO_LINK_MAX_BATCHES) {
+        truncated = true;
+        break;
+      }
+      const items: {
+        id: string;
+        orderId: string;
+        sku: string;
+        barcode: string | null;
+      }[] = await this.prisma.orderItem.findMany({
+        where: {
+          companyId: dto.company_id,
+          variantId: null,
+          order: { status: { in: [...LATE_LINKABLE] } },
+          ...(lastId === null ? {} : { id: { gt: lastId } }),
+        },
+        select: { id: true, orderId: true, sku: true, barcode: true },
+        orderBy: { id: 'asc' },
+        take: AUTO_LINK_BATCH,
+      });
+      if (items.length === 0) break;
+      lastId = items[items.length - 1].id;
+      const barcodes = new Set<string>();
+      const skus = new Set<string>();
+      for (const item of items) {
+        const bc = normalizeLinkCode(item.barcode);
+        if (bc && !isPlaceholderSku(bc)) barcodes.add(bc);
+        const sku = normalizeLinkCode(item.sku);
+        if (sku && !isPlaceholderSku(sku)) skus.add(sku);
+      }
+      const variants = await this.products.matchVariantsForChannel(
+        dto.company_id,
+        [...barcodes],
+        [...skus],
+      );
+      const byBarcode = new Map<string, Set<string>>();
+      const bySku = new Map<string, Set<string>>();
+      for (const v of variants) {
+        if (v.barcode) {
+          const set = byBarcode.get(v.barcode) ?? new Set<string>();
+          set.add(v.id);
+          byBarcode.set(v.barcode, set);
+        }
+        const key = v.sku.toLowerCase();
+        const set = bySku.get(key) ?? new Set<string>();
+        set.add(v.id);
+        bySku.set(key, set);
+      }
+      for (const item of items) {
+        const candidates = new Set<string>();
+        const bc = normalizeLinkCode(item.barcode);
+        if (bc && !isPlaceholderSku(bc)) {
+          for (const id of byBarcode.get(bc) ?? []) candidates.add(id);
+        }
+        const sku = normalizeLinkCode(item.sku);
+        if (sku && !isPlaceholderSku(sku)) {
+          for (const id of bySku.get(sku.toLowerCase()) ?? [])
+            candidates.add(id);
+        }
+        if (candidates.size === 0) {
+          unmatched += 1;
+          continue;
+        }
+        if (candidates.size > 1) {
+          ambiguous += 1;
+          continue;
+        }
+        if (matched >= AUTO_LINK_MAX_LINKS) {
+          truncated = true;
+          break scan;
+        }
+        matched += 1;
+        if (dryRun) continue;
+        const [variantId] = candidates;
+        try {
+          await this.prisma.$transaction(async (tx) => {
+            const order = await tx.order.findFirst({
+              where: { id: item.orderId, companyId: dto.company_id },
+              select: {
+                id: true,
+                companyId: true,
+                status: true,
+                netProfit: true,
+                exceptionType: true,
+              },
+            });
+            if (!order) throw notFound();
+            await this.linkOrderItemTx(tx, order, item.id, variantId);
+          });
+          linked += 1;
+        } catch (error) {
+          if (
+            error instanceof ConflictException ||
+            error instanceof NotFoundException
+          ) {
+            continue;
+          }
+          throw error;
+        }
+      }
+      if (items.length < AUTO_LINK_BATCH) break;
+    }
+    return { data: { matched, linked, ambiguous, unmatched, truncated } };
+  }
+
+  /**
    * PH2-03: stores the calculated economics and the detected exception of one order. Called by
    * trusted services only (ProfitService); it never changes status, stock or the channel.
    */
@@ -1918,13 +2236,18 @@ export class OrdersService {
   ): Promise<{ exceptionType: ExceptionType | null }> {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId },
-      select: { status: true, slaDeadline: true, exceptionType: true },
+      select: {
+        status: true,
+        slaDeadline: true,
+        orderedAt: true,
+        exceptionType: true,
+      },
     });
     if (!order) return { exceptionType: null };
     const resolved = this.resolveException(
       {
         status: order.status,
-        slaDeadline: order.slaDeadline,
+        slaDeadline: effectiveSlaDeadline(order.slaDeadline, order.orderedAt),
         netProfit: data.netProfit,
         exceptionType: order.exceptionType,
       },

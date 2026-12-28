@@ -823,6 +823,7 @@ export class ProfitService {
         netProfit,
         profitMargin,
         missingCostItems: data.missingCostItems,
+        unlinkedItems: data.unlinkedItems,
         exceptionType: stored.exceptionType,
       },
     };

@@ -538,6 +538,62 @@ describe('Trendyol order import (e2e, INT-TY-03a)', () => {
     expect(after.items[0].barcode).toBe(`R-${run}`);
   });
 
+  it('links an unmatched line of a closed order only: preview, auto-link, stock untouched', async () => {
+    const base = pkg('link1', 'delivered', `none-${run}-link`);
+    // A shippable order stays unlinked: shipping it would deduct stock a second time.
+    const open = pkg('link2', 'created', `none-${run}-open`);
+    await apply({
+      ...open,
+      lines: [{ ...open.lines[0], productBarcode: barcode() }],
+    });
+    await apply({
+      ...base,
+      lines: [
+        {
+          ...base.lines[0],
+          sku: 'merchantSku',
+          productBarcode: barcode(),
+          quantity: 1,
+        },
+      ],
+    });
+    const [{ id }] = await byNo('link1');
+    const itemId = (await detail(id)).items[0].id as string;
+    const auto = (dry_run: boolean) =>
+      http()
+        .post('/api/v1/orders/items/auto-link')
+        .set(bearer(token))
+        .send({ company_id: companyId, dry_run })
+        .expect(200);
+    const link = (variant: string) =>
+      http()
+        .post(`/api/v1/orders/${id}/items/${itemId}/link`)
+        .set(bearer(token))
+        .send({ variantId: variant });
+
+    const preview = (await auto(true)).body.data;
+    expect(preview.matched).toBeGreaterThanOrEqual(1);
+    expect(preview.linked).toBe(0);
+    expect((await detail(id)).items[0].variantId).toBeNull();
+    await link(randomUUID()).expect(404);
+
+    const before = await level();
+    expect((await auto(false)).body.data.linked).toBe(preview.matched);
+    expect((await detail(id)).items[0].variantId).toBe(variantId);
+    await link(variantId).expect(409);
+    expect(await level()).toEqual(before);
+
+    const [{ id: openId }] = await byNo('link2');
+    const openItem = (await detail(openId)).items[0];
+    expect(openItem.variantId).toBeNull();
+    const refused = await http()
+      .post(`/api/v1/orders/${openId}/items/${openItem.id}/link`)
+      .set(bearer(token))
+      .send({ variantId })
+      .expect(409);
+    expect(refused.body.error.code).toBe('ORDER_NOT_LINKABLE');
+  });
+
   it('starting a pull validates days', async () => {
     await http()
       .post(

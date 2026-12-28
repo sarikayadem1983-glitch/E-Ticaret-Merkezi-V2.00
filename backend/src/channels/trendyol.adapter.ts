@@ -938,6 +938,10 @@ export interface TrendyolProduct {
   title: string | null;
   productMainId: string | null;
   approved: boolean | null;
+  /** Whether archived on Trendyol (omitted when absent in the response). */
+  archived?: boolean;
+  /** Whether on sale on Trendyol (omitted when absent in the response). */
+  onSale?: boolean;
   lastUpdateDate: Date | null;
   /** KDV percent as given by Trendyol (e.g. 20); null when absent. */
   vatRate: number | null;
@@ -1068,12 +1072,26 @@ export function parseProductPage(
         if (!barcode) continue;
         const stock = obj(v.stock);
         const price = obj(v.price);
+        const archived =
+          typeof v.archived === 'boolean'
+            ? v.archived
+            : typeof raw.archived === 'boolean'
+              ? raw.archived
+              : undefined;
+        const onSale =
+          typeof v.onSale === 'boolean'
+            ? v.onSale
+            : typeof raw.onSale === 'boolean'
+              ? raw.onSale
+              : undefined;
         items.push({
           barcode,
           stockCode: str(v.stockCode, 100),
           title: str(raw.title, 250),
           productMainId: str(raw.productMainId, 100),
           approved: true,
+          ...(archived !== undefined ? { archived } : {}),
+          ...(onSale !== undefined ? { onSale } : {}),
           lastUpdateDate: latest(
             raw.lastModifiedDate,
             v.sellerModifiedDate,
@@ -1090,6 +1108,9 @@ export function parseProductPage(
     }
     const barcode = str(raw.barcode, 50);
     if (!barcode) continue;
+    const archived =
+      typeof raw.archived === 'boolean' ? raw.archived : undefined;
+    const onSale = typeof raw.onSale === 'boolean' ? raw.onSale : undefined;
     items.push({
       barcode,
       stockCode: str(raw.stockCode, 100),
@@ -1099,6 +1120,8 @@ export function parseProductPage(
         typeof raw.approved === 'boolean'
           ? raw.approved
           : source === 'approved',
+      ...(archived !== undefined ? { archived } : {}),
+      ...(onSale !== undefined ? { onSale } : {}),
       lastUpdateDate: latest(
         raw.lastUpdateDate,
         raw.lastPriceChangeDate,

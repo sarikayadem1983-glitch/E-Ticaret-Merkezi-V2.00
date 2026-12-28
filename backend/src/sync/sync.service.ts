@@ -49,6 +49,13 @@ import {
 
 const KIND = /^[a-z0-9][a-z0-9.-]{0,56}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Sync kinds that pull orders from marketplaces. */
+export const ORDER_PULL_KINDS = [
+  'trendyol.orders.pull',
+  'hepsiburada.orders.pull',
+  'n11.orders.pull',
+  'amazon.orders.pull',
+] as const;
 /** BullMQ states in which the owning queue job can still run the row. */
 /** A queued row younger than this is assumed to be on its way into the queue. */
 const RETRY_ENQUEUE_GRACE_MS = 15_000;
@@ -657,6 +664,22 @@ export class SyncService {
         ...(companyId ? { companyId } : {}),
       },
     });
+  }
+
+  /** Latest finishedAt of succeeded order-pull jobs for the given companies (DSH-02). */
+  async lastOrderSyncAt(companyIds?: string[]): Promise<Date | null> {
+    if (companyIds && companyIds.length === 0) return null;
+    const row = await this.prisma.syncJob.findFirst({
+      where: {
+        kind: { in: [...ORDER_PULL_KINDS] },
+        status: 'succeeded',
+        finishedAt: { not: null },
+        ...(companyIds ? { companyId: { in: companyIds } } : {}),
+      },
+      orderBy: { finishedAt: 'desc' },
+      select: { finishedAt: true },
+    });
+    return row?.finishedAt ?? null;
   }
 }
 

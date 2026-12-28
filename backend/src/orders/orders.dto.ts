@@ -214,3 +214,17 @@ export class BulkSendToPackDto {
   @IsUUID('all', { each: true })
   orderIds!: string[];
 }
+
+export class LinkOrderItemDto {
+  @IsUUID()
+  variantId!: string;
+}
+
+export class AutoLinkOrderItemsDto {
+  @IsUUID()
+  company_id!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  dry_run?: boolean;
+}

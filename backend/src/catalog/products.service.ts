@@ -468,8 +468,9 @@ export class ProductsService {
   }
 
   /**
-   * For channel imports (INT-TY-01a): creates a draft product with plain variants
-   * (SKU + barcode, no attributes, no prices) in one company. No user check here:
+   * For channel imports (INT-TY-01a): creates a product with plain variants
+   * (SKU + barcode, no attributes, no prices) in one company. Status defaults
+   * to 'draft' unless the caller specifies 'active'. No user check here:
    * the caller (a sync job started by a user with channels:manage and
    * products:write) is responsible. Audited with `actorUserId`.
    */
@@ -478,6 +479,7 @@ export class ProductsService {
     input: {
       name: string;
       vatRate: string | null;
+      status?: 'draft' | 'active';
       variants: { sku: string; barcode: string }[];
     },
     actorUserId: string | null,
@@ -490,7 +492,12 @@ export class ProductsService {
       await this.assertProductSlot(tx);
       const created = await this.repository.createProduct(
         tx,
-        { companyId, name: input.name, vatRate: input.vatRate },
+        {
+          companyId,
+          name: input.name,
+          vatRate: input.vatRate,
+          status: input.status ?? 'draft',
+        },
         input.variants,
       );
       await this.audit.record(
@@ -525,6 +532,77 @@ export class ProductsService {
         })),
       };
     });
+  }
+
+  /**
+   * For channel product reads: promotes linked local products that are still
+   * 'draft' to 'active' when confirmed active on the channel. Never touches
+   * 'archived' products (user choice) or already-active products. Audited.
+   */
+  async activateDraftsFromChannel(
+    companyId: string,
+    variantIds: string[],
+    actorUserId: string | null,
+  ): Promise<number> {
+    const ids = [...new Set(variantIds)];
+    if (ids.length === 0) return 0;
+    return catalogWrite(this.repository.prisma, async (tx) => {
+      const drafts = await tx.product.findMany({
+        where: {
+          companyId,
+          deletedAt: null,
+          status: 'draft',
+          variants: { some: { id: { in: ids }, deletedAt: null } },
+        },
+        select: { id: true },
+      });
+      if (drafts.length === 0) return 0;
+      let activated = 0;
+      for (const draft of drafts) {
+        const { count } = await tx.product.updateMany({
+          where: {
+            id: draft.id,
+            companyId,
+            deletedAt: null,
+            status: 'draft',
+          },
+          data: { status: 'active' },
+        });
+        if (count === 1) {
+          activated += 1;
+          await this.audit.record(
+            {
+              action: 'UPDATE',
+              module: MODULE,
+              entityType: PRODUCT,
+              entityId: draft.id,
+              before: { status: 'draft' },
+              after: { status: 'active' },
+              actorUserId,
+            },
+            tx,
+          );
+        }
+      }
+      return activated;
+    });
+  }
+
+  /**
+   * For inventory alerts: non-deleted variant ids of non-deleted, non-archived
+   * products in the given companies (all companies when undefined). Bulk read.
+   */
+  async sellableVariantIds(companyIds?: string[]): Promise<string[]> {
+    if (companyIds && companyIds.length === 0) return [];
+    const rows = await this.repository.prisma.productVariant.findMany({
+      where: {
+        ...(companyIds ? { companyId: { in: companyIds } } : {}),
+        deletedAt: null,
+        product: { deletedAt: null, status: { not: 'archived' } },
+      },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
   }
 
   /**

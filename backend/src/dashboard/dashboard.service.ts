@@ -57,6 +57,7 @@ export class DashboardService {
         }[]
       | null = null;
     let pendingShipment: number | null = null;
+    let lastOrderSyncAt: string | null = null;
     if (orders.allowed) {
       const report = await this.reports.sales(user, {
         from: today,
@@ -71,17 +72,27 @@ export class DashboardService {
             ? [companyId]
             : undefined
           : orders.scope.filter((id) => !companyId || id === companyId);
-      pendingShipment = await this.prisma.order.count({
-        where: {
-          ...(ids ? { companyId: { in: ids } } : {}),
-          status: { in: [...PENDING_SHIPMENT] },
-        },
-      });
+      const [pending, syncedAt] = await Promise.all([
+        this.prisma.order.count({
+          where: {
+            ...(ids ? { companyId: { in: ids } } : {}),
+            status: { in: [...PENDING_SHIPMENT] },
+          },
+        }),
+        this.sync.lastOrderSyncAt(ids),
+      ]);
+      pendingShipment = pending;
+      lastOrderSyncAt = syncedAt ? syncedAt.toISOString() : null;
     }
-    const lowStock = stock.allowed
-      ? (await this.inventory.lowStock(user, { company_id: companyId })).data
-          .length
-      : null;
+    let lowStock: number | null = null;
+    let outOfStock: number | null = null;
+    if (stock.allowed) {
+      const stockAlerts = await this.inventory.lowStock(user, {
+        company_id: companyId,
+      });
+      lowStock = stockAlerts.data.length;
+      outOfStock = stockAlerts.meta.outOfStock;
+    }
     const since = new Date(Date.now() - 7 * 86_400_000);
     // Integrations are visible only to members who manage channels (INT-03).
     const integrationErrors = (await this.access.hasTenantPermission(
@@ -97,7 +108,9 @@ export class DashboardService {
         todaySales,
         pendingShipment,
         lowStock,
+        outOfStock,
         integrationErrors,
+        lastOrderSyncAt,
       },
     };
   }

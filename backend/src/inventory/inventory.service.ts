@@ -526,18 +526,28 @@ export class InventoryService {
   /**
    * Variants at or below their threshold (INV-03): available = on_hand - reserved summed
    * over all warehouses of the company; a variant without stock rows counts as 0.
+   * Also reports `meta.outOfStock`: non-deleted variants of non-deleted, non-archived
+   * products in readable companies with total (on_hand - reserved) <= 0 across warehouses.
    */
   async lowStock(user: AuthUser, q: ListByCompanyQuery) {
     const companyIds = await this.readableCompanies(user, q.company_id);
-    const thresholds = await this.prisma.stockThreshold.findMany({
-      where: companyIds ? { companyId: { in: companyIds } } : {},
-      select: { variantId: true, companyId: true, threshold: true },
-    });
-    if (thresholds.length === 0) return { data: [] };
-    const ids = thresholds.map((t) => t.variantId);
+    if (companyIds && companyIds.length === 0) {
+      return { data: [], meta: { outOfStock: 0 } };
+    }
+    const companyFilter = companyIds ? { companyId: { in: companyIds } } : {};
+    const [thresholds, sellableIds] = await Promise.all([
+      this.prisma.stockThreshold.findMany({
+        where: companyFilter,
+        select: { variantId: true, companyId: true, threshold: true },
+      }),
+      this.products.sellableVariantIds(companyIds),
+    ]);
+    if (thresholds.length === 0 && sellableIds.length === 0) {
+      return { data: [], meta: { outOfStock: 0 } };
+    }
     const sums = await this.prisma.stockLevel.groupBy({
       by: ['variantId'],
-      where: { variantId: { in: ids } },
+      where: companyFilter,
       _sum: { onHand: true, reserved: true },
     });
     const available = new Map(
@@ -546,6 +556,14 @@ export class InventoryService {
         (s._sum.onHand ?? 0) - (s._sum.reserved ?? 0),
       ]),
     );
+    let outOfStock = 0;
+    for (const id of sellableIds) {
+      if ((available.get(id) ?? 0) <= 0) outOfStock += 1;
+    }
+    if (thresholds.length === 0) {
+      return { data: [], meta: { outOfStock } };
+    }
+    const ids = thresholds.map((t) => t.variantId);
     const labels = await this.products.variantLabels(ids);
     const data = thresholds
       .map((t) => ({
@@ -563,7 +581,7 @@ export class InventoryService {
           a.available - b.available ||
           (a.sku ?? '').localeCompare(b.sku ?? ''),
       );
-    return { data };
+    return { data, meta: { outOfStock } };
   }
 
   /** Thresholds of the given variants (for the stock list). */

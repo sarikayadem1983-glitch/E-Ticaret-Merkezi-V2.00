@@ -18,10 +18,12 @@ import {
 } from '../auth/decorators.js';
 import { ReserveOrderDto } from '../inventory/inventory.dto.js';
 import {
+  AutoLinkOrderItemsDto,
   BulkSendToPackDto,
   ChangeStatusDto,
   CreateOrderDto,
   ExceptionsQuery,
+  LinkOrderItemDto,
   ListOrdersQuery,
 } from './orders.dto.js';
 import { CUSTOMERS_PII } from '../customers/customers.service.js';
@@ -89,6 +91,29 @@ export class OrdersController {
   @RequirePermissions(WRITE)
   sendToPack(@CurrentUser() user: AuthUser, @Body() dto: BulkSendToPackDto) {
     return this.orders.sendToPack(user, dto.orderIds);
+  }
+
+  /** Auto-links unlinked order items of a company by exact barcode or unique SKU. Declared before `:id`. */
+  @Post('items/auto-link')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  autoLinkItems(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AutoLinkOrderItemsDto,
+  ) {
+    return this.orders.autoLinkItems(user, dto);
+  }
+
+  @Post(':id/items/:itemId/link')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(WRITE)
+  linkItem(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Param('itemId', uuid) itemId: string,
+    @Body() dto: LinkOrderItemDto,
+  ) {
+    return this.orders.linkItem(user, id, itemId, dto);
   }
 
   @Post(':id/reserve')

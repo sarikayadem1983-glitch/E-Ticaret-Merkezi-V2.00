@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseProductPage } from '../channels/trendyol.adapter.js';
+import {
+  parseProductPage,
+  type TrendyolProduct,
+} from '../channels/trendyol.adapter.js';
 import { SyncError } from '../sync/sync-errors.js';
 import { emptyStats, type SyncContext } from '../sync/sync.types.js';
 import {
   TrendyolProductsSync,
+  isTrendyolProductActive,
   parseImportPayload,
   parsePullPayload,
   pickMatches,
@@ -11,7 +15,10 @@ import {
   productHash,
 } from './trendyol-products.sync.js';
 
-const item = (barcode: string, stockCode: string | null = null) => ({
+const item = (
+  barcode: string,
+  stockCode: string | null = null,
+): TrendyolProduct => ({
   barcode,
   stockCode,
   title: 'T',
@@ -132,6 +139,40 @@ describe('parseProductPage', () => {
     expect(page.items[0]!.images).toEqual(urls.slice(0, 8));
   });
 
+  it('parses archived and onSale flags when present on V2 content/variant or flat items', () => {
+    const page = parseProductPage({
+      totalPages: 1,
+      content: [
+        {
+          title: 'Aktif Ürün',
+          archived: false,
+          onSale: true,
+          variants: [{ barcode: 'A1', stockCode: 'SA1' }],
+        },
+        {
+          title: 'Arşivli Ürün',
+          archived: true,
+          onSale: false,
+          variants: [{ barcode: 'A2', stockCode: 'SA2' }],
+        },
+      ],
+    });
+    expect(page.items[0]).toMatchObject({
+      barcode: 'A1',
+      approved: true,
+      archived: false,
+      onSale: true,
+    });
+    expect(page.items[1]).toMatchObject({
+      barcode: 'A2',
+      approved: true,
+      archived: true,
+      onSale: false,
+    });
+    expect(isTrendyolProductActive(page.items[0]!)).toBe(true);
+    expect(isTrendyolProductActive(page.items[1]!)).toBe(false);
+  });
+
   it('rejects a body without content', () => {
     expect(() => parseProductPage({})).toThrow(SyncError);
     expect(() => parseProductPage(null)).toThrow(SyncError);
@@ -190,6 +231,7 @@ describe('planNewProducts', () => {
       {
         name: 'T',
         vatRate: '20',
+        status: 'active',
         variants: [
           { sku: 'A-S', barcode: '1' },
           { sku: 'A-M', barcode: '2' },
@@ -199,9 +241,28 @@ describe('planNewProducts', () => {
       {
         name: 'T',
         vatRate: null,
+        status: 'active',
         variants: [{ sku: '3', barcode: '3' }],
         images: [],
       },
+    ]);
+  });
+
+  it('sets status to draft for unapproved, archived, or not-on-sale items', () => {
+    const r = planNewProducts(
+      [
+        { ...t('1', 'A', null), approved: false },
+        { ...t('2', 'B', null), approved: true, archived: true },
+        { ...t('3', 'C', null), approved: true, onSale: false },
+        { ...t('4', 'D', null), approved: true, archived: false, onSale: true },
+      ],
+      { skus: new Set(), barcodes: new Set() },
+    );
+    expect(r.products.map((p) => [p.variants[0]!.sku, p.status])).toEqual([
+      ['A', 'draft'],
+      ['B', 'draft'],
+      ['C', 'draft'],
+      ['D', 'active'],
     ]);
   });
 
@@ -282,7 +343,7 @@ describe('parsePullPayload / productHash', () => {
 });
 
 describe('TrendyolProductsSync.run', () => {
-  function setup(pages: ReturnType<typeof item>[][], liveCallsAllowed = true) {
+  function setup(pages: TrendyolProduct[][], liveCallsAllowed = true) {
     const adapter = {
       listProducts: vi.fn(
         (_c: unknown, page: number, _s: number, source: string) =>
@@ -313,6 +374,7 @@ describe('TrendyolProductsSync.run', () => {
             })),
           }),
       ),
+      activateDraftsFromChannel: vi.fn(() => Promise.resolve(0)),
     };
     const images = {
       hasImages: vi.fn(() => Promise.resolve(false)),
@@ -382,7 +444,7 @@ describe('TrendyolProductsSync.run', () => {
     expect(ctx.stats.skipped).toBe(2);
   });
 
-  it('import mode creates draft products for unmatched items and links them', async () => {
+  it('import mode creates active products for approved unmatched items and links them', async () => {
     const { svc, ctx, linked, products } = setup([
       [item('111'), item('999', 'S9')],
     ]);
@@ -391,6 +453,7 @@ describe('TrendyolProductsSync.run', () => {
     expect(products.createFromChannel.mock.calls[0][1]).toEqual({
       name: 'T',
       vatRate: null,
+      status: 'active',
       variants: [{ sku: 'S9', barcode: '999' }],
     });
     expect(linked).toEqual([
@@ -399,6 +462,31 @@ describe('TrendyolProductsSync.run', () => {
     ]);
     expect(ctx.stats.skipped).toBe(0);
     expect(ctx.stats.updated).toBe(1);
+  });
+
+  it('promotes previously linked draft products to active on subsequent pull without touching archived/off-sale items', async () => {
+    const { svc, ctx, products } = setup([
+      [
+        { ...item('111'), approved: true, archived: false, onSale: true },
+        { ...item('222'), approved: true, archived: true, onSale: true },
+        { ...item('333'), approved: true, archived: false, onSale: false },
+      ],
+    ]);
+    vi.mocked(ctx.claim).mockImplementation((i) =>
+      Promise.resolve({
+        decision: 'unchanged' as const,
+        refId: `ref-${i.externalId}`,
+        localId: `linked-${i.externalId}`,
+        needsImport: false,
+      }),
+    );
+    await svc.run(ctx);
+    expect(products.activateDraftsFromChannel).toHaveBeenCalledTimes(1);
+    expect(products.activateDraftsFromChannel).toHaveBeenCalledWith(
+      'c',
+      ['linked-111'],
+      null,
+    );
   });
 
   it('import downloads images into the new product; failures only count', async () => {
