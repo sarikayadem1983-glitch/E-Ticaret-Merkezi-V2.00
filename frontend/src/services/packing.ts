@@ -32,8 +32,11 @@ export interface ScanResponse {
 
 export const PACKING_KEY = ['pickpack', 'queue'] as const;
 
-export const fetchPackingQueue = () =>
-  bff<{ data: PackingOrder[] }>('pickpack/queue?limit=30').then((r) => r.data);
+export const fetchPackingQueue = (companyId?: string) => {
+  const params = new URLSearchParams({ limit: '30' });
+  if (companyId) params.set('company_id', companyId);
+  return bff<{ data: PackingOrder[] }>(`pickpack/queue?${params}`).then((r) => r.data);
+};
 
 export const scanPacking = (orderId: string, barcode: string) =>
   bff<{ data: ScanResponse }>('pickpack/scan', {

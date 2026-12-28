@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import { channelName } from '@/lib/orders';
@@ -107,7 +108,7 @@ export default function ProfitReportPage() {
   );
   const [to, setTo] = useState(day(today));
   const [groupBy, setGroupBy] = useState<GroupBy>('product');
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const companies = useCompanies({
     page: 1,
     search: '',
@@ -264,6 +265,8 @@ export default function ProfitReportPage() {
             <NativeSelect
               id="profit-company"
               value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
               onChange={(e) => setCompanyId(e.target.value)}
               className="h-10 w-full"
             >

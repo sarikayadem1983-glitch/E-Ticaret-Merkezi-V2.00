@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCompanyFilter } from "@/hooks/use-company-filter";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
@@ -40,13 +41,20 @@ const STATUS_BADGE: Record<ChannelQuestionStatus, string> = {
 };
 
 export default function QaReviewsPage() {
+  const { companyId } = useCompanyFilter();
   const [filter, setFilter] = useState<QuestionFilter>("WAITING");
   const [page, setPage] = useState(1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+  }
 
   const questions = useQuery({
-    queryKey: [...CHANNEL_QUESTIONS_KEY, filter, page, PER_PAGE],
+    queryKey: [...CHANNEL_QUESTIONS_KEY, companyId, filter, page, PER_PAGE],
     queryFn: () =>
       fetchChannelQuestions({
+        companyId: companyId || undefined,
         status: filter === "WAITING" ? "WAITING" : undefined,
         page,
         perPage: PER_PAGE,

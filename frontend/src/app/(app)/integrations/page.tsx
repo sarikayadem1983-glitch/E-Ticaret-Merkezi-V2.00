@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
 import { useChannelAccounts, useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
 
 const CODES = Object.keys(MARKETPLACES) as MarketplaceCode[];
@@ -17,7 +17,11 @@ export default function IntegrationsPage() {
     perPage: 100,
   });
   const list = companies.data?.data ?? [];
-  const [picked, setPicked] = useState('');
+  const {
+    companyId: picked,
+    setCompanyId: setPicked,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const companyId = picked || list[0]?.id || '';
   const accounts = useChannelAccounts(companyId);
   const byChannel = new Map(
@@ -37,8 +41,10 @@ export default function IntegrationsPage() {
         <select
           id="int-company"
           value={companyId}
+          disabled={companyLocked}
+          title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
           onChange={(e) => setPicked(e.target.value)}
-          className="h-9 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm"
+          className="h-9 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm disabled:opacity-50"
         >
           {list.map((c) => (
             <option key={c.id} value={c.id}>

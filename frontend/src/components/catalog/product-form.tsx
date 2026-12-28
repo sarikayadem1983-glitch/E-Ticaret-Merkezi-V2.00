@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { type ProductInput, useBrands, useCategories } from '@/hooks/catalog';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { ApiError, errorMessage } from '@/lib/api';
 import { STATUS_LABEL } from '@/lib/catalog';
 import { CURRENCIES, LIST_CHANNEL, parseAmount, VAT_RATES } from '@/lib/money';
@@ -67,12 +68,18 @@ export function ProductForm({
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const categories = useCategories();
   const brands = useBrands();
+  const {
+    companyId: selectedCompanyId,
+    setCompanyId: setSelectedCompanyId,
+    locked: companyLocked,
+  } = useCompanyFilter(product?.companyId ?? '');
   const [formError, setFormError] = useState<string | null>(null);
   const [adding, setAdding] = useState<TaxonomyKind | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
@@ -92,9 +99,12 @@ export function ProductForm({
     },
   });
 
+  const companyError = selectedCompanyId ? undefined : errors.companyId?.message;
+
   const submit = handleSubmit(async (v) => {
     setFormError(null);
-    if (creating && v.companyId === '') {
+    const effectiveCompanyId = creating ? selectedCompanyId : (product?.companyId ?? '');
+    if (creating && effectiveCompanyId === '') {
       setError('companyId', { message: 'Firma seçin' });
       return;
     }
@@ -112,7 +122,7 @@ export function ProductForm({
     };
     if (creating) {
       const amount = parseAmount(v.price);
-      input.companyId = v.companyId;
+      input.companyId = effectiveCompanyId;
       input.variants = [
         {
           sku: v.sku,
@@ -146,8 +156,19 @@ export function ProductForm({
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {creating && (
-          <FormField id="companyId" label="Firma" required error={errors.companyId?.message} className="sm:col-span-2">
-            <NativeSelect {...register('companyId')} {...fieldAria('companyId', errors.companyId?.message)}>
+          <FormField id="companyId" label="Firma" required error={companyError} className="sm:col-span-2">
+            <NativeSelect
+              name="companyId"
+              value={selectedCompanyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+              onChange={(e) => {
+                setSelectedCompanyId(e.target.value);
+                setValue('companyId', e.target.value, { shouldValidate: true });
+                clearErrors('companyId');
+              }}
+              {...fieldAria('companyId', companyError)}
+            >
               <option value="">Firma seçin</option>
               {(companies.data?.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>

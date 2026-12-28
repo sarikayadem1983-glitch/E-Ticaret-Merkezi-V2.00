@@ -26,6 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import { channelName } from '@/lib/orders';
@@ -111,7 +112,7 @@ export default function AdvancedAnalyticsPage() {
   );
   const [to, setTo] = useState(day(today));
   const [granularity, setGranularity] = useState<Granularity>('month');
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
 
   const companies = useCompanies({
     page: 1,
@@ -198,6 +199,8 @@ export default function AdvancedAnalyticsPage() {
             <NativeSelect
               id="an-company"
               value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
               onChange={(e) => setCompanyId(e.target.value)}
             >
               <option value="">Tüm firmalar</option>

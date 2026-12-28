@@ -48,6 +48,7 @@ import {
   useWarehouses,
 } from "@/hooks/inventory";
 import { useCompanies, useSession } from "@/hooks/queries";
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from "@/hooks/use-company-filter";
 import { errorMessage } from "@/lib/api";
 import { variantLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
@@ -68,9 +69,15 @@ const isLow = (l: { available: number; threshold: number | null }) =>
 
 export default function StockPage() {
   const [tab, setTab] = useState<Tab>("all");
-  const [companyId, setCompanyId] = useState("");
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [warehouseId, setWarehouseId] = useState("");
   const [page, setPage] = useState(1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setWarehouseId("");
+    setPage(1);
+  }
   const [dialog, setDialog] = useState<
     "warehouse" | "movement" | "transfer" | null
   >(null);
@@ -185,6 +192,8 @@ export default function StockPage() {
             <NativeSelect
               aria-label="Firma"
               value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
               onChange={(e) => {
                 setCompanyId(e.target.value);
                 setWarehouseId("");
@@ -546,7 +555,7 @@ function WarehouseDialog({
   onClose: () => void;
 }) {
   const create = useCreateWarehouse();
-  const [companyId, setCompanyId] = useState(
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter(
     companies.length === 1 ? companies[0].id : "",
   );
   const [name, setName] = useState("");
@@ -568,6 +577,8 @@ function WarehouseDialog({
             <NativeSelect
               id="wh-company"
               value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
               onChange={(e) => setCompanyId(e.target.value)}
             >
               <option value="">Firma seçin</option>
@@ -637,7 +648,7 @@ function MovementDialog({
   onClose: () => void;
 }) {
   const create = useCreateMovement();
-  const [companyId, setCompanyId] = useState(
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter(
     companies.length === 1 ? companies[0].id : "",
   );
   const warehouses = useWarehouses(companyId);
@@ -656,6 +667,12 @@ function MovementDialog({
   const [reason, setReason] = useState<MovementReason>("opening");
   const [quantity, setQuantity] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setWarehouseId("");
+    setVariantId("");
+  }
   const variants = (products.data?.data ?? []).flatMap((p) =>
     p.variants.map((v) => ({
       id: v.id,
@@ -676,6 +693,8 @@ function MovementDialog({
           <NativeSelect
             aria-label="Firma"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setCompanyId(e.target.value);
               setWarehouseId("");

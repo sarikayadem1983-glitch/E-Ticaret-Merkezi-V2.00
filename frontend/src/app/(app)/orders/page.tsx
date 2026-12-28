@@ -67,6 +67,7 @@ import {
 } from '@/components/ui/table';
 import { type OrderListParams, orderKeys, useOrders } from '@/hooks/orders';
 import { useCompanies, useSession } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { usePrintedLabels } from '@/lib/label-printed';
 import { formatAmount } from '@/lib/money';
@@ -204,6 +205,8 @@ function FilterIcon({
   onChange,
   options,
   neutral = '',
+  disabled = false,
+  disabledTitle,
 }: {
   Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
@@ -211,8 +214,10 @@ function FilterIcon({
   onChange: (v: string) => void;
   options: [string, string][];
   neutral?: string;
+  disabled?: boolean;
+  disabledTitle?: string;
 }) {
-  const active = value !== neutral;
+  const active = !disabled && value !== neutral;
   const current = options.find(([v]) => v === value)?.[1] ?? label;
   return (
     <DropdownMenu>
@@ -220,15 +225,18 @@ function FilterIcon({
         <Button
           variant="outline"
           size="sm"
+          disabled={disabled}
           className={cn(
             'relative h-10 shrink-0 gap-1.5 px-3 font-normal',
             active && 'border-brand-orange bg-brand-orange/10 text-brand-orange',
           )}
-          title={`${label}: ${current}`}
+          title={disabled && disabledTitle ? disabledTitle : `${label}: ${current}`}
           aria-label={`${label} filtresi: ${current}`}
         >
           <Icon className="size-4" aria-hidden />
-          <span className="hidden max-w-32 truncate lg:inline">{active ? current : label}</span>
+          <span className="hidden max-w-32 truncate lg:inline">
+            {value !== neutral ? current : label}
+          </span>
           <ChevronDown className="size-3.5 opacity-60" aria-hidden />
           {active && (
             <span className="absolute top-1 right-1 size-2 rounded-full bg-brand-orange" aria-hidden />
@@ -350,11 +358,11 @@ const BULK_HELP = {
 function OrdersView() {
   const bulkParam = useSearchParams().get('bulk');
   const bulk = bulkParam === 'label' || bulkParam === 'invoice' ? BULK_HELP[bulkParam] : null;
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [input, setInput] = useState('');
-  const [filters, setFilters] = useState<Omit<OrderListParams, 'page'>>({
+  const [filters, setFilters] = useState<Omit<OrderListParams, 'page' | 'companyId'>>({
     search: '',
     status: 'all',
-    companyId: '',
     channel: '',
     perPage: PER_PAGE,
   });
@@ -376,6 +384,16 @@ function OrdersView() {
     result: BulkResult;
     links: { label: string; url: string }[];
   } | null>(null);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+    setPicked({ scope: '', ids: new Set() });
+    setConfirm(null);
+    setLabelFor(null);
+    setActiveIdx(-1);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -390,7 +408,7 @@ function OrdersView() {
     setPage(1);
   };
 
-  const list = useOrders({ ...filters, page });
+  const list = useOrders({ ...filters, companyId, page });
   const qc = useQueryClient();
   const releaseHold = useMutation({
     mutationFn: (orderId: string) =>
@@ -423,7 +441,7 @@ function OrdersView() {
       perPage: 1,
       search: '',
       status,
-      companyId: filters.companyId,
+      companyId,
       channel: filters.channel,
       dateFrom: filters.dateFrom,
       dateTo: filters.dateTo,
@@ -461,11 +479,11 @@ function OrdersView() {
     !!filters.dateTo ||
     filters.search !== '' ||
     filters.status !== 'all' ||
-    filters.companyId !== '' ||
+    (!companyLocked && companyId !== '') ||
     filters.channel !== '';
 
   // A selection never outlives the page or filter it was made on.
-  const scope = `${page}|${JSON.stringify(filters)}|${labelFilter}|${invoiceFilter}`;
+  const scope = `${page}|${companyId}|${JSON.stringify(filters)}|${labelFilter}|${invoiceFilter}`;
   const selected = useMemo(
     () => (picked.scope === scope ? picked.ids : new Set<string>()),
     [picked, scope],
@@ -540,7 +558,6 @@ function OrdersView() {
 
   // Keyboard shortcuts (J/K move, Space selects, E label, F invoice, Enter detail).
   const router = useRouter();
-  const [activeIdx, setActiveIdx] = useState(-1);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -818,8 +835,13 @@ function OrdersView() {
           <FilterIcon
             Icon={Building2}
             label="Tüm firmalar"
-            value={filters.companyId}
-            onChange={(v) => set('companyId', v)}
+            value={companyId}
+            disabled={companyLocked}
+            disabledTitle={LOCKED_COMPANY_TITLE}
+            onChange={(v) => {
+              setCompanyId(v);
+              setPage(1);
+            }}
             options={[
               ['', 'Tüm firmalar'],
               ...(companies.data?.data ?? []).map((c): [string, string] => [c.id, c.legalName]),

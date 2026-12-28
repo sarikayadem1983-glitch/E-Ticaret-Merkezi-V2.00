@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies, useSession } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import {
   AD_SPEND_COLUMN_LABEL,
   AD_SPEND_MAX_BYTES,
@@ -39,7 +40,11 @@ export default function AdSpendPage() {
   const session = useSession();
   const companiesQuery = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
   const companies = companiesQuery.data?.data ?? [];
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const {
+    companyId: selectedCompanyId,
+    setCompanyId: setSelectedCompanyId,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const companyId = selectedCompanyId || companies[0]?.id || '';
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('products:write');
@@ -50,6 +55,13 @@ export default function AdSpendPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+    setReport(null);
+    setError(null);
+  }
 
   const list = useQuery({
     queryKey: ['ad-spend', companyId, from, to, page] as const,
@@ -143,7 +155,8 @@ export default function AdSpendPage() {
         <Label htmlFor="ad-company">Firma</Label>
         <NativeSelect
           id="ad-company"
-          disabled={run.isPending}
+          disabled={companyLocked || run.isPending}
+          title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
           value={companyId}
           onChange={(e) => {
             setSelectedCompanyId(e.target.value);

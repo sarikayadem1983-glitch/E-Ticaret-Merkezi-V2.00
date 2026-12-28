@@ -8,6 +8,7 @@ import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
 import { PickingListDialog } from '@/components/packing/picking-list-dialog';
 import { Button } from '@/components/ui/button';
+import { useCompanyFilter } from '@/hooks/use-company-filter';
 import { ApiError, errorMessage } from '@/lib/api';
 import {
   PACKING_KEY,
@@ -36,14 +37,21 @@ function beep(freq: number, ms: number) {
 
 export default function PackingPage() {
   const qc = useQueryClient();
+  const { companyId } = useCompanyFilter();
   const queue = useQuery({
-    queryKey: PACKING_KEY,
-    queryFn: fetchPackingQueue,
+    queryKey: [...PACKING_KEY, companyId],
+    queryFn: () => fetchPackingQueue(companyId || undefined),
     refetchInterval: 30_000,
   });
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
   const [code, setCode] = useState('');
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPickedId(null);
+    setCode('');
+  }
   const input = useRef<HTMLInputElement>(null);
 
   const orders = queue.data ?? [];

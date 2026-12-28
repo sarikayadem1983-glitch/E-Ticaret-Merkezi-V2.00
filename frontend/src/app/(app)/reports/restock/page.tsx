@@ -18,6 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 
 interface Row {
@@ -43,7 +44,7 @@ interface Restock {
 export default function RestockPage() {
   const [leadDays, setLeadDays] = useState(7);
   const [coverDays, setCoverDays] = useState(30);
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const report = useQuery({
     queryKey: ['restock', leadDays, coverDays, companyId],
@@ -97,7 +98,13 @@ export default function RestockPage() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="company">Firma</Label>
-          <NativeSelect id="company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+          <NativeSelect
+            id="company"
+            value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+            onChange={(e) => setCompanyId(e.target.value)}
+          >
             <option value="">Tümü</option>
             {(companies.data?.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>

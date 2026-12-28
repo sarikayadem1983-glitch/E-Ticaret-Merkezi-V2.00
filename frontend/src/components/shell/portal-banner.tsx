@@ -12,9 +12,9 @@ export function PortalBanner() {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-orange-200 bg-[var(--accent-orange-soft)] px-6 py-1.5 text-xs font-medium text-[var(--accent-orange-hover)]">
       <span>
-        Aktif Çalışma Portalı:{" "}
-        <strong>{company.data?.legalName ?? "Yükleniyor…"}</strong> — Tüm KPI ve
-        listeler bu firma bağlamında filtrelenmektedir.
+        Seçili firma:{" "}
+        <strong>{company.data?.legalName ?? "Yükleniyor…"}</strong> — sayfalar
+        yalnız bu firmayı gösterir.
       </span>
       <button
         type="button"

@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 import { channelName } from '@/lib/orders';
@@ -73,7 +74,7 @@ export default function ReportsPage() {
   const [from, setFrom] = useState(day(new Date(today.getTime() - 29 * 86_400_000)));
   const [to, setTo] = useState(day(today));
   const [groupBy, setGroupBy] = useState<GroupBy>('day');
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
 
   const params = new URLSearchParams({ from, to, group_by: groupBy });
@@ -160,7 +161,13 @@ export default function ReportsPage() {
             <Label htmlFor="company" className="text-xs">
               Firma
             </Label>
-            <NativeSelect id="company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <NativeSelect
+              id="company"
+              value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+              onChange={(e) => setCompanyId(e.target.value)}
+            >
               <option value="">Tüm firmalar</option>
               {(companies.data?.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>

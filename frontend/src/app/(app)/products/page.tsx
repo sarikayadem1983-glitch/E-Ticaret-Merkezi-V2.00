@@ -55,6 +55,7 @@ import {
 import { useLowStock } from '@/hooks/inventory';
 import { useVariantProfits } from '@/hooks/product-profit';
 import { useCompanies, useSession } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { STATUS_LABEL } from '@/lib/catalog';
 import { formatAmount, LIST_CHANNEL } from '@/lib/money';
@@ -115,11 +116,11 @@ function useCounts(
 }
 
 export default function ProductsPage() {
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [input, setInput] = useState('');
-  const [filters, setFilters] = useState<Omit<ProductListParams, 'page'>>({
+  const [filters, setFilters] = useState<Omit<ProductListParams, 'page' | 'companyId'>>({
     search: '',
     status: 'all',
-    companyId: '',
     categoryId: '',
     brandId: '',
     perPage: PER_PAGE,
@@ -141,6 +142,12 @@ export default function ProductsPage() {
   });
   const [quick, setQuick] = useState<'all' | 'loss' | 'target'>('all');
   const [targetPct, setTargetPct] = useState(10);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setPage(1);
+    setPicked({ scope: '', ids: new Set() });
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -155,11 +162,11 @@ export default function ProductsPage() {
     setPage(1);
   };
 
-  const list = useProducts({ ...filters, page });
+  const list = useProducts({ ...filters, companyId, page });
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const categories = useCategories();
   const brands = useBrands();
-  const lowStock = useLowStock(filters.companyId);
+  const lowStock = useLowStock(companyId);
   const session = useSession();
   const perms = session.data?.user.permissions ?? [];
   const canCost = perms.includes('*') || perms.includes('products:write');
@@ -187,13 +194,13 @@ export default function ProductsPage() {
   const filtered =
     filters.search !== '' ||
     filters.status !== 'all' ||
-    filters.companyId !== '' ||
+    (!companyLocked && companyId !== '') ||
     filters.categoryId !== '' ||
     filters.brandId !== '' ||
     quick !== 'all';
 
   // A selection never outlives the page or filter it was made on.
-  const scope = `${page}|${JSON.stringify(filters)}|${quick}`;
+  const scope = `${page}|${companyId}|${JSON.stringify(filters)}|${quick}`;
   const selectedIds = useMemo(
     () => (picked.scope === scope ? picked.ids : new Set<string>()),
     [picked, scope],
@@ -211,7 +218,7 @@ export default function ProductsPage() {
     setPicked({ scope, ids: on ? new Set(rows.map((p) => p.id)) : new Set() });
 
   const cats = (categories.data ?? []).slice(0, 12);
-  const counts = useCounts(filters, [
+  const counts = useCounts({ companyId, brandId: filters.brandId }, [
     { key: 'all' },
     { key: 'active', status: 'active' },
     { key: 'draft', status: 'draft' },
@@ -356,8 +363,13 @@ export default function ProductsPage() {
           <NativeSelect
             aria-label="Firma"
             className="w-48"
-            value={filters.companyId}
-            onChange={(e) => set('companyId', e.target.value)}
+            value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+            onChange={(e) => {
+              setCompanyId(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="">Tüm firmalar</option>
             {(companies.data?.data ?? []).map((c) => (
@@ -424,7 +436,7 @@ export default function ProductsPage() {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <div className="p-1">
-                <ExportButton kind="products" companyId={filters.companyId || undefined} />
+                <ExportButton kind="products" companyId={companyId || undefined} />
               </div>
             </DropdownMenuContent>
           </DropdownMenu>

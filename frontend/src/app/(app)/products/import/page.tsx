@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/table';
 import { useStartImportJob, useStartUrlImportJob } from '@/hooks/imports';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import {
   IMPORT_ASYNC_MAX_BYTES,
@@ -43,10 +44,16 @@ interface ImportReport {
 export default function ProductImportPage() {
   const qc = useQueryClient();
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [file, setFile] = useState<{ name: string; text: string; bytes: number } | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setReport(null);
+    setError(null);
+  }
 
   const run = useMutation({
     mutationFn: (dryRun: boolean) =>
@@ -198,6 +205,8 @@ export default function ProductImportPage() {
           <NativeSelect
             id="company"
             value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
             onChange={(e) => {
               setCompanyId(e.target.value);
               setReport(null);

@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { formatAmount } from '@/lib/money';
 
@@ -56,7 +57,7 @@ const PERIODS = [7, 30, 90, 365];
 
 export default function StockReportPage() {
   const [days, setDays] = useState(30);
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [onlyOut, setOnlyOut] = useState(false);
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
 
@@ -102,7 +103,13 @@ export default function StockReportPage() {
             <Label htmlFor="company" className="text-xs">
               Firma
             </Label>
-            <NativeSelect id="company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <NativeSelect
+              id="company"
+              value={companyId}
+              disabled={companyLocked}
+              title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+              onChange={(e) => setCompanyId(e.target.value)}
+            >
               <option value="">Tüm firmalar</option>
               {(companies.data?.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>

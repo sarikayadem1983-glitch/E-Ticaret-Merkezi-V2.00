@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useProducts } from '@/hooks/catalog';
 import { useCreateOrder } from '@/hooks/orders';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { errorMessage } from '@/lib/api';
 import { variantLabel } from '@/lib/catalog';
 import { CURRENCIES, LIST_CHANNEL, parseAmount } from '@/lib/money';
@@ -51,7 +52,7 @@ export default function NewOrderPage() {
   const router = useRouter();
   const create = useCreateOrder();
   const companies = useCompanies({ page: 1, search: '', status: 'active', perPage: 100 });
-  const [companyId, setCompanyId] = useState('');
+  const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
   const [currency, setCurrency] = useState('TRY');
   const [lines, setLines] = useState<Line[]>([]);
   const [shipping, setShipping] = useState('');
@@ -61,6 +62,14 @@ export default function NewOrderPage() {
   const [error, setError] = useState<string | null>(null);
   const [caller, setCaller] = useState(EMPTY_CALLER);
   const [reserveStock, setReserveStock] = useState(true);
+  const [prevCompanyId, setPrevCompanyId] = useState(companyId);
+  if (prevCompanyId !== companyId) {
+    setPrevCompanyId(companyId);
+    setLines([]);
+    setInput('');
+    setSearch('');
+    setError(null);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(input.trim()), 300);
@@ -167,7 +176,13 @@ export default function NewOrderPage() {
       <section className="grid gap-4 saas-card p-4 shadow-xs sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="company">Firma</Label>
-          <NativeSelect id="company" value={companyId} onChange={(e) => changeCompany(e.target.value)}>
+          <NativeSelect
+            id="company"
+            value={companyId}
+            disabled={companyLocked}
+            title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
+            onChange={(e) => changeCompany(e.target.value)}
+          >
             <option value="">Firma seçin</option>
             {companyList.map((c) => (
               <option key={c.id} value={c.id}>

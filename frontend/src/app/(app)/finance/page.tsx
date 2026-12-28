@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
 import { useCompanies } from '@/hooks/queries';
+import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
 import {
@@ -26,7 +27,11 @@ const tl = (n: number) =>
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function FinancePage() {
-  const [picked, setPicked] = useState('');
+  const {
+    companyId: picked,
+    setCompanyId: setPicked,
+    locked: companyLocked,
+  } = useCompanyFilter();
   const companies = useCompanies({
     page: 1,
     search: '',
@@ -76,8 +81,10 @@ export default function FinancePage() {
         <select
           id="fin-company"
           value={companyId}
+          disabled={companyLocked}
+          title={companyLocked ? LOCKED_COMPANY_TITLE : undefined}
           onChange={(e) => setPicked(e.target.value)}
-          className="h-9 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm"
+          className="h-9 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm disabled:opacity-50"
         >
           {list.map((c) => (
             <option key={c.id} value={c.id}>
