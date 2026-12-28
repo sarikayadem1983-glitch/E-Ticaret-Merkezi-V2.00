@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api';
+import { formatNumberAmount, formatPercent } from '@/lib/money';
 import {
   COMPETITORS_KEY,
   addSnapshot,
@@ -185,10 +186,7 @@ export default function CompetitorsPage() {
                     <td className="tabular-nums">
                       {m.latestPrice === null
                         ? '—'
-                        : m.latestPrice.toLocaleString('tr-TR', {
-                            style: 'currency',
-                            currency: 'TRY',
-                          })}
+                        : formatNumberAmount(m.latestPrice, 'TRY')}
                     </td>
                     <td className="tabular-nums">{m.latestStock ?? '—'}</td>
                     <td className="tabular-nums">{m.salesDaily}</td>
@@ -199,7 +197,7 @@ export default function CompetitorsPage() {
                     >
                       {m.priceChangePct === null
                         ? '—'
-                        : `${m.priceChangePct > 0 ? '+' : ''}${m.priceChangePct.toFixed(1)}%`}
+                        : `${m.priceChangePct > 0 ? '+' : ''}${formatPercent(m.priceChangePct, 1)}`}
                     </td>
                     <td className="tabular-nums">
                       {m.stockMove === null

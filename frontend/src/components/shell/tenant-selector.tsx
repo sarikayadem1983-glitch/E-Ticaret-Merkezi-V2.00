@@ -36,14 +36,16 @@ export function TenantSelector() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="h-11 max-w-[14rem] min-w-0 shrink justify-between gap-2 bg-white"
+          className="h-11 max-w-[14rem] min-w-0 shrink justify-between gap-1.5 bg-white px-2 transition-colors sm:gap-2 sm:px-4 lg:min-w-[11rem] lg:shrink-0"
           aria-label="Mağaza seç"
           disabled={switchTenant.isPending}
         >
           <Store className="size-4 shrink-0 text-brand-orange" aria-hidden />
-          <span className="truncate">{current?.name ?? 'Mağaza'}</span>
+          <span className="min-w-0 flex-1 truncate text-left lg:min-w-[7rem]">
+            {current?.name ?? 'Mağaza'}
+          </span>
           <ChevronsUpDown
-            className="size-3.5 shrink-0 opacity-60"
+            className="hidden size-3.5 shrink-0 opacity-60 sm:block"
             aria-hidden
           />
         </Button>

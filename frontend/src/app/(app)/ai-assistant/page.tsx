@@ -2,17 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Database,
-  Info,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Building2, ArrowRight, Database, Info, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { useSession } from "@/hooks/queries";
+import { useCompanies, useSelectCompany, useSession } from "@/hooks/queries";
 import { useAskAssistant, useAssistant } from "@/hooks/ai-assistant";
 import { errorMessage } from "@/lib/api";
 import {
@@ -39,22 +32,7 @@ export default function AssistantPage() {
       </p>
     );
   const { user, selectedCompanyId } = session.data;
-  if (!selectedCompanyId)
-    return (
-      <>
-        <PageHeader
-          title="Bugün ne yapmalıyım?"
-          description="AI Mağaza Asistanı · Salt-okunur ilk sürüm"
-        />
-        <div className="saas-card p-8">
-          <h2 className="font-semibold">Önce bir firma seç</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Üst menüdeki firma seçiciyi kullan. Tüm firmaların verileri bu
-            panelde birleştirilmez.
-          </p>
-        </div>
-      </>
-    );
+  if (!selectedCompanyId) return <AssistantCompanyPicker />;
   const identity = {
     tenantId: user.tenantId,
     userId: user.id,
@@ -66,6 +44,71 @@ export default function AssistantPage() {
       key={JSON.stringify(assistantKey(identity))}
       identity={identity}
     />
+  );
+}
+
+function AssistantCompanyPicker() {
+  const companies = useCompanies({
+    page: 1,
+    search: "",
+    status: "active",
+    perPage: 100,
+  });
+  const select = useSelectCompany();
+  const list = companies.data?.data ?? [];
+
+  return (
+    <>
+      <PageHeader
+        title="Bugün ne yapmalıyım?"
+        description="AI Mağaza Asistanı · Salt-okunur ilk sürüm"
+      />
+      <div className="saas-card p-8">
+        <h2 className="font-semibold">Önce bir firma seç</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Aşağıdan veya üst menüdeki firma seçiciden bir firma seçin. Tüm
+          firmaların verileri bu panelde birleştirilmez.
+        </p>
+        {companies.isPending ? (
+          <p role="status" className="mt-4 text-sm text-muted-foreground">
+            Firmalar yükleniyor…
+          </p>
+        ) : companies.isError ? (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {errorMessage(companies.error)}
+          </p>
+        ) : list.length === 0 ? (
+          <div className="mt-4">
+            <p className="text-sm text-muted-foreground">
+              Henüz aktif firma bulunmuyor.
+            </p>
+            <Button asChild variant="brand" className="mt-3">
+              <Link href="/companies/new">Yeni firma ekle</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {list.map((c) => (
+              <Button
+                key={c.id}
+                type="button"
+                variant="outline"
+                disabled={select.isPending}
+                onClick={() => select.mutate(c.id)}
+              >
+                <Building2 className="size-4 text-brand-orange" aria-hidden />
+                {c.legalName}
+              </Button>
+            ))}
+          </div>
+        )}
+        {select.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {errorMessage(select.error)}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

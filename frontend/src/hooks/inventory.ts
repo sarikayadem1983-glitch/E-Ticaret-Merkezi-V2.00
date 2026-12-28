@@ -76,12 +76,26 @@ export function useStockLevels(p: { page: number; companyId: string; warehouseId
   });
 }
 
+export interface LowStockResponse {
+  data: LowStockRow[];
+  meta?: { outOfStock?: number };
+}
+
 export function useLowStock(companyId: string) {
   const q = companyId ? `?company_id=${companyId}` : '';
   return useQuery({
     queryKey: inventoryKeys.low(companyId),
-    queryFn: () => bff<{ data: LowStockRow[] }>(`stock-levels/low${q}`),
+    queryFn: () => bff<LowStockResponse>(`stock-levels/low${q}`),
     select: (r) => r.data,
+  });
+}
+
+export function useLowStockSummary(companyId: string) {
+  const q = companyId ? `?company_id=${companyId}` : '';
+  return useQuery({
+    queryKey: inventoryKeys.low(companyId),
+    queryFn: () => bff<LowStockResponse>(`stock-levels/low${q}`),
+    select: (r) => ({ rows: r.data, outOfStock: r.meta?.outOfStock }),
   });
 }
 

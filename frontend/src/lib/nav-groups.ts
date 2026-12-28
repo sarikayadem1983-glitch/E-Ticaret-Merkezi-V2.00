@@ -12,6 +12,8 @@ export interface NavItem {
   /** Yalnız kullanıcı yönetebilen üye (sahip/yönetici) görür. */
   manageOnly?: boolean;
   badge?: NavBadge;
+  /** Additional route prefixes that highlight this menu item as active. */
+  aliases?: readonly string[];
 }
 
 export interface NavTopItem extends NavItem {
@@ -52,7 +54,6 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: '/e-invoices', label: 'Fatura listesi', need: 'einvoice:manage' },
       { href: '/orders?bulk=invoice', label: 'Toplu fatura kes', need: 'orders:write' },
-      { href: '/e-invoices?tab=pending', label: 'Toplu e-fatura kes', need: 'einvoice:manage' },
     ],
   },
   {
@@ -69,7 +70,7 @@ export const NAV_SECTIONS: NavSection[] = [
     area: 'Ürün ve satış',
     label: 'Ürün Yükleme',
     items: [
-      { href: '/ai-upload', label: 'AI ile ürün yükle' },
+      { href: '/ai-upload', label: 'AI Ürün Önerisi' },
       { href: '/products/new', label: 'Tek ürün ekle', need: 'products:write' },
       { href: '/products/import', label: 'Toplu ürün ekle', need: 'products:write' },
       { href: '/products', label: 'Ürün listesi' },
@@ -124,8 +125,7 @@ export const NAV_SECTIONS: NavSection[] = [
     area: 'Yönetim',
     label: 'Sistem Yönetimi',
     items: [
-      { href: '/rules', label: 'Otomasyon kuralları' },
-      { href: '/automations', label: 'Fiyat kuralları' },
+      { href: '/rules', label: 'Otomasyon ve fiyat kuralları', aliases: ['/automations'] },
       { href: '/users', label: 'Kullanıcılar', manageOnly: true },
       { href: '/plan', label: 'Paket & abonelik', manageOnly: true },
       { href: '/support-access', label: 'Destek erişimi', manageOnly: true },
@@ -155,15 +155,22 @@ export function visibleSections(
 /** Bağlantının sayfa yolu (sorgu parametresi olmadan). */
 export const navPath = (href: string) => href.split('?')[0];
 
-const PAGE_HREFS = [...NAV_TOP, ...NAV_SECTIONS.flatMap((s) => s.items)]
-  .map((i) => i.href)
-  .filter((h) => !h.includes('?'));
+const PAGE_MATCHERS = [...NAV_TOP, ...NAV_SECTIONS.flatMap((s) => s.items)]
+  .filter((i) => !i.href.includes('?'))
+  .flatMap((i) => [
+    { match: i.href, href: i.href },
+    ...(i.aliases ?? []).map((a) => ({ match: a, href: i.href })),
+  ]);
 
 /** Etkin menü sayfası: yola uyan en uzun adres (`/products/new`, `/products`'tan önce gelir). */
 export function activeNavHref(pathname: string): string | null {
-  return PAGE_HREFS.filter((h) => pathname === h || pathname.startsWith(`${h}/`)).reduce<
-    string | null
-  >((best, h) => (best === null || h.length > best.length ? h : best), null);
+  const best = PAGE_MATCHERS.filter(
+    (m) => pathname === m.match || pathname.startsWith(`${m.match}/`),
+  ).reduce<{ match: string; href: string } | null>(
+    (acc, m) => (acc === null || m.match.length > acc.match.length ? m : acc),
+    null,
+  );
+  return best?.href ?? null;
 }
 
 export function sectionKeyFor(pathname: string): string | null {

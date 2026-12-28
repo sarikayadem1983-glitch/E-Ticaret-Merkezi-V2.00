@@ -269,6 +269,7 @@ export default function AiUploadPage() {
   const quotaPct = usage
     ? Math.min(100, Math.round((usage.requestsCount / Math.max(1, usage.limit)) * 100))
     : 0;
+  const quotaFull = usage !== undefined && usage.requestsCount >= usage.limit;
 
   return (
     <div className="space-y-6">
@@ -455,16 +456,23 @@ export default function AiUploadPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
                 Öneriler yalnızca taslak olarak kaydedilir; onay verilmeden ürün değiştirilmez.
               </p>
-              <Button
-                type="submit"
-                disabled={generateMutation.isPending || !productId}
-              >
-                {generateMutation.isPending ? 'Üretiliyor…' : 'Öneri Üret'}
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                {quotaFull && (
+                  <span role="status" className="text-xs font-medium text-destructive">
+                    Aylık AI kotası doldu, ay başında yenilenir.
+                  </span>
+                )}
+                <Button
+                  type="submit"
+                  disabled={generateMutation.isPending || !productId || quotaFull}
+                >
+                  {generateMutation.isPending ? 'Üretiliyor…' : 'Öneri Üret'}
+                </Button>
+              </div>
             </div>
           </form>
 
@@ -473,7 +481,7 @@ export default function AiUploadPage() {
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-primary" />
                 <h2 className="text-base font-semibold">
-                  Toplu Zenginleştirme (AIU-03)
+                  Toplu Zenginleştirme
                 </h2>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -497,15 +505,23 @@ export default function AiUploadPage() {
               )}
             </div>
 
-            <Button
-              variant="outline"
-              disabled={bulkEnrichMutation.isPending || products.length === 0}
-              onClick={() => bulkEnrichMutation.mutate()}
-            >
-              {bulkEnrichMutation.isPending
-                ? 'Toplu İşleniyor…'
-                : `${products.length} Ürün İçin Toplu Üret`}
-            </Button>
+            <div className="space-y-2">
+              {quotaFull && (
+                <p role="status" className="text-xs font-medium text-destructive">
+                  Aylık AI kotası doldu, ay başında yenilenir.
+                </p>
+              )}
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={bulkEnrichMutation.isPending || products.length === 0 || quotaFull}
+                onClick={() => bulkEnrichMutation.mutate()}
+              >
+                {bulkEnrichMutation.isPending
+                  ? 'Toplu İşleniyor…'
+                  : `${products.length} Ürün İçin Toplu Üret`}
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -209,6 +209,12 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'GET', path: new RegExp(`^orders/${UUID}$`) },
   { method: 'POST', path: /^orders$/, body: true },
   { method: 'POST', path: new RegExp(`^orders/${UUID}/status$`), body: true },
+  {
+    method: 'POST',
+    path: new RegExp(`^orders/${UUID}/items/${UUID}/link$`),
+    body: true,
+  },
+  { method: 'POST', path: /^orders\/items\/auto-link$/, body: true },
   // SHP-02: marketplace cargo label (PDF/ZPL), read-only towards the marketplace.
   { method: 'GET', path: new RegExp(`^orders/${UUID}/cargo-label$`), file: true },
   // SHP-04: data of our own printable cargo label (customer name, phone, address: audited, needs customers:pii).

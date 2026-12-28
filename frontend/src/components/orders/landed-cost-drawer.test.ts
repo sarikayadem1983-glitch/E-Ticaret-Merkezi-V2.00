@@ -26,7 +26,7 @@ describe('costLines', () => {
     expect(m.get('Brüt satış')).toBe('100.00');
     expect(m.get('İade edilen tutar')).toBe('0.00');
     expect(m.get('Sipariş indirimi')).toBe('-10.00');
-    expect(m.get('Ürün maliyeti (COGS)')).toBe('-40.00');
+    expect(m.get('Ürün maliyeti')).toBe('-40.00');
     expect(m.get('Kargo')).toBe('-15.00');
   });
 });

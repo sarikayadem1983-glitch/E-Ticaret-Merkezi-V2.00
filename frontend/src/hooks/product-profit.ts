@@ -8,10 +8,18 @@ export interface VariantProfit {
   variantId: string;
   currency: string;
   salePrice: string | null;
+  priceSource?: 'input' | 'channel' | 'list' | 'none';
   purchaseCost: string | null;
   missingCost: boolean;
   desi: string | null;
   result: { netProfit: string; marginPct: string };
+}
+
+/** True when a variant has no usable sale price for profit calculation. */
+export function hasNoPrice(
+  pr: Pick<VariantProfit, 'priceSource' | 'salePrice'>,
+): boolean {
+  return pr.priceSource === 'none' || pr.salePrice === null;
 }
 
 /**

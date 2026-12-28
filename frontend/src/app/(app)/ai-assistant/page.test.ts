@@ -20,7 +20,11 @@ const mocks = vi.hoisted(() => ({
   },
   bff: vi.fn(),
 }));
-vi.mock("@/hooks/queries", () => ({ useSession: () => mocks.session }));
+vi.mock("@/hooks/queries", () => ({
+  useSession: () => mocks.session,
+  useCompanies: () => ({ data: { data: [] }, isPending: false, isError: false }),
+  useSelectCompany: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, bff: mocks.bff };

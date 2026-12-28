@@ -31,7 +31,7 @@ import {
 import { useEInvoice, useInvoiceAction } from '@/hooks/e-invoice';
 import { ApiError, errorMessage } from '@/lib/api';
 import { invoiceActions, MODE_LABEL, PROFILE_LABEL } from '@/lib/e-invoice';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import { formatDateTime } from '@/lib/orders';
 
 type Confirm = 'issue' | 'cancel' | 'resolve' | null;
@@ -170,7 +170,7 @@ export default function EInvoiceDetailPage() {
                     <p className="text-xs text-muted-foreground">{l.sku}</p>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{l.quantity}</TableCell>
-                  <TableCell className="text-right tabular-nums">%{l.vatRate}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatPercent(l.vatRate)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatAmount(l.lineGross, i.currency)}
                   </TableCell>

@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { errorMessage } from '@/lib/api';
+import { formatIsoDay, formatNumberAmount } from '@/lib/money';
 import {
   CATEGORY_LABEL,
   LEDGER_KEY,
@@ -30,8 +31,7 @@ import {
 
 const field =
   'h-9 w-full rounded-lg border border-[var(--border-default)] px-3 text-xs';
-const tl = (n: number) =>
-  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n);
+const tl = (n: number) => formatNumberAmount(n, 'TRY');
 
 /** "Yeni Fatura / Gider Ekle" modalı, elle girilen kayıtlar ve iade dönen kargo bedeli toplamı. */
 export function ExpenseDialog() {
@@ -204,7 +204,7 @@ export function ExpenseDialog() {
               <tbody>
                 {entries.map((e) => (
                   <tr key={e.id}>
-                    <td className="tabular-nums">{e.entryDate}</td>
+                    <td className="tabular-nums">{formatIsoDay(e.entryDate)}</td>
                     <td>
                       {e.description}
                       {e.orderRef && (

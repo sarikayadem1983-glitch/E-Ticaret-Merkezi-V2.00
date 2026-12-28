@@ -28,7 +28,7 @@ import {
 import { useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import { channelName } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
@@ -249,7 +249,7 @@ export default function AdvancedAnalyticsPage() {
                 : formatAmount('0.00', 'TRY')}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              AOV:{' '}
+              Ort. Sepet:{' '}
               {primaryTotal
                 ? formatAmount(
                     primaryTotal.averageOrderValue,
@@ -261,7 +261,7 @@ export default function AdvancedAnalyticsPage() {
           <div className="saas-card p-4 shadow-xs">
             <div className="text-xs text-muted-foreground">İade Oranı</div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
-              %{summary.overallReturnRatePct}
+              {formatPercent(summary.overallReturnRatePct)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {summary.returnedOrders} iade sipariş
@@ -272,7 +272,7 @@ export default function AdvancedAnalyticsPage() {
               Tekrar Müşteri Oranı
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
-              %{summary.repeatCustomerRatePct}
+              {formatPercent(summary.repeatCustomerRatePct)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {summary.repeatCustomers} / {summary.identifiedCustomers} müşteri
@@ -296,7 +296,7 @@ export default function AdvancedAnalyticsPage() {
                   <TableHead className="text-right">Sipariş</TableHead>
                   <TableHead className="text-right">Ciro</TableHead>
                   <TableHead className="text-right">Ciro Payı</TableHead>
-                  <TableHead className="text-right">Ort. Sepet (AOV)</TableHead>
+                  <TableHead className="text-right">Ort. Sepet</TableHead>
                   <TableHead className="text-right">İade Oranı</TableHead>
                 </TableRow>
               </TableHeader>
@@ -313,13 +313,13 @@ export default function AdvancedAnalyticsPage() {
                       {formatAmount(c.revenue, c.currency)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      %{c.revenueSharePct}
+                      {formatPercent(c.revenueSharePct)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatAmount(c.averageOrderValue, c.currency)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      %{c.returnRatePct} ({c.returnedOrders})
+                      {formatPercent(c.returnRatePct)} ({c.returnedOrders})
                     </TableCell>
                   </TableRow>
                 ))}
@@ -370,7 +370,7 @@ export default function AdvancedAnalyticsPage() {
                     >
                       {t.growthPct === null
                         ? '—'
-                        : `${Number(t.growthPct) > 0 ? '+' : ''}%${t.growthPct}`}
+                        : `${Number(t.growthPct) > 0 ? '+' : ''}${formatPercent(t.growthPct)}`}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -415,11 +415,11 @@ export default function AdvancedAnalyticsPage() {
                       {c.repeatCustomers}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      %{c.repeatRatePct}
+                      {formatPercent(c.repeatRatePct)}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {c.retention
-                        .map((r) => `Ay +${r.monthOffset}: %${r.retentionPct}`)
+                        .map((r) => `Ay +${r.monthOffset}: ${formatPercent(r.retentionPct)}`)
                         .join(' · ')}
                     </TableCell>
                   </TableRow>

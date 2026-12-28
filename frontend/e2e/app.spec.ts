@@ -269,6 +269,9 @@ test.describe('unauthorized access and session expiry', () => {
     await expect(page.getByText('Henüz firma eklenmedi')).toBeVisible();
     const sid = (await context.cookies()).find((c) => c.name === SID_COOKIE)!.value;
 
+    // Leave the page first: a dashboard request still in flight would get the 401 and
+    // redirect to /login on its own, aborting the navigation below.
+    await page.goto('about:blank');
     await expireSession(sid);
     expect((await page.request.get('/api/bff/companies')).status()).toBe(401);
     await page.goto('/dashboard');

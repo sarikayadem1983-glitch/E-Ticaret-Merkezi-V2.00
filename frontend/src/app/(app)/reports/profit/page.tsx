@@ -1,11 +1,12 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Info, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Info, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
 import { PageHeader } from '@/components/page-header';
+import { MissingCostNotice } from '@/components/profit/missing-cost-notice';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +23,7 @@ import {
 import { useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import { channelName } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ interface ProfitRow {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems?: number;
 }
 
 interface ProfitTotal {
@@ -59,6 +61,7 @@ interface ProfitTotal {
   netProfit: string;
   marginPct: string;
   missingCostItems: number;
+  unlinkedItems?: number;
 }
 
 interface ProfitReport {
@@ -94,10 +97,11 @@ function formatDay(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
-function profitTone(amount: string): string {
+function profitTone(amount: string, incomplete = false): string {
   const n = Number(amount);
-  if (n > 0) return 'text-emerald-700 dark:text-emerald-400';
   if (n < 0) return 'text-destructive';
+  if (incomplete) return 'text-amber-700 dark:text-amber-400';
+  if (n > 0) return 'text-emerald-700 dark:text-emerald-400';
   return 'text-foreground';
 }
 
@@ -132,6 +136,10 @@ export default function ProfitReportPage() {
     (sum, t) => sum + t.missingCostItems,
     0,
   );
+  const totalUnlinked = totals.reduce(
+    (sum, t) => sum + (t.unlinkedItems ?? 0),
+    0,
+  );
   const label = (r: ProfitRow) =>
     groupBy === 'day'
       ? formatDay(r.key)
@@ -164,69 +172,83 @@ export default function ProfitReportPage() {
         </AlertDescription>
       </Alert>
 
-      {totalMissingCosts > 0 && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertTriangle className="size-4" />
-          <AlertDescription>
-            Bu dönemde alış maliyeti girilmemiş veya para birimi uyuşmayan{' '}
-            <strong>{totalMissingCosts}</strong> sipariş kalemi 0 maliyetle
-            hesaplandı; ürün detayından alış maliyetlerini güncelleyin.
-          </AlertDescription>
-        </Alert>
-      )}
+      <MissingCostNotice
+        missingCostItems={totalMissingCosts}
+        unlinkedItems={totalUnlinked}
+        companyId={companyId}
+        className="mb-4"
+      />
 
       {totals.length > 0 && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {totals.map((t) => (
-            <div
-              key={t.currency}
-              className="saas-card p-4 shadow-xs sm:col-span-2 lg:col-span-4"
-            >
-              <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium uppercase">{t.currency} Özeti</span>
-                <span>
-                  {t.orders} sipariş · {t.units} net adet
-                  {t.returnedUnits > 0 ? ` (${t.returnedUnits} iade)` : ''}
-                </span>
+          {totals.map((t) => {
+            const incomplete =
+              t.missingCostItems > 0 || (t.unlinkedItems ?? 0) > 0;
+            return (
+              <div
+                key={t.currency}
+                className="saas-card p-4 shadow-xs sm:col-span-2 lg:col-span-4"
+              >
+                <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium uppercase">{t.currency} Özeti</span>
+                  <span>
+                    {t.orders} sipariş · {t.units} net adet
+                    {t.returnedUnits > 0 ? ` (${t.returnedUnits} iade)` : ''}
+                  </span>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Net Ciro</p>
+                    <p className="text-xl font-semibold tabular-nums">
+                      {formatAmount(t.netRevenue, t.currency)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Toplam Gider</p>
+                    <p className="text-xl font-semibold tabular-nums">
+                      {formatAmount(t.totalCost, t.currency)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>Net Kâr</span>
+                      {incomplete && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                          eksik veriyle
+                        </span>
+                      )}
+                    </p>
+                    <p
+                      className={cn(
+                        'text-xl font-semibold tabular-nums',
+                        profitTone(t.netProfit, incomplete),
+                      )}
+                    >
+                      {formatAmount(t.netProfit, t.currency)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>Kâr Marjı</span>
+                      {incomplete && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                          eksik veriyle
+                        </span>
+                      )}
+                    </p>
+                    <p
+                      className={cn(
+                        'text-xl font-semibold tabular-nums',
+                        profitTone(t.netProfit, incomplete),
+                      )}
+                    >
+                      {formatPercent(t.marginPct)}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">Net Ciro</p>
-                  <p className="text-xl font-semibold tabular-nums">
-                    {formatAmount(t.netRevenue, t.currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Toplam Gider</p>
-                  <p className="text-xl font-semibold tabular-nums">
-                    {formatAmount(t.totalCost, t.currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Net Kâr</p>
-                  <p
-                    className={cn(
-                      'text-xl font-semibold tabular-nums',
-                      profitTone(t.netProfit),
-                    )}
-                  >
-                    {formatAmount(t.netProfit, t.currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Kâr Marjı</p>
-                  <p
-                    className={cn(
-                      'text-xl font-semibold tabular-nums',
-                      profitTone(t.netProfit),
-                    )}
-                  >
-                    %{t.marginPct}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -405,7 +427,10 @@ export default function ProfitReportPage() {
                       <TableCell
                         className={cn(
                           'text-right font-semibold tabular-nums',
-                          profitTone(r.netProfit),
+                          profitTone(
+                            r.netProfit,
+                            r.missingCostItems > 0 || (r.unlinkedItems ?? 0) > 0,
+                          ),
                         )}
                       >
                         {formatAmount(r.netProfit, r.currency)}
@@ -413,10 +438,13 @@ export default function ProfitReportPage() {
                       <TableCell
                         className={cn(
                           'text-right font-medium tabular-nums',
-                          profitTone(r.netProfit),
+                          profitTone(
+                            r.netProfit,
+                            r.missingCostItems > 0 || (r.unlinkedItems ?? 0) > 0,
+                          ),
                         )}
                       >
-                        %{r.marginPct}
+                        {formatPercent(r.marginPct)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -438,13 +466,16 @@ export default function ProfitReportPage() {
                       <p
                         className={cn(
                           'font-semibold tabular-nums',
-                          profitTone(r.netProfit),
+                          profitTone(
+                            r.netProfit,
+                            r.missingCostItems > 0 || (r.unlinkedItems ?? 0) > 0,
+                          ),
                         )}
                       >
                         {formatAmount(r.netProfit, r.currency)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Marj %{r.marginPct}
+                        Marj {formatPercent(r.marginPct)}
                       </p>
                     </div>
                   </div>

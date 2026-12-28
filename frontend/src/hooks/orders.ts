@@ -255,3 +255,22 @@ export function useHepsiburadaCancelItem(id: string) {
       }),
   });
 }
+
+/** Links an unlinked order line item to a local product variant. */
+export function useLinkOrderItem(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, variantId }: { itemId: string; variantId: string }) =>
+      bff<{ data: unknown }>(`orders/${orderId}/items/${itemId}/link`, {
+        method: 'POST',
+        body: { variantId },
+      }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: orderKeys.one(orderId) }),
+        qc.invalidateQueries({ queryKey: [...orderKeys.orders, 'list'] }),
+        qc.invalidateQueries({ queryKey: ['profit'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]),
+  });
+}

@@ -229,9 +229,11 @@ export default function PackingPage() {
                         <p className="mt-1 font-mono text-xs text-[var(--text-muted)]">
                           {l.sku}
                         </p>
-                        <p className="font-mono text-xs text-[var(--text-muted)]">
-                          {l.barcode}
-                        </p>
+                        {l.barcode && l.barcode.trim() !== l.sku.trim() && (
+                          <p className="font-mono text-xs text-[var(--text-muted)]">
+                            {l.barcode}
+                          </p>
+                        )}
                         <p
                           className={`mt-3 text-2xl font-bold tabular-nums ${done ? 'text-[var(--finance-green-dark)]' : 'text-[var(--text-primary)]'}`}
                         >

@@ -66,11 +66,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { type OrderListParams, orderKeys, useOrders } from '@/hooks/orders';
+import { usePendingInvoices } from '@/hooks/command-center';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { usePrintedLabels } from '@/lib/label-printed';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatIsoDay, formatPercent } from '@/lib/money';
 import { canPrintLabel } from '@/lib/shipping-label';
 import {
   type BulkResult,
@@ -148,10 +149,11 @@ const STAT_CARDS = [
   {
     key: 'invoicePending',
     title: 'Fatura Bekleyen',
-    hint: 'Yeni + hazırlanıyor',
+    hint: 'Faturası kesilmemiş',
     chip: 'bg-red-50 text-red-700',
     icon: 'bg-red-50 text-red-500',
     Icon: FileText,
+    href: '/e-invoices?tab=pending',
   },
 ] as const;
 
@@ -282,7 +284,9 @@ function DateFilter({
     ['Son 14 gün', () => lastDays(14)],
     ['Son 30 gün', () => lastDays(30)],
   ];
-  const text = active ? `${from || '…'} – ${to || '…'}` : 'Tarih';
+  const text = active
+    ? `${from ? formatIsoDay(from) : '…'} – ${to ? formatIsoDay(to) : '…'}`
+    : 'Tarih';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -356,19 +360,25 @@ const BULK_HELP = {
 } as const;
 
 function OrdersView() {
-  const bulkParam = useSearchParams().get('bulk');
+  const searchParams = useSearchParams();
+  const bulkParam = searchParams.get('bulk');
+  const searchParam = searchParams.get('search') ?? '';
   const bulk = bulkParam === 'label' || bulkParam === 'invoice' ? BULK_HELP[bulkParam] : null;
   const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(searchParam);
   const [filters, setFilters] = useState<Omit<OrderListParams, 'page' | 'companyId'>>({
-    search: '',
+    search: searchParam.trim(),
     status: 'all',
     channel: '',
     perPage: PER_PAGE,
   });
   const [page, setPage] = useState(1);
   const [labelFilter, setLabelFilter] = useState<'all' | 'yes' | 'no'>('all');
-  const [costFor, setCostFor] = useState<{ id: string; no: string | null } | null>(null);
+  const [costFor, setCostFor] = useState<{
+    id: string;
+    no: string | null;
+    companyId: string;
+  } | null>(null);
   const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string> }>({
     scope: '',
@@ -385,6 +395,13 @@ function OrdersView() {
     links: { label: string; url: string }[];
   } | null>(null);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [prevSearchParam, setPrevSearchParam] = useState(searchParam);
+  if (prevSearchParam !== searchParam) {
+    setPrevSearchParam(searchParam);
+    setInput(searchParam);
+    setFilters((f) => ({ ...f, search: searchParam.trim() }));
+    setPage(1);
+  }
   const [prevCompanyId, setPrevCompanyId] = useState(companyId);
   if (prevCompanyId !== companyId) {
     setPrevCompanyId(companyId);
@@ -397,7 +414,8 @@ function OrdersView() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      setFilters((f) => ({ ...f, search: input.trim() }));
+      const next = input.trim();
+      setFilters((f) => (f.search === next ? f : { ...f, search: next }));
       setPage(1);
     }, 300);
     return () => clearTimeout(t);
@@ -408,7 +426,9 @@ function OrdersView() {
     setPage(1);
   };
 
-  const list = useOrders({ ...filters, companyId, page });
+  const clientFiltered = labelFilter !== 'all' || invoiceFilter !== 'all';
+  const perPage = clientFiltered ? 100 : (filters.perPage ?? PER_PAGE);
+  const list = useOrders({ ...filters, perPage, companyId, page });
   const qc = useQueryClient();
   const releaseHold = useMutation({
     mutationFn: (orderId: string) =>
@@ -431,8 +451,9 @@ function OrdersView() {
   // The backend decides per company; this only hides a button a viewer cannot use.
   const perms = session.data?.user.permissions ?? [];
   const canWrite = perms.includes('*') || perms.includes('orders:write');
+  const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
+  const pendingInvoices = usePendingInvoices(companyId || null, canInvoice);
   const total = list.data?.meta.total ?? 0;
-  const perPage = filters.perPage ?? PER_PAGE;
   const pages = Math.max(1, Math.ceil(total / perPage));
   // Tab and card counts: one-row queries, only meta.total is used.
   const useCount = (status: OrderListParams['status']) =>
@@ -447,21 +468,21 @@ function OrdersView() {
       dateTo: filters.dateTo,
     }).data?.meta.total;
   const cAll = useCount('all');
-  const cCreated = useCount('created');
   const cPicking = useCount('picking');
   const cShipped = useCount('shipped');
   const cDelivered = useCount('delivered');
   const cCancelled = useCount('cancelled');
   const counts: Record<string, number | undefined> = {
     all: cAll,
-    created: cCreated,
     picking: cPicking,
     shipped: cShipped,
     delivered: cDelivered,
     cancelled: cCancelled,
-    invoicePending:
-      cCreated === undefined || cPicking === undefined ? undefined : cCreated + cPicking,
+    invoicePending: pendingInvoices.state === 'ok' ? pendingInvoices.value : undefined,
   };
+  const visibleCards = STAT_CARDS.filter(
+    (c) => c.key !== 'invoicePending' || pendingInvoices.state !== 'hidden',
+  );
   // Label and invoice state are not server filters: they narrow the loaded page only.
   const rows = useMemo(
     () =>
@@ -766,23 +787,46 @@ function OrdersView() {
         ))}
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {STAT_CARDS.map((c) => (
-          <div key={c.title} className="flex items-center justify-between saas-card p-5 shadow-xs">
-            <div>
-              <p className="text-sm text-muted-foreground">{c.title}</p>
-              <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
-                {counts[c.key] ?? '—'}
-              </p>
-              <span className={cn('mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium', c.chip)}>
-                {c.hint}
+      <div
+        className={cn(
+          'mb-6 grid grid-cols-2 gap-2.5 sm:gap-4',
+          visibleCards.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
+        )}
+      >
+        {visibleCards.map((c) => {
+          const inner = (
+            <>
+              <div className="min-w-0">
+                <p className="truncate text-xs text-muted-foreground sm:text-sm">{c.title}</p>
+                <p className="mt-0.5 text-xl font-semibold text-brand-navy tabular-nums sm:mt-1 sm:text-2xl">
+                  {counts[c.key] ?? '—'}
+                </p>
+                <span className={cn('mt-1.5 inline-block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium sm:mt-2 sm:px-2 sm:text-xs', c.chip)}>
+                  {c.hint}
+                </span>
+              </div>
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full sm:size-11', c.icon)}>
+                <c.Icon className="size-4 sm:size-5" aria-hidden />
               </span>
+            </>
+          );
+          if ('href' in c) {
+            return (
+              <Link
+                key={c.title}
+                href={c.href}
+                className="flex items-center justify-between gap-2 saas-card p-3 shadow-xs transition-colors hover:border-brand-orange/60 sm:p-5"
+              >
+                {inner}
+              </Link>
+            );
+          }
+          return (
+            <div key={c.title} className="flex items-center justify-between gap-2 saas-card p-3 shadow-xs sm:p-5">
+              {inner}
             </div>
-            <span className={cn('flex size-11 items-center justify-center rounded-full', c.icon)}>
-              <c.Icon className="size-5" aria-hidden />
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="overflow-hidden saas-card">
@@ -862,7 +906,10 @@ function OrdersView() {
             Icon={Truck}
             label="Kargo"
             value={labelFilter}
-            onChange={(v) => setLabelFilter(v as 'all' | 'yes' | 'no')}
+            onChange={(v) => {
+              setLabelFilter(v as 'all' | 'yes' | 'no');
+              setPage(1);
+            }}
             options={[
               ['all', 'Kargo: tümü'],
               ['yes', 'Kargolandı (etiket yazdırıldı)'],
@@ -874,7 +921,10 @@ function OrdersView() {
             Icon={FileText}
             label="Fatura"
             value={invoiceFilter}
-            onChange={(v) => setInvoiceFilter(v as 'all' | 'yes' | 'no')}
+            onChange={(v) => {
+              setInvoiceFilter(v as 'all' | 'yes' | 'no');
+              setPage(1);
+            }}
             options={[
               ['all', 'Fatura: tümü'],
               ['yes', 'Fatura kesildi'],
@@ -895,6 +945,15 @@ function OrdersView() {
             <span className="hidden lg:inline">Dışa Aktar</span>
           </Button>
         </div>
+
+        {clientFiltered && (
+          <p
+            role="status"
+            className="border-b bg-amber-50/80 px-4 py-2 text-xs font-medium text-amber-900"
+          >
+            Yalnız bu sayfadaki kayıtlar süzülür (sayfa başına en çok 100 kayıt).
+          </p>
+        )}
 
         {bulk && (
           <div className="flex flex-wrap items-center gap-3 border-b bg-brand-orange/10 px-4 py-2.5 text-sm">
@@ -1073,7 +1132,9 @@ function OrdersView() {
                     <TableCell className="border-l px-4 text-left tabular-nums">
                       <button
                         type="button"
-                        onClick={() => setCostFor({ id: o.id, no: o.externalOrderNo })}
+                        onClick={() =>
+                          setCostFor({ id: o.id, no: o.externalOrderNo, companyId: o.companyId })
+                        }
                         aria-label="Maliyet dökümünü aç"
                         className="rounded text-left hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-orange)] focus-visible:outline-none"
                       >
@@ -1089,7 +1150,9 @@ function OrdersView() {
                               {formatAmount(o.netProfit, o.currency)}
                             </span>
                             {o.profitMargin !== null && (
-                              <span className="block text-xs text-muted-foreground">%{o.profitMargin}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {formatPercent(o.profitMargin)}
+                              </span>
                             )}
                           </>
                         )}
@@ -1277,6 +1340,7 @@ function OrdersView() {
       <LandedCostDrawer
         orderId={costFor?.id ?? null}
         orderNo={costFor?.no ?? null}
+        companyId={costFor?.companyId}
         onClose={() => setCostFor(null)}
       />
     </>

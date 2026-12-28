@@ -31,7 +31,7 @@ import { useProducts } from '@/hooks/catalog';
 import { useCompanies, useSession } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import { channelName } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
@@ -74,7 +74,6 @@ const CHANNELS = [
   'trendyol',
   'hepsiburada',
   'n11',
-  'ciceksepeti',
   'amazon',
   'web',
 ] as const;
@@ -614,7 +613,7 @@ export default function CampaignsPage() {
                     <TableCell>{channelName(c.channel)}</TableCell>
                     <TableCell>
                       {c.discountType === 'percentage'
-                        ? `%${c.discountValue}`
+                        ? formatPercent(c.discountValue)
                         : c.discountType === 'fixed_price'
                           ? `Sabit ${formatAmount(
                               c.discountValue,

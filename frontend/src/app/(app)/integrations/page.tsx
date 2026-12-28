@@ -3,11 +3,21 @@
 import Link from 'next/link';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import { useChannelAccounts, useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
-import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
+import { MARKETPLACE_ORDER, type MarketplaceCode } from '@/lib/marketplaces';
 
-const CODES = Object.keys(MARKETPLACES) as MarketplaceCode[];
+const CONNECTABLE_CHANNELS: readonly MarketplaceCode[] = [
+  'trendyol',
+  'hepsiburada',
+  'n11',
+  'amazon',
+];
+
+const COMING_SOON_CHANNELS: readonly MarketplaceCode[] = MARKETPLACE_ORDER.filter(
+  (code) => !CONNECTABLE_CHANNELS.includes(code),
+);
 
 export default function IntegrationsPage() {
   const companies = useCompanies({
@@ -32,7 +42,7 @@ export default function IntegrationsPage() {
     <div>
       <PageHeader
         title="Entegrasyonlar & Portal"
-        description="Firmanın pazaryeri bağlantıları. Bağlantı kurmak ve test etmek için firmanın sayfasına git."
+        description="Firmanın pazaryeri bağlantıları. Desteklenen kanalları bağlamak ve yönetmek için kanal kartındaki düğmeyi kullanın."
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label htmlFor="int-company" className="text-sm font-medium">
@@ -68,46 +78,96 @@ export default function IntegrationsPage() {
           </Link>
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {CODES.map((code) => {
-            const acc = byChannel.get(code);
-            const state = !acc
-              ? {
-                  text: 'Bağlı değil',
-                  cls: 'bg-slate-100 text-[var(--text-muted)]',
-                }
-              : acc.isActive
-                ? {
-                    text: 'Bağlı',
-                    cls: 'bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]',
-                  }
-                : {
-                    text: 'Pasif',
-                    cls: 'bg-[var(--warn-amber-soft)] text-[var(--warn-amber-text)]',
-                  };
-            return (
-              <li key={code} className="saas-card p-4">
-                <div className="flex items-center justify-between">
-                  <MarketplaceBadge code={code} showName />
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${state.cls}`}
-                  >
-                    {state.text}
-                  </span>
-                </div>
-                <p className="mt-3 text-xs text-[var(--text-muted)]">
-                  {acc
-                    ? `Hesap: ${acc.name}`
-                    : `${MARKETPLACES[code].name} henüz bağlanmadı`}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-6">
+          <section aria-labelledby="connectable-channels-title">
+            <h2
+              id="connectable-channels-title"
+              className="mb-3 text-sm font-semibold text-[var(--text-primary)]"
+            >
+              Bağlanabilen kanallar
+            </h2>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {CONNECTABLE_CHANNELS.map((code) => {
+                const acc = byChannel.get(code);
+                const state = !acc
+                  ? {
+                      text: 'Bağlı değil',
+                      cls: 'bg-slate-100 text-[var(--text-muted)]',
+                    }
+                  : acc.isActive
+                    ? {
+                        text: 'Bağlı',
+                        cls: 'bg-[var(--finance-green-soft)] text-[var(--finance-green-text)]',
+                      }
+                    : {
+                        text: 'Pasif',
+                        cls: 'bg-[var(--warn-amber-soft)] text-[var(--warn-amber-text)]',
+                      };
+                return (
+                  <li key={code} className="saas-card flex flex-col justify-between gap-3 p-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <MarketplaceBadge code={code} showName />
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${state.cls}`}
+                        >
+                          {state.text}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-xs text-[var(--text-muted)]">
+                        {acc
+                          ? `Hesap: ${acc.name}`
+                          : 'API bilgileri ile bağlanabilir'}
+                      </p>
+                    </div>
+                    {companyId && (
+                      <div>
+                        <Button
+                          asChild
+                          size="sm"
+                          variant={acc ? 'outline' : 'brand'}
+                          className="w-full"
+                        >
+                          <Link href={`/companies/${companyId}/integrations`}>
+                            {acc ? 'Ayarlar' : 'Bağla'}
+                          </Link>
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section aria-labelledby="coming-soon-channels-title">
+            <h2
+              id="coming-soon-channels-title"
+              className="mb-3 text-sm font-semibold text-[var(--text-muted)]"
+            >
+              Yakında
+            </h2>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {COMING_SOON_CHANNELS.map((code) => (
+                <li
+                  key={code}
+                  className="saas-card bg-slate-50/70 p-4 opacity-60"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <MarketplaceBadge code={code} showName />
+                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600">
+                      Yakında
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       )}
       <p className="mt-4 text-sm">
         <Link
-          href={companyId ? `/companies/${companyId}` : '/companies'}
+          href={companyId ? `/companies/${companyId}/integrations` : '/companies'}
           className="font-medium text-[var(--accent-orange-hover)] underline underline-offset-2"
         >
           Firmalar ve bağlantı ayarları

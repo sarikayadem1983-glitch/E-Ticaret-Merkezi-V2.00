@@ -28,6 +28,32 @@ export function formatAmount(amount: string, currency = 'TRY'): string {
   return `${grouped},${(frac + '00').slice(0, 2)} ${SYMBOL[currency] ?? currency}`;
 }
 
+/** Formats a numeric amount consistently with `formatAmount` ("1.044,05 ₺"). */
+export function formatNumberAmount(value: number, currency = 'TRY'): string {
+  const safe = Number.isFinite(value) && Math.abs(value) >= 0.005 ? value : 0;
+  return formatAmount(safe.toFixed(2), currency);
+}
+
+/** Formats a percentage with Turkish decimal comma ("73.70" → "%73,70", "-5.20" → "-%5,20"). */
+export function formatPercent(value: string | number, decimals?: number): string {
+  const raw =
+    typeof value === 'number'
+      ? decimals !== undefined
+        ? value.toFixed(decimals)
+        : String(value)
+      : value.trim();
+  const sign = raw.startsWith('-') ? '-' : raw.startsWith('+') ? '+' : '';
+  const body = (sign ? raw.slice(1) : raw).replace('.', ',');
+  return `${sign}%${body}`;
+}
+
+/** Formats "YYYY-MM-DD" as Turkish "GG.AA.YYYY". Passes non-ISO strings through unchanged. */
+export function formatIsoDay(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 export function channelLabel(channel: string): string {
   return channel === LIST_CHANNEL ? 'Liste fiyatı' : channel;
 }

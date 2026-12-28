@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MarketplaceBadge } from '@/components/marketplace-badge';
 import { PageHeader } from '@/components/page-header';
+import { MissingCostNotice } from '@/components/profit/missing-cost-notice';
 import { useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
+import { formatIsoDay, formatNumberAmount } from '@/lib/money';
 import {
   RECON_LABEL,
   buildPnl,
@@ -17,12 +19,7 @@ import {
   type ReconSummary,
 } from '@/services/finance';
 
-const tl = (n: number) =>
-  n.toLocaleString('tr-TR', {
-    style: 'currency',
-    currency: 'TRY',
-    maximumFractionDigits: 2,
-  });
+const tl = (n: number) => formatNumberAmount(n, 'TRY');
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -64,15 +61,29 @@ export default function FinancePage() {
     enabled: !!companyId,
   });
 
-  const { lines, net, missingCostItems } = buildPnl(pnl.data?.data ?? []);
+  const { lines, net, missingCostItems, unlinkedItems } = buildPnl(
+    pnl.data?.data ?? [],
+  );
+  const pnlIncomplete = missingCostItems > 0 || unlinkedItems > 0;
   const rows = (recon.data?.data.rows ?? []).slice(0, 50);
   const summary = recon.data?.data.summary;
+  const settledCount = summary
+    ? summary.matchedCount + summary.underpaidCount + summary.overpaidCount
+    : 0;
+  const hasAnySettlement = summary
+    ? settledCount > 0 || (summary.unmatchedSettlementCount ?? 0) > 0
+    : false;
+  const settledDiscrepancy = summary
+    ? settledCount === 0
+      ? 0
+      : toNumber(summary.totalDiscrepancy)
+    : 0;
 
   return (
     <div>
       <PageHeader
         title="Kâr-Zarar & Mutabakat"
-        description="Son 30 gün P&L ve pazaryeri hak ediş farkları."
+        description="Son 30 gün kâr-zarar ve pazaryeri hak ediş farkları."
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label htmlFor="fin-company" className="text-sm font-medium">
@@ -94,9 +105,9 @@ export default function FinancePage() {
         </select>
       </div>
       <div className="grid gap-4 lg:grid-cols-12">
-        <section className="saas-card p-5 lg:col-span-5" aria-label="P&L">
+        <section className="saas-card p-5 lg:col-span-5" aria-label="Kâr-zarar">
           <h2 className="font-display mb-3 text-[15px] font-bold">
-            P&L ({range.from} – {range.to})
+            Kâr-zarar ({formatIsoDay(range.from)} – {formatIsoDay(range.to)})
           </h2>
           {pnl.isError ? (
             <p role="alert" className="text-sm text-[var(--danger-red-dark)]">
@@ -116,21 +127,33 @@ export default function FinancePage() {
                   </div>
                 ))}
                 <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
-                  <dt>Net kâr</dt>
+                  <dt className="flex items-center gap-1.5">
+                    <span>Net kâr</span>
+                    {pnlIncomplete && (
+                      <span className="rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--warn-amber-text)]">
+                        eksik veriyle
+                      </span>
+                    )}
+                  </dt>
                   <dd
-                    className={`tabular-nums ${net >= 0 ? 'text-[var(--finance-green-dark)]' : 'text-[var(--danger-red-dark)]'}`}
+                    className={`tabular-nums ${
+                      net < 0
+                        ? 'text-[var(--danger-red-dark)]'
+                        : pnlIncomplete
+                          ? 'text-[var(--warn-amber-text)]'
+                          : 'text-[var(--finance-green-dark)]'
+                    }`}
                   >
                     {tl(net)}
                   </dd>
                 </div>
               </dl>
-              {missingCostItems > 0 && (
-                <p className="mt-4 rounded-lg bg-[var(--warn-amber-soft)] px-3 py-2 text-xs text-[var(--warn-amber-text)]">
-                  {missingCostItems} sipariş kaleminde alış maliyeti girilmemiş;
-                  ürün maliyeti eksik hesaplandı, gerçek kâr daha düşük
-                  olabilir.
-                </p>
-              )}
+              <MissingCostNotice
+                missingCostItems={missingCostItems}
+                unlinkedItems={unlinkedItems}
+                companyId={companyId}
+                className="mt-4"
+              />
             </>
           )}
         </section>
@@ -144,8 +167,16 @@ export default function FinancePage() {
           {summary && (
             <p className="border-b border-[var(--border-default)] px-4 py-2 text-xs text-[var(--text-muted)]">
               {summary.orderCount} sipariş · {summary.underpaidCount} eksik ·{' '}
-              {summary.overpaidCount} fazla · {summary.unsettledCount} ödenmemiş
-              · toplam fark {tl(toNumber(summary.totalDiscrepancy))}
+              {summary.overpaidCount} fazla · {summary.unsettledCount} hakediş
+              bekleniyor
+              {summary.totalAwaitingGross !== undefined &&
+                ` · Hakediş bekleyen: ${tl(toNumber(summary.totalAwaitingGross))}`}
+              {' · '}toplam fark (gelen hakedişler): {tl(settledDiscrepancy)}
+            </p>
+          )}
+          {summary && !hasAnySettlement && (
+            <p className="border-b border-[var(--border-default)] bg-slate-50 px-4 py-2 text-xs text-[var(--text-muted)]">
+              Bu dönem için hakediş verisi gelmedi.
             </p>
           )}
           {recon.isError ? (
@@ -156,11 +187,11 @@ export default function FinancePage() {
               {errorMessage(recon.error)}
             </p>
           ) : rows.length === 0 ? (
-            <p className="p-4 text-sm text-[var(--text-muted)]">
-              {recon.isPending
-                ? 'Yükleniyor…'
-                : 'Fark yok ya da henüz hakediş verisi alınmadı.'}
-            </p>
+            summary && !hasAnySettlement ? null : (
+              <p className="p-4 text-sm text-[var(--text-muted)]">
+                {recon.isPending ? 'Yükleniyor…' : 'Gelen hakedişlerde fark yok.'}
+              </p>
+            )
           ) : (
             <table className="ops-table">
               <thead>
@@ -176,6 +207,15 @@ export default function FinancePage() {
                 {rows.map((r) => {
                   const diff = toNumber(r.discrepancy);
                   const known = r.channel in MARKETPLACES;
+                  const isUnsettled = r.status === 'unsettled';
+                  const badgeCls =
+                    r.status === 'unsettled'
+                      ? 'bg-slate-100 text-slate-700'
+                      : r.status === 'underpaid'
+                        ? 'bg-[var(--danger-red-soft)] text-[var(--danger-red-dark)]'
+                        : r.status === 'overpaid'
+                          ? 'bg-[var(--warn-amber-soft)] text-[var(--warn-amber-text)]'
+                          : 'bg-emerald-50 text-emerald-700';
                   return (
                     <tr key={r.orderId}>
                       <td>
@@ -195,13 +235,22 @@ export default function FinancePage() {
                         {tl(toNumber(r.expectedNet))}
                       </td>
                       <td className="tabular-nums">
-                        {tl(toNumber(r.paidNet))}
+                        {isUnsettled ? '—' : tl(toNumber(r.paidNet))}
                       </td>
                       <td>
-                        <span className="rounded-full bg-[var(--danger-red-soft)] px-2 py-0.5 text-xs font-medium text-[var(--danger-red-dark)] tabular-nums">
-                          {RECON_LABEL[r.status]}
-                          {diff !== 0 && ` ${tl(diff)}`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${badgeCls}`}
+                          >
+                            {RECON_LABEL[r.status]}
+                            {!isUnsettled && diff !== 0 && ` ${tl(diff)}`}
+                          </span>
+                          {isUnsettled && (
+                            <span className="text-xs text-[var(--text-muted)]">
+                              —
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

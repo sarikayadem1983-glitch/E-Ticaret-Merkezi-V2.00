@@ -35,12 +35,13 @@ export function exceptionBadge(type: string): { text: string; tone: string } {
   };
 }
 
-/** Whole minutes left (negative when late), as "2 sa 10 dk" or "35 dk gecikti". */
+/** Time left (negative when late), as "2 sa 10 dk", "35 dk gecikti" or, from two days on, "16 gün gecikti". */
 export function timeLeft(deadline: string | null, now: number): string {
   if (!deadline) return '—';
   const mins = Math.round((new Date(deadline).getTime() - now) / 60_000);
   const abs = Math.abs(mins);
   const text =
+    abs >= 2 * 24 * 60 ? `${Math.floor(abs / (24 * 60))} gün` :
     abs >= 60 ? `${Math.floor(abs / 60)} sa ${abs % 60} dk` : `${abs} dk`;
   return mins < 0 ? `${text} gecikti` : text;
 }
