@@ -23,7 +23,7 @@ import {
 import { useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import { channelName } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
@@ -242,7 +242,7 @@ export default function ProfitReportPage() {
                         profitTone(t.netProfit, incomplete),
                       )}
                     >
-                      %{t.marginPct}
+                      {formatPercent(t.marginPct)}
                     </p>
                   </div>
                 </div>
@@ -444,7 +444,7 @@ export default function ProfitReportPage() {
                           ),
                         )}
                       >
-                        %{r.marginPct}
+                        {formatPercent(r.marginPct)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -475,7 +475,7 @@ export default function ProfitReportPage() {
                         {formatAmount(r.netProfit, r.currency)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Marj %{r.marginPct}
+                        Marj {formatPercent(r.marginPct)}
                       </p>
                     </div>
                   </div>

@@ -7,7 +7,7 @@ const PAZARVISION_POINTS = [
   { icon: Building2, text: 'Tüm firmalarınızı tek panelden yönetin' },
   {
     icon: TrendingUp,
-    text: 'Sipariş ve stok tek panelde, pazaryeri modülleri yolda',
+    text: 'Sipariş, stok ve fatura tek panelde',
   },
   { icon: ShieldCheck, text: 'Kurumsal güvenlik ve işlem kaydı' },
 ];

@@ -33,7 +33,7 @@ describe('buildPnl', () => {
       }),
     ]);
     expect(lines[0]).toEqual({ label: 'Net satış', value: 1500.5 });
-    expect(lines[1].value).toBe(-600);
+    expect(lines[1]).toEqual({ label: 'Ürün maliyeti', value: -600 });
     expect(lines[2].value).toBe(-150);
     expect(lines[3].value).toBe(-50);
     expect(net).toBe(700.5);

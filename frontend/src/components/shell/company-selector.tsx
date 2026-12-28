@@ -51,11 +51,11 @@ export function CompanySelector() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="h-11 max-w-[16rem] min-w-0 shrink justify-between gap-2 bg-white"
+          className="h-11 min-w-[7rem] max-w-[16rem] shrink-0 justify-between gap-2 bg-white lg:min-w-[11rem]"
           aria-label="Firma seç"
         >
           <Building2 className="size-4 shrink-0 text-brand-orange" aria-hidden />
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 flex-1 truncate text-left lg:min-w-[7rem]">{label}</span>
           <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" aria-hidden />
         </Button>
       </DropdownMenuTrigger>

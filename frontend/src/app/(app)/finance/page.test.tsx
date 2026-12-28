@@ -127,6 +127,9 @@ describe('FinancePage missing-cost and unsettled settlement display', () => {
 
     expect(screen.getByText('Bu dönem için hakediş verisi gelmedi.')).toBeTruthy();
     expect(screen.getByText(/Hakediş bekleyen:/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Kâr-zarar \(\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}\)/ })).toBeTruthy();
+    expect(screen.queryByText(/COGS/)).toBeNull();
+    expect(screen.getByText('1.000,00 ₺')).toBeTruthy();
 
     const row = screen.getByText('TY-2002').closest('tr');
     expect(row).not.toBeNull();

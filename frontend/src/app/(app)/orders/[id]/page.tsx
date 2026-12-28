@@ -48,7 +48,7 @@ import { useChangeOrderStatus, useOrder, useReserveOrder } from '@/hooks/orders'
 import { useCompany, useSession } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { hasInvoice, invoicePdfUrl } from '@/lib/order-actions';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import {
   channelName,
   FINAL_STATUSES,
@@ -339,7 +339,7 @@ export default function OrderPage() {
                   {formatAmount(i.discount, o.currency)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {i.vatRate === null ? '—' : `%${i.vatRate.replace(/\.00$/, '')}`}
+                  {i.vatRate === null ? '—' : formatPercent(i.vatRate.replace(/\.00$/, ''))}
                 </TableCell>
                 <TableCell className="pr-5 text-right font-semibold tabular-nums">
                   {formatAmount(i.lineTotal, o.currency)}

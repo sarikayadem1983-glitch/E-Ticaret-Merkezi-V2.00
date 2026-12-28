@@ -71,7 +71,7 @@ import { useCompanies, useSession } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { usePrintedLabels } from '@/lib/label-printed';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatIsoDay, formatPercent } from '@/lib/money';
 import { canPrintLabel } from '@/lib/shipping-label';
 import {
   type BulkResult,
@@ -284,7 +284,9 @@ function DateFilter({
     ['Son 14 gün', () => lastDays(14)],
     ['Son 30 gün', () => lastDays(30)],
   ];
-  const text = active ? `${from || '…'} – ${to || '…'}` : 'Tarih';
+  const text = active
+    ? `${from ? formatIsoDay(from) : '…'} – ${to ? formatIsoDay(to) : '…'}`
+    : 'Tarih';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -358,12 +360,14 @@ const BULK_HELP = {
 } as const;
 
 function OrdersView() {
-  const bulkParam = useSearchParams().get('bulk');
+  const searchParams = useSearchParams();
+  const bulkParam = searchParams.get('bulk');
+  const searchParam = searchParams.get('search') ?? '';
   const bulk = bulkParam === 'label' || bulkParam === 'invoice' ? BULK_HELP[bulkParam] : null;
   const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(searchParam);
   const [filters, setFilters] = useState<Omit<OrderListParams, 'page' | 'companyId'>>({
-    search: '',
+    search: searchParam.trim(),
     status: 'all',
     channel: '',
     perPage: PER_PAGE,
@@ -391,6 +395,13 @@ function OrdersView() {
     links: { label: string; url: string }[];
   } | null>(null);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [prevSearchParam, setPrevSearchParam] = useState(searchParam);
+  if (prevSearchParam !== searchParam) {
+    setPrevSearchParam(searchParam);
+    setInput(searchParam);
+    setFilters((f) => ({ ...f, search: searchParam.trim() }));
+    setPage(1);
+  }
   const [prevCompanyId, setPrevCompanyId] = useState(companyId);
   if (prevCompanyId !== companyId) {
     setPrevCompanyId(companyId);
@@ -403,7 +414,8 @@ function OrdersView() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      setFilters((f) => ({ ...f, search: input.trim() }));
+      const next = input.trim();
+      setFilters((f) => (f.search === next ? f : { ...f, search: next }));
       setPage(1);
     }, 300);
     return () => clearTimeout(t);
@@ -414,7 +426,9 @@ function OrdersView() {
     setPage(1);
   };
 
-  const list = useOrders({ ...filters, companyId, page });
+  const clientFiltered = labelFilter !== 'all' || invoiceFilter !== 'all';
+  const perPage = clientFiltered ? 100 : (filters.perPage ?? PER_PAGE);
+  const list = useOrders({ ...filters, perPage, companyId, page });
   const qc = useQueryClient();
   const releaseHold = useMutation({
     mutationFn: (orderId: string) =>
@@ -440,7 +454,6 @@ function OrdersView() {
   const canInvoice = perms.includes('*') || perms.includes('einvoice:manage');
   const pendingInvoices = usePendingInvoices(companyId || null, canInvoice);
   const total = list.data?.meta.total ?? 0;
-  const perPage = filters.perPage ?? PER_PAGE;
   const pages = Math.max(1, Math.ceil(total / perPage));
   // Tab and card counts: one-row queries, only meta.total is used.
   const useCount = (status: OrderListParams['status']) =>
@@ -776,24 +789,24 @@ function OrdersView() {
 
       <div
         className={cn(
-          'mb-6 grid gap-4 sm:grid-cols-2',
+          'mb-6 grid grid-cols-2 gap-2.5 sm:gap-4',
           visibleCards.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
         )}
       >
         {visibleCards.map((c) => {
           const inner = (
             <>
-              <div>
-                <p className="text-sm text-muted-foreground">{c.title}</p>
-                <p className="mt-1 text-2xl font-semibold text-brand-navy tabular-nums">
+              <div className="min-w-0">
+                <p className="truncate text-xs text-muted-foreground sm:text-sm">{c.title}</p>
+                <p className="mt-0.5 text-xl font-semibold text-brand-navy tabular-nums sm:mt-1 sm:text-2xl">
                   {counts[c.key] ?? '—'}
                 </p>
-                <span className={cn('mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium', c.chip)}>
+                <span className={cn('mt-1.5 inline-block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium sm:mt-2 sm:px-2 sm:text-xs', c.chip)}>
                   {c.hint}
                 </span>
               </div>
-              <span className={cn('flex size-11 items-center justify-center rounded-full', c.icon)}>
-                <c.Icon className="size-5" aria-hidden />
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full sm:size-11', c.icon)}>
+                <c.Icon className="size-4 sm:size-5" aria-hidden />
               </span>
             </>
           );
@@ -802,14 +815,14 @@ function OrdersView() {
               <Link
                 key={c.title}
                 href={c.href}
-                className="flex items-center justify-between saas-card p-5 shadow-xs transition-colors hover:border-brand-orange/60"
+                className="flex items-center justify-between gap-2 saas-card p-3 shadow-xs transition-colors hover:border-brand-orange/60 sm:p-5"
               >
                 {inner}
               </Link>
             );
           }
           return (
-            <div key={c.title} className="flex items-center justify-between saas-card p-5 shadow-xs">
+            <div key={c.title} className="flex items-center justify-between gap-2 saas-card p-3 shadow-xs sm:p-5">
               {inner}
             </div>
           );
@@ -893,7 +906,10 @@ function OrdersView() {
             Icon={Truck}
             label="Kargo"
             value={labelFilter}
-            onChange={(v) => setLabelFilter(v as 'all' | 'yes' | 'no')}
+            onChange={(v) => {
+              setLabelFilter(v as 'all' | 'yes' | 'no');
+              setPage(1);
+            }}
             options={[
               ['all', 'Kargo: tümü'],
               ['yes', 'Kargolandı (etiket yazdırıldı)'],
@@ -905,7 +921,10 @@ function OrdersView() {
             Icon={FileText}
             label="Fatura"
             value={invoiceFilter}
-            onChange={(v) => setInvoiceFilter(v as 'all' | 'yes' | 'no')}
+            onChange={(v) => {
+              setInvoiceFilter(v as 'all' | 'yes' | 'no');
+              setPage(1);
+            }}
             options={[
               ['all', 'Fatura: tümü'],
               ['yes', 'Fatura kesildi'],
@@ -926,6 +945,15 @@ function OrdersView() {
             <span className="hidden lg:inline">Dışa Aktar</span>
           </Button>
         </div>
+
+        {clientFiltered && (
+          <p
+            role="status"
+            className="border-b bg-amber-50/80 px-4 py-2 text-xs font-medium text-amber-900"
+          >
+            Yalnız bu sayfadaki kayıtlar süzülür (sayfa başına en çok 100 kayıt).
+          </p>
+        )}
 
         {bulk && (
           <div className="flex flex-wrap items-center gap-3 border-b bg-brand-orange/10 px-4 py-2.5 text-sm">
@@ -1122,7 +1150,9 @@ function OrdersView() {
                               {formatAmount(o.netProfit, o.currency)}
                             </span>
                             {o.profitMargin !== null && (
-                              <span className="block text-xs text-muted-foreground">%{o.profitMargin}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {formatPercent(o.profitMargin)}
+                              </span>
                             )}
                           </>
                         )}

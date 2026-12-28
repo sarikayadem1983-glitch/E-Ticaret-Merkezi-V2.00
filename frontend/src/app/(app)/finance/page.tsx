@@ -9,6 +9,7 @@ import { useCompanies } from '@/hooks/queries';
 import { LOCKED_COMPANY_TITLE, useCompanyFilter } from '@/hooks/use-company-filter';
 import { bff, errorMessage } from '@/lib/api';
 import { MARKETPLACES, type MarketplaceCode } from '@/lib/marketplaces';
+import { formatIsoDay, formatNumberAmount } from '@/lib/money';
 import {
   RECON_LABEL,
   buildPnl,
@@ -18,12 +19,7 @@ import {
   type ReconSummary,
 } from '@/services/finance';
 
-const tl = (n: number) =>
-  n.toLocaleString('tr-TR', {
-    style: 'currency',
-    currency: 'TRY',
-    maximumFractionDigits: 2,
-  });
+const tl = (n: number) => formatNumberAmount(n, 'TRY');
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -87,7 +83,7 @@ export default function FinancePage() {
     <div>
       <PageHeader
         title="Kâr-Zarar & Mutabakat"
-        description="Son 30 gün P&L ve pazaryeri hak ediş farkları."
+        description="Son 30 gün kâr-zarar ve pazaryeri hak ediş farkları."
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label htmlFor="fin-company" className="text-sm font-medium">
@@ -109,9 +105,9 @@ export default function FinancePage() {
         </select>
       </div>
       <div className="grid gap-4 lg:grid-cols-12">
-        <section className="saas-card p-5 lg:col-span-5" aria-label="P&L">
+        <section className="saas-card p-5 lg:col-span-5" aria-label="Kâr-zarar">
           <h2 className="font-display mb-3 text-[15px] font-bold">
-            P&L ({range.from} – {range.to})
+            Kâr-zarar ({formatIsoDay(range.from)} – {formatIsoDay(range.to)})
           </h2>
           {pnl.isError ? (
             <p role="alert" className="text-sm text-[var(--danger-red-dark)]">

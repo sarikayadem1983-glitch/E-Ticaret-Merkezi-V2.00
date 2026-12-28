@@ -35,16 +35,18 @@ describe('nav sections', () => {
       [
         '/dashboard', '/ai-assistant',
         '/orders', '/packing', '/orders?bulk=label', '/orders/new',
-        '/e-invoices', '/orders?bulk=invoice', '/e-invoices?tab=pending',
+        '/e-invoices', '/orders?bulk=invoice',
         '/qa-reviews', '/customers',
         '/ai-upload', '/products/new', '/products/import', '/products', '/attributes',
         '/stock', '/reports/restock', '/purchasing', '/reports/stock',
         '/buybox', '/competitors', '/campaigns', '/ad-spend',
         '/finance', '/reports/profit', '/reports/settlements', '/reports/analytics', '/reports',
         '/integrations', '/companies',
-        '/rules', '/automations', '/users', '/plan', '/support-access', '/system',
+        '/rules', '/users', '/plan', '/support-access', '/system',
       ].sort(),
     );
+    expect(items.find((i) => i.href === '/ai-upload')?.label).toBe('AI Ürün Önerisi');
+    expect(items.find((i) => i.href === '/rules')?.label).toBe('Otomasyon ve fiyat kuralları');
   });
 
   it('leaves pages of the top bar and the developer page out of the menu', () => {
@@ -58,7 +60,6 @@ describe('nav sections', () => {
       '/orders?bulk=label': 'orders:read',
       '/orders?bulk=invoice': 'orders:write',
       '/e-invoices': 'einvoice:manage',
-      '/e-invoices?tab=pending': 'einvoice:manage',
       '/products/new': 'products:write',
       '/products/import': 'products:write',
       '/attributes': 'products:read',
@@ -87,6 +88,7 @@ describe('nav sections', () => {
     expect(activeNavHref('/reports/stock')).toBe('/reports/stock');
     expect(activeNavHref('/orders/123')).toBe('/orders');
     expect(activeNavHref('/companies/1/e-invoice')).toBe('/companies');
+    expect(activeNavHref('/automations')).toBe('/rules');
     expect(activeNavHref('/dashboard')).toBe('/dashboard');
     expect(activeNavHref('/ordersx')).toBeNull();
     expect(activeNavHref('/profile')).toBeNull();
@@ -97,6 +99,7 @@ describe('nav sections', () => {
     expect(label('/reports/stock')).toBe('Depo & Stok');
     expect(label('/reports/profit')).toBe('Kâr & Zarar');
     expect(label('/orders')).toBe('Operasyon');
+    expect(label('/automations')).toBe('Sistem Yönetimi');
     expect(sectionKeyFor('/dashboard')).toBeNull();
     expect(sectionKeyFor('/profile')).toBeNull();
   });
@@ -104,7 +107,7 @@ describe('nav sections', () => {
   it('searches page and section names with Turkish letters', () => {
     const labels = (q: string) => searchNav(everything, q).flatMap((s) => s.items.map((i) => i.label));
     expect(labels('ETİKET')).toEqual(['Toplu etiket yazdır']);
-    expect(labels('fiyat')).toEqual(['Fiyat kuralları']);
+    expect(labels('fiyat')).toEqual(['Otomasyon ve fiyat kuralları']);
     // A section name match keeps all of its pages.
     expect(searchNav(everything, 'depo')[0].items).toHaveLength(4);
     expect(searchNav(everything, 'olmayan sayfa')).toEqual([]);

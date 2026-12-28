@@ -36,7 +36,7 @@ export function buildPnl(rows: ProfitChannelRow[]): {
     Math.round(tl.reduce((s, r) => s + toNumber(pick(r)), 0) * 100) / 100;
   const lines: PnlLine[] = [
     { label: 'Net satış', value: sum((r) => r.netRevenue) },
-    { label: 'Ürün maliyeti (COGS)', value: -sum((r) => r.productCost) },
+    { label: 'Ürün maliyeti', value: -sum((r) => r.productCost) },
     { label: 'Pazaryeri komisyonu', value: -sum((r) => r.commissionCost) },
     { label: 'Kargo', value: -sum((r) => r.shippingCost) },
     { label: 'İade maliyeti', value: -sum((r) => r.returnCost) },

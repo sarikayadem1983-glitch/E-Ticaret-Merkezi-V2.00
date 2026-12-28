@@ -17,7 +17,8 @@ import {
   Tag,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { NativeSelect, ProductStatusBadge } from '@/components/catalog/common';
 import { BulkActions } from '@/components/catalog/bulk-actions';
 import { TaxonomyDialog, type TaxonomyKind } from '@/components/catalog/taxonomy-dialog';
@@ -116,10 +117,19 @@ function useCounts(
 }
 
 export default function ProductsPage() {
+  return (
+    <Suspense>
+      <ProductsView />
+    </Suspense>
+  );
+}
+
+function ProductsView() {
+  const searchParam = useSearchParams().get('search') ?? '';
   const { companyId, setCompanyId, locked: companyLocked } = useCompanyFilter();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(searchParam);
   const [filters, setFilters] = useState<Omit<ProductListParams, 'page' | 'companyId'>>({
-    search: '',
+    search: searchParam.trim(),
     status: 'all',
     categoryId: '',
     brandId: '',
@@ -142,6 +152,13 @@ export default function ProductsPage() {
   });
   const [quick, setQuick] = useState<'all' | 'loss' | 'target'>('all');
   const [targetPct, setTargetPct] = useState(10);
+  const [prevSearchParam, setPrevSearchParam] = useState(searchParam);
+  if (prevSearchParam !== searchParam) {
+    setPrevSearchParam(searchParam);
+    setInput(searchParam);
+    setFilters((f) => ({ ...f, search: searchParam.trim() }));
+    setPage(1);
+  }
   const [prevCompanyId, setPrevCompanyId] = useState(companyId);
   if (prevCompanyId !== companyId) {
     setPrevCompanyId(companyId);
@@ -151,7 +168,8 @@ export default function ProductsPage() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      setFilters((f) => ({ ...f, search: input.trim() }));
+      const next = input.trim();
+      setFilters((f) => (f.search === next ? f : { ...f, search: next }));
       setPage(1);
     }, 300);
     return () => clearTimeout(t);
@@ -162,7 +180,9 @@ export default function ProductsPage() {
     setPage(1);
   };
 
-  const list = useProducts({ ...filters, companyId, page });
+  const clientFiltered = quick !== 'all';
+  const perPage = clientFiltered ? 100 : (filters.perPage ?? PER_PAGE);
+  const list = useProducts({ ...filters, perPage, companyId, page });
   const companies = useCompanies({ page: 1, search: '', status: 'all', perPage: 100 });
   const categories = useCategories();
   const brands = useBrands();
@@ -171,7 +191,6 @@ export default function ProductsPage() {
   const perms = session.data?.user.permissions ?? [];
   const canCost = perms.includes('*') || perms.includes('products:write');
   const companyName = new Map((companies.data?.data ?? []).map((c) => [c.id, c.legalName]));
-  const perPage = filters.perPage ?? PER_PAGE;
   const total = list.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / perPage));
   const base = list.data?.data ?? [];
@@ -293,21 +312,21 @@ export default function ProductsPage() {
         }
       />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {cards.map((c) => (
           <div
             key={c.title}
-            className="flex items-center justify-between rounded-2xl border bg-card p-5 shadow-sm"
+            className="flex items-center justify-between gap-2 rounded-2xl border bg-card p-3 shadow-sm sm:p-5"
           >
-            <div>
-              <p className="text-sm text-muted-foreground">{c.title}</p>
-              <p className="mt-1 text-3xl font-bold text-brand-navy tabular-nums">
+            <div className="min-w-0">
+              <p className="truncate text-xs text-muted-foreground sm:text-sm">{c.title}</p>
+              <p className="mt-0.5 text-xl font-bold text-brand-navy tabular-nums sm:mt-1 sm:text-3xl">
                 {c.value ?? '—'}
               </p>
-              <p className={cn('mt-1 text-xs font-medium', c.hintCls)}>{c.hint}</p>
+              <p className={cn('mt-0.5 truncate text-[11px] font-medium sm:mt-1 sm:text-xs', c.hintCls)}>{c.hint}</p>
             </div>
-            <span className={cn('flex size-11 items-center justify-center rounded-full', c.tone)}>
-              <c.icon className="size-5" aria-hidden />
+            <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full sm:size-11', c.tone)}>
+              <c.icon className="size-4 sm:size-5" aria-hidden />
             </span>
           </div>
         ))}
@@ -347,7 +366,10 @@ export default function ProductsPage() {
               aria-label="Hızlı filtre"
               className="w-52"
               value={quick}
-              onChange={(e) => setQuick(e.target.value as typeof quick)}
+              onChange={(e) => {
+                setQuick(e.target.value as typeof quick);
+                setPage(1);
+              }}
             >
               <option value="all">Kâr: tümü</option>
               <option value="loss">Zararda satılanlar</option>
@@ -449,6 +471,15 @@ export default function ProductsPage() {
           </DropdownMenu>
         </div>
 
+        {clientFiltered && (
+          <p
+            role="status"
+            className="border-b bg-amber-50/80 px-4 py-2 text-xs font-medium text-amber-900"
+          >
+            Yalnız bu sayfadaki kayıtlar süzülür (sayfa başına en çok 100 kayıt).
+          </p>
+        )}
+
         <nav aria-label="Kategoriler" className="flex flex-wrap gap-2 border-b px-4 py-3">
           <button
             type="button"
@@ -536,16 +567,18 @@ export default function ProductsPage() {
                       />
                     </TableHead>
                   )}
-                  <TableHead className={canCost ? 'px-4' : 'pl-4'}>Ürün</TableHead>
-                  {cols.company && <TableHead className="border-l px-4">Firma</TableHead>}
-                  {cols.barcode && <TableHead className="border-l px-4">Barkod</TableHead>}
-                  {cols.variants && <TableHead className="border-l px-4">Varyant</TableHead>}
-                  {cols.price && <TableHead className="border-l px-4">Liste fiyatı</TableHead>}
-                  {canCost && cols.cost && <TableHead className="border-l px-4">Alış</TableHead>}
-                  {cols.desi && <TableHead className="border-l px-4">Desi</TableHead>}
-                  {canCost && cols.profit && <TableHead className="border-l px-4">Net kâr</TableHead>}
-                  <TableHead className="border-l px-4">Durum</TableHead>
-                  <TableHead className="w-32 border-l px-4">İşlem</TableHead>
+                  <TableHead className={cn('max-w-[22rem]', canCost ? 'px-3' : 'pr-3 pl-4')}>Ürün</TableHead>
+                  {cols.company && <TableHead className="border-l px-3">Firma</TableHead>}
+                  {cols.barcode && <TableHead className="border-l px-3">Barkod</TableHead>}
+                  {cols.variants && <TableHead className="border-l px-3">Varyant</TableHead>}
+                  {cols.price && <TableHead className="border-l px-3">Liste fiyatı</TableHead>}
+                  {canCost && cols.cost && <TableHead className="border-l px-3">Alış</TableHead>}
+                  {cols.desi && <TableHead className="border-l px-3">Desi</TableHead>}
+                  {canCost && cols.profit && <TableHead className="border-l px-3">Net kâr</TableHead>}
+                  <TableHead className="border-l px-3">Durum</TableHead>
+                  <TableHead className="sticky right-0 z-10 w-28 border-l bg-[var(--bg-canvas)] px-3 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)]">
+                    İşlem
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -560,15 +593,16 @@ export default function ProductsPage() {
                         />
                       </TableCell>
                     )}
-                    <TableCell className={canCost ? 'px-4' : 'pl-4'}>
+                    <TableCell className={cn('max-w-[22rem] whitespace-normal', canCost ? 'px-3' : 'pr-3 pl-4')}>
                       <div className="flex items-center gap-3">
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground">
-                          <Package className="size-5" aria-hidden />
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground">
+                          <Package className="size-4" aria-hidden />
                         </span>
                         <div className="min-w-0">
                           <Link
                             href={`/products/${p.id}`}
-                            className="block font-semibold text-brand-navy hover:underline"
+                            title={p.name}
+                            className="line-clamp-2 break-words font-semibold text-brand-navy hover:underline"
                           >
                             {p.name}
                           </Link>
@@ -637,10 +671,10 @@ export default function ProductsPage() {
                         })()}
                       </TableCell>
                     )}
-                    <TableCell className="border-l px-4">
+                    <TableCell className="border-l px-3">
                       <ProductStatusBadge status={p.status} />
                     </TableCell>
-                    <TableCell className="border-l px-4">
+                    <TableCell className="sticky right-0 z-10 border-l bg-card px-3 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)]">
                       <Button asChild size="sm" variant="brand">
                         <Link href={`/products/${p.id}`}>
                           <Pencil className="size-3.5" aria-hidden /> Düzenle

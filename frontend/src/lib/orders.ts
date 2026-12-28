@@ -81,6 +81,9 @@ export function channelName(channel: string): string {
     manual: 'Elle',
     trendyol: 'Trendyol',
     hepsiburada: 'Hepsiburada',
+    n11: 'N11',
+    amazon: 'Amazon TR',
+    web: 'Web sitesi',
   };
   return names[channel] ?? channel;
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { NativeSelect } from '@/components/catalog/common';
 import { PageHeader } from '@/components/page-header';
+import { RulesTabs } from '@/components/rules/rules-tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -258,9 +259,10 @@ export default function AutomationsPage() {
   return (
     <>
       <PageHeader
-        title="Otomasyonlar"
+        title="Fiyat Kuralları"
         description="Stok koşuluna bağlı fiyat kuralları. Onayınız olmadan hiçbir şey değişmez; stok adedi değiştirilmez. Onaylanan fiyat pazaryerine yalnızca elle “Trendyol'a gönder” ile gider."
       />
+      <RulesTabs active="automations" />
       {error && (
         <Alert variant="destructive" className="mb-4">
           <AlertDescription>{errorMessage(error)}</AlertDescription>

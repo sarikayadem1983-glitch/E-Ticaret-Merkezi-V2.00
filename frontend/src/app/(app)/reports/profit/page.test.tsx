@@ -119,7 +119,7 @@ describe('ProfitReportPage missing cost split and auto-link', () => {
     const badges = screen.getAllByText('eksik veriyle');
     expect(badges.length).toBeGreaterThanOrEqual(2);
     const profitValue = screen.getByText('1.000,00 ₺');
-    const marginValue = screen.getByText('%25.00');
+    const marginValue = screen.getByText('%25,00');
     expect(profitValue.className).not.toContain('emerald');
     expect(marginValue.className).not.toContain('emerald');
 

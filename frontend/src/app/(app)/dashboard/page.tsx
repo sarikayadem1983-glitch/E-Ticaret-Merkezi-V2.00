@@ -4,6 +4,7 @@ import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { OnboardingChecklist } from '@/components/dashboard/onboarding-checklist';
 import { Portals } from '@/components/dashboard/portals';
 import { SalesCard, SlaCard, StoresCard } from '@/components/dashboard/side-cards';
 import { WorkList, type WorkFilter } from '@/components/dashboard/work-list';
@@ -135,7 +136,7 @@ export default function DashboardPage() {
           </div>
         </div>
         {stations.length > 0 && (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] sm:gap-3">
             {stations.map((s) => (
               <button
                 key={s.kind}
@@ -143,13 +144,13 @@ export default function DashboardPage() {
                 aria-pressed={filter === s.kind}
                 onClick={() => setFilter(filter === s.kind ? '' : s.kind)}
                 className={cn(
-                  'flex flex-col gap-0.5 rounded-xl border-2 bg-[#22324f] px-4.5 py-4 text-left text-white hover:bg-[#2a3c5e] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]',
+                  'flex flex-col gap-0.5 rounded-xl border-2 bg-[#22324f] px-3 py-2.5 text-left text-white hover:bg-[#2a3c5e] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:px-4.5 sm:py-4',
                   filter === s.kind ? 'border-[#f97316]' : 'border-transparent',
                 )}
               >
-                <span className="text-[15px] font-semibold">{s.name}</span>
-                <span className="num text-[44px] leading-[1.1] font-bold">{s.text}</span>
-                <span className="text-sm text-[#cbd5e1]">
+                <span className="text-xs font-semibold sm:text-[15px]">{s.name}</span>
+                <span className="num text-2xl leading-[1.1] font-bold sm:text-[44px]">{s.text}</span>
+                <span className="text-xs text-[#cbd5e1] sm:text-sm">
                   {s.count.state === 'error' ? 'Sayı yüklenemedi' : s.sub}
                 </span>
               </button>
@@ -157,6 +158,12 @@ export default function DashboardPage() {
           </div>
         )}
       </WaveBand>
+
+      <OnboardingChecklist
+        hasUser={Boolean(user)}
+        selectedCompanyId={session.data?.selectedCompanyId ?? null}
+        companyTotal={summary.data?.total}
+      />
 
       <div className="flex flex-wrap items-stretch gap-5">
         {noCompany ? (

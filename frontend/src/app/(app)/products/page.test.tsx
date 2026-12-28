@@ -8,9 +8,10 @@ import { LOCKED_COMPANY_TITLE } from '@/hooks/use-company-filter';
 import type { Product, SessionInfo } from '@/lib/types';
 import ProductsPage from './page';
 
-const { bffMock, requestMock } = vi.hoisted(() => ({
+const { bffMock, requestMock, searchParamsRef } = vi.hoisted(() => ({
   bffMock: vi.fn(),
   requestMock: vi.fn(),
+  searchParamsRef: { current: new URLSearchParams() },
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -24,6 +25,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/products',
+  useSearchParams: () => searchParamsRef.current,
 }));
 
 vi.mock('next/link', () => ({
@@ -53,6 +55,7 @@ describe('ProductsPage global company filter', () => {
   beforeEach(() => {
     bffMock.mockReset();
     requestMock.mockReset();
+    searchParamsRef.current = new URLSearchParams();
 
     requestMock.mockResolvedValue({ data: SESSION });
     bffMock.mockImplementation(async (path: string) => {
@@ -266,9 +269,44 @@ describe('ProductsPage global company filter', () => {
     fireEvent.change(quickSelect, { target: { value: 'loss' } });
     expect(screen.queryByText('Fiyatsız Ürün')).toBeNull();
     expect(screen.getAllByText('Zararlı Ürün').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Yalnız bu sayfadaki kayıtlar süzülür/)).toBeTruthy();
+
+    await waitFor(() => {
+      const listCalls = bffMock.mock.calls
+        .map((c) => String(c[0]))
+        .filter((p) => p.startsWith('products?') && !p.includes('per_page=1&') && !p.endsWith('per_page=1'));
+      expect(listCalls.some((c) => new URLSearchParams(c.split('?')[1]).get('per_page') === '100')).toBe(true);
+    });
 
     fireEvent.change(quickSelect, { target: { value: 'target' } });
     expect(screen.queryByText('Fiyatsız Ürün')).toBeNull();
     expect(screen.getAllByText('Zararlı Ürün').length).toBeGreaterThan(0);
+  });
+
+  it('reads initial search query from /products?search= parameter', async () => {
+    searchParamsRef.current = new URLSearchParams('search=kalem');
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    qc.setQueryData(keys.session, { data: SESSION });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <ProductsPage />
+      </QueryClientProvider>,
+    );
+
+    const searchInput = screen.getByLabelText('Ürün ara') as HTMLInputElement;
+    expect(searchInput.value).toBe('kalem');
+
+    await waitFor(() => {
+      const calls = bffMock.mock.calls
+        .map((c) => String(c[0]))
+        .filter((p) => p.startsWith('products?'));
+      expect(
+        calls.some((c) => new URLSearchParams(c.split('?')[1]).get('search') === 'kalem'),
+      ).toBe(true);
+    });
   });
 });

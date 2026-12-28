@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { MissingCostNotice } from '@/components/profit/missing-cost-notice';
 import { bff, errorMessage } from '@/lib/api';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/money';
 import {
   Sheet,
   SheetContent,
@@ -39,7 +39,7 @@ export function costLines(c: OrderCost): { label: string; value: string }[] {
     { label: 'Brüt satış', value: c.grossRevenue },
     { label: 'İade edilen tutar', value: neg(c.returnedRevenue) },
     { label: 'Sipariş indirimi', value: neg(c.orderDiscount) },
-    { label: 'Ürün maliyeti (COGS)', value: neg(c.productCost) },
+    { label: 'Ürün maliyeti', value: neg(c.productCost) },
     { label: 'Pazaryeri komisyonu', value: neg(c.commissionCost) },
     { label: 'Kargo', value: neg(c.shippingCost) },
     { label: 'İade maliyeti', value: neg(c.returnCost) },
@@ -104,7 +104,7 @@ export function LandedCostDrawer({
                 ))}
                 <div className="flex justify-between border-t border-[var(--border-default)] pt-2 font-semibold">
                   <dt className="flex items-center gap-1.5">
-                    <span>Net kâr (%{c.marginPct})</span>
+                    <span>Net kâr ({formatPercent(c.marginPct)})</span>
                     {incomplete && (
                       <span className="rounded bg-[var(--warn-amber-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--warn-amber-text)]">
                         eksik veriyle

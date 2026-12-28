@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import { RulesTabs } from '@/components/rules/rules-tabs';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -162,6 +163,7 @@ export default function RulesPage() {
           </>
         }
       />
+      <RulesTabs active="rules" />
 
       {query.isLoading ? (
         <p role="status" className="text-sm text-[var(--text-muted)]">
