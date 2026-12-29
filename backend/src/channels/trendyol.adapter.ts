@@ -203,7 +203,7 @@ export class TrendyolAdapter implements ChannelAdapter {
    * not say whether the range applies to the creation or the modification date
    * (read-only, getQuestions/filter;
    * Trendyol allows at most 2 weeks per query and page size <= 50). Answering
-   * questions is a live write and is not implemented here.
+   * questions is a live write handled by `answerQuestion`.
    */
   async listQuestions(
     credentials: Readonly<Record<string, string>>,
@@ -218,6 +218,35 @@ export class TrendyolAdapter implements ChannelAdapter {
         `/integration/qna/sellers/${id}/questions/filter?startDate=${start.getTime()}&endDate=${end.getTime()}&page=${page}&size=${Math.min(size, QUESTION_PAGE_MAX)}&orderByField=LastModifiedDate&orderByDirection=ASC`,
     );
     return parseQuestionPage(body);
+  }
+
+  /**
+   * WRITES an answer to a WAITING_FOR_ANSWER customer question on Trendyol
+   * (createAnswer, 10–2000 chars). The 2xx response body is cancelled without
+   * reading because Trendyol docs disagree on its format.
+   */
+  async answerQuestion(
+    credentials: Readonly<Record<string, string>>,
+    questionId: string,
+    text: string,
+  ): Promise<void> {
+    const trimmed = typeof text === 'string' ? text.trim() : '';
+    if (
+      typeof questionId !== 'string' ||
+      !QUESTION_ID.test(questionId) ||
+      trimmed.length < ANSWER_MIN ||
+      trimmed.length > ANSWER_MAX
+    ) {
+      throw new SyncError('SYNC_INVALID_PAYLOAD', 'permanent');
+    }
+    await this.request(
+      credentials,
+      (id) =>
+        `/integration/qna/sellers/${id}/questions/${questionId}/answers`,
+      'POST',
+      { text: trimmed },
+      true,
+    );
   }
 
   /**
@@ -600,6 +629,7 @@ export class TrendyolAdapter implements ChannelAdapter {
     path: (supplierId: string) => string,
     method: 'GET' | 'POST' | 'PUT',
     payload?: unknown,
+    ignoreResponseBody = false,
   ): Promise<unknown> {
     const { supplierId, apiKey, apiSecret } = credentials;
     if (
@@ -639,8 +669,8 @@ export class TrendyolAdapter implements ChannelAdapter {
       await res.body?.cancel();
       throw httpFailure(res.status, res.headers.get('retry-after'));
     }
-    if (method === 'PUT' || payload instanceof FormData) {
-      // Order/claim writes: success is the 2xx status; the body is not documented.
+    if (ignoreResponseBody || method === 'PUT' || payload instanceof FormData) {
+      // Order/claim/Q&A writes: success is the 2xx status; the body is not read.
       await res.body?.cancel();
       return null;
     }
@@ -1564,6 +1594,10 @@ export type ChannelQuestionStatus = (typeof CHANNEL_QUESTION_STATUSES)[number];
 
 /** Trendyol Q&A filter maximum page size. */
 export const QUESTION_PAGE_MAX = 50;
+/** Trendyol customer question id (numeric). */
+export const QUESTION_ID = /^\d{1,19}$/;
+export const ANSWER_MIN = 10;
+export const ANSWER_MAX = 2000;
 
 const QUESTION_STATUS: Readonly<Record<string, ChannelQuestionStatus>> = {
   WAITING_FOR_ANSWER: 'WAITING',

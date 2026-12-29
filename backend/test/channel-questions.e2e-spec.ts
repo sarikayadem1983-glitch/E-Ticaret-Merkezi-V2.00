@@ -388,6 +388,7 @@ describe('Channel Questions API (e2e)', () => {
       'answeredAt',
       'askedAt',
       'channel',
+      'channelAccountId',
       'companyId',
       'id',
       'productName',

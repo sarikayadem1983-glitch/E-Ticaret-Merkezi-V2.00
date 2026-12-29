@@ -189,7 +189,7 @@ describe('matchBffRoute', () => {
     expect(match('GET', `${acc}/questions-pull`)).toEqual({ ok: false, status: 404 });
   });
 
-  it('allows read-only channel-questions listing and refuses writes or unknown query params', () => {
+  it('allows channel-questions listing and one-question answers, refuses other writes and unknown query params', () => {
     expect(
       match('GET', 'channel-questions', `status=WAITING&page=1&per_page=20&company_id=${ID}`),
     ).toMatchObject({ ok: true, body: false });
@@ -198,9 +198,10 @@ describe('matchBffRoute', () => {
     expect(match('POST', 'channel-questions')).toEqual({ ok: false, status: 404 });
     expect(match('DELETE', `channel-questions/${ID}`)).toEqual({ ok: false, status: 404 });
     expect(match('POST', `channel-questions/${ID}/answer`)).toEqual({ ok: false, status: 404 });
-    expect(
-      match('POST', `companies/${ID}/channel-accounts/${ID}/trendyol/questions/${ID}/answers`),
-    ).toEqual({ ok: false, status: 404 });
+    const question = `companies/${ID}/channel-accounts/${ID}/trendyol/questions`;
+    expect(match('POST', `${question}/${ID}/answer`)).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `${question}/${ID}/answer`)).toEqual({ ok: false, status: 404 });
+    expect(match('POST', `${question}/771/answer`)).toEqual({ ok: false, status: 404 });
   });
 
   it('allows read-only channel-buybox listing and buybox-pull without a body', () => {
