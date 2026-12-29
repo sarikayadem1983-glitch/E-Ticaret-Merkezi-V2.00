@@ -16,6 +16,11 @@ const credentials = {
 let adapter: N11Adapter;
 let sent: unknown = null;
 let writeStatus = 200;
+let writeReply: unknown;
+let task: unknown;
+let taskErrors = 0;
+let taskBody: unknown;
+let listings: Record<string, unknown>[] = [];
 const server = createServer((req, res) => {
   if (
     req.headers.appkey !== credentials.appKey ||
@@ -31,19 +36,30 @@ const server = createServer((req, res) => {
     req.on('end', () => {
       if (writeStatus !== 200) return void res.writeHead(writeStatus).end();
       sent = JSON.parse(raw);
-      res.end(JSON.stringify({ id: 77 }));
+      res.end(JSON.stringify(writeReply));
     });
     return;
   }
-  if (req.url === '/ms/product/task-details/77')
+  if (
+    req.method === 'POST' &&
+    req.url === '/ms/product/task-details/page-query'
+  ) {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      taskBody = JSON.parse(raw);
+      if (taskErrors > 0) {
+        taskErrors -= 1;
+        return void res.writeHead(503).end();
+      }
+      res.end(JSON.stringify(task));
+    });
+    return;
+  }
+  const code = new URL(req.url!, 'http://local').searchParams.get('stockCode');
+  if (code)
     return void res.end(
-      JSON.stringify({
-        status: 'DONE',
-        skus: [
-          { stockCode: 'SKU-A', status: 'SUCCESS' },
-          { stockCode: 'SKU-B', status: 'REJECT' },
-        ],
-      }),
+      JSON.stringify({ content: listings.filter((l) => l.q === code) }),
     );
   const page = new URL(req.url!, 'http://local').searchParams.get('page');
   res.end(
@@ -72,6 +88,24 @@ afterAll(() => {
 beforeEach(() => {
   sent = null;
   writeStatus = 200;
+  writeReply = { id: 77, type: 'SKU_UPDATE', status: 'IN_QUEUE' };
+  taskErrors = 0;
+  // Official sample shape: itemCode, SUCCESS / FAIL, PROCESSED.
+  task = {
+    taskId: 77,
+    skus: {
+      content: [
+        { itemCode: 'SKU-A', status: 'SUCCESS', reasons: ['x'] },
+        { itemCode: 'SKU-B', status: 'FAIL', reasons: ['x'] },
+        { itemCode: null, status: null },
+      ],
+    },
+    status: 'PROCESSED',
+  };
+  listings = [
+    { q: 'SKU-A', stockCode: 'SKU-A', listPrice: 20, currencyType: 'TL' },
+    { q: 'SKU-B', stockCode: 'SKU-B', listPrice: 5, currencyType: 'TL' },
+  ];
 });
 
 const V1 = randomUUID();
@@ -108,15 +142,17 @@ it('reads price and stock only when valid', async () => {
 
 it('writes stock and price and reads the task result', async () => {
   const id = await adapter.updateStockPrice(credentials, [
-    { stockCode: 'SKU-A', quantity: 3, salePrice: 10.5 },
+    { stockCode: 'SKU-A', quantity: 3, salePrice: 10.5, listPrice: 12 },
   ]);
   expect(id).toBe('77');
   expect(sent).toEqual({
     payload: {
+      integrator: 'ETicaretMerkezi',
       skus: [
         {
           stockCode: 'SKU-A',
           quantity: 3,
+          listPrice: 12,
           salePrice: 10.5,
           currencyType: 'TL',
         },
@@ -124,7 +160,12 @@ it('writes stock and price and reads the task result', async () => {
     },
   });
   const r = await adapter.taskResult(credentials, id);
-  expect(r.completed).toBe(true);
+  expect(taskBody).toEqual({
+    taskId: 77,
+    pageable: { page: 0, size: 1000 },
+  });
+  expect(r.state).toBe('DONE');
+  expect(r.items.size).toBe(2);
   expect(r.items.get('SKU-A')).toBe('SUCCESS');
   expect(r.items.get('SKU-B')).toBe('FAILED');
 });
@@ -133,7 +174,7 @@ it('maps write failures and rejects bad input', async () => {
   writeStatus = 403;
   await expect(
     adapter.updateStockPrice(credentials, [
-      { stockCode: 'A', quantity: 1, salePrice: 1 },
+      { stockCode: 'A', quantity: 1, salePrice: 1, listPrice: 1 },
     ]),
   ).rejects.toMatchObject({ code: 'CHANNEL_FORBIDDEN' });
   await expect(adapter.updateStockPrice(credentials, [])).rejects.toMatchObject(
@@ -141,7 +182,7 @@ it('maps write failures and rejects bad input', async () => {
   );
   await expect(
     adapter.updateStockPrice({ ...credentials, appKey: '' }, [
-      { stockCode: 'A', quantity: 1, salePrice: 1 },
+      { stockCode: 'A', quantity: 1, salePrice: 1, listPrice: 1 },
     ]),
   ).rejects.toMatchObject({ code: 'CHANNEL_AUTH_FAILED' });
 });
@@ -205,10 +246,13 @@ it('push sends only linked variants with price and stock, using the local SKU', 
   await job.push(ctx, [V1, V2, V3]);
   expect(sent).toEqual({
     payload: {
+      integrator: 'ETicaretMerkezi',
       skus: [
         {
           stockCode: 'SKU-A',
           quantity: 4,
+          // The current n11 list price is kept.
+          listPrice: 20,
           salePrice: 12.5,
           currencyType: 'TL',
         },
@@ -218,6 +262,97 @@ it('push sends only linked variants with price and stock, using the local SKU', 
   expect(ctx.stats.pushSent).toBe(1);
   expect(ctx.stats.skipped).toBe(2);
   expect(ctx.stats.pushSucceeded).toBe(1);
+});
+
+const two = () =>
+  build({
+    stock: new Map([
+      [V1, 4],
+      [V2, 9],
+    ]),
+    linked: new Map([
+      [V1, '1'],
+      [V2, '2'],
+    ]),
+    prices: new Map([
+      [V1, '12.50'],
+      [V2, '19.99'],
+    ]),
+    skus: new Map([
+      [V1, { sku: 'SKU-A' }],
+      [V2, { sku: 'SKU-B' }],
+    ]),
+  });
+const sentSkus = () =>
+  (sent as { payload: { skus: Record<string, unknown>[] } }).payload.skus;
+
+it('raises a lower n11 list price to the sale price and counts results', async () => {
+  const { job, ctx } = two();
+  await job.push(ctx, [V1, V2]);
+  expect(sentSkus().map((x) => [x.listPrice, x.salePrice])).toEqual([
+    [20, 12.5],
+    [19.99, 19.99],
+  ]);
+  expect(ctx.stats).toMatchObject({ pushSucceeded: 1, pushFailed: 1 });
+});
+
+it('never sends an item n11 does not list once in TL', async () => {
+  listings = [
+    { q: 'SKU-A', stockCode: 'SKU-A', listPrice: 20, currencyType: 'USD' },
+    { q: 'SKU-B', stockCode: 'SKU-BX', listPrice: 20, currencyType: 'TL' },
+  ];
+  const { job, ctx } = two();
+  await job.push(ctx, [V1, V2]);
+  expect(sent).toBeNull();
+  expect(ctx.stats.skipped).toBe(2);
+});
+
+it('skips a price far from the current n11 price', async () => {
+  listings[0].salePrice = 1250;
+  listings[1].salePrice = 21;
+  const { job, ctx } = two();
+  await job.push(ctx, [V1, V2]);
+  expect(sentSkus().map((x) => x.stockCode)).toEqual(['SKU-B']);
+  expect(ctx.stats).toMatchObject({ priceGuard: 1, skipped: 1 });
+});
+
+it('reports a rejected task and keeps an unfinished one pending', async () => {
+  task = { taskId: 77, skus: { content: [] }, status: 'REJECT' };
+  const a = two();
+  await a.job.push(a.ctx, [V1, V2]);
+  expect(a.ctx.stats).toMatchObject({ pushSucceeded: 0, pushFailed: 2 });
+  task = { taskId: 77, skus: { content: [] }, status: 'IN_QUEUE' };
+  const b = two();
+  await b.job.push(b.ctx, [V1, V2]);
+  expect(b.ctx.stats.pushPending).toBe(2);
+  writeReply = { id: 78, status: 'REJECT', reasons: ['gizli'] };
+  const c = two();
+  await expect(c.job.push(c.ctx, [V1, V2])).rejects.toMatchObject({
+    code: 'CHANNEL_REJECTED',
+    kind: 'permanent',
+  });
+});
+
+it('survives one failed result read after the write', async () => {
+  taskErrors = 1;
+  const { job, ctx } = two();
+  await job.push(ctx, [V1, V2]);
+  expect(ctx.stats).toMatchObject({ pushSucceeded: 1, pushFailed: 1 });
+});
+
+it('refuses prices n11 would reject before any request', async () => {
+  for (const bad of [
+    { salePrice: 10, listPrice: 9 },
+    { salePrice: 0, listPrice: 1 },
+    { salePrice: 1.005, listPrice: 2 },
+    { salePrice: 1, listPrice: 1, quantity: -1 },
+  ])
+    await expect(
+      adapter.updateStockPrice(credentials, [
+        { stockCode: 'A', quantity: 1, ...bad },
+      ]),
+    ).rejects.toMatchObject({ code: 'SYNC_INVALID_PAYLOAD' });
+  expect(sent).toBeNull();
 });
 
 it('push refuses untracked stock, wrong channel and disabled live calls', async () => {
