@@ -1,6 +1,6 @@
 /**
  * Müşteri Soru-Cevap: gerçek API (`/api/v1/channel-questions`) istemcisi.
- * Pazaryerinden salt okuma ile çekilen soruları listeler; yanıtlama bu uygulamadan yapılmaz.
+ * Pazaryerinden çekilen soruları listeler ve bekleyen Trendyol sorularını yanıtlar.
  */
 import { bff } from '@/lib/api';
 
@@ -14,10 +14,14 @@ export const CHANNEL_QUESTION_STATUSES = [
 
 export type ChannelQuestionStatus = (typeof CHANNEL_QUESTION_STATUSES)[number];
 
+export const ANSWER_MIN = 10;
+export const ANSWER_MAX = 2000;
+
 export interface ChannelQuestion {
   id: string;
   channel: string;
   companyId: string;
+  channelAccountId: string;
   status: ChannelQuestionStatus;
   question: string;
   productName: string | null;
@@ -26,6 +30,13 @@ export interface ChannelQuestion {
   answer: string | null;
   askedAt: string;
   answeredAt: string | null;
+}
+
+export interface AnswerTrendyolQuestionResult {
+  id: string;
+  status: 'ANSWERED';
+  answer: string;
+  answeredAt: string;
 }
 
 export interface ChannelQuestionsMeta {
@@ -85,6 +96,18 @@ export const pullTrendyolQuestions = (
   bff<{ data: { syncJobId: string; duplicate: boolean } }>(
     `companies/${companyId}/channel-accounts/${accountId}/trendyol/questions-pull`,
     { method: 'POST', body: days === undefined ? {} : { days } },
+  );
+
+/** Bekleyen bir Trendyol müşteri sorusuna canlı yanıt gönderir (10–2000 karakter). */
+export const answerTrendyolQuestion = (
+  companyId: string,
+  accountId: string,
+  questionId: string,
+  text: string,
+) =>
+  bff<{ data: AnswerTrendyolQuestionResult }>(
+    `companies/${companyId}/channel-accounts/${accountId}/trendyol/questions/${questionId}/answer`,
+    { method: 'POST', body: { text } },
   );
 
 /**

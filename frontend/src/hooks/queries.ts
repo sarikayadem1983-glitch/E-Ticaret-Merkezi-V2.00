@@ -9,6 +9,7 @@ import {
 import { bff, request } from '@/lib/api';
 import { hardNavigate } from '@/lib/navigation';
 import {
+  answerTrendyolQuestion,
   CHANNEL_QUESTIONS_KEY,
   pullTrendyolQuestions,
 } from '@/services/channel-questions';
@@ -427,6 +428,33 @@ export function usePullTrendyolQuestions(companyId: string, accountId: string) {
         qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
         qc.invalidateQueries({ queryKey: CHANNEL_QUESTIONS_KEY }),
       ]),
+  });
+}
+
+export interface AnswerTrendyolQuestionInput {
+  companyId: string;
+  accountId: string;
+  questionId: string;
+  text: string;
+}
+
+/** Live write: answers a WAITING Trendyol customer question; never retried. */
+export function useAnswerTrendyolQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      companyId,
+      accountId,
+      questionId,
+      text,
+    }: AnswerTrendyolQuestionInput) =>
+      answerTrendyolQuestion(companyId, accountId, questionId, text),
+    retry: false,
+    // Not awaited: the refetch removes the answered row (and its form), which would
+    // drop the form's own success message.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: CHANNEL_QUESTIONS_KEY });
+    },
   });
 }
 

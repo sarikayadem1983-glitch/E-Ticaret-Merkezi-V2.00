@@ -42,6 +42,7 @@ const QUESTION_FIELDS = {
   id: true,
   channel: true,
   companyId: true,
+  channelAccountId: true,
   status: true,
   questionText: true,
   productName: true,
@@ -95,6 +96,7 @@ const view = (row: QuestionRow) => ({
   id: row.id,
   channel: row.channel,
   companyId: row.companyId,
+  channelAccountId: row.channelAccountId,
   status: row.status as ChannelQuestionStatus,
   question: row.questionText,
   productName: row.productName,
@@ -217,6 +219,48 @@ export class ChannelQuestionsService {
       select: { askedAt: true },
     });
     return row?.askedAt ?? null;
+  }
+
+  /** Minimal record needed to answer a question, scoped to company and account. */
+  async findForAnswer(
+    companyId: string,
+    channelAccountId: string,
+    id: string,
+  ): Promise<{
+    id: string;
+    externalId: string;
+    status: ChannelQuestionStatus;
+  } | null> {
+    const row = await this.prisma.channelQuestion.findFirst({
+      where: { id, companyId, channelAccountId },
+      select: { id: true, externalId: true, status: true },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      externalId: row.externalId,
+      status: row.status as ChannelQuestionStatus,
+    };
+  }
+
+  /**
+   * Marks a WAITING question as ANSWERED after a live marketplace write.
+   * Conditional on `status: 'WAITING'` so an already changed row is untouched.
+   */
+  async markAnswered(
+    id: string,
+    answerText: string,
+    answeredAt: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.channelQuestion.updateMany({
+      where: { id, status: 'WAITING' },
+      data: {
+        status: 'ANSWERED',
+        answerText,
+        answeredAt,
+      },
+    });
+    return count > 0;
   }
 
   /**

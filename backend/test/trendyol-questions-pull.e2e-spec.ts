@@ -20,6 +20,8 @@ import {
 
 /** A tiny Trendyol: one question; the test changes its state between pulls. */
 const seen: { path: string; params: URLSearchParams }[] = [];
+/** Answers the app wrote to the fake Trendyol. */
+const sent: { path: string; body: string }[] = [];
 let answer: { text: string; creationDate: number } | null = null;
 const askedAt = Date.now() - 3 * 86_400_000;
 const questionPage = () => ({
@@ -76,6 +78,16 @@ describe('Trendyol questions pull (e2e)', () => {
       const url = new URL(req.url ?? '/', 'http://fake');
       const ok = url.pathname.endsWith('/questions/filter');
       if (ok) seen.push({ path: url.pathname, params: url.searchParams });
+      if (req.method === 'POST' && url.pathname.endsWith('/answers')) {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          sent.push({ path: url.pathname, body: raw });
+          res.writeHead(200, { 'content-type': 'text/plain' });
+          res.end('Cevabınız başarıyla kaydedilmiştir.');
+        });
+        return;
+      }
       const body = ok && req.method === 'GET' ? questionPage() : null;
       res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body ?? {}));
@@ -167,12 +179,41 @@ describe('Trendyol questions pull (e2e)', () => {
       expect(params.get('size')).toBe('50');
     }
 
+    // Answer from the panel: sent once, then stored; a second one is refused.
+    const id = first.data[0].id as string;
+    expect(first.data[0].channelAccountId).toBe(base.split('/')[3]);
+    await post(`${base}/questions/${id}/answer`, { text: 'kısa' }).expect(422);
+    await post(`${base}/questions/${randomUUID()}/answer`, {
+      text: 'Evet, kılıfla eder.',
+    }).expect(404);
+    expect(sent).toEqual([]);
+    const answered = await post(`${base}/questions/${id}/answer`, {
+      text: ' Evet, kılıfla eder. ',
+    }).expect(200);
+    expect(answered.body.data).toMatchObject({ id, status: 'ANSWERED' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].path).toBe(
+      '/integration/qna/sellers/987651/questions/771/answers',
+    );
+    expect(JSON.parse(sent[0].body)).toEqual({ text: 'Evet, kılıfla eder.' });
+    const local = await list();
+    expect(local.meta.waiting).toBe(0);
+    expect(local.data[0]).toMatchObject({
+      status: 'ANSWERED',
+      answer: 'Evet, kılıfla eder.',
+    });
+    const again = await post(`${base}/questions/${id}/answer`, {
+      text: 'İkinci yanıt denemesi',
+    }).expect(409);
+    expect(again.body.error.code).toBe('QUESTION_NOT_WAITING');
+    expect(sent).toHaveLength(1);
+
     answer = { text: 'Evet, eder.', creationDate: askedAt + 60_000 };
     // Another `days` value: the same minute and days would return the same job.
     await post(`${base}/questions-pull`, { days: 7 }).expect(202);
     const second = await until(
       () => list(),
-      (r) => r.meta.waiting === 0,
+      (r) => r.data[0].answer === 'Evet, eder.',
     );
     expect(second.meta.total).toBe(1);
     expect(second.data[0]).toMatchObject({

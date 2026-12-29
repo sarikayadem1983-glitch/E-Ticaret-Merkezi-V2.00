@@ -27,6 +27,7 @@ import { TrendyolLabelController } from './trendyol-label.controller.js';
 import { TrendyolCarrierController } from './trendyol-carrier.controller.js';
 import { TrendyolPackageStatusController } from './trendyol-package-status.controller.js';
 import { TrendyolClaimsController } from './trendyol-claims.controller.js';
+import { TrendyolQuestionsController } from './trendyol-questions.controller.js';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
@@ -64,6 +65,7 @@ import { TrendyolWebhookService } from './trendyol-webhook.service.js';
     TrendyolCarrierController,
     TrendyolPackageStatusController,
     TrendyolClaimsController,
+    TrendyolQuestionsController,
     ListingImageController,
     TrendyolWebhookController,
     TrendyolWebhookSettingsController,

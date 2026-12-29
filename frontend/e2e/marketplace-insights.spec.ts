@@ -90,6 +90,35 @@ test('müşteri soruları, Buybox ve kural uygulama ekranları gerçek veriyle �
   await page.goto('/qa-reviews');
   await expect(page.getByText('Garantisi var mı?')).toBeVisible();
 
+  // Answering is a live marketplace write: the request is caught here, never sent.
+  const answers: unknown[] = [];
+  await page.route(/\/trendyol\/questions\/[0-9a-f-]+\/answer$/, (route) => {
+    answers.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 504,
+      json: { error: { code: 'CHANNEL_RESULT_UNKNOWN', message: 'Yanıt gitmiş olabilir' } },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Yanıtla' }).click();
+  await page.getByLabel('Yanıtınız').fill('Evet, iki yıl garantilidir.');
+  await page.getByRole('button', { name: 'Önizle' }).click();
+  const preview = page.getByRole('dialog');
+  await expect(preview).toContainText('Evet, iki yıl garantilidir.');
+  await expect(preview).toContainText('müşteri görür');
+  expect(answers).toEqual([]);
+  const send = preview.getByRole('button', { name: "Trendyol'a gönder" });
+  await expect(send).toBeInViewport();
+  await send.click();
+  await expect(preview.getByRole('alert')).toContainText('Yanıt gitmiş olabilir');
+  await expect(send).toBeDisabled();
+  expect(answers).toEqual([{ text: 'Evet, iki yıl garantilidir.' }]);
+  await preview.getByRole('button', { name: 'Vazgeç' }).click();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await page.goto('/buybox');
   await expect(page.getByRole('cell', { name: /Kaybedildi \(#2\)/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /Kazanan \(#1\)/ })).toBeVisible();

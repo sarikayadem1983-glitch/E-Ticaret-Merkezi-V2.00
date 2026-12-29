@@ -12,9 +12,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { MarketplaceBadge } from "@/components/marketplace-badge";
 import { PageHeader } from "@/components/page-header";
+import { AnswerForm } from "@/components/questions/answer-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useSession } from "@/hooks/queries";
 import { useCompanyFilter } from "@/hooks/use-company-filter";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/orders";
@@ -42,6 +44,11 @@ const STATUS_BADGE: Record<ChannelQuestionStatus, string> = {
 
 export default function QaReviewsPage() {
   const { companyId } = useCompanyFilter();
+  const session = useSession();
+  const perms = session.data?.user.permissions ?? [];
+  const canAnswer =
+    perms.includes("*") ||
+    (perms.includes("channels:manage") && perms.includes("orders:write"));
   const [filter, setFilter] = useState<QuestionFilter>("WAITING");
   const [page, setPage] = useState(1);
   const [prevCompanyId, setPrevCompanyId] = useState(companyId);
@@ -85,7 +92,8 @@ export default function QaReviewsPage() {
       <Alert>
         <Info className="size-4" aria-hidden />
         <AlertDescription>
-          Yanıtlar şimdilik Trendyol satıcı panelinden verilir.
+          Trendyol yanıtları yayından önce denetler. Yasaklı kelime bulursa soru
+          yeniden bekleyenlere döner.
         </AlertDescription>
       </Alert>
 
@@ -253,6 +261,10 @@ export default function QaReviewsPage() {
                         </a>
                       </div>
                     )}
+
+                    {canAnswer &&
+                      q.channel === "trendyol" &&
+                      q.status === "WAITING" && <AnswerForm question={q} />}
                   </article>
                 );
               })
