@@ -22,6 +22,7 @@ import type {
   HepsiburadaClaimFinalizedWith,
   HepsiburadaClaimRejectReason,
 } from '@/lib/hepsiburada';
+import type { N11ClaimRejectReasonId } from '@/lib/n11';
 import type {
   ChannelAccount,
   ChannelDefinition,
@@ -611,6 +612,80 @@ export function useDecideHepsiburadaClaim(companyId: string, accountId: string) 
         `companies/${companyId}/channel-accounts/${accountId}/hepsiburada/claims/${claimNumber}/${action}`,
         { method: 'POST', body },
       ),
+  });
+}
+
+/** INT-N11-03a: read-only n11 order pull (1-14 days). */
+export function usePullN11Orders(companyId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (days: number) =>
+      bff<{ data: { syncJobId: string; duplicate: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/n11/orders-pull`,
+        { method: 'POST', body: { days } },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sync-jobs', companyId, accountId] }),
+  });
+}
+
+export interface WaitingN11Claim {
+  claimId: string;
+  status: string | null;
+  requestedAt: string | null;
+  orderNumber: string | null;
+  productName: string | null;
+  quantity: number | null;
+  reason: string | null;
+}
+
+/** INT-N11-03c: n11 claims waiting for the seller (live read, only on demand). */
+export function useWaitingN11Claims(
+  companyId: string,
+  accountId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ['n11-claims-waiting', companyId, accountId],
+    queryFn: () =>
+      bff<{ data: WaitingN11Claim[]; meta: { truncated: boolean } }>(
+        `companies/${companyId}/channel-accounts/${accountId}/n11/claims/waiting`,
+      ),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export type N11ClaimDecision =
+  | {
+      action: 'approve';
+      claimId: string;
+    }
+  | {
+      action: 'reject';
+      claimId: string;
+      reasonId: N11ClaimRejectReasonId;
+      note: string;
+    };
+
+/** INT-N11-03c: WRITES approve/reject of one n11 claim. */
+export function useDecideN11Claim(companyId: string, accountId: string) {
+  return useMutation({
+    mutationFn: (
+      decision: N11ClaimDecision,
+    ): Promise<{ data: { claimId: string; approved?: true; rejected?: true } }> =>
+      decision.action === 'approve'
+        ? bff<{ data: { claimId: string; approved: true } }>(
+            `companies/${companyId}/channel-accounts/${accountId}/n11/claims/${decision.claimId}/approve`,
+            { method: 'POST' },
+          )
+        : bff<{ data: { claimId: string; rejected: true } }>(
+            `companies/${companyId}/channel-accounts/${accountId}/n11/claims/${decision.claimId}/reject`,
+            {
+              method: 'POST',
+              body: { reasonId: decision.reasonId, note: decision.note },
+            },
+          ),
   });
 }
 

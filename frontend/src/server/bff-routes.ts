@@ -197,6 +197,15 @@ const ROUTES: readonly BffRoute[] = [
     path: new RegExp(`^${ACCOUNT}/hepsiburada/claims/[0-9]{1,20}/(accept|reject)$`),
     body: true,
   },
+  // INT-N11-03a/c: n11 order pull (read-only) and waiting claims (live read/write).
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/n11/orders-pull$`), body: true },
+  { method: 'GET', path: new RegExp(`^${ACCOUNT}/n11/claims/waiting$`) },
+  { method: 'POST', path: new RegExp(`^${ACCOUNT}/n11/claims/[0-9]{1,15}/approve$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^${ACCOUNT}/n11/claims/[0-9]{1,15}/reject$`),
+    body: true,
+  },
   // Orders (ORD-03). Status changes of marketplace orders are refused by the backend.
   {
     method: 'GET',
@@ -239,6 +248,10 @@ const ROUTES: readonly BffRoute[] = [
   { method: 'POST', path: new RegExp(`^orders/${UUID}/hepsiburada/(unpack|deliver)$`) },
   { method: 'GET', path: new RegExp(`^orders/${UUID}/hepsiburada/carriers$`) },
   { method: 'GET', path: new RegExp(`^orders/${UUID}/hepsiburada/label$`), file: true },
+  // INT-N11-03b: n11 order operations (live approve/cancel writes and read-only cargo info).
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/n11/cancel$`), body: true },
+  { method: 'POST', path: new RegExp(`^orders/${UUID}/n11/approve$`) },
+  { method: 'GET', path: new RegExp(`^orders/${UUID}/n11/cargo$`) },
   // SHP-01: manual returns. Restock on approval also needs inventory:write (backend).
   { method: 'GET', path: /^returns$/, query: ['page', 'per_page', 'company_id', 'status'] },
   { method: 'GET', path: new RegExp(`^returns/${UUID}$`) },

@@ -664,6 +664,28 @@ describe('AI routes', () => {
     expect(match('DELETE', `companies/${ID}/ad-spend`)).toEqual({ ok: false, status: 404 });
   });
 
+  it('allows INT-N11-03b/c n11 order, pull and claim routes only', () => {
+    const o = `orders/${ID}/n11`;
+    const acc = `companies/${ID}/channel-accounts/${ID}/n11`;
+    expect(match('POST', `${o}/cancel`)).toMatchObject({ ok: true, body: true });
+    expect(match('POST', `${o}/approve`)).toMatchObject({ ok: true });
+    expect(match('GET', `${o}/cargo`)).toMatchObject({ ok: true });
+    expect(match('POST', `${acc}/orders-pull`)).toMatchObject({ ok: true, body: true });
+    expect(match('GET', `${acc}/claims/waiting`)).toMatchObject({ ok: true });
+    expect(match('POST', `${acc}/claims/123/approve`)).toMatchObject({ ok: true });
+    expect(match('POST', `${acc}/claims/123/reject`)).toMatchObject({ ok: true, body: true });
+    for (const [method, path] of [
+      ['GET', `${o}/cancel`],
+      ['POST', `${o}/cargo`],
+      ['POST', `${o}/split`],
+      ['POST', 'orders/x/n11/approve'],
+      ['POST', `${acc}/claims/12a/approve`],
+      ['POST', `${acc}/claims/123/pend`],
+    ] as const) {
+      expect(match(method, path)).toEqual({ ok: false, status: 404 });
+    }
+  });
+
   it('allows INT-HB-03b/c Hepsiburada order, pull and claim routes and refuses everything around them', () => {
     const hbOrder = `orders/${ID}/hepsiburada`;
     const hbAcc = `companies/${ID}/channel-accounts/${ID}/hepsiburada`;

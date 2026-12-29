@@ -256,6 +256,62 @@ export function useHepsiburadaCancelItem(id: string) {
   });
 }
 
+export interface N11ApproveData {
+  approved: number;
+  refused: number;
+}
+
+export interface N11CargoData {
+  status: string | null;
+  carrier: string | null;
+  campaignCode: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  shipBy: string | null;
+}
+
+export interface N11CancelRequest {
+  itemId: string;
+  quantity: number;
+  reasonId: number;
+}
+
+/** INT-N11-03b: approves Created lines of an n11 order (live write). */
+export function useN11Approve(orderId: string) {
+  return useMutation({
+    mutationFn: () =>
+      bff<{ data: N11ApproveData }>(`orders/${orderId}/n11/approve`, {
+        method: 'POST',
+      }),
+  });
+}
+
+/** INT-N11-03b: reads live n11 cargo and campaign code on demand only. */
+export function useN11Cargo(orderId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['orders', 'n11-cargo', orderId] as const,
+    queryFn: () => bff<{ data: N11CargoData }>(`orders/${orderId}/n11/cargo`),
+    select: (r) => r.data,
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+/** INT-N11-03b: cancels quantity of a single n11 order line item (live write). */
+export function useN11CancelItem(orderId: string) {
+  return useMutation({
+    mutationFn: (body: N11CancelRequest) =>
+      bff<{ data: { itemId: string; quantity: number } }>(
+        `orders/${orderId}/n11/cancel`,
+        {
+          method: 'POST',
+          body,
+        },
+      ),
+  });
+}
+
 /** Links an unlinked order line item to a local product variant. */
 export function useLinkOrderItem(orderId: string) {
   const qc = useQueryClient();

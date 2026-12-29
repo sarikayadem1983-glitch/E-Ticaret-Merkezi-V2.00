@@ -96,6 +96,7 @@ const SYNC_KIND_LABELS: Record<string, string> = {
   'trendyol.questions.pull': "Trendyol'dan müşteri soruları çekme",
   'trendyol.buybox.pull': "Trendyol'dan Buybox durumu okuma",
   'trendyol.content.push': "Trendyol'a ürün adı/açıklama gönderimi",
+  'n11.orders.pull': "n11'den sipariş çekme",
 };
 
 /** Turkish name of a sync kind; unknown kinds are shown as their code. */

@@ -26,6 +26,7 @@ import {
 import {
   useImportTrendyolProducts,
   usePullHepsiburadaOrders,
+  usePullN11Orders,
   usePullTrendyolBuybox,
   usePullTrendyolOrders,
   usePullTrendyolProducts,
@@ -73,6 +74,7 @@ export function SyncLog({
   const stockPrice = usePullTrendyolStockPrice(companyId, accountId);
   const orders = usePullTrendyolOrders(companyId, accountId, 'orders');
   const hbOrders = usePullHepsiburadaOrders(companyId, accountId);
+  const n11Orders = usePullN11Orders(companyId, accountId);
   const claims = usePullTrendyolOrders(companyId, accountId, 'claims');
   const questions = usePullTrendyolQuestions(companyId, accountId);
   const buybox = usePullTrendyolBuybox(companyId, accountId);
@@ -171,7 +173,7 @@ export function SyncLog({
             {"Stok ve fiyatı Trendyol'dan oku"}
           </Button>
         )}
-        {(channel === 'trendyol' || channel === 'hepsiburada') && (
+        {(channel === 'trendyol' || channel === 'hepsiburada' || channel === 'n11') && (
           <Select value={orderDays} onValueChange={setOrderDays}>
             <SelectTrigger className="w-32" aria-label="Sipariş çekme aralığı">
               <SelectValue />
@@ -204,6 +206,28 @@ export function SyncLog({
             }
           >
             {"Siparişleri Hepsiburada'dan çek"}
+          </Button>
+        )}
+        {channel === 'n11' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={n11Orders.isPending}
+            title="Seçilen aralıktaki (en çok 14 gün) siparişler alınır; stok durumlara göre ayrılır veya düşülür. n11'de hiçbir şey değişmez."
+            onClick={() =>
+              n11Orders.mutate(Number(orderDays), {
+                onSuccess: (r) =>
+                  toast.success(
+                    r.data.duplicate
+                      ? 'Bu dakika içinde başlatılmış iş zaten var.'
+                      : 'Sipariş çekme işi kuyruğa alındı.',
+                  ),
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {"Siparişleri n11'den çek"}
           </Button>
         )}
         {channel === 'trendyol' && (

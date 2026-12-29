@@ -230,7 +230,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | P1 | INT-02, CAT-06 | 5 | STANDARD | B | DONE-MERGED (PR #330, dev `723812a`, merge `5a1d113`; canlı n11 doğrulaması yok, yanıt alanları doğrulanmadı; portal fiyatı kullanıcı kararı bekliyor) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | P1 | INT-N11-01, INV-02 | 3 | STANDARD | B | DONE-MERGED (PR #332, dev `723812a`, merge `5fb33bc`; canlı doğrulama yok) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
-| INT-N11-03 | n11 sipariş, kargo, iptal/iade | P1 | INT-N11-01, ORD-02 | 5 | STANDARD | B | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #334, dev `723812a`, merge `1563d99`; kalan: kargo, iptal/iade yazmaları; canlı doğrulama yok) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
+| INT-N11-03 | n11 sipariş, kargo, iptal/iade | P1 | INT-N11-01, ORD-02 | 5 | STANDARD | B | DONE-PR (PR #426, 2026-12-29: onay, kargo bilgisi, iptal/iade ve 03a yanıt biçimi düzeltmesi; 03a sipariş çekme PR #334; canlı doğrulama yok) | Ortak kriterler | U, E | Orta | Öneri (onay bekliyor) |
 
 ### INT-E5 Pazarama
 
@@ -510,7 +510,7 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | INT-AMZ-03 | Amazon sipariş (PII için kısıtlı veri erişimi), kargo onayı, iade | IN-PROGRESS (03a sipariş çekme, PII'siz DONE-MERGED: PR #336 `4cbb680`, dev `723812a`; kalan: kargo onayı ve iade yazmaları; canlı doğrulama yok) | 5 | CRITICAL | Öneri (onay bekliyor) |
 | INT-N11-01 | n11 bağlantısı + ürün/listeleme | DONE-MERGED (PR #330, dev `723812a`, merge `5a1d113`; canlı n11 doğrulaması yok, yanıt alanları doğrulanmadı; portal fiyatı kullanıcı kararı bekliyor) | 5 | STANDARD | Öneri (onay bekliyor) |
 | INT-N11-02 | n11 stok ve fiyat senkronu | DONE-MERGED (PR #332, dev `723812a`, merge `5fb33bc`; canlı doğrulama yok) | 3 | STANDARD | Öneri (onay bekliyor) |
-| INT-N11-03 | n11 sipariş, kargo, iptal/iade | IN-PROGRESS (03a sipariş çekme DONE-MERGED: PR #334, dev `723812a`, merge `1563d99`; kalan: kargo, iptal/iade yazmaları; canlı doğrulama yok) | 5 | STANDARD | Öneri (onay bekliyor) |
+| INT-N11-03 | n11 sipariş, kargo, iptal/iade | DONE-PR (PR #426, 2026-12-29: onay, kargo bilgisi, iptal/iade ve 03a yanıt biçimi düzeltmesi; 03a sipariş çekme PR #334; canlı doğrulama yok) | 5 | STANDARD | Öneri (onay bekliyor) |
 | ORD-04 | Manuel / telefonla sipariş girişi | DONE-MERGED (PR #224) | 1,5 | FAST | Öneri (onay bekliyor) |
 | INV-04 | Çoklu depo transferi ve stok sayımı | DONE-MERGED (PR #71, merge `cb07e60`; dev `cb07e60`, 2026-11-14; API + arayüz (PR #73); Sürüm B, öne alındı) | 3 | STANDARD | Öneri (onay bekliyor) |
 | SHP-01 | İptal ve iade akışı: talep, onay/ret, stok iadesi, kanal bildirimi | DONE-MERGED (PR #120) | 4 | CRITICAL | Öneri (onay bekliyor) |
@@ -583,9 +583,9 @@ Her pazaryeri ayrı EPIC'tir ve ortak çerçeveyi (`INT-E0`) kullanır. Her paza
 | EPIC | 34 (FKC-E1 2026-12-07) |
 | Görev | 150 (kanonik görev satırları tekilleştirilerek sayıldı) |
 | DONE-MERGED | 132 |
-| DONE-PR | 0 |
+| DONE-PR | 1 (INT-N11-03) |
 | DONE-NOT-DEPLOYED | 0 |
-| IN-PROGRESS | 9 (OPS-03, INF-14, INT-AMZ-01, INT-AMZ-03, INT-N11-03, AIE-02, SUB-02, OPS-06, OPS-07) |
+| IN-PROGRESS | 8 (OPS-03, INF-14, INT-AMZ-01, INT-AMZ-03, AIE-02, SUB-02, OPS-06, OPS-07) |
 | BLOCKED | 0 |
 | PLANNED | 9 (Pazarama, ÇiçekSepeti, Temu; 2026-12-17 kullanıcı kararıyla ertelendi) |
 | Sürüm A | 60 görev (59 tamamlandı + 1 kalan), kalan görevlerin toplam tahmini 3 iş günü |
