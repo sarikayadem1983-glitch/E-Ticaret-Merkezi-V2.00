@@ -20,6 +20,7 @@ import { OrderStatusBadge } from '@/components/orders/common';
 import { HepsiburadaActionsSection } from '@/components/orders/hepsiburada-actions';
 import { IconTile, InfoCard } from '@/components/orders/info-card';
 import { LinkItemDialog } from '@/components/orders/link-item-dialog';
+import { N11ActionsSection } from '@/components/orders/n11-actions';
 import { ReturnsSection } from '@/components/orders/returns';
 import { TrendyolCarrierSection } from '@/components/orders/trendyol-carrier';
 import { TrendyolStatusSection } from '@/components/orders/trendyol-status';
@@ -173,7 +174,9 @@ export default function OrderPage() {
               ? ' Trendyol’a yalnızca “Trendyol’da durum bildir” ile, onayınızla bilgi gönderilir.'
               : o.channel === 'hepsiburada'
                 ? ' Hepsiburada’ya yalnızca “Hepsiburada işlemleri” ile, onayınızla bilgi gönderilir.'
-                : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
+                : o.channel === 'n11'
+                  ? ' n11’e yalnızca “n11 işlemleri” ile, onayınızla bilgi gönderilir.'
+                  : ' Buradan pazaryerine hiçbir değişiklik gönderilmez.'}
           </span>
         </p>
       )}
@@ -183,6 +186,7 @@ export default function OrderPage() {
         <TrendyolCarrierSection order={o} canWrite={canWrite} />
         <TrendyolStatusSection order={o} canWrite={canWrite} />
         <HepsiburadaActionsSection order={o} canWrite={canWrite} />
+        <N11ActionsSection order={o} canWrite={canWrite} />
         {showStock && (
           <InfoCard icon={CheckCircle2} tone="green" title="Stok işlemleri">
             {o.stockReserved ? (

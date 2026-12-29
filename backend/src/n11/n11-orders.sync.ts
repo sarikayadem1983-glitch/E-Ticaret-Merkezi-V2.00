@@ -43,9 +43,14 @@ const STATUS: Readonly<Record<string, OrderStatus>> = {
   undelivered: 'undelivered',
   cancelled: 'cancelled',
   canceled: 'cancelled',
+  // n11 keeps a split package in the list as Unpacked; mapping it to cancelled
+  // avoids double-reserving stock alongside the replacement packages.
+  unpacked: 'cancelled',
   unsupplied: 'unsupplied',
   returned: 'returned',
 };
+
+const normalizeStatus = (s: string) => s.toLowerCase().replace(/[\s_-]/g, '');
 
 /**
  * Local status of an order from its line statuses. Lines that disagree or a
@@ -53,10 +58,12 @@ const STATUS: Readonly<Record<string, OrderStatus>> = {
  * being filed under a wrong status.
  */
 export function orderStatus(order: N11Order): OrderStatus | null {
+  const pkgStatus = normalizeStatus(order.status);
+  if (pkgStatus !== '') {
+    return STATUS[pkgStatus] ?? null;
+  }
   const found = new Set(
-    order.lines.map(
-      (l) => STATUS[l.status.toLowerCase().replace(/[\s_-]/g, '')],
-    ),
+    order.lines.map((l) => STATUS[normalizeStatus(l.status)]),
   );
   if (found.size !== 1) return null;
   return [...found][0] ?? null;
@@ -71,6 +78,13 @@ export function orderHash(order: N11Order, status: OrderStatus): string {
       JSON.stringify([
         status,
         order.lines.map((l) => [l.externalLineId, l.quantity, l.lineTotal]),
+        order.cargo
+          ? [
+              order.cargo.provider,
+              order.cargo.trackingNumber,
+              order.cargo.trackingUrl,
+            ]
+          : null,
       ]),
     )
     .digest('hex');
@@ -146,7 +160,23 @@ export class N11OrdersSync implements OnModuleInit {
       ctx.stats.statusUnknown = (ctx.stats.statusUnknown ?? 0) + 1;
       return;
     }
+    const subtotal = order.lines.reduce(
+      (n, l) => n + cents(l.lineTotal) + cents(l.discount),
+      0,
+    );
+    const discountTotal = order.lines.reduce((n, l) => n + cents(l.discount), 0);
+    const channelDiscountTotal = order.lines.reduce(
+      (n, l) => n + cents(l.channelDiscount),
+      0,
+    );
     const total = order.lines.reduce((n, l) => n + cents(l.lineTotal), 0);
+    const cargo = order.cargo?.trackingNumber
+      ? {
+          provider: order.cargo.provider,
+          trackingNo: order.cargo.trackingNumber,
+          trackingUrl: order.cargo.trackingUrl,
+        }
+      : null;
     const r = await this.orders.applyChannelPackage(
       {
         companyId: ctx.companyId,
@@ -155,20 +185,22 @@ export class N11OrdersSync implements OnModuleInit {
         externalOrderNo: `${order.orderNumber}/${order.packageId}`,
         status,
         currency: order.currency,
-        subtotal: fixed(total),
-        discountTotal: '0.00',
-        channelDiscountTotal: '0.00',
+        subtotal: fixed(subtotal),
+        discountTotal: fixed(discountTotal),
+        channelDiscountTotal: fixed(channelDiscountTotal),
         total: fixed(total),
         orderedAt: order.orderedAt,
+        cargo,
         lines: order.lines.map((l) => ({
           externalLineId: l.externalLineId,
           barcode: l.n11Id,
+          productBarcode: l.productBarcode,
           sku: l.stockCode,
           name: l.name,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
-          discount: '0.00',
-          vatRate: null,
+          discount: l.discount,
+          vatRate: l.vatRate,
           lineTotal: l.lineTotal,
         })),
       },

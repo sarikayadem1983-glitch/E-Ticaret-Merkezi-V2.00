@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { AccountDialog } from '@/components/integrations/account-dialog';
 import { HepsiburadaClaimsPanel } from '@/components/integrations/hepsiburada-claims';
+import { N11ClaimsPanel } from '@/components/integrations/n11-claims';
 import { SyncLog } from '@/components/integrations/sync-log';
 import { TrendyolClaimsPanel } from '@/components/integrations/trendyol-claims';
 import { PageHeader } from '@/components/page-header';
@@ -192,6 +193,9 @@ export default function IntegrationsPage() {
                   )}
                   {account.channel === 'hepsiburada' && (
                     <HepsiburadaClaimsPanel companyId={companyId} accountId={account.id} />
+                  )}
+                  {account.channel === 'n11' && (
+                    <N11ClaimsPanel companyId={companyId} accountId={account.id} />
                   )}
                 </div>
               </section>

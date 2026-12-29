@@ -902,6 +902,15 @@ Uçlar, gövdeler ve kaynak notları: `docs/superpowers/tasks/2026-12-27-hb03-co
 - `.../hepsiburada/claims/waiting`, `/{claimNumber}/accept`, `/{claimNumber}/reject`.
 - Bilinen sınırlar: çok kalemli siparişte kargo firması paketlemeden önce değiştirilemez; birden çok pakete bölünmüş sipariş desteklenmez; kısmi iptalde yerel kalem ve stok ayırması sipariş kapanana kadar değişmez; iade kabulü stoğu artırmaz. Canlı hesapla denenmedi.
 
+#### n11 sipariş çekme ve yazmalar (INT-N11-03)
+
+Uçlar, gövdeler ve kaynak notları: `docs/superpowers/tasks/2026-12-29-n11-03-contract.md`.
+
+- `POST .../n11/orders-pull` `{ days: 1–14 }`: güncelleme tarihine göre (`orderByField=true&orderByDirection=DESC`) sevkiyat paketlerini okur; her paket ayrı yerel sipariş olur (`orderNumber/packageId`). `Unpacked` paketler yerel stoğu çift ayırmamak için `cancelled` olarak işlenir.
+- `orders/{id}/n11/`: `POST approve` (`{}` → `{ approved, refused }`, yalnızca canlı durumu `Created` olan satırlar), `GET cargo` (`orders:read`, `Cache-Control: no-store`, canlı kargo ve kampanya kodu), `POST cancel` (`{ itemId, quantity, reasonId }` → `{ itemId, quantity }`, yalnızca canlı durumu `Picking` olan satır). Yazmalar canlıdır, `SYNC_LIVE_CALLS` kapalıyken 422. Net yanıt yoksa 504 `CHANNEL_RESULT_UNKNOWN`: yeniden göndermeden önce siparişleri çekin.
+- `.../n11/claims/waiting` (en çok 5 sayfa; `meta.truncated`), `/{claimId}/approve` (`{}`), `/{claimId}/reject` (`{ reasonId, note }`). Yetki: `channels:manage` + `orders:write`. Alıcı kişisel verisi okunmaz ve ret notu denetime yazılmaz.
+- Bilinen sınırlar: yerel sipariş durumu ve stok yazmalarla değişmez (durum sonraki çekmede gelir, iade kabulü stoğu artırmaz); `Created` sipariş iptali yalnız n11 panelinden yapılır; paket bölme, lojistik toplama, işçilik bedeli ve iade erteleme kapsam dışıdır. Canlı hesapla denenmedi.
+
 #### Platform yöneticisi: mağazalar (OPS-04 aşama 3)
 
 Yalnız platform oturumu (mağaza belirteci 401; `PLATFORM_JWT_SECRET` yoksa 404).
