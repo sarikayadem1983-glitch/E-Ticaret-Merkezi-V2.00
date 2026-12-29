@@ -7,11 +7,11 @@ Son güncelleme: 2026-12-24 (özet ve modül sayıları TASK_REGISTER.md'den yen
 | Ölçü | Değer |
 |---|---|
 | Toplam EPIC / görev | 33 / 150 (TASK_REGISTER.md'deki tekil görev ID'si, 2026-12-24) |
-| Tamamlanan | 132 / 150 tekil görev ID'si (%88,0) — `DONE-MERGED` (A 59, B 62, C 11); 9 sürüyor, 9 `PLANNED` (tamamı kullanıcı kararıyla ertelendi) |
+| Tamamlanan | 132 / 150 tekil görev ID'si (%88,0) — `DONE-MERGED` (A 59, B 62, C 11); 1 açık PR'da, 8 sürüyor, 9 `PLANNED` (tamamı kullanıcı kararıyla ertelendi) |
 | BLOCKED | 0 |
 | Sürüm A (Trendyol-only MVP) ilerleme | 59 / 60 görev dev'de. Kalan 1: OPS-03 (prod altyapısı; kullanıcı kararı). INT-TY-01 dev'de; ilk canlı ürün oluşturma prod alan adını bekliyor. INT-TY-03 kodu tamam; canlı ilk yazmalar kullanıcı onayıyla |
-| Sürüm B / C | 69 / 21 görev. B: 62 DONE-MERGED, 7 IN-PROGRESS (INF-14, INT-AMZ-01, INT-AMZ-03, INT-N11-03, SUB-02, OPS-06, OPS-07); C: 11 DONE-MERGED, 1 IN-PROGRESS (AIE-02), 9 PLANNED |
-| Açık PR | Yok (2026-12-29; bu durum dokümanının PR'ı hariç). Önceki: yok (2026-12-13 akşamı: #226–#240 merge edildi ve dev\'e alındı. #222–#224 2026-12-13 kullanıcı onayıyla merge edildi, deploy edilmedi). Önceki kayıtlar: 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
+| Sürüm B / C | 69 / 21 görev. B: 62 DONE-MERGED, 1 DONE-PR (INT-N11-03), 6 IN-PROGRESS (INF-14, INT-AMZ-01, INT-AMZ-03, SUB-02, OPS-06, OPS-07); C: 11 DONE-MERGED, 1 IN-PROGRESS (AIE-02), 9 PLANNED |
+| Açık PR | #426 (INT-N11-03, 2026-12-29; merge edilmedi). Önceki: yok (2026-12-13 akşamı: #226–#240 merge edildi ve dev\'e alındı. #222–#224 2026-12-13 kullanıcı onayıyla merge edildi, deploy edilmedi). Önceki kayıtlar: 2026-12-11 kullanıcı onayıyla merge: #194 `45b8d18` (EFT-03 fatura iptali ve iade faturası, dev'e alındı). 2026-12-10 kullanıcı onayıyla merge: #193 `0251213` (PRF doküman), #192 `073ca70` (PRF-03), #191 `392b4e8` (PRF-02), #190 `905be09` (PRF-01 adım 2), #188 `3385627` (doküman), #189 `4fc6be4` (PRF-01 adım 1), #187 `24111f3` (INF-21 kaydı, ignore), #135 `b0ebacc` (R-32). 2026-12-10 kullanıcı onayıyla merge: #186 `62b8556` (INF-21). 2026-12-09 kullanıcı onayıyla merge: #184 `8066839`, #185 `023c709` (FKC-06 doküman). 2026-12-09 kullanıcı onayıyla merge: #182 `54f047b` (FKC-06). 2026-12-09 kullanıcı onayıyla merge: #176 `64bbfc2` (FKC-03). 2026-12-08 kullanıcı onayıyla merge: #164 `94850e8`, #162 `8844e2b`, #165 `888081a`, #166 `e042fa5`, #167 `9e97775` (FKC-01; #163 yanlışlıkla `docs/faturakes-cloud-plan` dalına `604baec`) |
 | `origin/main` | `6c6dbda` (2026-12-29; #424 merge) |
 | USR-T11 doğrulama (geçmiş, 2026-11-16) | Kod 3f42e76, CI [43843739033](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43843739033): unit 571/571, e2e 471 geçti + 1 Mailpit skip, frontend 206/206; build/lint yeşil. Yerel typecheck/lint çıkış 0. CRITICAL bağımsız inceleme temiz |
 | USR-T9 testleri (geçmiş, 2026-11-15) | Kod `df54a82`, CI [43745748422](https://github.com/sarikayadem1983-glitch/E-ticaret-Merkezi-2.0/actions/runs/43745748422): backend unit 572/572, e2e 467 geçti + 1 Mailpit skip, frontend 198/198; build/lint yeşil. Yerel: mail/davet 30/30, tam unit 572/572, typecheck ve lint çıkış 0. Dev DB kullanılmadı |
@@ -30,7 +30,7 @@ Son güncelleme: 2026-12-24 (özet ve modül sayıları TASK_REGISTER.md'den yen
 | M05 — AI destekli ürün yükleme (AIU) | 3 / 3 | 100 | Tamamı dev'de |
 | M06 — Toplu içe aktarma: Excel/CSV ve URL (IMP) | 4 / 4 | 100 | Tamamı dev'de |
 | M07 — Ürün görsel yönetimi (IMG) | 3 / 3 | 100 | Tamamı dev'de |
-| M08 — Pazaryeri API entegrasyonları (INT) | 13 / 25 | 52 | Trendyol tamam (canlı ürün oluşturma denenmedi). Hepsiburada kodu tamam (canlı denenmedi). Sürüyor: INT-AMZ-01, INT-AMZ-03, INT-N11-03. Pazarama, ÇiçekSepeti, Temu ertelendi |
+| M08 — Pazaryeri API entegrasyonları (INT) | 13 / 25 | 52 | Trendyol tamam (canlı ürün oluşturma denenmedi). Hepsiburada kodu tamam (canlı denenmedi). Açık PR: INT-N11-03. Sürüyor: INT-AMZ-01, INT-AMZ-03. Pazarama, ÇiçekSepeti, Temu ertelendi |
 | M09 — Siparişler (ORD) | 4 / 4 | 100 | Tamamı dev'de |
 | M10 — Stok ve depo (INV) | 4 / 4 | 100 | Tamamı dev'de |
 | M11 — Kargo, iptal ve iade (SHP) | 4 / 4 | 100 | Tamamı dev'de |
@@ -311,6 +311,8 @@ Kullanıcı onayıyla, yalnızca dev ortamında (`localhost:5432/ticaret_merkezi
 
 ## 4. Sıradaki görevler (2026-12-09)
 
+> **2026-12-29:** INT-N11-03 açık PR'da (#426). Sıradaki: INT-N11-02 stok/fiyat gönderimi düzeltmesi (R-42), sonra INT-AMZ-03, INT-AMZ-01.
+
 > **2026-12-27:** INT-HB-03 bitti. Kod tarafında sıradaki: INT-N11-03, INT-AMZ-03, INT-AMZ-01. Hepsiburada'nın ilk canlı yazması kullanıcıyla tek siparişte denenecek.
 
 > **2026-12-17, kullanıcı kararı:** ÇiçekSepeti (INT-CS-01…03), Temu (INT-TEMU-01…03) ve Pazarama (INT-PZR-01…03) Sürüm C'den şimdilik çıkarıldı ve en sona bırakıldı (toplam 41 iş günü). Görevler silinmedi. Sürüm C'de yeni pazaryeri kalmadı. Temu için TR satıcı API erişimi hâlâ doğrulanmadı.
@@ -403,6 +405,8 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 | R-38 | Orta | #218 inceleme kalanları: (kapandı: `rule` sağlayıcısı, beyaz fonda renkli alan merkezin %25'inden küçükse ve metin rengi söylemiyorsa düşük güven verir); (kapandı, PR #386: görsel hâlâ kotadan önce okunur ama kullanıcı başına 30 istek/dk ile sınırlı); yeni modellerde `max_tokens`/`temperature` uyumu denenmedi; (kapandı: mimari testi `as any` ve `select: { tenant: true }` biçimini de yakalar) | Açık (engelleyici değil) | AIU-02, AIE-01 |
 | R-39 | Yüksek (aktivasyonda) | `AI_PROVIDER=openai-compatible` görsel ve ürün metnini dış sağlayıcıya gönderir; KVKK yurt dışı aktarım koşulu karşılanmadan ve canlı deneme yapılmadan prod'da açılmamalı (`SECURITY.md`) | Açık; varsayılan `rule`, etkin değil | OPS, AIE-01 |
 | R-40 | Orta | Hepsiburada sipariş ve iade uçları canlı hesapla denenmedi. Resmî portal otomatik erişimi engellediği için tanım herkese açık bir OpenAPI kopyasından (2026-05-31), iptal neden kodları ikincil kaynaktan alındı; iade listesinin alanları kaynakta tanımsız. Kısmi iptalde yerel stok ayırması sipariş kapanana kadar kalır; iade kabulü stoğu artırmaz | Açık; yazmalar elle ve onaylı, ilk deneme tek siparişte | INT-HB-03 |
+| R-41 | Orta | n11 sipariş onayı, iptal ve iade uçları resmî belgeye göre yazıldı, canlı hesapla denenmedi. Bölünen paketin eskisi yerelde `cancelled` görünür, iptal sayısını artırabilir | Açık; yazmalar elle ve onaylı, ilk deneme tek siparişte | INT-N11-03 |
+| R-42 | Yüksek | n11 stok/fiyat gönderimi resmî belgeyle uyuşmuyor: `integrator` ve `listPrice` gönderilmiyor, sonuç sorgusu eski uca gidiyor (belge: `POST /ms/product/task-details/page-query`) | Açık; belge karşılaştırmasıyla bulundu, düzeltilene kadar n11'e stok/fiyat gönderilmemeli | INT-N11-02 |
 
 ### 5.2 Canlıya (production) çıkmadan önce mutlaka düzeltilecekler
 
@@ -425,6 +429,7 @@ Ciddiyet: **Kritik** (veri kaybı, tenant sızıntısı, ödeme) · **Yüksek** 
 
 | Tarih | Değişiklik | PR | Test | Deploy |
 |---|---|---|---|---|
+| 2026-12-29 | **INT-N11-03 → DONE-PR:** n11 sipariş onayı, kargo bilgisi, iptal ve iade; sipariş çekme resmî yanıta göre düzeltildi (03a bütün siparişleri atlardı). Migration yok. Kodu Gemini yazdı, Claude düzeltti ve doğruladı. Canlı hesapla ve tarayıcıda denenmedi | [#426](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/426) | yerel: backend birim 1760/1760, n11 ve Hepsiburada e2e 9/9, frontend 543/544 (xlsx-to-csv zaman aşımı, tek başına 8/8) | Merge/deploy yok |
 | 2026-12-29 | **Trendyol müşteri sorusunu panelden yanıtlama (kullanıcı görevi):** önizleme ve açık onayla tek yanıt gönderilir; otomatik gönderim ve yeniden deneme yok. Migration yok. Gerçek Trendyol'a yanıt gönderilmedi. Kodu Gemini yazdı, Claude doğruladı | [#424](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/424) | CI: backend birim 1734/1734, e2e 795 geçti + 8 atlandı, frontend birim 540/540, Playwright 30/30 | merge `6c6dbda`, dev `6c6dbda` (derlendi; çalışan sunucuda denenmedi) |
 | 2026-12-29 | **Yanlış sayılar ve kullanım kolaylığı (kullanıcı görevi):** ekran sayıları, genel arama, menü, telefon görünümü, 404 ve hata sayfaları, başlangıç listesi | [#422](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/422) | frontend birim 532/532 (sonraki küçük düzeltmelerde ilgili dosyalar yeniden koşuldu); CI yeşil, tarayıcı 30/30; kopya veriyle 16 masaüstü ve 9 telefon ekranı taşmasız | merge `9305a9c`, dev `9305a9c` |
 | 2026-12-29 | **Sunucu sayıları (kullanıcı görevi):** gecikme, stoksuz varyant, bağsız kalem, hakediş bekleyen; kapanmış siparişte kalemi ürüne bağlama; satıştaki Trendyol ürünü `active`. Bağımsız inceleme: 1 engel ve 1 önemli bulgu kapatıldı | [#421](https://github.com/sarikayadem1983-glitch/E-Ticaret-Merkezi-V2.00/pull/421) | backend birim 1705/1708, e2e 34/35 (kalan 4 test eski beklentiydi, güncellendi ve geçti); CI yeşil | merge `7f65ac0`, dev `9305a9c` |
