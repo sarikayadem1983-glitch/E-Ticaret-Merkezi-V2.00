@@ -12,12 +12,18 @@ export const N11_STOCK_PRICE_PUSH = 'n11.stock-price.push';
 /** Price channel code for n11 sale prices. */
 export const N11_PRICE_CHANNEL = 'n11';
 export const MAX_PUSH_VARIANTS = 50;
+/**
+ * A local price further than this factor from n11's current sale price
+ * is not sent (likely a wrong unit/typo); the variant is counted in priceGuard.
+ */
+export const MAX_PRICE_FACTOR = 2;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 1000;
 const POLLS = 6;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const cents = (s: string) => Math.round(Number(s) * 100);
 
 export interface ActorPayload {
   actorUserId: string;
@@ -58,13 +64,17 @@ export function parsePushPayload(raw: unknown): PushPayload {
 }
 
 /**
- * INT-N11-02. Pull reads price and stock of already linked listings (INT-HB-01)
- * into local data (price channel `hepsiburada`, opening stock once; nothing is
+ * INT-N11-02. Pull reads price and stock of already linked listings (INT-N11-01)
+ * into local data (price channel `n11`, opening stock once; nothing is
  * written to n11). Push WRITES local publishable stock (on hand − reserved −
- * safety stock) and the local `hepsiburada` price of the selected variants
+ * safety stock) and the local `n11` price of the selected variants
  * (max 50, user started).
  * Push sends only variants linked to a n11 SKU and with a local price
  * and known local stock; others are skipped (stock is never sent as 0 by guess).
+ * Before writing, each SKU's current n11 listing is read: missing or non-TL
+ * listings and prices further than MAX_PRICE_FACTOR from n11's salePrice are
+ * skipped; listPrice is max(n11 listPrice, salePrice) so n11 never receives
+ * listPrice < salePrice.
  * It runs once (no retry after a write); polling problems leave items pending.
  */
 @Injectable()
@@ -179,6 +189,7 @@ export class N11StockPriceSync implements OnModuleInit {
       N11_PRICE_CHANNEL,
     );
     const items: N11StockPriceItem[] = [];
+    const seenStockCodes = new Set<string>();
     for (const variantId of variantIds) {
       stats.processed += 1;
       const stockCode = linked.has(variantId)
@@ -186,21 +197,46 @@ export class N11StockPriceSync implements OnModuleInit {
         : undefined;
       const stock = available.get(variantId);
       const price = prices.get(variantId);
-      const priceCents =
+      const saleCents =
         price === undefined ? NaN : Math.round(Number(price) * 100);
       if (
         !stockCode ||
         stock === undefined ||
-        !Number.isFinite(priceCents) ||
-        priceCents <= 0
+        !Number.isFinite(saleCents) ||
+        saleCents <= 0 ||
+        seenStockCodes.has(stockCode)
       ) {
         stats.skipped += 1;
         continue;
       }
+      await ctx.takeRate();
+      const listing = await this.adapter.getListing(ctx.credentials, stockCode);
+      if (!listing || listing.currency !== 'TL') {
+        stats.skipped += 1;
+        continue;
+      }
+      const currentSaleCents =
+        listing.salePrice !== null ? cents(listing.salePrice) : null;
+      if (
+        currentSaleCents !== null &&
+        currentSaleCents > 0 &&
+        (saleCents > currentSaleCents * MAX_PRICE_FACTOR ||
+          saleCents * MAX_PRICE_FACTOR < currentSaleCents)
+      ) {
+        stats.priceGuard = (stats.priceGuard ?? 0) + 1;
+        stats.skipped += 1;
+        continue;
+      }
+      const listCents = Math.max(
+        listing.listPrice !== null ? cents(listing.listPrice) : 0,
+        saleCents,
+      );
+      seenStockCodes.add(stockCode);
       items.push({
         stockCode,
         quantity: Math.max(0, Math.trunc(stock)),
-        salePrice: priceCents / 100,
+        salePrice: saleCents / 100,
+        listPrice: listCents / 100,
       });
     }
     if (items.length === 0) return;
@@ -218,10 +254,16 @@ export class N11StockPriceSync implements OnModuleInit {
         await ctx.takeRate();
         result = await this.adapter.taskResult(ctx.credentials, taskId);
       } catch {
-        break;
+        continue;
       }
+      if (result.state === 'REJECTED') {
+        stats.pushSucceeded = 0;
+        stats.pushFailed = items.length;
+        return;
+      }
+      if (result.state !== 'DONE') continue;
       const mine = [...sent].map((s) => result.items.get(s) ?? 'PENDING');
-      if (!result.completed || mine.includes('PENDING')) continue;
+      if (mine.includes('PENDING')) continue;
       stats.pushSucceeded = mine.filter((m) => m === 'SUCCESS').length;
       stats.pushFailed = mine.filter((m) => m === 'FAILED').length;
       return;
