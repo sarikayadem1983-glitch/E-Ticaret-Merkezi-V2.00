@@ -113,7 +113,7 @@ export default function QaReviewsPage() {
             <div
               role="tablist"
               aria-label="Soru durumu süzgeci"
-              className="flex gap-1 rounded-lg bg-slate-100 p-1"
+              className="flex gap-1 rounded-lg bg-muted p-1"
             >
               {(
                 [
@@ -194,7 +194,7 @@ export default function QaReviewsPage() {
                 return (
                   <article
                     key={q.id}
-                    className="space-y-2.5 rounded-xl border border-[var(--border-default)] bg-slate-50 p-4"
+                    className="space-y-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">

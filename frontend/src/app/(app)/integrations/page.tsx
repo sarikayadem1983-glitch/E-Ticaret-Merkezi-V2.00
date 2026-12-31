@@ -151,7 +151,7 @@ export default function IntegrationsPage() {
               {COMING_SOON_CHANNELS.map((code) => (
                 <li
                   key={code}
-                  className="saas-card bg-slate-50/70 p-4 opacity-60"
+                  className="saas-card bg-[var(--bg-canvas)] p-4 opacity-60"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <MarketplaceBadge code={code} showName />

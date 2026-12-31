@@ -66,7 +66,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 className="motion-wave-back absolute top-[260px] left-0 h-[1100px] w-[200%] max-w-none"
               >
                 <path
-                  fill="#ffedd5"
+                  fill="var(--wave-soft)"
                   d="M0 160 C200 40 400 40 600 160 S1000 280 1200 160 S1600 40 1800 160 S2200 280 2400 160 V520 C2200 640 2000 640 1800 520 S1400 400 1200 520 S800 640 600 520 S200 400 0 520Z"
                 />
               </svg>

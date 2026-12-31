@@ -131,7 +131,7 @@ export default function BuyboxPage() {
           <div
             role="tablist"
             aria-label="Buybox durumu süzgeci"
-            className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1"
+            className="flex flex-wrap gap-1 rounded-lg bg-muted p-1"
           >
             {FILTER_TABS.map(([value, label]) => (
               <button
