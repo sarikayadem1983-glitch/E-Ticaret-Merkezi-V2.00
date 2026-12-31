@@ -48,46 +48,56 @@ jobs:
   # Pull requests only build: this job's token cannot write packages.
   build:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
+        image:
           - { name: backend, file: deploy/backend.Dockerfile, target: runtime }
           - { name: migrate, file: deploy/backend.Dockerfile, target: migrate }
           - { name: frontend, file: deploy/frontend.Dockerfile, target: runtime }
+        # arm64 is for the test server only: its images carry the "-arm64" tag suffix, so the
+        # plain <sha> tag that production deploys stays amd64.
+        arch:
+          - { runner: ubuntu-latest, suffix: "" }
+          - { runner: ubuntu-24.04-arm, suffix: "-arm64" }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - name: Image name
         id: img
-        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.image.name }}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.file }}
-          target: ${{ matrix.target }}
+          file: ${{ matrix.image.file }}
+          target: ${{ matrix.image.target }}
           build-args: STORAGE_ENDPOINT=https://files.pazarvision.com.tr
           push: false
-          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}${{ matrix.arch.suffix }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}${{ matrix.arch.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}${{ matrix.arch.suffix }}
 
   publish:
     if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
+        image:
           - { name: backend, file: deploy/backend.Dockerfile, target: runtime }
           - { name: migrate, file: deploy/backend.Dockerfile, target: migrate }
           - { name: frontend, file: deploy/frontend.Dockerfile, target: runtime }
+        # arm64 is for the test server only: its images carry the "-arm64" tag suffix, so the
+        # plain <sha> tag that production deploys stays amd64.
+        arch:
+          - { runner: ubuntu-latest, suffix: "" }
+          - { runner: ubuntu-24.04-arm, suffix: "-arm64" }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -99,14 +109,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image name
         id: img
-        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pazarvision-${{ matrix.image.name }}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.file }}
-          target: ${{ matrix.target }}
+          file: ${{ matrix.image.file }}
+          target: ${{ matrix.image.target }}
           build-args: STORAGE_ENDPOINT=https://files.pazarvision.com.tr
           push: true
-          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          tags: ${{ steps.img.outputs.ref }}:${{ github.sha }}${{ matrix.arch.suffix }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}${{ matrix.arch.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}${{ matrix.arch.suffix }}
