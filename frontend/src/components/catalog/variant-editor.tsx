@@ -623,7 +623,7 @@ function GenerateDialog({ product, onClose }: { product: Product; onClose: () =>
                       onClick={() => toggle(a.id, v.id)}
                       className={
                         on
-                          ? 'min-h-10 rounded-lg bg-brand-navy px-3 text-sm font-medium text-white'
+                          ? 'min-h-10 rounded-lg bg-band px-3 text-sm font-medium text-white'
                           : 'min-h-10 rounded-lg border px-3 text-sm hover:bg-muted'
                       }
                     >
