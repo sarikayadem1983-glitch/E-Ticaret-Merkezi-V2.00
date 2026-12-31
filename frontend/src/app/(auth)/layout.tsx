@@ -30,7 +30,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   const points = faturakes ? FATURAKES_POINTS : PAZARVISION_POINTS;
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <section className="relative hidden overflow-hidden bg-brand-navy p-12 text-white lg:flex lg:flex-col">
+      <section className="relative hidden overflow-hidden bg-band p-12 text-white lg:flex lg:flex-col">
         <div
           aria-hidden
           className="absolute -top-32 -right-32 size-96 rounded-full bg-brand-orange/10 blur-3xl"

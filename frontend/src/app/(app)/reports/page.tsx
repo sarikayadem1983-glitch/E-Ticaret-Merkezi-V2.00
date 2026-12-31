@@ -188,7 +188,7 @@ export default function ReportsPage() {
                   onClick={() => setGroupBy(g.value)}
                   className={cn(
                     'flex-1 rounded text-sm font-medium transition-colors',
-                    groupBy === g.value ? 'bg-brand-navy text-white' : 'text-muted-foreground hover:bg-muted',
+                    groupBy === g.value ? 'bg-band text-white' : 'text-muted-foreground hover:bg-muted',
                   )}
                 >
                   {g.label}

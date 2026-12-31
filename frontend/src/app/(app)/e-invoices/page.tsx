@@ -434,7 +434,7 @@ function EInvoicesView() {
                   className={cn(
                     'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                     tab === value
-                      ? 'bg-brand-navy text-white'
+                      ? 'bg-band text-white'
                       : 'text-muted-foreground hover:bg-muted',
                   )}
                 >

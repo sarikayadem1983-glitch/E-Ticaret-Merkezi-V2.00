@@ -32,7 +32,7 @@ export default function ProfilePage() {
         <section className="saas-card p-6 text-center shadow-xs">
           {user ? (
             <>
-              <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-navy text-xl font-semibold text-white">
+              <span className="mx-auto grid size-16 place-items-center rounded-full bg-band text-xl font-semibold text-white">
                 {initials(user.name)}
               </span>
               <p className="mt-3 font-semibold text-brand-navy">{user.name}</p>

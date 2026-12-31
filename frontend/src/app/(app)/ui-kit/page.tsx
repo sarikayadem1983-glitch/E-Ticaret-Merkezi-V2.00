@@ -65,6 +65,19 @@ const SWATCHES: { group: string; items: [string, string][] }[] = [
       ['--wave-soft', '#E8F3E1'],
     ],
   },
+  {
+    group: 'Koyu yeşil bant',
+    items: [
+      ['--band', '#1F3F3F'],
+      ['--band-wave-1', '#244646'],
+      ['--band-wave-2', '#294E4E'],
+      ['--band-wave-3', '#2D5555'],
+      ['--band-tile', '#375F5F'],
+      ['--band-tile-hover', '#3C6464'],
+      ['--band-belt', '#142A2A'],
+      ['--band-line', '#8FB0A8'],
+    ],
+  },
 ];
 
 const CSS_BLOCK = `:root {\n${SWATCHES.flatMap((g) => g.items)

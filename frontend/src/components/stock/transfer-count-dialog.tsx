@@ -117,7 +117,7 @@ export function TransferCountDialog({
                 onClick={() => setMode(v)}
                 className={cn(
                   'flex-1 rounded text-sm font-medium transition-colors',
-                  mode === v ? 'bg-brand-navy text-white' : 'text-muted-foreground hover:bg-muted',
+                  mode === v ? 'bg-band text-white' : 'text-muted-foreground hover:bg-muted',
                 )}
               >
                 {l}

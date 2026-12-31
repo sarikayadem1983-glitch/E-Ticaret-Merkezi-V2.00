@@ -22,7 +22,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
 const TONE: Record<TaskTone, string> = {
   red: 'bg-[#fee2e2] text-[#b91c1c]',
   amber: 'bg-[#ffedd5] text-[#9a3412]',
-  neutral: 'bg-[#f1f5f9] text-[#334155]',
+  neutral: 'bg-muted text-[#334155]',
 };
 
 export function WorkList({
@@ -70,8 +70,8 @@ export function WorkList({
               className={cn(
                 'min-h-11 rounded-lg border px-3.5 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]',
                 filter === f.key
-                  ? 'border-[#0f172a] bg-[#0f172a] text-white'
-                  : 'border-[#cbd5e1] bg-white text-[var(--text-body)] hover:bg-[var(--bg-canvas)]',
+                  ? 'border-band bg-band text-white'
+                  : 'border-input bg-white text-[var(--text-body)] hover:bg-[var(--bg-canvas)]',
               )}
             >
               {f.label}

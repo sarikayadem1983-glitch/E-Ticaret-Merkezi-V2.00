@@ -46,6 +46,7 @@
   --color-brand-navy: var(--brand-navy);
   --color-brand-navy-700: var(--brand-navy-700);
   --color-brand-navy-50: var(--brand-navy-50);
+  --color-band: var(--band);
   --color-brand-orange: var(--brand-orange);
   --color-brand-orange-600: var(--brand-orange-600);
   --color-brand-orange-50: var(--brand-orange-50);
@@ -86,6 +87,14 @@
   --chart-bar: #95b27b;
   --chart-track: #e6f1df;
   --wave-soft: #e8f3e1;
+  --band: #1f3f3f;
+  --band-wave-1: #244646;
+  --band-wave-2: #294e4e;
+  --band-wave-3: #2d5555;
+  --band-tile: #375f5f;
+  --band-tile-hover: #3c6464;
+  --band-belt: #142a2a;
+  --band-line: #8fb0a8;
 
   /* Eski sınıf adları yeni paleti gösterir; sayfalar bozulmadan yeni görünüme geçer. */
   --brand-navy: #0f172a;
