@@ -18,7 +18,7 @@ Secret'lar: `docs/SECURITY.md` (INF-13). Yedek/geri yükleme ilkeleri: `docs/BAC
 | `deploy/smoke.mjs` | Tam smoke (hesap oluşturur) — **yalnızca staging** |
 | `deploy/smoke-isolated.sh` | Yerel yalıtılmış smoke: e2e Postgres (`tm-e2e-pg`) içinde geçici `smoke_iso_*` DB, migration, 4100 portunda backend, `smoke.mjs` (`SMOKE_FRESH=1`), sonra DB silinir. Migration öncesi `DATABASE_URL` ve `MIGRATION_DATABASE_URL` hedefi doğrulanır; dev `.env` portu veya DB adıyla çakışırsa çıkış 2. Kanal hesabı oluşturulamazsa bağlı testler `skip` |
 | `deploy/staging/` | Yerel staging kurulumu (`setup.sh`) ve compose eki (TLS'li Mailpit, yerel CA) |
-| `.github/workflows/images.yml` | PR'da imajları derler (push yok); `main`'de GHCR'a `:<commit sha>` ile gönderir |
+| `.github/workflows/images.yml` | PR'da imajları derler (push yok); `main`'de GHCR'a `:<commit sha>` (amd64, prod) ve `:<commit sha>-arm64` (yalnız ARM test sunucusu) ile gönderir. İki etikette de `STORAGE_ENDPOINT` prod adresidir; başka alan adlı test sunucusunda frontend imajı yeniden derlenir |
 | `.github/workflows/deploy.yml` | Elle başlatılan, `production` ortam onaylı deploy/rollback (SSH ile `deploy-host.sh`) |
 
 Sunucudaki dosyalar (repo dışında, commit edilmez): `/etc/pazarvision/secrets.env` (root 600,
