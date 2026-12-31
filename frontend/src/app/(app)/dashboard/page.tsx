@@ -119,7 +119,7 @@ export default function DashboardPage() {
       <WaveBand belt>
         <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
           <div className="min-w-0 flex-[1_1_320px]">
-            <p className="mb-2 text-[15px] text-[#cbd5e1]">
+            <p className="mb-2 text-[15px] text-[#e2ebe6]">
               {DATE.format(now)}, {TIME.format(now)}
             </p>
             <h1 className="max-w-[18em] text-[30px] leading-[1.1] font-bold text-balance sm:text-[38px]">
@@ -144,13 +144,13 @@ export default function DashboardPage() {
                 aria-pressed={filter === s.kind}
                 onClick={() => setFilter(filter === s.kind ? '' : s.kind)}
                 className={cn(
-                  'flex flex-col gap-0.5 rounded-xl border-2 bg-[#22324f] px-3 py-2.5 text-left text-white hover:bg-[#2a3c5e] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:px-4.5 sm:py-4',
-                  filter === s.kind ? 'border-[#f97316]' : 'border-transparent',
+                  'flex flex-col gap-0.5 rounded-xl border-2 bg-[var(--band-tile)] px-3 py-2.5 text-left text-white hover:bg-[var(--band-tile-hover)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:px-4.5 sm:py-4',
+                  filter === s.kind ? 'border-[#fdba74]' : 'border-transparent',
                 )}
               >
                 <span className="text-xs font-semibold sm:text-[15px]">{s.name}</span>
                 <span className="num text-2xl leading-[1.1] font-bold sm:text-[44px]">{s.text}</span>
-                <span className="text-xs text-[#cbd5e1] sm:text-sm">
+                <span className="text-xs text-[#e2ebe6] sm:text-sm">
                   {s.count.state === 'error' ? 'Sayı yüklenemedi' : s.sub}
                 </span>
               </button>

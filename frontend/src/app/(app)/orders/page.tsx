@@ -974,7 +974,7 @@ function OrdersView() {
           <div
             role="toolbar"
             aria-label="Toplu işlemler"
-            className="flex flex-wrap items-center gap-2 border-b bg-brand-navy px-4 py-2.5 text-white"
+            className="flex flex-wrap items-center gap-2 border-b bg-band px-4 py-2.5 text-white"
           >
             <span className="mr-2 text-sm font-medium">{chosen.length} sipariş seçili</span>
             {canWrite && (

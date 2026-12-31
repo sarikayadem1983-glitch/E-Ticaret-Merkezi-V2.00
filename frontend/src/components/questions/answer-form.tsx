@@ -173,7 +173,7 @@ export function AnswerForm({ question }: { question: ChannelQuestion }) {
           </DialogHeader>
 
           <div className="space-y-3">
-            <div className="rounded-lg border border-[var(--border-default)] bg-slate-50 p-3">
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3">
               <p className="mb-1 text-xs font-semibold text-muted-foreground">
                 Müşteri sorusu
               </p>

@@ -53,7 +53,7 @@ export function Portals({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="fatura, stok, buybox"
-            className="h-[46px] w-full min-w-0 rounded-lg border border-[#94a3b8] bg-white px-3.5 text-base text-[var(--text-primary)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:w-[300px]"
+            className="h-[46px] w-full min-w-0 rounded-lg border border-[#839a80] bg-white px-3.5 text-base text-[var(--text-primary)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:w-[300px]"
           />
         </div>
       </div>

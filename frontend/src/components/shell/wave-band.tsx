@@ -12,17 +12,17 @@ export const BandSlotContext = createContext<HTMLElement | null | undefined>(und
 
 const WAVES = [
   {
-    fill: '#15213a',
+    fill: 'var(--band-wave-1)',
     size: 'bottom-[14%] h-[78%] motion-wave-slow',
     d: 'M0 120 C200 20 400 20 600 120 S1000 220 1200 120 S1600 20 1800 120 S2200 220 2400 120 V300 H0Z',
   },
   {
-    fill: '#1a2a49',
+    fill: 'var(--band-wave-2)',
     size: 'bottom-0 h-[68%] motion-wave',
     d: 'M0 150 C100 90 200 90 300 150 S500 210 600 150 S800 90 900 150 S1100 210 1200 150 S1400 90 1500 150 S1700 210 1800 150 S2000 90 2100 150 S2300 210 2400 150 V300 H0Z',
   },
   {
-    fill: '#213659',
+    fill: 'var(--band-wave-3)',
     size: 'bottom-0 h-[40%] motion-wave-fast',
     d: 'M0 110 C200 30 400 30 600 110 S1000 190 1200 110 S1600 30 1800 110 S2200 190 2400 110 V300 H0Z',
   },
@@ -61,8 +61,8 @@ function Belt() {
           );
         })}
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-6 bg-[#0b1120]" />
-      <div className="motion-belt absolute bottom-[9px] left-0 h-[5px] w-[200%] bg-[repeating-linear-gradient(90deg,#475569_0_calc(100%/96),transparent_calc(100%/96)_calc(100%/48))]" />
+      <div className="absolute inset-x-0 bottom-0 h-6 bg-[var(--band-belt)]" />
+      <div className="motion-belt absolute bottom-[9px] left-0 h-[5px] w-[200%] bg-[repeating-linear-gradient(90deg,#5f8480_0_calc(100%/96),transparent_calc(100%/96)_calc(100%/48))]" />
     </div>
   );
 }
@@ -79,7 +79,7 @@ export function MotionToggle({ iconOnly = false }: { iconOnly?: boolean }) {
       aria-label={iconOnly ? text : undefined}
       title={iconOnly ? text : undefined}
       className={cn(
-        'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#64748b] text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]',
+        'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--band-line)] text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]',
         iconOnly ? 'w-11' : 'px-4',
       )}
     >
@@ -88,12 +88,12 @@ export function MotionToggle({ iconOnly = false }: { iconOnly?: boolean }) {
   );
 }
 
-/** Lacivert dalgalı bant. Nerede çağrılırsa çağrılsın sayfanın en üstünde, tam genişlikte çizilir. */
+/** Koyu yeşil dalgalı bant. Nerede çağrılırsa çağrılsın sayfanın en üstünde, tam genişlikte çizilir. */
 export function WaveBand({ belt = false, children }: { belt?: boolean; children: React.ReactNode }) {
   const slot = useContext(BandSlotContext);
   if (slot === null) return null;
   const band = (
-    <div className="relative overflow-hidden bg-[#0f172a] text-white print:hidden">
+    <div className="relative overflow-hidden bg-band text-white print:hidden">
       {WAVES.map((w) => (
         <svg
           key={w.fill}

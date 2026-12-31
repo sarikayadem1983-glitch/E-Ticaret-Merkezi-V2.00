@@ -175,7 +175,7 @@ export default function FinancePage() {
             </p>
           )}
           {summary && !hasAnySettlement && (
-            <p className="border-b border-[var(--border-default)] bg-slate-50 px-4 py-2 text-xs text-[var(--text-muted)]">
+            <p className="border-b border-[var(--border-default)] bg-[var(--bg-canvas)] px-4 py-2 text-xs text-[var(--text-muted)]">
               Bu dönem için hakediş verisi gelmedi.
             </p>
           )}

@@ -180,7 +180,7 @@ export default function StockPage() {
                 className={cn(
                   "flex-1 rounded text-sm font-medium transition-colors",
                   tab === v
-                    ? "bg-brand-navy text-white"
+                    ? "bg-band text-white"
                     : "text-muted-foreground hover:bg-muted",
                 )}
               >

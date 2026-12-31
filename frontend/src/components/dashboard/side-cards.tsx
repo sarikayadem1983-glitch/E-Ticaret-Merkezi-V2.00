@@ -59,7 +59,7 @@ export function SalesCard({
                   className="absolute inset-x-0 bottom-0 min-h-0.5 rounded"
                   style={{
                     height: `${b.percent}%`,
-                    background: b.label === 'Bugün' ? '#f97316' : '#94a3b8',
+                    background: b.label === 'Bugün' ? '#f97316' : 'var(--chart-bar)',
                   }}
                 />
               </span>
@@ -89,7 +89,7 @@ export function SlaCard({ radar, failed }: { radar: Radar | undefined; failed: b
             className="grid min-h-8 grid-cols-[112px_minmax(0,1fr)_auto] items-center gap-3 text-[15px]"
           >
             <span>{b.label}</span>
-            <span className="h-3 rounded bg-[#f1f5f9]">
+            <span className="h-3 rounded bg-[var(--chart-track)]">
               <span
                 className="block h-3 rounded"
                 style={{ width: `${b.percent}%`, background: b.color }}

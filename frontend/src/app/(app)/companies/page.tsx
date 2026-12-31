@@ -99,7 +99,7 @@ export default function CompaniesPage() {
                 className={cn(
                   'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
                   status === s.value
-                    ? 'bg-brand-navy text-white'
+                    ? 'bg-band text-white'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >

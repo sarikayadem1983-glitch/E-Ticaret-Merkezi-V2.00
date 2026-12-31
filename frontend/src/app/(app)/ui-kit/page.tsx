@@ -10,13 +10,13 @@ const SWATCHES: { group: string; items: [string, string][] }[] = [
   {
     group: 'Zemin ve metin',
     items: [
-      ['--bg-canvas', '#F8FAFC'],
+      ['--bg-canvas', '#F1F7ED'],
       ['--bg-surface', '#FFFFFF'],
-      ['--border-default', '#E2E8F0'],
-      ['--border-table', '#EDF1F7'],
+      ['--border-default', '#D3E4C9'],
+      ['--border-table', '#E4EFDD'],
       ['--text-primary', '#0F172A'],
       ['--text-body', '#334155'],
-      ['--text-muted', '#64748B'],
+      ['--text-muted', '#566A5A'],
     ],
   },
   {
@@ -55,6 +55,29 @@ const SWATCHES: { group: string; items: [string, string][] }[] = [
       ['--ai-indigo-text', '#4338CA'],
     ],
   },
+  {
+    group: 'Grafik (yeşil)',
+    items: [
+      ['--chart-1', '#6EB957'],
+      ['--chart-2', '#426E61'],
+      ['--chart-bar', '#95B27B'],
+      ['--chart-track', '#E6F1DF'],
+      ['--wave-soft', '#E8F3E1'],
+    ],
+  },
+  {
+    group: 'Koyu yeşil bant',
+    items: [
+      ['--band', '#1F3F3F'],
+      ['--band-wave-1', '#244646'],
+      ['--band-wave-2', '#294E4E'],
+      ['--band-wave-3', '#2D5555'],
+      ['--band-tile', '#375F5F'],
+      ['--band-tile-hover', '#3C6464'],
+      ['--band-belt', '#142A2A'],
+      ['--band-line', '#8FB0A8'],
+    ],
+  },
 ];
 
 const CSS_BLOCK = `:root {\n${SWATCHES.flatMap((g) => g.items)
@@ -71,7 +94,7 @@ module.exports = {
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
-        canvas: '#F8FAFC',
+        canvas: '#F1F7ED',
         accent: { DEFAULT: '#F97316', hover: '#EA580C', soft: '#FFF7ED' },
         finance: { DEFAULT: '#10B981', dark: '#059669', soft: '#ECFDF5', text: '#047857' },
         warn: { DEFAULT: '#F59E0B', soft: '#FFFBEB', text: '#B45309' },

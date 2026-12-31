@@ -32,7 +32,7 @@ export function UserMenu() {
         className="flex items-center min-h-11 gap-2.5 rounded-lg p-1 pr-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         aria-label="Kullanıcı menüsü"
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-navy text-xs font-semibold text-white">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-band text-xs font-semibold text-white">
           {user ? initials(user.name) : '…'}
         </span>
         <span className="hidden max-w-36 text-left leading-tight sm:block">

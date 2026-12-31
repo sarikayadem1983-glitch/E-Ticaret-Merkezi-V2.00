@@ -25,7 +25,7 @@ export function PageHeader({
           {isNavIcon(icon) && (
             <span
               aria-hidden
-              className="hidden size-14 shrink-0 place-items-center rounded-xl bg-[#22324f] text-[#fdba74] sm:grid"
+              className="hidden size-14 shrink-0 place-items-center rounded-xl bg-[var(--band-tile)] text-[#fdba74] sm:grid"
             >
               <NavIcon name={icon} className="size-7" />
             </span>
@@ -35,7 +35,7 @@ export function PageHeader({
               {title}
             </h1>
             {description && (
-              <div className="mt-1.5 max-w-[80ch] text-sm text-[#cbd5e1] [&_.text-muted-foreground:not(.bg-muted)]:text-[#cbd5e1]">
+              <div className="mt-1.5 max-w-[80ch] text-sm text-[#e2ebe6] [&_.text-muted-foreground:not(.bg-muted)]:text-[#e2ebe6]">
                 {description}
               </div>
             )}

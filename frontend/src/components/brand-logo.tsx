@@ -33,7 +33,7 @@ export function BrandLogo({
         <span
           className={cn(
             'block text-xs',
-            inverted ? 'text-sidebar-foreground/70' : 'text-muted-foreground',
+            inverted ? 'text-white/75' : 'text-muted-foreground',
           )}
         >
           {brand.tagline}
